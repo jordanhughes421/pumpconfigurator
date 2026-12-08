@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useProjectStore } from '../stores/projectStore';
 import { useSelectionStore } from '../stores/selectionStore';
@@ -9,7 +9,8 @@ export function SelectionPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
   const { activeProject, fetchProject } = useProjectStore();
-  const { dutyPoint, constraints, candidates, isSearching, error, setDutyPoint, setConstraints, searchPumps } = useSelectionStore();
+  const { dutyPoint, constraints, candidates, isSearching, searchedDuty, error, setDutyPoint, setConstraints, searchPumps } = useSelectionStore();
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof DutyPoint, string>>>({});
   const { createConfiguration } = useConfigurationStore();
 
   useEffect(() => {
@@ -17,22 +18,31 @@ export function SelectionPage() {
   }, [projectId, activeProject, fetchProject]);
 
   const handleSearch = () => {
+    const errors: Partial<Record<keyof DutyPoint, string>> = {};
+    const num = (k: keyof DutyPoint) => dutyPoint[k] as number | undefined;
+    if (!(Number(num('flow_m3h')) > 0)) errors.flow_m3h = 'Enter a flow greater than 0';
+    if (!(Number(num('head_m')) > 0)) errors.head_m = 'Enter a head greater than 0';
+    if (num('npsha_m') === undefined || Number(num('npsha_m')) < 0) errors.npsha_m = 'Enter NPSH available (0 or more)';
+    if (num('fluid_sg') !== undefined && !(Number(num('fluid_sg')) > 0)) errors.fluid_sg = 'Must be greater than 0';
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
     searchPumps(activeProject?.certifications || []);
   };
 
   const handleSelect = async (candidate: PumpCandidate) => {
-    if (!projectId) return;
+    // Configure for the duty that produced these results, not whatever is in the form now.
+    if (!projectId || !searchedDuty) return;
     const configId = await createConfiguration({
       project_id: projectId,
       pump_size_id: candidate.pump_size_id,
       tag_number: '',
       service: '',
-      duty_flow_m3h: Number(dutyPoint.flow_m3h) || 100,
-      duty_head_m: Number(dutyPoint.head_m) || 50,
-      npsha_m: Number(dutyPoint.npsha_m) || 8,
-      fluid_sg: Number(dutyPoint.fluid_sg) || 1.0,
-      fluid_temp_c: Number(dutyPoint.fluid_temperature_c) || 20,
-      impeller_trim_mm: candidate.impeller_diameter_mm,
+      duty_flow_m3h: Number(searchedDuty.flow_m3h),
+      duty_head_m: Number(searchedDuty.head_m),
+      npsha_m: Number(searchedDuty.npsha_m),
+      fluid_sg: Number(searchedDuty.fluid_sg ?? 1.0),
+      fluid_temp_c: Number(searchedDuty.fluid_temperature_c ?? 20),
+      impeller_trim_mm: candidate.at_duty?.trim_mm ?? candidate.impeller_diameter_mm,
       speed_rpm: candidate.speed_rpm,
     });
     navigate(`/projects/${projectId}/configure/${configId}`);
@@ -40,15 +50,29 @@ export function SelectionPage() {
 
   const numField = (label: string, key: keyof DutyPoint, unit: string) => (
     <div>
-      <label className="text-xs text-zinc-400 block mb-1">{label} ({unit})</label>
+      <label htmlFor={`duty-${key}`} className="text-xs text-zinc-400 block mb-1">{label}{unit ? ` (${unit})` : ''}</label>
       <input
+        id={`duty-${key}`}
         type="number"
-        value={dutyPoint[key] ?? ''}
-        onChange={e => setDutyPoint({ [key]: parseFloat(e.target.value) || 0 })}
-        className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
+        inputMode="decimal"
+        value={(dutyPoint[key] as number | undefined) ?? ''}
+        onChange={e => {
+          const v = e.target.value === '' ? undefined : parseFloat(e.target.value);
+          setDutyPoint({ [key]: v !== undefined && isNaN(v) ? undefined : v });
+          if (fieldErrors[key]) setFieldErrors({ ...fieldErrors, [key]: undefined });
+        }}
+        aria-invalid={!!fieldErrors[key]}
+        className={`w-full px-3 py-2 bg-zinc-800 border rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500 ${
+          fieldErrors[key] ? 'border-red-600' : 'border-zinc-700'
+        }`}
       />
+      {fieldErrors[key] && <p className="mt-1 text-[11px] text-red-400">{fieldErrors[key]}</p>}
     </div>
   );
+
+  const npsha = Number(searchedDuty?.npsha_m ?? 0);
+  const good = candidates.filter(c => fitIssues(c, npsha).length === 0);
+  const marginal = candidates.filter(c => fitIssues(c, npsha).length > 0);
 
   return (
     <div>
@@ -122,69 +146,270 @@ export function SelectionPage() {
         </div>
 
         {/* Candidate Results */}
-        <div>
-          {candidates.length > 0 && (
-            <div className="border border-zinc-800 rounded-lg overflow-hidden">
-              <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
-                <thead>
-                  <tr className="bg-zinc-900 border-b border-zinc-800">
-                    <th className="text-left px-3 py-2 text-zinc-400 font-medium">#</th>
-                    <th className="text-left px-3 py-2 text-zinc-400 font-medium">Model</th>
-                    <th className="text-left px-3 py-2 text-zinc-400 font-medium">Size</th>
-                    <th className="text-left px-3 py-2 text-zinc-400 font-medium">Type</th>
-                    <th className="text-right px-3 py-2 text-zinc-400 font-medium">Flow</th>
-                    <th className="text-right px-3 py-2 text-zinc-400 font-medium">Head</th>
-                    <th className="text-right px-3 py-2 text-zinc-400 font-medium">Eff %</th>
-                    <th className="text-right px-3 py-2 text-zinc-400 font-medium">NPSH Margin</th>
-                    <th className="text-right px-3 py-2 text-zinc-400 font-medium">BEP %</th>
-                    <th className="text-center px-3 py-2 text-zinc-400 font-medium">Region</th>
-                    <th className="text-right px-3 py-2 text-zinc-400 font-medium">Score</th>
-                    <th className="px-3 py-2 sticky right-0 bg-zinc-900"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {candidates.map((c, i) => (
-                    <tr
-                      key={c.pump_size_id}
-                      className="border-b border-zinc-800 hover:bg-zinc-800/50 transition-colors"
-                    >
-                      <td className="px-3 py-2 text-zinc-500 font-mono">{i + 1}</td>
-                      <td className="px-3 py-2 text-zinc-100 font-mono text-xs">{c.model_code}</td>
-                      <td className="px-3 py-2 text-zinc-300 font-mono text-xs">{c.size_designation}</td>
-                      <td className="px-3 py-2 text-zinc-400">{c.hi_type_code}</td>
-                      <td className="px-3 py-2 text-zinc-300 font-mono text-right">{c.rated_flow_m3h.toFixed(1)}</td>
-                      <td className="px-3 py-2 text-zinc-300 font-mono text-right">{c.rated_head_m.toFixed(1)}</td>
-                      <td className="px-3 py-2 text-zinc-300 font-mono text-right">{c.rated_efficiency_pct.toFixed(1)}</td>
-                      <td className="px-3 py-2 text-zinc-300 font-mono text-right">
-                        {(Number(dutyPoint.npsha_m) - c.npshr_at_bep_m).toFixed(1)} m
-                      </td>
-                      <td className="px-3 py-2 text-zinc-300 font-mono text-right">{c.pct_of_bep.toFixed(0)}%</td>
-                      <td className="px-3 py-2 text-center">
-                        <RegionBadge region={c.operating_region} />
-                      </td>
-                      <td className="px-3 py-2 text-zinc-100 font-mono text-right font-medium">{c.score.toFixed(1)}</td>
-                      <td className="px-3 py-2 sticky right-0 bg-zinc-950 max-lg:shadow-[-8px_0_8px_-6px_rgba(0,0,0,0.6)]">
-                        <button
-                          onClick={() => handleSelect(c)}
-                          className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500"
-                        >
-                          Select
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table></div>
+        <div className="min-w-0 space-y-6">
+          {isSearching && <p className="text-zinc-500 text-sm">Searching...</p>}
+
+          {!isSearching && searchedDuty && candidates.length > 0 && (
+            <>
+              <p className="text-sm text-zinc-400">
+                {candidates.length} {candidates.length === 1 ? 'pump' : 'pumps'} for{' '}
+                <span className="font-mono text-zinc-200">{searchedDuty.flow_m3h} m{'\u00B3'}/h</span> at{' '}
+                <span className="font-mono text-zinc-200">{searchedDuty.head_m} m</span>.
+                Values are at the duty flow with the impeller trimmed for the duty head.
+              </p>
+              {good.length > 0 && (
+                <ResultGroup title="Recommended" candidates={good} startRank={1} npsha={npsha} onSelect={handleSelect} />
+              )}
+              {marginal.length > 0 && (
+                <ResultGroup
+                  title="Marginal fits"
+                  note="These meet the search limits but have an issue at the duty point."
+                  candidates={marginal}
+                  startRank={good.length + 1}
+                  npsha={npsha}
+                  onSelect={handleSelect}
+                />
+              )}
+            </>
+          )}
+
+          {!isSearching && searchedDuty && candidates.length === 0 && !error && (
+            <div className="p-6 border border-zinc-800 rounded-lg bg-zinc-900 text-sm">
+              <p className="text-zinc-200 font-medium">
+                No pumps match {searchedDuty.flow_m3h} m{'\u00B3'}/h at {searchedDuty.head_m} m.
+              </p>
+              <p className="text-zinc-400 mt-2">
+                A pump is listed when the duty flow is inside its flow range, its rated head is between 100% and 130% of the
+                duty head, and it suits the chosen installation. Try a different installation type, or check the flow and head units.
+              </p>
             </div>
           )}
-          {!isSearching && candidates.length === 0 && (
-            <div className="flex items-center justify-center h-64 text-zinc-500 text-sm">
-              Enter duty point parameters and click Search
+
+          {!isSearching && !searchedDuty && !error && (
+            <div className="flex items-center justify-center h-40 lg:h-64 text-zinc-500 text-sm text-center">
+              Enter the duty point and search to see ranked pumps.
             </div>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+/** Reasons a candidate is not a clean fit at the duty point. Empty means recommended. */
+function fitIssues(c: PumpCandidate, npsha: number): string[] {
+  const issues: string[] = [];
+  const pct = c.at_duty?.pct_of_bep ?? c.pct_of_bep;
+  const region = c.at_duty?.operating_region ?? c.operating_region;
+  if (region === 'outside') issues.push(`Duty flow is ${pct.toFixed(0)}% of BEP, outside the allowable 70\u2013120%`);
+  if (c.at_duty && !c.at_duty.meets_head) issues.push(`Reaches only ${c.at_duty.head_m.toFixed(1)} m at full impeller diameter`);
+  const margin = c.at_duty ? c.at_duty.npsh_margin_m : npsha - c.npshr_at_bep_m;
+  if (margin < 0) issues.push(`NPSH required exceeds NPSH available by ${Math.abs(margin).toFixed(1)} m`);
+  return issues;
+}
+
+interface Row {
+  head: string; eff: string; power: string; npshr: string; margin: number; trim: string; pct: string;
+  region: string; rated: boolean;
+}
+
+/** Values to display: at-duty when the size has curves, catalog rated values otherwise. */
+function rowValues(c: PumpCandidate, npsha: number): Row {
+  const d = c.at_duty;
+  if (d) {
+    return {
+      head: d.head_m.toFixed(1), eff: d.efficiency_pct.toFixed(1), power: d.power_kw.toFixed(1),
+      npshr: d.npshr_m.toFixed(1), margin: d.npsh_margin_m, trim: `${d.trim_mm}`, pct: d.pct_of_bep.toFixed(0),
+      region: d.operating_region, rated: false,
+    };
+  }
+  return {
+    head: c.rated_head_m.toFixed(1), eff: c.rated_efficiency_pct.toFixed(1), power: c.rated_power_kw.toFixed(1),
+    npshr: c.npshr_at_bep_m.toFixed(1), margin: npsha - c.npshr_at_bep_m, trim: `${c.impeller_diameter_mm}`,
+    pct: c.pct_of_bep.toFixed(0), region: c.operating_region, rated: true,
+  };
+}
+
+function ResultGroup({ title, note, candidates, startRank, npsha, onSelect }: {
+  title: string; note?: string; candidates: PumpCandidate[]; startRank: number; npsha: number;
+  onSelect: (c: PumpCandidate) => void;
+}) {
+  const th = 'px-3 py-2 text-zinc-400 font-medium';
+  return (
+    <section>
+      <h3 className="text-sm font-medium text-zinc-300">{title} <span className="text-zinc-500 font-normal">({candidates.length})</span></h3>
+      {note && <p className="text-xs text-zinc-500 mt-0.5">{note}</p>}
+
+      {/* Phones: one card per pump */}
+      <div className="md:hidden space-y-3 mt-2">
+        {candidates.map((c, i) => {
+          const v = rowValues(c, npsha);
+          const issues = fitIssues(c, npsha);
+          return (
+            <div key={c.pump_size_id} className="p-3 border border-zinc-800 rounded-lg bg-zinc-900">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-sm text-zinc-100 font-mono break-words">
+                    <span className="text-zinc-500 mr-2">{startRank + i}</span>{c.model_code}
+                  </div>
+                  <div className="text-xs text-zinc-400 font-mono break-words">{c.size_designation} {'\u00B7'} {c.hi_type_code}</div>
+                </div>
+                <RegionBadge region={v.region} />
+              </div>
+              {v.rated && <p className="text-[11px] text-zinc-500 mt-1">Catalog rated values; no curve on file.</p>}
+              <div className="grid grid-cols-3 gap-x-3 gap-y-2 mt-3">
+                <Stat label="Head" value={`${v.head} m`} />
+                <Stat label="Efficiency" value={`${v.eff}%`} />
+                <Stat label="Power" value={`${v.power} kW`} />
+                <Stat label="NPSHr" value={`${v.npshr} m`} />
+                <Stat label="NPSH margin" value={`${v.margin.toFixed(1)} m`} bad={v.margin < 0} />
+                <Stat label="% BEP" value={`${v.pct}%`} />
+                <Stat label="Trim" value={`${v.trim} mm`} />
+                <Stat label="Speed" value={`${c.speed_rpm} rpm`} />
+                <Stat label="Score" value={c.score.toFixed(0)} />
+              </div>
+              <Issues issues={issues} />
+              {c.score_breakdown && (
+                <details className="mt-2 text-xs text-zinc-400">
+                  <summary className="cursor-pointer text-zinc-500">How the score was built</summary>
+                  <ScoreBreakdown c={c} />
+                </details>
+              )}
+              <button
+                onClick={() => onSelect(c)}
+                className="mt-3 w-full px-3 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-500"
+              >
+                Select
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Tablets and up: table */}
+      <div className="hidden md:block border border-zinc-800 rounded-lg mt-2">
+        {/* Visible overflow on wide screens so the score popover is not clipped */}
+        <div className="overflow-x-auto xl:overflow-visible rounded-lg">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-zinc-900 border-b border-zinc-800">
+                <th className={`text-left ${th}`}>#</th>
+                <th className={`text-left ${th}`}>Pump</th>
+                <th className={`text-right ${th}`}>Trim</th>
+                <th className={`text-right ${th}`}>Head</th>
+                <th className={`text-right ${th}`}>Eff</th>
+                <th className={`text-right ${th}`}>Power</th>
+                <th className={`text-right ${th}`}>NPSHr</th>
+                <th className={`text-right ${th}`}>Margin</th>
+                <th className={`text-right ${th}`}>% BEP</th>
+                <th className={`text-center ${th}`}>Region</th>
+                <th className={`text-right ${th}`}>Score</th>
+                <th className="px-3 py-2 sticky right-0 bg-zinc-900"></th>
+              </tr>
+              <tr className="bg-zinc-900 border-b border-zinc-800 text-[10px] text-zinc-500 font-mono">
+                <th></th><th></th>
+                <th className="text-right px-3 pb-1 font-normal">mm</th>
+                <th className="text-right px-3 pb-1 font-normal">m</th>
+                <th className="text-right px-3 pb-1 font-normal">%</th>
+                <th className="text-right px-3 pb-1 font-normal">kW</th>
+                <th className="text-right px-3 pb-1 font-normal">m</th>
+                <th className="text-right px-3 pb-1 font-normal">m</th>
+                <th></th><th></th><th></th><th className="sticky right-0 bg-zinc-900"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {candidates.map((c, i) => {
+                const v = rowValues(c, npsha);
+                const issues = fitIssues(c, npsha);
+                const td = 'px-3 py-2 font-mono text-right text-zinc-300 whitespace-nowrap';
+                return (
+                  <tr key={c.pump_size_id} className="border-b border-zinc-800 last:border-b-0 align-top">
+                    <td className="px-3 py-2 text-zinc-500 font-mono">{startRank + i}</td>
+                    <td className="px-3 py-2">
+                      <div className="text-zinc-100 font-mono text-xs">{c.model_code}</div>
+                      <div className="text-zinc-400 font-mono text-[11px]">{c.size_designation} {'\u00B7'} {c.hi_type_code} {'\u00B7'} {c.speed_rpm} rpm</div>
+                      {v.rated && <div className="text-[11px] text-zinc-500">Catalog rated values; no curve on file.</div>}
+                      <Issues issues={issues} />
+                    </td>
+                    <td className={td}>{v.trim}</td>
+                    <td className={td}>{v.head}</td>
+                    <td className={td}>{v.eff}</td>
+                    <td className={td}>{v.power}</td>
+                    <td className={td}>{v.npshr}</td>
+                    <td className={`${td} ${v.margin < 0 ? '!text-red-400' : ''}`}>{v.margin.toFixed(1)}</td>
+                    <td className={td}>{v.pct}%</td>
+                    <td className="px-3 py-2 text-center"><RegionBadge region={v.region} /></td>
+                    <td className="px-3 py-2 text-right">
+                      <span className="relative inline-block group">
+                        <button
+                          type="button"
+                          className="font-mono font-medium text-zinc-100 underline decoration-dotted decoration-zinc-600 underline-offset-4"
+                          aria-label={`Score ${c.score.toFixed(0)}, show how it was built`}
+                        >
+                          {c.score.toFixed(0)}
+                        </button>
+                        {c.score_breakdown && (
+                          <span className="hidden group-hover:block group-focus-within:block absolute right-0 top-6 z-20 w-72 p-3 text-left rounded border border-zinc-700 bg-zinc-900 shadow-lg">
+                            <ScoreBreakdown c={c} />
+                          </span>
+                        )}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 sticky right-0 bg-zinc-950">
+                      <button
+                        onClick={() => onSelect(c)}
+                        className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500"
+                      >
+                        Select
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Stat({ label, value, bad }: { label: string; value: string; bad?: boolean }) {
+  return (
+    <div>
+      <div className="text-[10px] text-zinc-500">{label}</div>
+      <div className={`font-mono text-sm ${bad ? 'text-red-400' : 'text-zinc-100'}`}>{value}</div>
+    </div>
+  );
+}
+
+function Issues({ issues }: { issues: string[] }) {
+  if (issues.length === 0) return null;
+  return (
+    <ul className="mt-1.5 space-y-0.5">
+      {issues.map(msg => (
+        <li key={msg} className="text-[11px] text-amber-400 font-sans">{'\u26A0'} {msg}</li>
+      ))}
+    </ul>
+  );
+}
+
+function ScoreBreakdown({ c }: { c: PumpCandidate }) {
+  return (
+    <span className="block mt-1 space-y-1 text-xs font-sans">
+      {(c.score_breakdown ?? []).map(b => (
+        <span key={b.label} className="flex justify-between gap-3">
+          <span className="text-zinc-400">{b.label}</span>
+          <span className={`font-mono ${b.points < 0 ? 'text-red-400' : 'text-zinc-200'}`}>
+            {b.points > 0 && b.label !== 'Base score' ? '+' : ''}{b.points.toFixed(1)}
+          </span>
+        </span>
+      ))}
+      <span className="flex justify-between gap-3 pt-1 border-t border-zinc-700">
+        <span className="text-zinc-300">Score</span>
+        <span className="font-mono text-zinc-100">{c.score.toFixed(1)}</span>
+      </span>
+    </span>
   );
 }
 
