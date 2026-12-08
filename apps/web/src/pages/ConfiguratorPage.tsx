@@ -95,6 +95,12 @@ export function ConfiguratorPage() {
           onSave={v => updateConfiguration(configId!, { service: v })}
         />
         {saving && <span className="text-xs text-zinc-500">saving...</span>}
+        <Link
+          to={`/projects/${projectId}/configure/${configId}/datasheet`}
+          className="sm:ml-auto px-2.5 py-1 text-xs font-medium rounded border border-zinc-700 text-zinc-300 hover:bg-zinc-800"
+        >
+          Data sheet
+        </Link>
         <ValidationChip
           validation={validation}
           validating={validating}
@@ -207,7 +213,7 @@ function ValidationChip({ validation, validating, error, onClick }: {
       onClick={onClick}
       title="Open the Compliance tab"
       aria-live="polite"
-      className={`sm:ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border transition-opacity ${tone} ${validating && validation ? 'opacity-60' : ''}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border transition-opacity ${tone} ${validating && validation ? 'opacity-60' : ''}`}
     >
       <span className="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true" />
       {text}

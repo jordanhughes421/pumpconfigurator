@@ -24,6 +24,8 @@ interface Props {
   systemK: number | null;
   minImpellerMm: number;
   maxImpellerMm: number;
+  /** Light colors and no hover readout, for the printable data sheet. */
+  light?: boolean;
 }
 
 type Pt = [number, number];
@@ -38,7 +40,7 @@ const PANEL_GAP = 26;
 const X_AXIS_H = 38;
 const STEPS = 200;
 
-const C = {
+const DARK = {
   axis: '#3f3f46',
   grid: '#27272a',
   tick: '#a1a1aa',
@@ -53,7 +55,31 @@ const C = {
   envelope: '#71717a',
   por: '#16a34a',
   aor: '#ca8a04',
+  aorText: '#eab308',
+  dutyText: '#fca5a5',
+  halo: '#09090b',
+  hover: '#d4d4d8',
 };
+// Light palette for the printable data sheet.
+const LIGHT: typeof DARK = {
+  ...DARK,
+  axis: '#a1a1aa',
+  grid: '#e4e4e7',
+  tick: '#52525b',
+  label: '#52525b',
+  head: '#2563eb',
+  headAxis: '#2563eb',
+  eff: '#15803d',
+  power: '#7c3aed',
+  npsh: '#db2777',
+  duty: '#dc2626',
+  envelope: '#71717a',
+  aorText: '#a16207',
+  dutyText: '#b91c1c',
+  halo: '#ffffff',
+  hover: '#52525b',
+};
+
 
 function sample(curve: CurveCoefficients): Pt[] {
   const pts: Pt[] = [];
@@ -77,8 +103,9 @@ function trimEnvelope(ref: CurveSet, diameter: number, speed: number): CurveSet 
 
 export function HQChart({
   curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
-  systemHStatic, systemK, minImpellerMm, maxImpellerMm,
+  systemHStatic, systemK, minImpellerMm, maxImpellerMm, light = false,
 }: Props) {
+  const C = light ? LIGHT : DARK;
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -195,7 +222,7 @@ export function HQChart({
       plot.append('text').attr('x', porLeft + 4).attr('y', mainInnerH - 6)
         .attr('fill', C.eff).attr('opacity', 0.7).style('font-size', '9px').text('preferred');
       plot.append('text').attr('x', aorLeft - 4).attr('y', mainInnerH - 6).attr('text-anchor', 'end')
-        .attr('fill', '#eab308').attr('opacity', 0.7).style('font-size', '9px').text('allowable');
+        .attr('fill', C.aorText).attr('opacity', 0.7).style('font-size', '9px').text('allowable');
     }
 
     // Axes
@@ -263,8 +290,8 @@ export function HQChart({
       g.append('text')
         .attr('x', dx + (onRight ? 12 : -12)).attr('y', dy - 10)
         .attr('text-anchor', onRight ? 'start' : 'end')
-        .attr('fill', '#fca5a5').style('font-size', '10px')
-        .attr('paint-order', 'stroke').attr('stroke', '#09090b').attr('stroke-width', 3)
+        .attr('fill', C.dutyText).style('font-size', '10px')
+        .attr('paint-order', 'stroke').attr('stroke', C.halo).attr('stroke-width', 3)
         .text(`Duty ${u.fmt(dutyFlow, 'flow', 0)} · ${u.fmt(dutyHead, 'head')}`);
     }
 
@@ -307,7 +334,7 @@ export function HQChart({
     ) => {
       if (isNaN(v)) return;
       layer.append('circle').attr('cx', x(q)).attr('cy', y(v)).attr('r', 3.5)
-        .attr('fill', fill).attr('stroke', '#09090b').attr('stroke-width', 1);
+        .attr('fill', fill).attr('stroke', C.halo).attr('stroke-width', 1);
     };
 
     const power = smallPanel(powerTop, yP, yPD, pqPoints, C.power, `Power (${u.label('power')})`, false);
@@ -331,8 +358,8 @@ export function HQChart({
         npsh.pp.append('rect').attr('x', x(dutyFlow) - 5).attr('width', 10).attr('y', y0).attr('height', Math.max(y1 - y0, 1))
           .attr('fill', ok ? C.por : C.duty).attr('opacity', 0.35);
         npsh.pg.append('text').attr('x', x(dutyFlow) + 10).attr('y', (y0 + y1) / 2 + 3)
-          .attr('fill', ok ? C.eff : '#fca5a5').style('font-size', '10px')
-          .attr('paint-order', 'stroke').attr('stroke', '#09090b').attr('stroke-width', 3)
+          .attr('fill', ok ? C.eff : C.dutyText).style('font-size', '10px')
+          .attr('paint-order', 'stroke').attr('stroke', C.halo).attr('stroke-width', 3)
           .text(`margin ${u.fmt(margin, 'head')}`);
       }
     }
@@ -350,9 +377,9 @@ export function HQChart({
     const hover = svg.append('g').style('display', 'none').style('pointer-events', 'none');
     const vline = hover.append('line')
       .attr('y1', MARGIN.top).attr('y2', npshTop + SMALL_H)
-      .attr('stroke', '#d4d4d8').attr('stroke-width', 1).attr('opacity', 0.5);
+      .attr('stroke', C.hover).attr('stroke-width', 1).attr('opacity', 0.5);
     const dot = (fill: string) => hover.append('circle').attr('r', 4).attr('fill', fill)
-      .attr('stroke', '#09090b').attr('stroke-width', 1.5);
+      .attr('stroke', C.halo).attr('stroke-width', 1.5);
     const dH = dot(C.head), dE = dot(C.eff), dP = dot(C.power), dN = dot(C.npsh);
     const tip = d3.select(tipRef.current);
     const qLo = curveSet.HQ.valid_q_min, qHi = curveSet.HQ.valid_q_max;
@@ -400,7 +427,7 @@ export function HQChart({
       .on('pointermove', onMove).on('pointerleave', onLeave);
   }, [
     curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
-    systemHStatic, systemK, minImpellerMm, maxImpellerMm, u.system,
+    systemHStatic, systemK, minImpellerMm, maxImpellerMm, u.system, C,
   ]);
 
   // Redraw on data change and resize
@@ -428,7 +455,7 @@ export function HQChart({
         ref={tipRef}
         className="absolute hidden pointer-events-none min-w-[170px] px-2.5 py-2 rounded border border-zinc-700 bg-zinc-900/95 text-[11px] font-mono text-zinc-300 shadow-lg"
       />
-      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 pl-2 sm:pl-[60px] text-[11px] text-zinc-400">
+      <div className={`flex flex-wrap gap-x-4 gap-y-1 mt-2 pl-2 sm:pl-[60px] text-[11px] ${light ? 'text-zinc-600' : 'text-zinc-400'}`}>
         <LegendItem color={C.head} label="Head (selected trim)" />
         <LegendItem color={C.eff} label="Efficiency" dashed />
         <LegendItem color={C.envelope} label="Min / max impeller" dashed />

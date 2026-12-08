@@ -9,3 +9,9 @@ body {
 .font-mono {
   font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
 }
+
+/* Printing (data sheet): white page, real margins, keep light backgrounds. */
+@media print {
+  html, body { background: #fff !important; }
+  @page { margin: 14mm; }
+}
