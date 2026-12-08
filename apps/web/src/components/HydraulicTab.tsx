@@ -154,6 +154,8 @@ export function HydraulicTab({ config }: Props) {
           </div>
           <input
             type="range"
+            aria-label="Impeller trim diameter"
+            aria-valuetext={u.fmt(trimMm, 'length')}
             min={minD}
             max={maxD}
             step={1}
@@ -179,6 +181,7 @@ export function HydraulicTab({ config }: Props) {
           <div className="flex items-center gap-2">
             <input
               type="number"
+              aria-label="Speed in rpm"
               value={speedRpm}
               onChange={e => handleSpeedChange(Number(e.target.value))}
               className="w-24 px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"

@@ -113,10 +113,11 @@ export function ConfiguratorPage() {
       <CertificationBar projectId={projectId!} activeCerts={certs} />
 
       {/* Tab bar */}
-      <div className="relative flex overflow-x-auto border-b border-zinc-800 mt-4">
+      <div role="navigation" aria-label="Configuration steps" className="relative flex overflow-x-auto border-b border-zinc-800 mt-4">
         {TABS.map((tab, i) => (
           <button
             key={tab}
+            aria-current={activeTab === tab ? 'step' : undefined}
             onClick={() => setActiveTab(tab)}
             title={steps[tab].done ? `${tab}: done` : `${tab}: ${steps[tab].hint}`}
             className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${

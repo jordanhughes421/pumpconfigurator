@@ -11,6 +11,12 @@ body {
 }
 
 /* Printing (data sheet): white page, real margins, keep light backgrounds. */
+/* One visible keyboard focus ring everywhere; mouse clicks do not show it. */
+:where(a, button, summary, [role='switch'], [tabindex]):focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
 @media print {
   html, body { background: #fff !important; }
   @page { margin: 14mm; }

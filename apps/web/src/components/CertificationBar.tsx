@@ -62,6 +62,7 @@ export function CertificationBar({ projectId, activeCerts }: Props) {
           <button
             key={code}
             onClick={() => toggle(code)}
+            aria-pressed={active}
             title={CERT_NAMES[code] || code}
             className={`px-2 py-0.5 text-[11px] font-mono rounded border transition-colors ${chipClasses(color, active)}`}
           >

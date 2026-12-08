@@ -26,6 +26,7 @@ export function ConfirmHost() {
   const pending = useConfirmStore((s) => s.pending);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const previousFocus = useRef<Element | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const close = (ok: boolean) => {
     pending?.resolve(ok);
@@ -38,7 +39,17 @@ export function ConfirmHost() {
     previousFocus.current = document.activeElement;
     // Focus the safe choice so Enter does not delete by accident.
     cancelRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close(false);
+      // Keep Tab inside the dialog while it is open.
+      if (e.key === 'Tab') {
+        const buttons = Array.from(dialogRef.current?.querySelectorAll('button') ?? []);
+        if (buttons.length === 0) return;
+        const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        e.preventDefault();
+        buttons[(i + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length].focus();
+      }
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -51,6 +62,7 @@ export function ConfirmHost() {
       onClick={() => close(false)}
     >
       <div
+        ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
         aria-describedby="confirm-dialog-message"
