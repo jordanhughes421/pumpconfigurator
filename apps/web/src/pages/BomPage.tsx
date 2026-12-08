@@ -5,6 +5,7 @@ import { AddMiscItemForm, type MiscItem } from '../components/MiscItems';
 import { useUnits } from '../lib/units';
 import { humanize, humanizeText } from '../lib/labels';
 import { money } from '../lib/money';
+import { PumpPageTabs } from '../components/PumpPageTabs';
 import { SheetBrand } from '../components/SheetBrand';
 
 // Bill of materials of a configured pump: a printable sheet generated from the
@@ -131,14 +132,9 @@ export function BomPage() {
 
   return (
     <div>
-      <div className="print:hidden flex flex-wrap items-center gap-3 mb-4">
-        <Link to={`/projects/${projectId}/configure/${configId}`} className="text-sm text-zinc-400 hover:text-zinc-200">
-          {'←'} Back to configuration
-        </Link>
-        <Link to={`/projects/${projectId}/configure/${configId}/datasheet`} className="text-sm text-zinc-400 hover:text-zinc-200">Data sheet</Link>
-        <Link to={`/projects/${projectId}/configure/${configId}/life-cycle`} className="text-sm text-zinc-400 hover:text-zinc-200">Life cycle cost</Link>
+      <PumpPageTabs projectId={projectId!} configId={configId!} active="bom">
         <Link to={`/catalog/models/${c.model_id}`} className="text-sm text-zinc-400 hover:text-zinc-200">Model setup</Link>
-        <label className="sm:ml-auto flex items-center gap-2 text-sm text-zinc-300" title={hasSpares ? undefined : 'No part of this model has a spare class yet'}>
+        <label className="flex items-center gap-2 text-sm text-zinc-300" title={hasSpares ? undefined : 'No part of this model has a spare class yet'}>
           <input type="checkbox" checked={sparesOnly} disabled={!hasSpares} onChange={e => setSparesOnly(e.target.checked)}
             className="rounded border-zinc-600 bg-zinc-800" />
           Spare parts only
@@ -149,7 +145,7 @@ export function BomPage() {
         <button type="button" onClick={() => window.print()} className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500">
           Print or save as PDF
         </button>
-      </div>
+      </PumpPageTabs>
 
       <article className="datasheet mx-auto max-w-[980px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
         <SheetBrand />

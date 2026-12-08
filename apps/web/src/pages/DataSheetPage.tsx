@@ -8,6 +8,7 @@ import { useCurveStore } from '../stores/curveStore';
 import { useUnits } from '../lib/units';
 import { HQChart } from '../components/HQChart';
 import { humanize, humanizeText } from '../lib/labels';
+import { PumpPageTabs } from '../components/PumpPageTabs';
 import { SheetBrand } from '../components/SheetBrand';
 import {
   SEAL_TYPE_LABELS, FACE_MATERIAL_LABELS, ELASTOMER_LABELS, COUPLING_LABELS,
@@ -66,20 +67,15 @@ export function DataSheetPage() {
 
   return (
     <div>
-      <div className="print:hidden flex flex-wrap items-center gap-3 mb-4">
-        <Link to={`/projects/${projectId}/configure/${configId}`} className="text-sm text-zinc-400 hover:text-zinc-200">
-          {'←'} Back to configuration
-        </Link>
-        <Link to={`/projects/${projectId}/configure/${configId}/bom`} className="text-sm text-zinc-400 hover:text-zinc-200">Bill of materials</Link>
-        <Link to={`/projects/${projectId}/configure/${configId}/life-cycle`} className="text-sm text-zinc-400 hover:text-zinc-200">Life cycle cost</Link>
+      <PumpPageTabs projectId={projectId!} configId={configId!} active="datasheet">
         <button
           type="button"
           onClick={() => window.print()}
-          className="ml-auto px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500"
+          className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500"
         >
           Print or save as PDF
         </button>
-      </div>
+      </PumpPageTabs>
 
       <article className="datasheet mx-auto max-w-[820px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
         <SheetBrand />

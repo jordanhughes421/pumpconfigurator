@@ -1,3 +1,4 @@
+import { PumpPageTabs } from '../components/PumpPageTabs';
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { useConfigurationStore, type ValidationResult } from '../stores/configurationStore';
@@ -100,6 +101,8 @@ export function ConfiguratorPage() {
         <span className="text-zinc-100">Configure</span>
       </div>
 
+      <PumpPageTabs projectId={projectId!} configId={configId!} active="configure" />
+
       {/* Header */}
       <div className="flex flex-wrap items-center gap-4 mb-2">
         <span className="text-lg font-semibold text-zinc-100 font-mono">{modelCode}</span>
@@ -117,24 +120,7 @@ export function ConfiguratorPage() {
           onSave={v => updateConfiguration(configId!, { service: v })}
         />
         {saving && <span className="text-xs text-zinc-500">saving...</span>}
-        <Link
-          to={`/projects/${projectId}/configure/${configId}/datasheet`}
-          className="sm:ml-auto px-2.5 py-1 text-xs font-medium rounded border border-zinc-700 text-zinc-300 hover:bg-zinc-800"
-        >
-          Data sheet
-        </Link>
-        <Link
-          to={`/projects/${projectId}/configure/${configId}/bom`}
-          className="px-2.5 py-1 text-xs font-medium rounded border border-zinc-700 text-zinc-300 hover:bg-zinc-800"
-        >
-          BOM
-        </Link>
-        <Link
-          to={`/projects/${projectId}/configure/${configId}/life-cycle`}
-          className="px-2.5 py-1 text-xs font-medium rounded border border-zinc-700 text-zinc-300 hover:bg-zinc-800"
-        >
-          Life cycle cost
-        </Link>
+<span className="sm:ml-auto" />
         <ValidationChip
           validation={validation}
           validating={validating}
