@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useProjectStore } from '../stores/projectStore';
 import { useUnits } from '../lib/units';
+import { SheetBrand } from '../components/SheetBrand';
 
 const STATUS_LABELS: Record<string, string> = {
   valid: 'Valid',
@@ -48,6 +49,7 @@ export function ProjectSummaryPage() {
       </div>
 
       <article className="mx-auto max-w-[1000px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
+        <SheetBrand />
         <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-zinc-900 pb-3">
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-wider text-zinc-500">Pump schedule</p>

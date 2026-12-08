@@ -14,6 +14,7 @@ import numberingRouter from './routes/numbering.js';
 import priceBooksRouter from './routes/priceBooks.js';
 import searchRouter from './routes/search.js';
 import quotesRouter from './routes/quotes.js';
+import settingsRouter from './routes/settings.js';
 
 const app: Express = express();
 const PORT = parseInt(process.env.PORT || process.env.API_PORT || '3001', 10);
@@ -34,7 +35,8 @@ app.use(cors({
     callback(null, false);
   },
 }));
-app.use(express.json());
+// Room for a company logo sent as a data URL.
+app.use(express.json({ limit: '1mb' }));
 
 // --- Health ---
 app.get('/api/health', (_req, res) => {
@@ -56,6 +58,7 @@ app.use('/api/numbering', numberingRouter);
 app.use('/api/price-books', priceBooksRouter);
 app.use('/api/search', searchRouter);
 app.use('/api/quotes', quotesRouter);
+app.use('/api/settings', settingsRouter);
 
 // --- Error handling middleware ---
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

@@ -8,6 +8,7 @@ import { useUnits } from '../lib/units';
 import { useConfigurationStore } from '../stores/configurationStore';
 import { useCurveStore } from '../stores/curveStore';
 import { useProjectStore } from '../stores/projectStore';
+import { SheetBrand } from '../components/SheetBrand';
 
 // Life cycle cost of one configured pump: purchase, installation, energy and
 // maintenance over its life, in today's money. A printable sheet for a quote.
@@ -132,6 +133,7 @@ export function LifeCyclePage() {
       </section>
 
       <article className="datasheet mx-auto max-w-[820px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
+        <SheetBrand />
         <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-zinc-900 pb-3">
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-wider text-zinc-500">Life cycle cost</p>

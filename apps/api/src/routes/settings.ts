@@ -1,0 +1,48 @@
+import { Router } from 'express';
+import { PrismaClient } from '@prisma/client';
+
+const router: Router = Router();
+const prisma = new PrismaClient();
+
+const ID = 'company';
+/** About 400 KB of image once decoded; the web app shrinks a logo well below this. */
+const MAX_LOGO_CHARS = 550_000;
+const LOGO_RE = /^data:image\/(png|jpeg|svg\+xml|webp);base64,[A-Za-z0-9+/=]+$/;
+
+const clean = (v: unknown, max: number) => {
+  if (v == null) return null;
+  const text = String(v).trim().slice(0, max);
+  return text === '' ? null : text;
+};
+
+// GET /api/settings/company — company details for printed documents (empty until set)
+router.get('/company', async (_req, res, next) => {
+  try {
+    const row = await prisma.companySettings.findUnique({ where: { id: ID } });
+    res.json({ name: row?.name ?? null, contactLine: row?.contactLine ?? null, logoDataUrl: row?.logoDataUrl ?? null });
+  } catch (err) { next(err); }
+});
+
+// PUT /api/settings/company — set any of name, contact_line, logo_data_url (null clears)
+router.put('/company', async (req, res, next) => {
+  try {
+    const b = req.body ?? {};
+    const data: { name?: string | null; contactLine?: string | null; logoDataUrl?: string | null } = {};
+    if (b.name !== undefined) data.name = clean(b.name, 200);
+    if (b.contact_line !== undefined) data.contactLine = clean(b.contact_line, 300);
+    if (b.logo_data_url !== undefined) {
+      if (b.logo_data_url === null || b.logo_data_url === '') data.logoDataUrl = null;
+      else if (typeof b.logo_data_url !== 'string' || !LOGO_RE.test(b.logo_data_url)) {
+        res.status(400).json({ error: 'The logo must be a PNG, JPEG, WebP or SVG image.' });
+        return;
+      } else if (b.logo_data_url.length > MAX_LOGO_CHARS) {
+        res.status(400).json({ error: 'The logo is too large. Use an image under 400 KB.' });
+        return;
+      } else data.logoDataUrl = b.logo_data_url;
+    }
+    const row = await prisma.companySettings.upsert({ where: { id: ID }, create: { id: ID, ...data }, update: data });
+    res.json({ name: row.name, contactLine: row.contactLine, logoDataUrl: row.logoDataUrl });
+  } catch (err) { next(err); }
+});
+
+export default router;
