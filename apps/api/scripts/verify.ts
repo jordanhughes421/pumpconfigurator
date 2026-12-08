@@ -1413,6 +1413,7 @@ async function verifyConstructions(): Promise<boolean> {
   const cleanup = async () => {
     await prisma.pumpConfigurationRecord.deleteMany({ where: { pumpSize: { model: { modelCode: CODE } } } });
     await prisma.pumpSize.deleteMany({ where: { model: { modelCode: CODE } } });
+    await prisma.priceBook.deleteMany({ where: { name: CODE } });
     await prisma.project.deleteMany({ where: { name: CODE } });
     await prisma.pumpModel.deleteMany({ where: { modelCode: CODE } });
   };
@@ -1522,6 +1523,41 @@ async function verifyConstructions(): Promise<boolean> {
       && dupBom.misc?.length === 2 && dupBom.misc.some((m: any) => m.source === 'pump' && m.quantity === 2)) {
       pass('a pump line can be edited and is copied when the pump is duplicated');
     } else fail(`editing or duplicating miscellaneous lines failed (status ${res.status})`);
+
+    // Pricing: a book, a base price, and the build-up of the pump
+    res = await send(`${API_BASE}/api/price-books`, 'POST', { name: CODE });
+    body = await res.json() as any;
+    const bookId = body.book?.id;
+    const sizeRow = (body.items ?? []).find((i: any) => i.kind === 'pump_size' && i.ref_id === size.id);
+    if (res.status === 201 && body.book.status === 'draft' && sizeRow?.price === null && body.coverage?.some((c: any) => c.kind === 'pump_size' && c.total > 0)) {
+      pass('a new price book lists every priceable item as not priced');
+    } else fail(`creating a price book failed (status ${res.status})`);
+
+    res = await fetch(`${API_BASE}/api/configurations/${cfg.id}/price?bookId=${bookId}`);
+    body = await res.json() as any;
+    if (res.ok && body.complete === false && body.lines?.[0]?.layer === 'base' && body.lines[0].unpriced === true) {
+      pass('a pump with no base price is listed as not priced, not as zero');
+    } else fail(`pricing without prices failed (status ${res.status})`);
+
+    res = await send(`${API_BASE}/api/price-books/${bookId}/entries`, 'PUT', { entries: [
+      { kind: 'pump_size', ref_id: size.id, price: 10000, cost: 6000 },
+      { kind: 'construction', ref_id: std.id, price: 500, cost: 300 },
+    ] });
+    const priced = await (await fetch(`${API_BASE}/api/configurations/${cfg.id}/price?bookId=${bookId}`)).json() as any;
+    const miscLine = (priced.lines ?? []).find((l: any) => l.layer === 'miscellaneous' && l.unit_price === 12.5);
+    if (res.ok && priced.lines?.[0]?.extended === 10000 && priced.lines.some((l: any) => l.layer === 'construction' && l.extended === 500)
+      && miscLine?.extended === 25 && priced.total >= 10525 && priced.complete === false) {
+      pass('the build-up adds base, construction and priced miscellaneous items, and stays incomplete while a line has no price');
+    } else fail(`price build-up was not as expected (status ${res.status}, total ${priced.total})`);
+
+    res = await send(`${API_BASE}/api/price-books/${bookId}/entries`, 'PUT', { entries: [{ kind: 'pump_size', ref_id: size.id, price: -5 }] });
+    if (res.status === 400) pass('a negative price is rejected');
+    else fail(`negative price returned ${res.status}, expected 400`);
+
+    res = await send(`${API_BASE}/api/price-books/${bookId}`, 'DELETE');
+    body = await res.json() as any;
+    if (res.ok && !(body.books ?? []).some((b: any) => b.id === bookId)) pass('a draft price book can be deleted');
+    else fail(`deleting a price book failed (status ${res.status})`);
 
     res = await send(`${miscBase}/${nameplate.id}`, 'DELETE');
     if (res.status === 404) pass('a pump line cannot be removed through the model');

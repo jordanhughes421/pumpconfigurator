@@ -4,6 +4,7 @@ import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { AddMiscItemForm, type MiscItem } from '../components/MiscItems';
 import { useUnits } from '../lib/units';
 import { humanize, humanizeText } from '../lib/labels';
+import { money } from '../lib/money';
 
 // Bill of materials of a configured pump: a printable sheet generated from the
 // configuration, with a spare parts view and a CSV download.
@@ -28,6 +29,7 @@ interface Bom {
     tag_number: string | null;
     service: string | null;
     project: { id: string; name: string };
+    model_id: string;
     model_code: string;
     size: string;
     hi_type_code: string;
@@ -45,6 +47,16 @@ interface Bom {
 }
 
 type MiscLine = MiscItem & { source: 'model' | 'pump' };
+
+interface Price {
+  book: { name: string; currency: string; is_sample: boolean } | null;
+  lines: Array<{ layer: string; description: string; quantity: number; unit_price: number | null; extended: number | null; unpriced: boolean }>;
+  total: number;
+  total_cost: number | null;
+  margin_pct: number | null;
+  complete: boolean;
+  unpriced: number;
+}
 
 const SPARE_LABELS: Record<string, string> = { commissioning: 'Commissioning', operating: 'Operating', capital: 'Capital' };
 const dash = '—';
@@ -83,6 +95,15 @@ export function BomPage() {
   const miscBase = `/api/configurations/${configId}/misc-items`;
   const setExcluded = (ids: string[]) => change(() => apiPut<Bom>(`${miscBase}/excluded`, { ids }));
 
+  // Price build-up from the price book in use; refreshed whenever the BOM changes
+  const [price, setPrice] = useState<Price | null>(null);
+  useEffect(() => {
+    if (!configId || !bom) return;
+    let live = true;
+    apiGet<Price>(`/api/configurations/${configId}/price`).then(p => { if (live) setPrice(p); }).catch(() => { if (live) setPrice(null); });
+    return () => { live = false; };
+  }, [configId, bom]);
+
   const lines = useMemo(() => (bom ? bom.lines.filter(l => !sparesOnly || l.spare_class) : []), [bom, sparesOnly]);
 
   if (error) return <p className="text-sm text-red-400" role="alert">Could not load the bill of materials: {error}</p>;
@@ -113,6 +134,8 @@ export function BomPage() {
         <Link to={`/projects/${projectId}/configure/${configId}`} className="text-sm text-zinc-400 hover:text-zinc-200">
           {'←'} Back to configuration
         </Link>
+        <Link to={`/projects/${projectId}/configure/${configId}/datasheet`} className="text-sm text-zinc-400 hover:text-zinc-200">Data sheet</Link>
+        <Link to={`/catalog/models/${c.model_id}`} className="text-sm text-zinc-400 hover:text-zinc-200">Model setup</Link>
         <label className="sm:ml-auto flex items-center gap-2 text-sm text-zinc-300" title={hasSpares ? undefined : 'No part of this model has a spare class yet'}>
           <input type="checkbox" checked={sparesOnly} disabled={!hasSpares} onChange={e => setSparesOnly(e.target.checked)}
             className="rounded border-zinc-600 bg-zinc-800" />
@@ -158,7 +181,7 @@ export function BomPage() {
             </ul>
             {!bom.parts_list_built && (
               <p className="print:hidden mt-1">
-                Build the parts list under <Link to="/catalog" className="underline">Catalog</Link>, Parts and materials.
+                Build the parts list in <Link to={`/catalog/models/${c.model_id}`} className="underline">model setup</Link>.
               </p>
             )}
           </div>
@@ -210,7 +233,8 @@ export function BomPage() {
           <section className={`mt-4 ${bom.misc.length === 0 ? 'print:hidden' : ''}`}>
             <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-300 pb-1 mb-1">Miscellaneous</h2>
             {bom.misc.length === 0 ? (
-              <p className="text-zinc-500 py-1">No hardware or other miscellaneous items yet. Add one below, or set defaults for the model under Catalog, Parts and materials, Miscellaneous.</p>
+              <p className="text-zinc-500 py-1">No hardware or other miscellaneous items yet. Add one below, or{' '}
+                <Link to={`/catalog/models/${c.model_id}`} state={{ view: 'misc' }} className="underline">set defaults for the model</Link>.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse min-w-[560px]">
@@ -285,9 +309,71 @@ export function BomPage() {
       {!sparesOnly && (
         <div className="print:hidden mx-auto max-w-[980px] mt-4">
           <h2 className="text-sm font-semibold text-zinc-100 mb-1">Add a miscellaneous item to this pump</h2>
-          <p className="text-xs text-zinc-500 mb-2">For hardware and other items only this pump needs. Items every pump of the model needs belong in model setup.</p>
+          <p className="text-xs text-zinc-500 mb-2">For hardware and other items only this pump needs. Items every pump of the model needs belong in{' '}
+            <Link to={`/catalog/models/${c.model_id}`} state={{ view: 'misc' }} className="text-blue-400 hover:text-blue-300 underline">model setup</Link>.
+          </p>
           <AddMiscItemForm busy={busy} add={body => change(() => apiPost<Bom>(miscBase, body))} submitText="Add to this pump" />
         </div>
+      )}
+
+      {!sparesOnly && price && (
+        <section className="print:hidden mx-auto max-w-[980px] mt-6 border border-zinc-800 rounded-lg bg-zinc-900 p-4">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-2">
+            <h2 className="text-sm font-semibold text-zinc-100">Price build-up</h2>
+            <span className="text-xs text-zinc-500">Internal. Not printed on the bill of materials.</span>
+            {price.book && <span className="text-xs text-zinc-400 sm:ml-auto">Price book: {price.book.name}</span>}
+          </div>
+          {!price.book ? (
+            <p className="text-sm text-zinc-400">
+              No price book is in use yet. Set one up under <Link to="/catalog" state={{ tab: 'Prices' }} className="text-blue-400 hover:text-blue-300 underline">Catalog, Prices</Link>.
+            </p>
+          ) : (
+            <>
+              {price.book.is_sample && (
+                <p className="text-xs border border-amber-800 bg-amber-950/40 text-amber-300 rounded px-3 py-2 mb-2">
+                  Sample prices. These figures are generated for demonstration and are not market prices.
+                </p>
+              )}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm min-w-[480px]">
+                  <thead>
+                    <tr className="text-[11px] uppercase tracking-wide text-zinc-500 border-b border-zinc-800">
+                      <th scope="col" className="py-1 pr-2 font-medium">Item</th>
+                      <th scope="col" className="py-1 pr-2 font-medium text-right w-14">Qty</th>
+                      <th scope="col" className="py-1 pr-2 font-medium text-right w-28">Unit price</th>
+                      <th scope="col" className="py-1 font-medium text-right w-28">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {price.lines.map((l, i) => (
+                      <tr key={i} className="border-b border-zinc-800/60">
+                        <td className="py-1 pr-2 text-zinc-200">
+                          {humanizeText(l.description)}
+                          <span className="text-zinc-500 text-xs"> {humanize(l.layer)}</span>
+                        </td>
+                        <td className="py-1 pr-2 text-right text-zinc-300">{l.quantity}</td>
+                        <td className="py-1 pr-2 text-right font-mono text-zinc-300">{l.unpriced ? <span className="text-amber-400 font-sans">Not priced</span> : money(l.unit_price, price.book!.currency)}</td>
+                        <td className="py-1 text-right font-mono text-zinc-100">{money(l.extended, price.book!.currency)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colSpan={3} className="pt-2 pr-2 text-right text-zinc-400">{price.complete ? 'List price' : 'Total of priced lines'}</td>
+                      <td className="pt-2 text-right font-mono font-semibold text-zinc-100">{money(price.total, price.book.currency)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              <p className="text-xs text-zinc-500 mt-2">
+                {price.unpriced > 0
+                  ? `${price.unpriced} line${price.unpriced === 1 ? ' has' : 's have'} no price yet, so this is not a complete price.`
+                  : 'Every line is priced.'}
+                {price.margin_pct !== null && ` Margin on priced lines: ${price.margin_pct}%.`}
+              </p>
+            </>
+          )}
+        </section>
       )}
     </div>
   );

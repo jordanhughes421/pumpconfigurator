@@ -926,3 +926,45 @@ model GeometryTestResult {
   @@index([trimRatio], map: "idx_geom_test_trim")
   @@map("geometry_test_result")
 }
+
+// A dated price list. Quotes are priced from the active book; prices are optional
+// everywhere, so a book can be loaded piece by piece.
+model PriceBook {
+  id            String    @id @default(uuid())
+  name          String    @db.VarChar(100)
+  currency      String    @default("USD") @db.VarChar(3)
+  // draft | active | archived — at most one book is active
+  status        String    @default("draft") @db.VarChar(20)
+  // Generated demonstration figures, not market prices; shown with a banner
+  isSample      Boolean   @default(false) @map("is_sample")
+  effectiveFrom DateTime? @map("effective_from") @db.Date
+  notes         String?   @db.Text
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  entries PriceEntry[]
+
+  @@map("price_book")
+}
+
+// One price in a book. kind says what refId points at:
+//   pump_size → pump_size.id (base price, default construction)
+//   construction → model_construction.id (adder)
+//   part → part.id (adder for that material on that model part)
+//   motor → motor_option.id, baseplate → baseplate_option.id
+//   seal_type, coupling_type → the option key (e.g. cartridge_single)
+model PriceEntry {
+  id            String   @id @default(uuid())
+  priceBookId   String   @map("price_book_id")
+  kind          String   @db.VarChar(20)
+  refId         String   @map("ref_id") @db.VarChar(60)
+  price         Decimal  @db.Decimal(12, 2)
+  // Internal cost, for margin; never shown on customer documents
+  cost          Decimal? @db.Decimal(12, 2)
+  leadTimeWeeks Int?     @map("lead_time_weeks")
+
+  priceBook PriceBook @relation(fields: [priceBookId], references: [id], onDelete: Cascade)
+
+  @@unique([priceBookId, kind, refId])
+  @@map("price_entry")
+}
