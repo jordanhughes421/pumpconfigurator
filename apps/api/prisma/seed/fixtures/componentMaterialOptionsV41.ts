@@ -9,6 +9,12 @@
 //   3. ROLE_OPTIONS  — the material short-list for each role and service class.
 //      The first code in each list is the default.
 //
+// The process lists are wide enough that API 610 material classes S-1, S-3, S-4,
+// S-5, S-6, S-8, C-6, A-8, D-1 and D-2 each leave at least one option on every
+// casing, impeller and wear part of the process types. I-1, I-2, S-9 and A-7 are
+// not covered: the seeded materials have no cast-iron process casings, Ni-Cu
+// alloy or wrought 304.
+//
 // Options are representative engineering practice, not a manufacturer's
 // offering. Every key must resolve to a role; an unknown key throws at seed
 // time so a new row in the spec cannot be silently left without materials.
@@ -77,7 +83,7 @@ const ROLE_OPTIONS: Record<Role, { water: string[]; process: string[]; slurry?: 
   },
   impeller: {
     water: ['BRZ_C89833', 'BRZ_C83600', 'BRZ_C87600', 'CI_A48_CL30', 'BRZ_C95800', 'SS_CF8M', 'SS_CA6NM', 'DSS_4A', 'SDSS_5A'],
-    process: ['SS_CA6NM', 'SS_CA15', 'CS_WCB', 'SS_CF8M', 'DSS_4A', 'SDSS_5A'],
+    process: ['SS_CA6NM', 'SS_CA15', 'CS_WCB', 'CI_A48_CL30', 'NIRESIST_D2', 'SS_CF8M', 'DSS_4A', 'SDSS_5A'],
     slurry: ['HCI_A532_IIIA', 'DI_A536_65', 'SS_CF8M', 'DSS_4A'],
   },
   propeller: {
@@ -86,12 +92,12 @@ const ROLE_OPTIONS: Record<Role, { water: string[]; process: string[]; slurry?: 
   },
   wear_ring_stationary: {
     water: ['BRZ_C89833', 'BRZ_C83600', 'BRZ_C87600', 'CI_A48_CL30', 'BRZ_C95400', 'NITRONIC_60', 'SS_CF8M', 'DSS_4A'],
-    process: ['SS_CA15', 'SS_410', 'NITRONIC_60', 'SS_CF8M', 'DSS_4A', 'SDSS_5A'],
+    process: ['SS_CA15', 'SS_410', 'CS_1045', 'CI_A48_CL30', 'NIRESIST_D2', 'NITRONIC_60', 'SS_CF8M', 'DSS_4A', 'SDSS_5A'],
     slurry: ['HCI_A532_IIIA', 'NITRONIC_60', 'SS_CF8M', 'DSS_4A'],
   },
   wear_ring_rotating: {
     water: ['BRZ_C89833', 'BRZ_C83600', 'BRZ_C87600', 'CI_A48_CL30', 'BRZ_C95400', 'NITRONIC_60', 'SS_CF8M', 'DSS_4A'],
-    process: ['SS_410', 'SS_CA15', 'NITRONIC_60', 'SS_CF8M', 'DSS_4A', 'SDSS_5A'],
+    process: ['SS_410', 'SS_CA15', 'CS_1045', 'CI_A48_CL30', 'NIRESIST_D2', 'NITRONIC_60', 'SS_CF8M', 'DSS_4A', 'SDSS_5A'],
     slurry: ['HCI_A532_IIIA', 'NITRONIC_60', 'SS_CF8M', 'DSS_4A'],
   },
   liner: {
@@ -178,15 +184,15 @@ const ROLE_OPTIONS: Record<Role, { water: string[]; process: string[]; slurry?: 
   },
   fabricated: {
     water: ['CS_A36', 'SS_316', 'DSS_2205', 'CUNI_C70600', 'SDSS_2507'],
-    process: ['CS_A36', 'SS_316', 'DSS_2205', 'SDSS_2507'],
+    process: ['CS_A36', 'SS_410', 'SS_316', 'DSS_2205', 'SDSS_2507'],
   },
   fabricated_head: {
     water: ['CS_A36', 'CI_A48_CL30', 'DI_A536_65', 'SS_316', 'DSS_2205'],
-    process: ['CS_A36', 'SS_316', 'DSS_2205', 'SDSS_2507'],
+    process: ['CS_A36', 'SS_410', 'SS_316', 'DSS_2205', 'SDSS_2507'],
   },
   flange: {
     water: ['CS_A105', 'SS_316', 'DSS_2205', 'CUNI_C70600', 'SDSS_2507'],
-    process: ['CS_A105', 'SS_316', 'DSS_2205', 'SDSS_2507'],
+    process: ['CS_A105', 'SS_410', 'SS_316', 'DSS_2205', 'SDSS_2507'],
   },
   structural: {
     water: ['CS_A36', 'SS_316'],
