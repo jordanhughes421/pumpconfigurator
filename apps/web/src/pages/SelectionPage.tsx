@@ -23,6 +23,8 @@ export function SelectionPage() {
   useEffect(() => { setTyped({}); }, [u.system]);
   // Pumps ticked for side-by-side comparison (by size id), cleared by a new search.
   const [compare, setCompare] = useState<string[]>([]);
+  const [sortBy, setSortBy] = useState<SortKey>('match');
+  const [typeFilter, setTypeFilter] = useState('');
   useEffect(() => { setCompare([]); }, [candidates]);
   const toggleCompare = (id: string) => setCompare(prev =>
     prev.includes(id) ? prev.filter(x => x !== id) : prev.length >= MAX_COMPARE ? prev : [...prev, id]);
@@ -93,8 +95,25 @@ export function SelectionPage() {
   };
 
   const npsha = Number(searchedDuty?.npsha_m ?? 0);
-  const good = candidates.filter(c => fitIssues(c, npsha).length === 0);
-  const marginal = candidates.filter(c => fitIssues(c, npsha).length > 0);
+  // Match rank: recommended pumps first, each group in the engine's order. Sorting
+  // and filtering below only change what is shown, never this rank.
+  const allGood = candidates.filter(c => fitIssues(c, npsha).length === 0);
+  const allMarginal = candidates.filter(c => fitIssues(c, npsha).length > 0);
+  const rankOf = new Map<string, number>([...allGood, ...allMarginal].map((c, i) => [c.pump_size_id, i + 1]));
+  const types: string[] = [...new Set(candidates.map(c => c.hi_type_code as string))].sort();
+  const activeType = types.includes(typeFilter) ? typeFilter : '';
+  const sortValue = (c: PumpCandidate): number => {
+    const d = c.at_duty;
+    if (sortBy === 'efficiency') return -(d ? d.efficiency_pct : c.rated_efficiency_pct);
+    if (sortBy === 'power') return d ? d.power_kw : c.rated_power_kw;
+    if (sortBy === 'npsh') return -(d ? d.npsh_margin_m : npsha - c.npshr_at_bep_m);
+    return rankOf.get(c.pump_size_id) ?? 0;
+  };
+  const view = (list: PumpCandidate[]) => list
+    .filter(c => !activeType || c.hi_type_code === activeType)
+    .sort((a, b) => sortValue(a) - sortValue(b));
+  const good = view(allGood);
+  const marginal = view(allMarginal);
 
   return (
     <div>
@@ -182,6 +201,44 @@ export function SelectionPage() {
                 Values are at the duty flow with the impeller trimmed for the duty head.
                 {candidates.length > 1 && compared.length === 0 && ' Tick Compare on up to three pumps to see them side by side.'}
               </p>
+              {candidates.length > 1 && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+                  <label className="flex items-center gap-2 text-zinc-400">
+                    Sort by
+                    <select
+                      value={sortBy}
+                      onChange={e => setSortBy(e.target.value as SortKey)}
+                      className="px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-zinc-100 focus:outline-none focus:border-blue-500"
+                    >
+                      <option value="match">Best match</option>
+                      <option value="efficiency">Highest efficiency</option>
+                      <option value="power">Lowest power</option>
+                      <option value="npsh">Largest NPSH margin</option>
+                    </select>
+                  </label>
+                  {types.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by pump type">
+                      <span className="text-zinc-400 mr-0.5">Type</span>
+                      {['', ...types].map(t => (
+                        <button
+                          key={t || 'all'}
+                          type="button"
+                          aria-pressed={activeType === t}
+                          onClick={() => setTypeFilter(t)}
+                          className={`px-2 py-1 rounded border font-mono ${
+                            activeType === t
+                              ? 'border-blue-600 bg-blue-900/30 text-blue-200'
+                              : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:border-zinc-500'
+                          }`}
+                        >
+                          {t || 'All'}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {sortBy !== 'match' && <span className="text-zinc-500">The # column still shows the match rank.</span>}
+                </div>
+              )}
               {compared.length > 0 && (
                 <ComparePanel
                   candidates={compared}
@@ -194,14 +251,14 @@ export function SelectionPage() {
                 />
               )}
               {good.length > 0 && (
-                <ResultGroup title="Recommended" candidates={good} startRank={1} npsha={npsha} onSelect={handleSelect} compare={compare} onToggleCompare={toggleCompare} />
+                <ResultGroup title="Recommended" candidates={good} rankOf={rankOf} npsha={npsha} onSelect={handleSelect} compare={compare} onToggleCompare={toggleCompare} />
               )}
               {marginal.length > 0 && (
                 <ResultGroup
                   title="Marginal fits"
                   note="These meet the search limits but have an issue at the duty point."
                   candidates={marginal}
-                  startRank={good.length + 1}
+                  rankOf={rankOf}
                   npsha={npsha}
                   onSelect={handleSelect}
                   compare={compare}
@@ -251,6 +308,8 @@ interface Row {
   head: string; eff: string; power: string; npshr: string; margin: number; trim: string; pct: string;
   region: string; rated: boolean;
 }
+
+type SortKey = 'match' | 'efficiency' | 'power' | 'npsh';
 
 /** Values to display: at-duty when the size has curves, catalog rated values otherwise. */
 function rowValues(c: PumpCandidate, npsha: number, u: UnitFormat): Row {
@@ -365,8 +424,8 @@ function ComparePanel({ candidates, npsha, dutyFlow, dutyHead, onSelect, onRemov
   );
 }
 
-function ResultGroup({ title, note, candidates, startRank, npsha, onSelect, compare, onToggleCompare }: {
-  title: string; note?: string; candidates: PumpCandidate[]; startRank: number; npsha: number;
+function ResultGroup({ title, note, candidates, rankOf, npsha, onSelect, compare, onToggleCompare }: {
+  title: string; note?: string; candidates: PumpCandidate[]; rankOf: Map<string, number>; npsha: number;
   onSelect: (c: PumpCandidate) => void; compare: string[]; onToggleCompare: (id: string) => void;
 }) {
   const u = useUnits();
@@ -386,7 +445,7 @@ function ResultGroup({ title, note, candidates, startRank, npsha, onSelect, comp
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-sm text-zinc-100 font-mono break-words">
-                    <span className="text-zinc-500 mr-2">{startRank + i}</span>{c.model_code}
+                    <span className="text-zinc-500 mr-2">{rankOf.get(c.pump_size_id)}</span>{c.model_code}
                   </div>
                   <div className="text-xs text-zinc-400 font-mono break-words">{c.size_designation} {'\u00B7'} {c.hi_type_code}</div>
                 </div>
@@ -461,7 +520,7 @@ function ResultGroup({ title, note, candidates, startRank, npsha, onSelect, comp
                 const td = 'px-3 py-2 font-mono text-right text-zinc-300 whitespace-nowrap';
                 return (
                   <tr key={c.pump_size_id} className="border-b border-zinc-800 last:border-b-0 align-top">
-                    <td className="px-3 py-2 text-zinc-500 font-mono">{startRank + i}</td>
+                    <td className="px-3 py-2 text-zinc-500 font-mono">{rankOf.get(c.pump_size_id)}</td>
                     <td className="px-3 py-2">
                       <div className="text-zinc-100 font-mono text-xs">{c.model_code}</div>
                       <div className="text-zinc-400 font-mono text-[11px]">{c.size_designation} {'\u00B7'} {c.hi_type_code} {'\u00B7'} {c.speed_rpm} rpm</div>
