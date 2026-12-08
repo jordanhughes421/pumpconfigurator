@@ -65,7 +65,7 @@ router.delete('/:id/lines/:configurationId', async (req, res, next) => {
 // POST /api/quotes/:id/issue — { note } freeze the quote as the next revision
 router.post('/:id/issue', async (req, res, next) => {
   try {
-    const revision = await issueRevision(req.params.id, req.body?.note);
+    const revision = await issueRevision(req.params.id, req.body?.note, req.user?.name ?? null);
     res.status(201).json({ issued: revision, ...(await getQuote(req.params.id)) });
   } catch (err) { fail(err, res, next); }
 });

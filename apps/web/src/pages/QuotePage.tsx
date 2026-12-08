@@ -63,7 +63,7 @@ export interface QuoteSummary {
 interface QuoteData {
   quote: QuoteSummary & { customer_ref: string | null; discount_pct: number; validity_days: number; lead_time: string | null; notes: string | null };
   live: Snapshot;
-  revisions: { revision: number; issued_at: string; note: string | null; total: number; currency: string | null }[];
+  revisions: { revision: number; issued_at: string; issued_by?: string | null; note: string | null; total: number; currency: string | null }[];
   changes_since_issue: Change[];
   available: { configuration_id: string; tag: string | null; model_code: string; size: string }[];
 }
@@ -465,7 +465,7 @@ export function QuotePage() {
             {data.revisions.map((r, i) => (
               <li key={r.revision} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
                 <button onClick={() => setParams({ rev: String(r.revision) })} className="font-medium text-zinc-100 underline">Revision {r.revision}</button>
-                <span className="text-zinc-400">{day(r.issued_at)}</span>
+                <span className="text-zinc-400">{day(r.issued_at)}{r.issued_by ? ` by ${r.issued_by}` : ''}</span>
                 <span className="text-zinc-300 tabular-nums">{money(r.total, r.currency ?? currency)}</span>
                 {r.note && <span className="text-zinc-500">{r.note}</span>}
                 <span className="ml-auto flex gap-3 text-xs">

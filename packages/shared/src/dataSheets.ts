@@ -205,3 +205,50 @@ export function firePumpPoints(curves: CurveSet, ratedFlowM3h: number): FirePump
     ],
   };
 }
+
+// --- Liquid details ------------------------------------------------------------
+
+export interface LiquidDetails {
+  fluidName?: string | null;
+  fluidSg?: number;
+  fluidTempC?: number | null;
+  fluidViscosityCst?: number | null;
+  vaporPressureBar?: number | null;
+  suctionPressureBar?: number | null;
+}
+
+/**
+ * Check the liquid and suction details of a pump. Only fields present in the input
+ * are returned. Vapor pressure is absolute; suction pressure is gauge and may be a vacuum.
+ */
+export function parseLiquidDetails(input: Record<string, unknown>): { error: string } | { data: LiquidDetails } {
+  const data: LiquidDetails = {};
+  const number = (key: string, label: string, min: number, max: number, minOpen = false): { error: string } | { value: number | null } | null => {
+    const v = input[key];
+    if (v === undefined) return null;
+    if (v === null || v === '') return { value: null };
+    const n = Number(v);
+    if (typeof v === 'boolean' || !Number.isFinite(n) || n < min || n > max || (minOpen && n === min)) return { error: `${label} must be ${minOpen ? 'more than' : 'at least'} ${min} and at most ${max}` };
+    return { value: n };
+  };
+  if (input.fluid_name !== undefined) {
+    const v = input.fluid_name;
+    if (v !== null && (typeof v !== 'string' || v.trim().length > 100)) return { error: 'The liquid name must be text of at most 100 characters' };
+    data.fluidName = v === null ? null : v.trim() || null;
+  }
+  const sg = number('fluid_sg', 'Specific gravity', 0, 25, true);
+  if (sg) { if ('error' in sg) return sg; if (sg.value === null) return { error: 'Specific gravity is required' }; data.fluidSg = sg.value; }
+  const fields = [
+    ['fluid_temp_c', 'fluidTempC', 'Temperature', -273, 1000, false],
+    ['fluid_viscosity_cst', 'fluidViscosityCst', 'Viscosity', 0, 1000000, true],
+    ['vapor_pressure_bar', 'vaporPressureBar', 'Vapor pressure', 0, 1000, false],
+    ['suction_pressure_bar', 'suctionPressureBar', 'Suction pressure', -1.02, 1000, false],
+  ] as const;
+  for (const [key, field, label, min, max, open] of fields) {
+    const r = number(key, label, min, max, open);
+    if (!r) continue;
+    if ('error' in r) return r;
+    data[field] = r.value;
+  }
+  return { data };
+}

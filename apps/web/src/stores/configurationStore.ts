@@ -12,6 +12,12 @@ export interface ConfigurationData {
   npshaM: number;
   fluidSg: number;
   fluidTempC: number | null;
+  fluidName?: string | null;
+  fluidViscosityCst?: number | string | null;
+  /** Absolute */
+  vaporPressureBar?: number | string | null;
+  /** Gauge */
+  suctionPressureBar?: number | string | null;
   impellerTrimMm: number | null;
   speedRpm: number | null;
   numStages: number;
