@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { CurveSetPreview } from '../components/CurveSetPreview';
 import { useCatalogStore } from '../stores/catalogStore';
 import type { PumpFamily, PumpModel, PumpSize, CatalogMaterial, CatalogMotor, ComponentDef, ComponentDrawing, ComponentPropertyDef, CurveDataRow } from '../stores/catalogStore';
-import { CERTIFICATION_CODES, OH_BB_LUBRICATION_TYPES } from '@magnum-opus/shared';
+import { CERTIFICATION_CODES, MATERIAL_GROUPS, OH_BB_LUBRICATION_TYPES, type MaterialGroup } from '@magnum-opus/shared';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { NumberingPanel } from '../components/NumberingPanel';
 import { humanize } from '../lib/labels';
@@ -825,7 +825,11 @@ function MaterialForm({ initial, onSave, onCancel }: { initial?: CatalogMaterial
     } finally { setSaving(false); }
   };
 
-  const MATERIAL_GROUPS = ['cast_iron', 'ductile_iron', 'carbon_steel', 'stainless_steel', 'duplex_stainless', 'bronze', 'nickel_alloy', 'copper_alloy', 'elastomer', 'ceramic', 'carbon', 'polymer'];
+  // The shared list, plus this material's own group if it predates the list, so
+  // opening the form never shows (or saves) a different group than the stored one.
+  const groupOptions: string[] = MATERIAL_GROUPS.includes(materialGroup as MaterialGroup)
+    ? [...MATERIAL_GROUPS]
+    : [materialGroup, ...MATERIAL_GROUPS];
 
   return (
     <div className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 space-y-3">
@@ -833,7 +837,7 @@ function MaterialForm({ initial, onSave, onCancel }: { initial?: CatalogMaterial
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Input label="Material Code" value={materialCode} onChange={setMaterialCode} autoFocus placeholder="e.g. CF8M" />
         <Input label="Common Name" value={commonName} onChange={setCommonName} placeholder="e.g. 316 Stainless Steel" />
-        <Select label="Material Group" value={materialGroup} onChange={setMaterialGroup} options={MATERIAL_GROUPS} />
+        <Select label="Material Group" value={materialGroup} onChange={setMaterialGroup} options={groupOptions} labels={groupOptions.map(humanize)} />
         <Input label="Specification" value={specification} onChange={setSpecification} placeholder="e.g. ASTM A351" />
         <Input label="UNS Number" value={unsNumber} onChange={setUnsNumber} placeholder="e.g. J92900" />
         <Input label="Max Temp (C)" value={maxTempC} onChange={setMaxTempC} type="number" />
@@ -932,7 +936,7 @@ function MaterialDetail({ material, componentDefs, certifications, onBack, onSav
       <div className="flex flex-wrap items-center gap-4 mb-6">
         <h3 className="text-lg font-semibold text-zinc-100 font-mono">{material.materialCode}</h3>
         <span className="text-zinc-300">{material.commonName}</span>
-        <span className="px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded">{material.materialGroup}</span>
+        <span className="px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded">{humanize(material.materialGroup)}</span>
       </div>
 
       {/* Properties summary */}
@@ -1819,8 +1823,8 @@ function Input({ label, value, onChange, type = 'text', placeholder, autoFocus }
   label: string; value: string; onChange: (v: string) => void; type?: string; placeholder?: string; autoFocus?: boolean;
 }) {
   return (
-    <div>
-      <label className="text-xs text-zinc-400 mb-1 block">{label}</label>
+    <label className="block">
+      <span className="text-xs text-zinc-400 mb-1 block">{label}</span>
       <input
         type={type}
         value={value}
@@ -1829,7 +1833,7 @@ function Input({ label, value, onChange, type = 'text', placeholder, autoFocus }
         autoFocus={autoFocus}
         className="w-full px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
       />
-    </div>
+    </label>
   );
 }
 
@@ -1837,8 +1841,8 @@ function Select({ label, value, onChange, options, labels }: {
   label: string; value: string; onChange: (v: string) => void; options: string[]; labels?: string[];
 }) {
   return (
-    <div>
-      <label className="text-xs text-zinc-400 mb-1 block">{label}</label>
+    <label className="block">
+      <span className="text-xs text-zinc-400 mb-1 block">{label}</span>
       <select
         value={value}
         onChange={e => onChange(e.target.value)}
@@ -1848,6 +1852,6 @@ function Select({ label, value, onChange, options, labels }: {
           <option key={opt} value={opt}>{labels ? labels[i] : opt}</option>
         ))}
       </select>
-    </div>
+    </label>
   );
 }
