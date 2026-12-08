@@ -6,7 +6,7 @@ import type {
 import {
   findTrimForDuty, scaleCurveByTrim, findBepFlow, evaluatePerformanceAtFlow, classifyOperatingRegion,
 } from '@magnum-opus/shared';
-import { getReferenceCurveSet } from './curveEngine';
+import { getReferenceCurveSet } from './curveEngine.js';
 
 /** Head tolerance below duty that still counts as meeting it (ANSI/HI 14.6 grade 1U). */
 const HEAD_TOLERANCE = 0.97;
