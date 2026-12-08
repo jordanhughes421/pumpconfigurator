@@ -60,6 +60,11 @@ export function CatalogPage() {
 // PUMPS PANEL
 // ============================================================================
 
+/** A pump size named in the link that opened the catalog (from the configurator or the app-wide search). */
+function useLinkedSize(): string | null {
+  return (useLocation().state as { size?: string } | null)?.size ?? null;
+}
+
 function PumpsPanel() {
   const { families, familiesLoading, fetchFamilies, createFamily, updateFamily, deleteFamily, createModel, updateModel, deleteModel } = useCatalogStore();
   const [showCreate, setShowCreate] = useState(false);
@@ -69,6 +74,13 @@ function PumpsPanel() {
   const [editingModel, setEditingModel] = useState<PumpModel | null>(null);
 
   useEffect(() => { fetchFamilies(); }, [fetchFamilies]);
+  // Open the family that holds the linked size.
+  const linkedSize = useLinkedSize();
+  useEffect(() => {
+    if (!linkedSize) return;
+    const fam = families.find(f => (f.models || []).some(m => (m.sizes || []).some(sz => sz.id === linkedSize)));
+    if (fam) setExpandedFamily(fam.id);
+  }, [linkedSize, families]);
 
   return (
     <div>
@@ -256,7 +268,10 @@ function ModelForm({ familyId, initial, onSave, onCancel }: { familyId: string; 
 
 function ModelCard({ model, onEdit, onDelete }: { model: PumpModel; onEdit: () => void; onDelete: () => void }) {
   const u = useUnits();
-  const [expanded, setExpanded] = useState(false);
+  const linkedSize = useLinkedSize();
+  const holdsLinked = !!linkedSize && (model.sizes || []).some(sz => sz.id === linkedSize);
+  const [expanded, setExpanded] = useState(holdsLinked);
+  useEffect(() => { if (holdsLinked) setExpanded(true); }, [holdsLinked]);
 
   return (
     <div className="bg-zinc-800/50 rounded border border-zinc-800">
@@ -286,7 +301,14 @@ function ModelCard({ model, onEdit, onDelete }: { model: PumpModel; onEdit: () =
 
 function SizesSection({ sizes }: { sizes: PumpSize[] }) {
   const u = useUnits();
-  const [expandedSize, setExpandedSize] = useState<string | null>(null);
+  const linkedSize = useLinkedSize();
+  const linkedHere = linkedSize && sizes.some(sz => sz.id === linkedSize) ? linkedSize : null;
+  const [expandedSize, setExpandedSize] = useState<string | null>(linkedHere);
+  useEffect(() => {
+    if (!linkedHere) return;
+    setExpandedSize(linkedHere);
+    requestAnimationFrame(() => document.getElementById(`size-${linkedHere}`)?.scrollIntoView({ block: 'start' }));
+  }, [linkedHere]);
 
   if (sizes.length === 0) {
     return <p className="text-xs text-zinc-600">No sizes defined.</p>;
@@ -296,7 +318,7 @@ function SizesSection({ sizes }: { sizes: PumpSize[] }) {
     <div className="space-y-2">
       <span className="text-xs text-zinc-400 font-medium uppercase tracking-wider">Sizes & Curves</span>
       {sizes.map(s => (
-        <div key={s.id} className="border border-zinc-700/50 rounded bg-zinc-900/50">
+        <div key={s.id} id={`size-${s.id}`} className="scroll-mt-4 border border-zinc-700/50 rounded bg-zinc-900/50">
           <button
             onClick={() => setExpandedSize(expandedSize === s.id ? null : s.id)}
             className="w-full text-left p-2 flex flex-wrap items-center gap-4"
