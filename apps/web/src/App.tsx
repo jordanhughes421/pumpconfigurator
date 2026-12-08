@@ -9,6 +9,7 @@ import { ImpellerDetailPage } from './pages/ImpellerDetailPage';
 import { VoluteDetailPage } from './pages/VoluteDetailPage';
 import { CorrelationsPage } from './pages/CorrelationsPage';
 import { CatalogPage } from './pages/CatalogPage';
+import { useUnitStore } from './lib/units';
 
 function navClass(active: boolean) {
   return `px-2 py-1 rounded ${active ? 'text-zinc-100 bg-zinc-800' : 'text-zinc-400 hover:text-zinc-200'}`;
@@ -20,19 +21,34 @@ export default function App() {
   const isGeometry = path.startsWith('/geometry');
   const isCatalog = path.startsWith('/catalog');
   const isProjects = !isGeometry && !isCatalog;
+  const { system, setSystem } = useUnitStore();
 
   return (
     <div className="min-h-screen bg-zinc-950">
-      <header className="border-b border-zinc-800 bg-zinc-900 px-3 sm:px-6 py-3 flex items-center gap-2 sm:gap-4">
+      <header className="border-b border-zinc-800 bg-zinc-900 px-3 sm:px-6 py-3 flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-4">
         <Link to="/" className="text-base sm:text-lg font-semibold text-zinc-100 tracking-tight whitespace-nowrap hover:text-white">
           Magnum Opus
         </Link>
         <span className="hidden md:inline text-xs text-zinc-500 font-mono">Pump Configurator</span>
-        <nav className="ml-auto flex gap-1 sm:gap-3 text-sm">
+        <nav className="max-sm:order-last max-sm:w-full sm:ml-auto flex gap-1 sm:gap-3 text-sm">
           <Link to="/" className={navClass(isProjects)}>Projects</Link>
           <Link to="/catalog" className={navClass(isCatalog)}>Catalog</Link>
           <Link to="/geometry" className={navClass(isGeometry)}>Geometry</Link>
         </nav>
+        <div role="group" aria-label="Display units" className="max-sm:ml-auto flex shrink-0 rounded border border-zinc-700 overflow-hidden text-xs">
+          {(['metric', 'us'] as const).map(u => (
+            <button
+              key={u}
+              type="button"
+              aria-pressed={system === u}
+              onClick={() => setSystem(u)}
+              title={u === 'metric' ? 'Metric: m³/h, m, kW, mm' : 'US customary: gpm, ft, hp, in'}
+              className={`px-2 py-1 ${system === u ? 'bg-zinc-700 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
+            >
+              {u === 'metric' ? 'SI' : 'US'}
+            </button>
+          ))}
+        </div>
       </header>
       <main className="max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
         <Routes>
