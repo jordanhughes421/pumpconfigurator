@@ -84,7 +84,9 @@ export function CurveSetPreview({ curves, markers, onMarkerDrag }: {
         });
       }
     }
-    return out;
+    // Always head, efficiency, power, NPSH, whatever order the curves were saved in.
+    const rank = (t: string) => { const i = ['HQ', 'EQ', 'PQ', 'NPSHR'].indexOf(t); return i < 0 ? 9 : i; };
+    return out.sort((a, b) => rank(a.type) - rank(b.type));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [curves, u.system]);
 
