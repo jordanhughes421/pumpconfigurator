@@ -3,6 +3,7 @@ import { ProjectListPage } from './pages/ProjectListPage';
 import { ProjectDetailPage } from './pages/ProjectDetailPage';
 import { SelectionPage } from './pages/SelectionPage';
 import { ConfiguratorPage } from './pages/ConfiguratorPage';
+import { DataSheetPage } from './pages/DataSheetPage';
 import { GeometryDashboard } from './pages/GeometryDashboard';
 import { ModelGeometryPage } from './pages/ModelGeometryPage';
 import { ImpellerDetailPage } from './pages/ImpellerDetailPage';
@@ -25,8 +26,8 @@ export default function App() {
   const { system, setSystem } = useUnitStore();
 
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <header className="border-b border-zinc-800 bg-zinc-900 px-3 sm:px-6 py-3 flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-4">
+    <div className="min-h-screen bg-zinc-950 print:bg-white">
+      <header className="print:hidden border-b border-zinc-800 bg-zinc-900 px-3 sm:px-6 py-3 flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-4">
         <Link to="/" className="text-base sm:text-lg font-semibold text-zinc-100 tracking-tight whitespace-nowrap hover:text-white">
           Magnum Opus
         </Link>
@@ -51,12 +52,13 @@ export default function App() {
           ))}
         </div>
       </header>
-      <main className="max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
+      <main className="max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 print:p-0 print:max-w-none">
         <Routes>
           <Route path="/" element={<ProjectListPage />} />
           <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
           <Route path="/projects/:projectId/select" element={<SelectionPage />} />
           <Route path="/projects/:projectId/configure/:configId" element={<ConfiguratorPage />} />
+          <Route path="/projects/:projectId/configure/:configId/datasheet" element={<DataSheetPage />} />
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/geometry" element={<GeometryDashboard />} />
           <Route path="/geometry/models/:modelId" element={<ModelGeometryPage />} />

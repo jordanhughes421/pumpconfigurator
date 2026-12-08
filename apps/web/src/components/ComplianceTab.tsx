@@ -2,7 +2,7 @@ import { useConfigurationStore, type ConfigurationData } from '../stores/configu
 import { useUnits } from '../lib/units';
 import { humanize, humanizeText } from '../lib/labels';
 
-const SEAL_TYPE_LABELS: Record<string, string> = {
+export const SEAL_TYPE_LABELS: Record<string, string> = {
   single_mechanical: 'Single Mechanical',
   dual_mechanical: 'Dual Mechanical',
   tandem_mechanical: 'Tandem Mechanical',
@@ -12,7 +12,7 @@ const SEAL_TYPE_LABELS: Record<string, string> = {
   dynamic_expeller: 'Dynamic / Expeller',
 };
 
-const FACE_MATERIAL_LABELS: Record<string, string> = {
+export const FACE_MATERIAL_LABELS: Record<string, string> = {
   SiC_sintered: 'SiC Sintered',
   SiC_reaction_bonded: 'SiC Reaction Bonded',
   carbon_resin: 'Carbon (Resin)',
@@ -22,7 +22,7 @@ const FACE_MATERIAL_LABELS: Record<string, string> = {
   alumina: 'Alumina',
 };
 
-const ELASTOMER_LABELS: Record<string, string> = {
+export const ELASTOMER_LABELS: Record<string, string> = {
   FKM_A: 'FKM Type A',
   FKM_B: 'FKM Type B',
   EPDM: 'EPDM',
@@ -31,7 +31,7 @@ const ELASTOMER_LABELS: Record<string, string> = {
   PTFE: 'PTFE',
 };
 
-const COUPLING_LABELS: Record<string, string> = {
+export const COUPLING_LABELS: Record<string, string> = {
   flexible_jaw: 'Flexible Jaw',
   flexible_disc: 'Flexible Disc',
   flexible_grid: 'Flexible Grid',
