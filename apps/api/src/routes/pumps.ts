@@ -12,6 +12,7 @@ import {
 } from '../services/modelParts.js';
 import { generatePartNumbers, updatePartNumber } from '../services/partNumbering.js';
 import { createConstruction, deleteConstruction, getConstructions, updateConstruction } from '../services/constructions.js';
+import { createMiscItem, deleteMiscItem, listMiscItems, updateMiscItem } from '../services/miscItems.js';
 import { createHydraulic, deleteHydraulic, getHydraulics, updateHydraulic } from '../services/hydraulics.js';
 
 const router: Router = Router();
@@ -322,6 +323,39 @@ router.delete('/models/:id/constructions/:constructionId', async (req, res, next
   try {
     await deleteConstruction(req.params.id, req.params.constructionId);
     res.json(await getConstructions(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// --- Miscellaneous BOM items of a model (hardware, gaskets, plugs ...) ---
+
+// GET /api/pumps/models/:id/misc-items
+router.get('/models/:id/misc-items', async (req, res, next) => {
+  try {
+    res.json({ items: await listMiscItems({ modelId: req.params.id }) });
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// POST /api/pumps/models/:id/misc-items — { description, part_number?, material?, quantity?, unit?, unit_price?, notes? }
+router.post('/models/:id/misc-items', async (req, res, next) => {
+  try {
+    await createMiscItem({ modelId: req.params.id }, req.body);
+    res.status(201).json({ items: await listMiscItems({ modelId: req.params.id }) });
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// PUT /api/pumps/models/:id/misc-items/:itemId
+router.put('/models/:id/misc-items/:itemId', async (req, res, next) => {
+  try {
+    await updateMiscItem({ modelId: req.params.id }, req.params.itemId, req.body);
+    res.json({ items: await listMiscItems({ modelId: req.params.id }) });
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// DELETE /api/pumps/models/:id/misc-items/:itemId
+router.delete('/models/:id/misc-items/:itemId', async (req, res, next) => {
+  try {
+    await deleteMiscItem({ modelId: req.params.id }, req.params.itemId);
+    res.json({ items: await listMiscItems({ modelId: req.params.id }) });
   } catch (err) { sendPartError(err, res, next); }
 });
 

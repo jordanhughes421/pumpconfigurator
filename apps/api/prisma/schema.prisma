@@ -56,6 +56,7 @@ model PumpModel {
   parts                ModelPart[]
   hydraulics           ModelHydraulic[]
   constructions        ModelConstruction[]
+  miscItems            MiscItem[]
 
   @@unique([familyId, modelCode])
   @@map("pump_model")
@@ -280,6 +281,35 @@ model ModelConstructionMaterial {
 
   @@unique([constructionId, modelPartId])
   @@map("model_construction_material")
+}
+
+// A miscellaneous BOM item: hardware, gaskets, O-rings, plugs and the like that are
+// not one of the pump type's part types. It belongs either to a model (a default on
+// every pump of that model) or to one configured pump (an added line), never both.
+model MiscItem {
+  id              String   @id @default(uuid())
+  modelId         String?  @map("model_id")
+  configurationId String?  @map("configuration_id")
+  partNumber      String?  @map("part_number") @db.VarChar(100)
+  description     String   @db.VarChar(200)
+  // Free text: hardware materials ("18-8 SS", "Buna-N") are often not in the material table
+  material        String?  @db.VarChar(100)
+  quantity        Decimal  @default(1) @db.Decimal(10, 2)
+  // ea, set, m, kg ... free text
+  unit            String   @default("ea") @db.VarChar(10)
+  // Price hook for the price book; not used in any total yet
+  unitPrice       Decimal? @map("unit_price") @db.Decimal(12, 2)
+  notes           String?  @db.Text
+  sortOrder       Int      @default(0) @map("sort_order")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  model         PumpModel?               @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  configuration PumpConfigurationRecord? @relation(fields: [configurationId], references: [id], onDelete: Cascade)
+
+  @@index([modelId])
+  @@index([configurationId])
+  @@map("misc_item")
 }
 
 // A valid impeller and volute (or casing, or diffuser) pairing of a pump model.
@@ -686,6 +716,8 @@ model PumpConfigurationRecord {
   hydraulicId        String?  @map("hydraulic_id")
   // The construction preset last applied (the materials may have been changed since)
   constructionId     String?  @map("construction_id")
+  // Model default miscellaneous items left off this pump's BOM (ids of misc_item rows)
+  excludedMiscItemIds Json    @default("[]") @map("excluded_misc_item_ids")
 
   project            Project         @relation(fields: [projectId], references: [id])
   construction       ModelConstruction? @relation(fields: [constructionId], references: [id], onDelete: SetNull)
@@ -696,6 +728,7 @@ model PumpConfigurationRecord {
   materialSelections  ComponentMaterialSelectionRecord[]
   propertyValues      ComponentPropertyValue[]
   bearingLubrication  ConfigurationBearingLubrication[]
+  miscItems           MiscItem[]
 
   @@map("pump_configuration")
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { apiGet } from '../lib/api';
+import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
+import { AddMiscItemForm, type MiscItem } from '../components/MiscItems';
 import { useUnits } from '../lib/units';
 import { humanize, humanizeText } from '../lib/labels';
 
@@ -38,8 +39,12 @@ interface Bom {
   parts_list_built: boolean;
   lines: BomLine[];
   accessories: Array<{ item: string; description: string; power_kw?: number }>;
+  misc: MiscLine[];
+  misc_excluded: MiscLine[];
   open_items: string[];
 }
+
+type MiscLine = MiscItem & { source: 'model' | 'pump' };
 
 const SPARE_LABELS: Record<string, string> = { commissioning: 'Commissioning', operating: 'Operating', capital: 'Capital' };
 const dash = '—';
@@ -62,6 +67,22 @@ export function BomPage() {
     apiGet<Bom>(`/api/configurations/${configId}/bom`).then(setBom).catch((e: Error) => setError(e.message));
   }, [configId]);
 
+  // Changes to miscellaneous lines answer with the fresh BOM
+  const [busy, setBusy] = useState(false);
+  const change = async (action: () => Promise<Bom>) => {
+    setBusy(true);
+    try {
+      setBom(await action());
+      return true;
+    } catch {
+      return false; // the global notice reports failed saves
+    } finally {
+      setBusy(false);
+    }
+  };
+  const miscBase = `/api/configurations/${configId}/misc-items`;
+  const setExcluded = (ids: string[]) => change(() => apiPut<Bom>(`${miscBase}/excluded`, { ids }));
+
   const lines = useMemo(() => (bom ? bom.lines.filter(l => !sparesOnly || l.spare_class) : []), [bom, sparesOnly]);
 
   if (error) return <p className="text-sm text-red-400" role="alert">Could not load the bill of materials: {error}</p>;
@@ -73,7 +94,10 @@ export function BomPage() {
 
   const downloadCsv = () => {
     const head = ['Line', 'Item', 'Description', 'Qty', 'Material code', 'Material', 'Part number', 'Rev', 'Pattern number', 'Spare class', 'Usage'];
-    const rows = lines.map(l => [l.line, l.item_code, l.description, l.quantity, l.material_code, l.material_name, l.part_number, l.revision, l.pattern_number, l.spare_class, l.usage]);
+    const rows: Array<Array<string | number | null>> = lines.map(l => [l.line, l.item_code, l.description, l.quantity, l.material_code, l.material_name, l.part_number, l.revision, l.pattern_number, l.spare_class, l.usage]);
+    if (!sparesOnly) {
+      for (const m of bom.misc) rows.push(['', '', m.description, `${m.quantity}${m.unit === 'ea' ? '' : ` ${m.unit}`}`, '', m.material, m.part_number, '', '', '', 'miscellaneous']);
+    }
     const csv = [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
@@ -182,6 +206,65 @@ export function BomPage() {
           </table>
         </div>
 
+        {!sparesOnly && (
+          <section className={`mt-4 ${bom.misc.length === 0 ? 'print:hidden' : ''}`}>
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-300 pb-1 mb-1">Miscellaneous</h2>
+            {bom.misc.length === 0 ? (
+              <p className="text-zinc-500 py-1">No hardware or other miscellaneous items yet. Add one below, or set defaults for the model under Catalog, Parts and materials, Miscellaneous.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse min-w-[560px]">
+                  <thead>
+                    <tr className="text-[11px] uppercase tracking-wider text-zinc-500 border-b border-zinc-300">
+                      <th scope="col" className="py-1 pr-2 font-semibold">Description</th>
+                      <th scope="col" className="py-1 pr-2 font-semibold text-right w-16">Qty</th>
+                      <th scope="col" className="py-1 pr-2 font-semibold">Material</th>
+                      <th scope="col" className="py-1 pr-2 font-semibold">Part number</th>
+                      <th scope="col" aria-label="Actions" className="py-1 font-semibold print:hidden w-24" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {bom.misc.map(m => (
+                      <tr key={m.id} className="border-b border-zinc-100 align-top break-inside-avoid">
+                        <td className="py-[3px] pr-2">
+                          <span className="font-medium">{m.description}</span>
+                          {m.source === 'pump' && <span className="print:hidden text-zinc-500 text-[11px]"> (this pump only)</span>}
+                        </td>
+                        <td className="py-[3px] pr-2 text-right whitespace-nowrap">{m.quantity}{m.unit !== 'ea' && ` ${m.unit}`}</td>
+                        <td className="py-[3px] pr-2">{m.material || dash}</td>
+                        <td className="py-[3px] pr-2 font-mono text-[12px]">{m.part_number || dash}</td>
+                        <td className="py-[3px] print:hidden text-right">
+                          <button type="button" disabled={busy} className="text-[12px] text-blue-700 hover:underline disabled:opacity-40"
+                            onClick={() => m.source === 'pump'
+                              ? change(() => apiDelete(`${miscBase}/${m.id}`) as unknown as Promise<Bom>)
+                              : setExcluded([...bom.misc_excluded.map(x => x.id), m.id])}>
+                            {m.source === 'pump' ? 'Remove' : 'Leave off'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {bom.misc_excluded.length > 0 && (
+              <p className="print:hidden text-[12px] text-zinc-600 mt-2">
+                Left off this pump:{' '}
+                {bom.misc_excluded.map((m, i) => (
+                  <span key={m.id}>
+                    {i > 0 && ', '}
+                    {m.description}{' '}
+                    <button type="button" disabled={busy} className="text-blue-700 hover:underline disabled:opacity-40"
+                      onClick={() => setExcluded(bom.misc_excluded.filter(x => x.id !== m.id).map(x => x.id))}>
+                      (put back)
+                    </button>
+                  </span>
+                ))}
+              </p>
+            )}
+          </section>
+        )}
+
         {!sparesOnly && bom.accessories.length > 0 && (
           <section className="mt-4 break-inside-avoid">
             <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-300 pb-1 mb-1">Driver and accessories</h2>
@@ -198,6 +281,14 @@ export function BomPage() {
           Generated from the configuration on {today}. It follows the configuration, so it changes when the pump is changed.
         </p>
       </article>
+
+      {!sparesOnly && (
+        <div className="print:hidden mx-auto max-w-[980px] mt-4">
+          <h2 className="text-sm font-semibold text-zinc-100 mb-1">Add a miscellaneous item to this pump</h2>
+          <p className="text-xs text-zinc-500 mb-2">For hardware and other items only this pump needs. Items every pump of the model needs belong in model setup.</p>
+          <AddMiscItemForm busy={busy} add={body => change(() => apiPost<Bom>(miscBase, body))} submitText="Add to this pump" />
+        </div>
+      )}
     </div>
   );
 }

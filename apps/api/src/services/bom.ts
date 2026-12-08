@@ -7,6 +7,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import { ModelPartError } from './modelParts.js';
+import { getPumpMiscItems } from './miscItems.js';
 
 const prisma = new PrismaClient();
 
@@ -235,6 +236,8 @@ export async function getBom(configurationId: string) {
   }
   if (config.couplingType) accessories.push({ item: 'Coupling', description: config.couplingType });
 
+  const misc = await getPumpMiscItems(configurationId);
+
   return {
     configuration: {
       id: config.id,
@@ -252,6 +255,9 @@ export async function getBom(configurationId: string) {
     parts_list_built: built,
     lines,
     accessories,
+    // Hardware, gaskets, plugs ...: the model's defaults plus lines added on this pump
+    misc: misc.lines,
+    misc_excluded: misc.excluded,
     open_items,
   };
 }
