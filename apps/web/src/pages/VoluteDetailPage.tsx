@@ -521,11 +521,25 @@ function DataPointEntry({ label, points, setPoints, newPt, setNewPt, onAdd }: {
 }) {
   const canAdd = points.length < 20 && newPt.q && newPt.h;
   const u = useUnits();
+  // Rows copied from a spreadsheet (Q, H, P, efficiency, NPSHr) pasted into any box are added in one go.
+  const onPaste = (e: React.ClipboardEvent) => {
+    const text = e.clipboardData.getData('text');
+    if (!/[\t\n]/.test(text.trim())) return;
+    const m = (v: number | undefined, q: Quantity) => (v == null || !isFinite(v) ? 0 : Number(u.from(v, q).toFixed(4)));
+    const rows = text.split(/\r?\n/)
+      .map(line => line.trim().split(/[\t;]+|,\s*|\s+/).filter(Boolean).map(Number))
+      .filter(c => c.length >= 2 && isFinite(c[0]) && isFinite(c[1]))
+      .map(c => ({ q: m(c[0], 'flow'), h: m(c[1], 'head'), p: m(c[2], 'power'), eta: isFinite(c[3]) ? c[3] : 0, npshr: m(c[4], 'head') }));
+    if (rows.length === 0) return;
+    e.preventDefault();
+    setPoints([...points, ...rows].slice(0, 20));
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); if (canAdd) onAdd(); } };
   return (
-    <div>
+    <div onPaste={onPaste} onKeyDown={onKeyDown}>
       <span className="text-xs text-zinc-400 font-medium">{label} ({points.length}/20 pts)</span>
       <span className="block text-[10px] text-zinc-500">
-        Q in {u.label('flow')}, H and NPSHr in {u.label('head')}, P in {u.label('power')}, {'\u03B7'} in %
+        Q in {u.label('flow')}, H and NPSHr in {u.label('head')}, P in {u.label('power')}, {'\u03B7'} in %. Paste rows from a spreadsheet into any box, or press Enter to add a point.
       </span>
       <div className="flex gap-1 mt-1">
         <input aria-label="Flow" placeholder="Q" value={newPt.q} onChange={e => setNewPt({ ...newPt, q: e.target.value })} type="number"
