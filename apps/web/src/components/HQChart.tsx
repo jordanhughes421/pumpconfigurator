@@ -97,7 +97,61 @@ function sample(curve: CurveCoefficients): Pt[] {
   return pts;
 }
 
-const FAMILY_KEY = 'magnum-opus.curveFamily';
+const LAYERS_KEY = 'magnum-opus.chartLayers';
+const OLD_FAMILY_KEY = 'magnum-opus.curveFamily';
+
+/** Optional overlays on the head panel; a personal display choice shared by the configurator and the data sheet. */
+interface Layers { trim: boolean; iso: boolean; power: boolean }
+
+function loadLayers(): Layers {
+  const fallback: Layers = { trim: true, iso: true, power: false };
+  try {
+    const raw = localStorage.getItem(LAYERS_KEY);
+    if (raw) return { ...fallback, ...JSON.parse(raw) };
+    if (localStorage.getItem(OLD_FAMILY_KEY) === 'off') return { trim: false, iso: false, power: false };
+  } catch { /* use the defaults */ }
+  return fallback;
+}
+
+// Standard motor ratings, so constant-power lines land on sizes a motor can be bought in.
+const MOTOR_KW = [0.37, 0.55, 0.75, 1.1, 1.5, 2.2, 3, 4, 5.5, 7.5, 11, 15, 18.5, 22, 30, 37, 45, 55, 75, 90, 110, 132, 160, 200, 250, 315, 355, 400, 450, 500, 560, 630, 710, 800, 900, 1000];
+const MOTOR_HP = [0.5, 0.75, 1, 1.5, 2, 3, 5, 7.5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 350, 400, 450, 500, 600, 700, 800, 900, 1000, 1250, 1500];
+
+/**
+ * Constant-power lines across the trim range: for each standard motor rating,
+ * the point on each trim's head curve where shaft power reaches that rating.
+ */
+function isoPower(sets: CurveSet[], ratingsKw: number[]): { kw: number; pts: Pt[] }[] {
+  if (sets.length < 2) return [];
+  const sampled = sets.map(set => {
+    const pts: { q: number; h: number; p: number }[] = [];
+    const lo = Math.max(set.HQ.valid_q_min, set.PQ.valid_q_min), hi = Math.min(set.HQ.valid_q_max, set.PQ.valid_q_max);
+    for (let i = 0; i <= STEPS; i++) {
+      const q = lo + ((hi - lo) * i) / STEPS;
+      const h = evaluateCurve(set.HQ, q), p = evaluateCurve(set.PQ, q);
+      if (!isNaN(h) && !isNaN(p)) pts.push({ q, h, p });
+    }
+    return pts;
+  });
+  const lines = ratingsKw.map(kw => {
+    const pts: Pt[] = [];
+    for (const row of sampled) {
+      for (let i = 0; i + 1 < row.length; i++) {
+        const a = row[i], b = row[i + 1];
+        if ((a.p - kw) * (b.p - kw) <= 0 && a.p !== b.p) {
+          const t = (kw - a.p) / (b.p - a.p);
+          pts.push([a.q + t * (b.q - a.q), a.h + t * (b.h - a.h)]);
+          break;
+        }
+      }
+    }
+    return { kw, pts };
+  }).filter(l => l.pts.length >= 3);
+  // At most four lines, spread over the ratings that cross the range.
+  if (lines.length <= 4) return lines;
+  const step = (lines.length - 1) / 3;
+  return [0, 1, 2, 3].map(i => lines[Math.round(i * step)]);
+}
 
 /**
  * Iso-efficiency lines across the trim range: for each efficiency level, the
@@ -161,13 +215,13 @@ export function HQChart({
   const svgRef = useRef<SVGSVGElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const u = useUnits();
-  // Intermediate trim curves and iso-efficiency lines; a personal display choice.
-  const [family, setFamily] = useState(() => {
-    try { return localStorage.getItem(FAMILY_KEY) !== 'off'; } catch { return true; }
-  });
-  const toggleFamily = (on: boolean) => {
-    setFamily(on);
-    try { localStorage.setItem(FAMILY_KEY, on ? 'on' : 'off'); } catch { /* keep in memory */ }
+  const [layers, setLayers] = useState<Layers>(loadLayers);
+  const toggleLayer = (key: keyof Layers) => {
+    setLayers(prev => {
+      const next = { ...prev, [key]: !prev[key] };
+      try { localStorage.setItem(LAYERS_KEY, JSON.stringify(next)); } catch { /* keep in memory */ }
+      return next;
+    });
   };
 
   const draw = useCallback(() => {
@@ -191,16 +245,18 @@ export function HQChart({
     const npshPoints = sample(curveSet.NPSHR);
 
     const trim = curveSet.impeller_diameter_mm;
-    const maxSet = trim < maxImpellerMm ? trimEnvelope(referenceCurves, maxImpellerMm, curveSet.speed_rpm) : null;
-    const minSet = trim > minImpellerMm ? trimEnvelope(referenceCurves, minImpellerMm, curveSet.speed_rpm) : null;
+    const maxSet = layers.trim && trim < maxImpellerMm ? trimEnvelope(referenceCurves, maxImpellerMm, curveSet.speed_rpm) : null;
+    const minSet = layers.trim && trim > minImpellerMm ? trimEnvelope(referenceCurves, minImpellerMm, curveSet.speed_rpm) : null;
     const maxTrimPoints = maxSet ? sample(maxSet.HQ) : [];
     const minTrimPoints = minSet ? sample(minSet.HQ) : [];
 
     // Curve family: three trims between the limits, and iso-efficiency lines over the whole range.
     const familySets: { d: number; set: CurveSet }[] = [];
     let isoLines: ReturnType<typeof isoEfficiency> = [];
-    if (family && maxImpellerMm > minImpellerMm && referenceCurves.HQ.representation === 'polynomial') {
-      for (const f of [0.25, 0.5, 0.75]) {
+    let powerLines: ReturnType<typeof isoPower> = [];
+    const us = u.system === 'us';
+    if ((layers.trim || layers.iso || layers.power) && maxImpellerMm > minImpellerMm && referenceCurves.HQ.representation === 'polynomial') {
+      for (const f of layers.trim ? [0.25, 0.5, 0.75] : []) {
         const d = minImpellerMm + (maxImpellerMm - minImpellerMm) * f;
         const set = trimEnvelope(referenceCurves, d, curveSet.speed_rpm);
         // Skip a family curve that would sit on top of the selected trim.
@@ -212,7 +268,11 @@ export function HQChart({
         if (set) isoSets.push(set);
       }
       // Narrow screens: every other level, so the labels do not collide.
-      isoLines = isoEfficiency(isoSets).filter((_, i) => !narrow || i % 2 === 0);
+      if (layers.iso) isoLines = isoEfficiency(isoSets).filter((_, i) => !narrow || i % 2 === 0);
+      if (layers.power) {
+        const ratings = us ? MOTOR_HP.map(hp => hp / u.factor('power')) : MOTOR_KW;
+        powerLines = isoPower(isoSets, ratings).filter((_, i) => !narrow || i % 2 === 0);
+      }
     }
 
     // Shared flow axis for all three panels
@@ -326,13 +386,13 @@ export function HQChart({
       plot.append('path').datum(pts).attr('d', lineFor(yH))
         .attr('fill', 'none').attr('stroke', C.envelope).attr('stroke-width', 1).attr('stroke-dasharray', '4,4');
       const end = pts[pts.length - 1];
-      // Keep the label inside the plot: beside the curve end when there is
-      // room, otherwise tucked above (max) or below (min) the end of the line.
+      // Beside the curve end when there is room; otherwise at the shutoff end,
+      // above (max) or below (min) the line, clear of the efficiency labels.
       const fits = x(end[0]) + 4 + label.length * 5 <= innerW;
       g.append('text')
-        .attr('x', fits ? x(end[0]) + 4 : Math.min(x(end[0]), innerW - 2))
-        .attr('y', fits ? yH(end[1]) + 3 : yH(end[1]) + dy)
-        .attr('text-anchor', fits ? 'start' : 'end')
+        .attr('x', fits ? x(end[0]) + 4 : 6)
+        .attr('y', fits ? yH(end[1]) + 3 : yH(pts[0][1]) + dy)
+        .attr('text-anchor', 'start')
         .attr('fill', C.tick).style('font-size', '9px').text(label);
     };
     envelope(maxTrimPoints, `Ø${dia(maxImpellerMm)} max`, -5);
@@ -357,10 +417,23 @@ export function HQChart({
           .attr('fill', 'none').attr('stroke', C.eff).attr('stroke-width', 0.8).attr('opacity', 0.45);
         // Label at the top end (largest trim), where printed pump curves put it.
         const topPt = branch[branch.length - 1];
-        g.append('text').attr('x', x(topPt[0])).attr('y', Math.max(yH(topPt[1]) - 4, 8))
-          .attr('text-anchor', 'middle').attr('fill', C.eff).style('font-size', '9px').attr('opacity', 0.8)
+        // Right-hand labels end at the line, so they stay clear of the trim label past the curve end.
+        g.append('text').attr('x', x(topPt[0]) + (branch === iso.right ? 3 : 0)).attr('y', Math.max(yH(topPt[1]) - 4, 8))
+          .attr('text-anchor', branch === iso.right ? 'end' : 'middle').attr('fill', C.eff).style('font-size', '9px').attr('opacity', 0.8)
           .text(`${iso.level}%`);
       }
+    }
+    // Constant-power lines at standard motor ratings, labelled at the smallest trim.
+    for (const line of powerLines) {
+      plot.append('path').datum(line.pts).attr('d', isoLine)
+        .attr('fill', 'none').attr('stroke', C.power).attr('stroke-width', 0.9)
+        .attr('stroke-dasharray', '2,3').attr('opacity', 0.8);
+      const end = line.pts[0];
+      const rating = line.kw * u.factor('power');
+      g.append('text').attr('x', x(end[0])).attr('y', Math.min(yH(end[1]) + 11, mainInnerH - 16))
+        .attr('text-anchor', 'middle').attr('fill', C.power).style('font-size', '9px')
+        .attr('paint-order', 'stroke').attr('stroke', C.halo).attr('stroke-width', 2.5)
+        .text(`${Number(rating.toPrecision(3))} ${u.label('power')}`);
     }
 
     // System curve
@@ -560,7 +633,7 @@ export function HQChart({
       .on('pointermove', onMove).on('pointerleave', onLeave);
   }, [
     curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
-    systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw, systemStaticRange, u.system, C, family,
+    systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw, systemStaticRange, u.system, C, layers,
   ]);
 
   // Redraw on data change and resize
@@ -635,6 +708,24 @@ export function HQChart({
 
   return (
     <div ref={containerRef} className="w-full relative">
+      <div className={`flex flex-wrap items-center gap-1.5 mb-2 pl-2 sm:pl-[60px] text-[11px] print:hidden ${light ? 'text-zinc-600' : 'text-zinc-400'}`}>
+        <span className="mr-1">Show</span>
+        {([['trim', 'Trim range'], ['iso', 'Iso-efficiency'], ['power', 'Power lines']] as [keyof Layers, string][]).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={layers[key]}
+            onClick={() => toggleLayer(key)}
+            className={`px-2.5 py-1 rounded-full border transition-colors ${
+              layers[key]
+                ? light ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-blue-500/60 bg-blue-500/15 text-blue-200'
+                : light ? 'border-zinc-300 text-zinc-500 hover:border-zinc-400' : 'border-zinc-700 text-zinc-400 hover:border-zinc-500'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <svg ref={svgRef} className="block" role="img" aria-label={summary} />
       <div
         ref={tipRef}
@@ -643,7 +734,9 @@ export function HQChart({
       <div className={`flex flex-wrap gap-x-4 gap-y-1 mt-2 pl-2 sm:pl-[60px] text-[11px] ${light ? 'text-zinc-600' : 'text-zinc-400'}`}>
         <LegendItem color={C.head} label="Head (selected trim)" />
         <LegendItem color={C.eff} label="Efficiency" dashed />
-        <LegendItem color={C.envelope} label="Min / max impeller" dashed />
+        {layers.trim && <LegendItem color={C.envelope} label="Min / max impeller" dashed />}
+        {layers.iso && <LegendItem color={C.eff} label="Iso-efficiency" thin />}
+        {layers.power && <LegendItem color={C.power} label="Constant power (motor sizes)" dotted />}
         {!light && (
           <span className="flex items-center gap-3 print:hidden order-last w-full sm:w-auto sm:ml-auto">
             <button type="button" onClick={downloadPng} className="underline decoration-dotted underline-offset-2 hover:text-zinc-200">
@@ -653,17 +746,6 @@ export function HQChart({
               Curve data (CSV)
             </button>
           </span>
-        )}
-        {!light && (
-          <label className="flex items-center gap-1.5 cursor-pointer print:hidden">
-            <input
-              type="checkbox"
-              checked={family}
-              onChange={e => toggleFamily(e.target.checked)}
-              className="rounded border-zinc-600 bg-zinc-800"
-            />
-            Trim family and iso-efficiency
-          </label>
         )}
         <LegendItem color={C.duty} label="Duty point" />
         {showSystem && <LegendItem color={C.system} label="System curve / operating point" dashed />}
@@ -684,11 +766,11 @@ export function HQChart({
   );
 }
 
-function LegendItem({ color, label, dashed }: { color: string; label: string; dashed?: boolean }) {
+function LegendItem({ color, label, dashed, dotted, thin }: { color: string; label: string; dashed?: boolean; dotted?: boolean; thin?: boolean }) {
   return (
     <span className="flex items-center gap-1.5">
       <svg width="20" height="6" aria-hidden="true">
-        <line x1="0" x2="20" y1="3" y2="3" stroke={color} strokeWidth="2" strokeDasharray={dashed ? '5,3' : undefined} />
+        <line x1="0" x2="20" y1="3" y2="3" stroke={color} strokeWidth={thin || dotted ? 1 : 2} strokeDasharray={dashed ? '5,3' : dotted ? '2,3' : undefined} />
       </svg>
       {label}
     </span>
