@@ -30,12 +30,18 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-zinc-950 print:bg-white">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded focus:bg-blue-600 focus:text-white focus:text-sm"
+      >
+        Skip to content
+      </a>
       <header className="print:hidden border-b border-zinc-800 bg-zinc-900 px-3 sm:px-6 py-3 flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-4">
         <Link to="/" className="text-base sm:text-lg font-semibold text-zinc-100 tracking-tight whitespace-nowrap hover:text-white">
           Magnum Opus
         </Link>
         <span className="hidden md:inline text-xs text-zinc-500 font-mono">Pump Configurator</span>
-        <nav className="max-sm:order-last max-sm:w-full sm:ml-auto flex gap-1 sm:gap-3 text-sm">
+        <nav aria-label="Main" className="max-sm:order-last max-sm:w-full sm:ml-auto flex gap-1 sm:gap-3 text-sm">
           <Link to="/" className={navClass(isProjects)}>Projects</Link>
           <Link to="/catalog" className={navClass(isCatalog)}>Catalog</Link>
           <Link to="/geometry" className={navClass(isGeometry)}>Geometry</Link>
@@ -55,7 +61,7 @@ export default function App() {
           ))}
         </div>
       </header>
-      <main className="max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 print:p-0 print:max-w-none">
+      <main id="main" tabIndex={-1} className="outline-none max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 print:p-0 print:max-w-none">
         <Routes>
           <Route path="/" element={<ProjectListPage />} />
           <Route path="/projects/:projectId" element={<ProjectDetailPage />} />

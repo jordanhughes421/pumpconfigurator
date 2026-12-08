@@ -120,8 +120,9 @@ export function SelectionPage() {
               {numField('Temperature', 'fluid_temperature_c', { q: 'temp' })}
             </div>
             <div className="mt-3">
-              <label className="text-xs text-zinc-400 block mb-1">Fluid Type</label>
+              <label htmlFor="duty-fluid" className="text-xs text-zinc-400 block mb-1">Fluid Type</label>
               <input
+                id="duty-fluid"
                 type="text"
                 value={dutyPoint.fluid_type ?? 'water'}
                 onChange={e => setDutyPoint({ fluid_type: e.target.value })}
@@ -134,8 +135,9 @@ export function SelectionPage() {
             <h3 className="text-sm font-medium text-zinc-300 mb-3">Constraints</h3>
             <div className="space-y-3">
               <div>
-                <label className="text-xs text-zinc-400 block mb-1">Installation</label>
+                <label htmlFor="duty-installation" className="text-xs text-zinc-400 block mb-1">Installation</label>
                 <select
+                  id="duty-installation"
                   value={constraints.installation_type || 'horizontal'}
                   onChange={e => setConstraints({ installation_type: e.target.value as any })}
                   className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"

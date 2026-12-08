@@ -659,6 +659,7 @@ export function MaterialsTab({ config, certs }: Props) {
               {applicablePNs.length > 0 && (
                 <div className="flex-shrink-0 flex items-center gap-1">
                   <select
+                    aria-label={`${display.displayName} part number`}
                     value={pnSelections[comp.componentKey] || ''}
                     onChange={e => handlePartNumberSelect(comp.componentKey, e.target.value)}
                     className="w-36 px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500 font-mono"
@@ -681,6 +682,7 @@ export function MaterialsTab({ config, certs }: Props) {
               )}
 
               <select
+                aria-label={`${display.displayName} material`}
                 value={selected && opts.some(m => m.id === selected) ? selected : ''}
                 onChange={e => handleSelect(comp.componentKey, e.target.value)}
                 className="basis-full sm:basis-0 flex-1 min-w-0 px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
@@ -838,8 +840,8 @@ function SmallSelect({ label, value, onChange, options, placeholder }: {
   placeholder?: string;
 }) {
   return (
-    <div>
-      <label className="block text-[10px] text-zinc-500 mb-0.5">{label}</label>
+    <label className="block">
+      <span className="block text-[10px] text-zinc-500 mb-0.5">{label}</span>
       <select
         value={value}
         onChange={e => onChange(e.target.value)}
@@ -848,7 +850,7 @@ function SmallSelect({ label, value, onChange, options, placeholder }: {
         {placeholder && <option value="">{placeholder}</option>}
         {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
-    </div>
+    </label>
   );
 }
 
