@@ -1077,6 +1077,140 @@ async function verifySeedCoverage(): Promise<boolean> {
   return allPassed;
 }
 
+async function verifyModelParts(): Promise<boolean> {
+  console.log('=== Model Parts Verification (parts list and allowed materials per model) ===\n');
+  let allPassed = true;
+  const pass = (m: string) => console.log(`PASS  ${m}`);
+  const fail = (m: string) => { console.log(`FAIL  ${m}`); allPassed = false; };
+  const json = { 'Content-Type': 'application/json' };
+
+  // A throwaway model under a seeded family, removed at the end (parts cascade with it)
+  const family = await prisma.pumpFamily.findFirst({ where: { hiTypeCode: 'OH2' } });
+  if (!family) {
+    fail('no OH2 family seeded');
+    return false;
+  }
+  await prisma.pumpModel.deleteMany({ where: { familyId: family.id, modelCode: '__verify_model_parts__' } });
+  const model = await prisma.pumpModel.create({
+    data: {
+      familyId: family.id,
+      modelCode: '__verify_model_parts__',
+      maxImpellerMm: 300,
+      minImpellerMm: 200,
+      ratedSpeedRpm: 1780,
+    },
+  });
+  const base = `${API_BASE}/api/pumps/models/${model.id}/parts`;
+
+  try {
+    const typeCount = await prisma.componentDefinition.count({ where: { hiTypeCode: 'OH2' } });
+
+    // 1. Not built yet
+    let res = await fetch(base);
+    let body = await res.json() as any;
+    if (res.ok && body.built === false && body.parts.length === 0 && body.missing_part_types.length === typeCount) {
+      pass(`new model has no parts and ${typeCount} part types waiting`);
+    } else fail(`unexpected parts list before build (status ${res.status})`);
+
+    // 2. Build from the HI type
+    res = await fetch(`${base}/build`, { method: 'POST' });
+    body = await res.json() as any;
+    if (res.ok && body.created === typeCount && body.parts.length === typeCount && body.missing_part_types.length === 0) {
+      pass(`build creates ${typeCount} parts from the OH2 part types`);
+    } else fail(`build created ${body.created} parts, expected ${typeCount}`);
+
+    // 3. Build again adds nothing
+    res = await fetch(`${base}/build`, { method: 'POST' });
+    body = await res.json() as any;
+    if (res.ok && body.created === 0 && body.parts.length === typeCount) pass('second build adds nothing');
+    else fail(`second build created ${body.created} parts`);
+
+    // A part whose HI type list has at least two materials
+    const part = body.parts.find((p: any) => p.materials.length >= 2);
+    if (!part) {
+      fail('no OH2 part with two or more HI type materials');
+      return false;
+    }
+    if (part.materials_source === 'hi_type') pass(`${part.component_key} inherits ${part.materials.length} materials from the HI type`);
+    else fail(`${part.component_key} should inherit the HI type list`);
+
+    // 4. Edit usage and quantity; reject bad values
+    res = await fetch(`${base}/${part.id}`, { method: 'PUT', headers: json, body: JSON.stringify({ usage: 'optional', quantity: 2, spare_class: 'operating' }) });
+    body = await res.json() as any;
+    const edited = body.parts?.find((p: any) => p.id === part.id);
+    if (res.ok && edited?.usage === 'optional' && edited?.quantity === 2 && edited?.spare_class === 'operating') pass('part usage, quantity and spare class update');
+    else fail(`part update failed (status ${res.status})`);
+
+    res = await fetch(`${base}/${part.id}`, { method: 'PUT', headers: json, body: JSON.stringify({ quantity: 0 }) });
+    if (res.status === 400) pass('quantity 0 is rejected');
+    else fail(`quantity 0 returned ${res.status}, expected 400`);
+
+    // 5. Narrow the allowed materials to one
+    const keep = part.materials[0];
+    const dropped = part.materials[1];
+    res = await fetch(`${base}/${part.id}/materials`, { method: 'PUT', headers: json, body: JSON.stringify({ materials: [{ material_id: keep.material_id, is_default: true }] }) });
+    body = await res.json() as any;
+    const narrowed = body.parts?.find((p: any) => p.id === part.id);
+    if (res.ok && narrowed?.materials_source === 'model' && narrowed.materials.length === 1 && narrowed.materials[0].material_id === keep.material_id) {
+      pass('model list replaces the HI type list for the part');
+    } else fail(`setting materials failed (status ${res.status})`);
+
+    res = await fetch(`${base}/${part.id}/materials`, { method: 'PUT', headers: json, body: JSON.stringify({ materials: [{ material_id: 'not-a-material' }] }) });
+    if (res.status === 400) pass('unknown material is rejected');
+    else fail(`unknown material returned ${res.status}, expected 400`);
+
+    // 6. Material options honour the model list only when the model is given
+    const optionsUrl = `${API_BASE}/api/materials/options?componentDefId=${part.component_def_id}`;
+    const forType = await (await fetch(optionsUrl)).json() as any;
+    const forModel = await (await fetch(`${optionsUrl}&modelId=${model.id}`)).json() as any;
+    if (forType.materials.length === part.materials.length) pass(`options without a model still return the HI type list (${forType.materials.length})`);
+    else fail(`options without a model returned ${forType.materials.length}, expected ${part.materials.length}`);
+    if (forModel.materials.length === 1 && forModel.materials[0].id === keep.material_id && forModel.materials[0].is_default === true) {
+      pass('options for the model return only its allowed material');
+    } else fail(`options for the model returned ${forModel.materials?.length} materials`);
+
+    // 7. Validation warns about a material off the model list
+    const size = await prisma.pumpSize.create({
+      data: { modelId: model.id, sizeDesignation: '__verify__', impellerDiameterMm: 250, speedRpm: 1780 },
+    });
+    res = await fetch(`${API_BASE}/api/materials/validate`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({
+        hi_type_code: 'OH2',
+        certifications: [],
+        pump_size_id: size.id,
+        selections: [{ component_key: part.component_key, material_id: dropped.material_id }],
+      }),
+    });
+    body = await res.json() as any;
+    const messages: any[] = body.messages ?? body.validation_messages ?? [];
+    const warned = messages.some((m) => m.code === 'MODEL_MATERIAL_NOT_ALLOWED' && m.tier === 'warning');
+    const certBlocked = messages.some((m) => m.code === 'CERT_MATERIAL_INVALID');
+    if (res.ok && warned && !certBlocked) pass('validation warns when a material is off the model list');
+    else fail(`validation did not warn as expected (status ${res.status}, warned ${warned}, cert block ${certBlocked})`);
+
+    // 8. Reset to the HI type list
+    res = await fetch(`${base}/${part.id}/materials`, { method: 'DELETE' });
+    body = await res.json() as any;
+    const reset = body.parts?.find((p: any) => p.id === part.id);
+    if (res.ok && reset?.materials_source === 'hi_type' && reset.materials.length === part.materials.length) pass('reset returns the part to the HI type list');
+    else fail(`reset failed (status ${res.status})`);
+
+    // 9. Unknown model
+    res = await fetch(`${API_BASE}/api/pumps/models/00000000-0000-0000-0000-000000000000/parts`);
+    if (res.status === 404) pass('unknown model returns 404');
+    else fail(`unknown model returned ${res.status}, expected 404`);
+  } catch (err: any) {
+    fail(`could not reach API at ${API_BASE} (${err.message})`);
+  } finally {
+    await prisma.pumpSize.deleteMany({ where: { modelId: model.id } });
+    await prisma.pumpModel.delete({ where: { id: model.id } });
+  }
+
+  return allPassed;
+}
+
 async function main() {
   console.log('=== Magnum Opus Verification ===\n');
 
@@ -1093,6 +1227,8 @@ async function main() {
   const phase6Passed = await verifyPhase6();
   console.log();
   const coveragePassed = await verifySeedCoverage();
+  console.log();
+  const modelPartsPassed = await verifyModelParts();
 
   console.log('\n=== Results ===');
   console.log(`Phase 1: ${phase1Passed ? 'PASS' : 'FAIL'}`);
@@ -1102,8 +1238,9 @@ async function main() {
   console.log(`Phase 5: ${phase5Passed ? 'PASS' : 'FAIL'}`);
   console.log(`Phase 6: ${phase6Passed ? 'PASS' : 'FAIL'}`);
   console.log(`Seed coverage: ${coveragePassed ? 'PASS' : 'FAIL'}`);
+  console.log(`Model parts: ${modelPartsPassed ? 'PASS' : 'FAIL'}`);
 
-  if (phase1Passed && phase2Passed && phase3Passed && phase4Passed && phase5Passed && phase6Passed && coveragePassed) {
+  if (phase1Passed && phase2Passed && phase3Passed && phase4Passed && phase5Passed && phase6Passed && coveragePassed && modelPartsPassed) {
     console.log('\nAll checks passed.');
     process.exit(0);
   } else {

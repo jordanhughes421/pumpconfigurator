@@ -4,6 +4,7 @@
 import { PrismaClient } from '@prisma/client';
 import type { CertificationCode } from '@magnum-opus/shared';
 import { checkGalvanicRisk, getFilteredMaterials } from './materialEngine.js';
+import { getModelMaterialOverride } from './modelParts.js';
 import { evaluateApi610Class, evaluateBaba, evaluateNsf372 } from './complianceRules.js';
 
 const prisma = new PrismaClient();
@@ -186,18 +187,45 @@ export async function validateMaterialSelection(
     ));
   }
 
-  // 4. Per-component certification recheck
+  // 4. Per-component recheck: model allowed list, then certifications
   // Verify each selected material would pass the filtering logic
+  let modelId: string | null = null;
+  if (context.pump_size_id) {
+    const size = await prisma.pumpSize.findUnique({
+      where: { id: context.pump_size_id },
+      select: { modelId: true },
+    });
+    modelId = size?.modelId ?? null;
+  }
+
   for (const sel of selections) {
     const comp = compDefs.find(c => c.componentKey === sel.component_key);
     if (!comp) continue;
     const mat = materialsById.get(sel.material_id);
     if (!mat) continue;
 
+    // The model may have its own allowed-material list for this part
+    let allowedOnModel = true;
+    if (modelId) {
+      const override = await getModelMaterialOverride(modelId, comp.id);
+      if (override && !override.some(o => o.materialId === sel.material_id)) {
+        allowedOnModel = false;
+        messages.push({
+          tier: 'warning',
+          code: 'MODEL_MATERIAL_NOT_ALLOWED',
+          message: `${sel.component_key}: ${mat.commonName} is not on this pump model's list of allowed materials`,
+          component_key: sel.component_key,
+        });
+      }
+    }
+
     try {
       const { materials: filtered } = await getFilteredMaterials(comp.id, {
         // API 610 class membership is reported by its own message above
         certifications: certs.filter(c => c !== 'API610'),
+        // A material off the model list is rechecked against the HI type list, so the
+        // certification message is only raised when a certification is the cause.
+        model_id: allowedOnModel ? modelId : null,
       });
       const materialStillValid = filtered.some(m => m.id === sel.material_id);
       if (!materialStillValid) {

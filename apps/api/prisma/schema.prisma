@@ -53,6 +53,7 @@ model PumpModel {
   impellerGeometries ImpellerGeometry[]
   voluteGeometries   VoluteGeometry[]
   componentPartNumbers ComponentPartNumber[]
+  parts                ModelPart[]
 
   @@unique([familyId, modelCode])
   @@map("pump_model")
@@ -164,6 +165,7 @@ model ComponentDefinition {
   materialOptions ComponentMaterialOption[]
   partNumbers     ComponentPartNumber[]
   propertyDefs    ComponentPropertyDef[]
+  modelParts      ModelPart[]
 
   @@unique([hiTypeCode, componentKey])
   @@index([hiTypeCode, displayOrder], map: "idx_component_def_type")
@@ -188,6 +190,50 @@ model ComponentPartNumber {
   @@unique([componentDefId, partNumber])
   @@index([modelId], map: "idx_part_number_model")
   @@map("component_part_number")
+}
+
+// A part type (component definition) as used on one pump model. Rows are created from
+// the component definitions of the model's HI type ("build parts list") and then
+// reviewed by an engineer.
+model ModelPart {
+  id                  String    @id @default(uuid())
+  modelId             String    @map("model_id")
+  componentDefId      String    @map("component_def_id")
+  // standard | optional | not_used
+  usage               String    @default("standard") @db.VarChar(20)
+  // Quantity per pump; for per-stage components, quantity per stage
+  quantity            Int       @default(1)
+  // commissioning | operating | capital | null (not a spare)
+  spareClass          String?   @map("spare_class") @db.VarChar(20)
+  // false = allowed materials are inherited from the HI type list
+  // (component_material_option); true = the model_part_material rows are the list
+  materialsCustomized Boolean   @default(false) @map("materials_customized")
+  notes               String?   @db.Text
+  reviewedAt          DateTime? @map("reviewed_at") @db.Timestamptz()
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  model        PumpModel           @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  componentDef ComponentDefinition @relation(fields: [componentDefId], references: [id], onDelete: Cascade)
+  materials    ModelPartMaterial[]
+
+  @@unique([modelId, componentDefId])
+  @@map("model_part")
+}
+
+// An allowed material for a model part. Only read when the part's materials are customized.
+model ModelPartMaterial {
+  id          String  @id @default(uuid())
+  modelPartId String  @map("model_part_id")
+  materialId  String  @map("material_id")
+  isDefault   Boolean @default(false) @map("is_default")
+  isStandard  Boolean @default(true) @map("is_standard")
+
+  modelPart ModelPart @relation(fields: [modelPartId], references: [id], onDelete: Cascade)
+  material  Material  @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([modelPartId, materialId])
+  @@map("model_part_material")
 }
 
 model ComponentDrawing {
@@ -278,6 +324,7 @@ model Material {
   materialOptions    ComponentMaterialOption[]
   certifications     MaterialCertification[]
   materialSelections ComponentMaterialSelectionRecord[]
+  modelPartMaterials ModelPartMaterial[]
 
   @@map("material")
 }
