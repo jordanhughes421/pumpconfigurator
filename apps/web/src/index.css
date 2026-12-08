@@ -30,3 +30,15 @@ body {
     }
   }
 }
+
+/* Guided tour: a ring around what the current step talks about. */
+.tour-highlight {
+  outline: 2px solid #3b82f6;
+  outline-offset: 4px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 8px rgba(59, 130, 246, 0.18);
+  scroll-margin-top: 16px;
+}
+@media print {
+  .tour-highlight { outline: none; box-shadow: none; }
+}
