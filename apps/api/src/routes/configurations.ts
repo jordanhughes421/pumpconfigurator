@@ -4,7 +4,7 @@ import { validateMaterialSelection } from '../services/validationEngine.js';
 import { getMutualRequirements } from '../services/certificationEngine.js';
 import type { CertificationCode } from '@magnum-opus/shared';
 
-const router = Router();
+const router: Router = Router();
 const prisma = new PrismaClient();
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

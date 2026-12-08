@@ -3,7 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { CERTIFICATION_CODES } from '@magnum-opus/shared';
 import { getCertificationConstraints } from '../services/certificationEngine.js';
 
-const router = Router();
+const router: Router = Router();
 const prisma = new PrismaClient();
 
 // GET /api/certifications — All certifications
