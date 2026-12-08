@@ -1,5 +1,7 @@
-import { useEffect, useRef, useCallback, useState } from 'react';
+import { useEffect, useMemo, useRef, useCallback, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useUnits, type Quantity, type UnitFormat } from '../lib/units';
+import { UnitInput } from '../components/UnitInput';
 import {
   useGeometryStore,
   type ImpellerGeometry, type GeometryTestResult, type TestDataPoint, type VoluteGeometry,
@@ -10,6 +12,7 @@ import { confirmDialog } from '../components/ConfirmDialog';
 import { humanize } from '../lib/labels';
 
 export function ImpellerDetailPage() {
+  const u = useUnits();
   const { impellerId } = useParams<{ impellerId: string }>();
   const store = useGeometryStore();
   const { modifications, testResults, fetchModifications, fetchTestResults, volutes, fetchVolutes } = store;
@@ -74,9 +77,9 @@ export function ImpellerDetailPage() {
           <h3 className="text-sm font-medium text-zinc-300 mb-3">Geometry Parameters</h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-8 gap-y-2 text-sm">
             <GSection title="Inlet">
-              <GRow label="D1" value={impeller.d1Mm} unit="mm" />
-              <GRow label="D_hub" value={impeller.dHubMm} unit="mm" />
-              <GRow label="b1" value={impeller.b1Mm} unit="mm" />
+              <GRow label="D1" value={impeller.d1Mm} q="length" />
+              <GRow label="D_hub" value={impeller.dHubMm} q="length" />
+              <GRow label="b1" value={impeller.b1Mm} q="length" />
               <GRow label={'\u03B21 hub'} value={impeller.beta1HubDeg} unit="°" />
               <GRow label={'\u03B21 shroud'} value={impeller.beta1ShroudDeg} unit="°" />
             </GSection>
@@ -84,14 +87,14 @@ export function ImpellerDetailPage() {
               <GRow label="Z" value={impeller.z} />
               <GRow label={'\u03B22'} value={impeller.beta2Deg} unit="°" />
               <GRow label={'\u03B8 wrap'} value={impeller.thetaWrapDeg} unit="°" />
-              <GRow label="t1" value={impeller.t1Mm} unit="mm" />
-              <GRow label="t2" value={impeller.t2Mm} unit="mm" />
+              <GRow label="t1" value={impeller.t1Mm} q="length" />
+              <GRow label="t2" value={impeller.t2Mm} q="length" />
               <GRow label="Profile" value={humanize(impeller.bladeProfileType) || null} />
             </GSection>
             <GSection title="Exit">
-              <GRow label="D2 max" value={impeller.d2MaxMm} unit="mm" />
-              <GRow label="b2" value={impeller.b2Mm} unit="mm" />
-              <GRow label="A2 total" value={impeller.a2TotalMm2} unit="mm²" />
+              <GRow label="D2 max" value={impeller.d2MaxMm} q="length" />
+              <GRow label="b2" value={impeller.b2Mm} q="length" />
+              <GRow label="A2 total" value={impeller.a2TotalMm2} q="area" />
               <GRow label="Shroud" value={humanize(impeller.shroudType) || null} />
               <GRow label="Back vanes" value={impeller.hasBackVanes ? 'Yes' : 'No'} />
             </GSection>
@@ -192,13 +195,13 @@ export function ImpellerDetailPage() {
               <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
                 <thead>
                   <tr className="text-xs text-zinc-400 border-b border-zinc-800">
-                    <th className="text-left py-2 pr-3">D2</th>
+                    <th className="text-left py-2 pr-3">D2 ({u.label('length')})</th>
                     <th className="text-left py-2 pr-3">Trim</th>
-                    <th className="text-left py-2 pr-3">Q_bep</th>
-                    <th className="text-left py-2 pr-3">H_bep</th>
+                    <th className="text-left py-2 pr-3">Q_bep ({u.label('flow')})</th>
+                    <th className="text-left py-2 pr-3">H_bep ({u.label('head')})</th>
                     <th className="text-left py-2 pr-3">&eta;_bep</th>
-                    <th className="text-left py-2 pr-3">P_bep</th>
-                    <th className="text-left py-2 pr-3">NPSHr</th>
+                    <th className="text-left py-2 pr-3">P_bep ({u.label('power')})</th>
+                    <th className="text-left py-2 pr-3">NPSHr ({u.label('head')})</th>
                     <th className="text-left py-2 pr-3">Mods</th>
                     <th className="text-left py-2 pr-3">Data</th>
                     <th className="text-left py-2"></th>
@@ -211,13 +214,13 @@ export function ImpellerDetailPage() {
                     const isExpanded = expandedResult === tr.id;
                     return (
                       <tr key={tr.id} className="border-b border-zinc-800/50 text-zinc-300 font-mono">
-                        <td className="py-2 pr-3 cursor-pointer" onClick={() => hasData && setExpandedResult(isExpanded ? null : tr.id)}>{tr.d2ActualMm}mm</td>
+                        <td className="py-2 pr-3 cursor-pointer" onClick={() => hasData && setExpandedResult(isExpanded ? null : tr.id)}>{u.plain(tr.d2ActualMm, 'length')}</td>
                         <td className="py-2 pr-3">{tr.trimRatio ?? '--'}</td>
-                        <td className="py-2 pr-3">{tr.qBepM3h ?? '--'}</td>
-                        <td className="py-2 pr-3">{tr.hBepM ?? '--'}</td>
+                        <td className="py-2 pr-3">{u.plain(tr.qBepM3h, 'flow') || '--'}</td>
+                        <td className="py-2 pr-3">{u.plain(tr.hBepM, 'head') || '--'}</td>
                         <td className="py-2 pr-3">{tr.etaBepPct ?? '--'}%</td>
-                        <td className="py-2 pr-3">{tr.pBepKw ?? '--'}</td>
-                        <td className="py-2 pr-3">{tr.npshrAtBepM ?? '--'}</td>
+                        <td className="py-2 pr-3">{u.plain(tr.pBepKw, 'power') || '--'}</td>
+                        <td className="py-2 pr-3">{u.plain(tr.npshrAtBepM, 'head') || '--'}</td>
                         <td className="py-2 pr-3 text-zinc-400 font-sans text-xs">{tr.modificationsApplied?.join(', ') || 'none'}</td>
                         <td className="py-2 pr-3 text-zinc-400 font-sans text-xs cursor-pointer" onClick={() => hasData && setExpandedResult(isExpanded ? null : tr.id)}>
                           {hasData ? <span className={isExpanded ? 'text-blue-400' : 'text-zinc-500'}>{isExpanded ? '\u25BC' : '\u25B6'} {(tr.dataPointsAfter?.length || 0)} pts</span> : '--'}
@@ -298,19 +301,19 @@ function EditImpellerForm({ impeller, onSave, onCancel }: {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Pattern #" name="patternNumber" value={f.patternNumber} onChange={set} />
         <Inp label="Rev" name="revision" value={f.revision} onChange={set} />
-        <Inp label="D2 max (mm)" name="d2MaxMm" value={f.d2MaxMm} onChange={set} type="number" />
-        <Inp label="b2 (mm)" name="b2Mm" value={f.b2Mm} onChange={set} type="number" />
-        <Inp label="D1 (mm)" name="d1Mm" value={f.d1Mm} onChange={set} type="number" />
-        <Inp label="D hub (mm)" name="dHubMm" value={f.dHubMm} onChange={set} type="number" />
-        <Inp label="b1 (mm)" name="b1Mm" value={f.b1Mm} onChange={set} type="number" />
+        <Inp label="D2 max" q="length" name="d2MaxMm" value={f.d2MaxMm} onChange={set} type="number" />
+        <Inp label="b2" q="length" name="b2Mm" value={f.b2Mm} onChange={set} type="number" />
+        <Inp label="D1" q="length" name="d1Mm" value={f.d1Mm} onChange={set} type="number" />
+        <Inp label="D hub" q="length" name="dHubMm" value={f.dHubMm} onChange={set} type="number" />
+        <Inp label="b1" q="length" name="b1Mm" value={f.b1Mm} onChange={set} type="number" />
         <Inp label="Z" name="z" value={f.z} onChange={set} type="number" />
         <Inp label="&beta;1 hub" name="beta1HubDeg" value={f.beta1HubDeg} onChange={set} type="number" />
         <Inp label="&beta;1 shroud" name="beta1ShroudDeg" value={f.beta1ShroudDeg} onChange={set} type="number" />
         <Inp label="&beta;2" name="beta2Deg" value={f.beta2Deg} onChange={set} type="number" />
         <Inp label="&theta; wrap" name="thetaWrapDeg" value={f.thetaWrapDeg} onChange={set} type="number" />
-        <Inp label="t1 (mm)" name="t1Mm" value={f.t1Mm} onChange={set} type="number" />
-        <Inp label="t2 (mm)" name="t2Mm" value={f.t2Mm} onChange={set} type="number" />
-        <Inp label="A2 total" name="a2TotalMm2" value={f.a2TotalMm2} onChange={set} type="number" />
+        <Inp label="t1" q="length" name="t1Mm" value={f.t1Mm} onChange={set} type="number" />
+        <Inp label="t2" q="length" name="t2Mm" value={f.t2Mm} onChange={set} type="number" />
+        <Inp label="A2 total" q="area" name="a2TotalMm2" value={f.a2TotalMm2} onChange={set} type="number" />
         <Inp label="Shroud" name="shroudType" value={f.shroudType} onChange={set} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
@@ -449,10 +452,16 @@ function TestResultForm({ impellerId, volutes, onSave }: {
   const [newAfter, setNewAfter] = useState({ q: '', h: '', p: '', eta: '', npshr: '' });
   const [saving, setSaving] = useState(false);
   const set = (n: string, v: string) => setF(prev => ({ ...prev, [n]: v }));
+  const u = useUnits();
+  // Points are typed in the selected units and stored in metric.
+  const toMetric = (text: string, q: Quantity) => Number(u.from(Number(text), q).toFixed(4));
 
   const addPt = (target: 'before' | 'after') => {
     const src = target === 'before' ? newBefore : newAfter;
-    const pt: TestDataPoint = { q: Number(src.q), h: Number(src.h), p: Number(src.p), eta: Number(src.eta), npshr: Number(src.npshr) };
+    const pt: TestDataPoint = {
+      q: toMetric(src.q, 'flow'), h: toMetric(src.h, 'head'), p: toMetric(src.p, 'power'),
+      eta: Number(src.eta), npshr: toMetric(src.npshr, 'head'),
+    };
     if (target === 'before') { setBeforePts([...beforePts, pt]); setNewBefore({ q: '', h: '', p: '', eta: '', npshr: '' }); }
     else { setAfterPts([...afterPts, pt]); setNewAfter({ q: '', h: '', p: '', eta: '', npshr: '' }); }
   };
@@ -491,15 +500,15 @@ function TestResultForm({ impellerId, volutes, onSave }: {
             {volutes.map(v => <option key={v.id} value={v.id}>{v.patternNumber}</option>)}
           </select>
         </label>
-        <Inp label="D2 actual (mm) *" name="d2ActualMm" value={f.d2ActualMm} onChange={set} type="number" required />
+        <Inp label="D2 actual *" q="length" name="d2ActualMm" value={f.d2ActualMm} onChange={set} type="number" required />
         <Inp label="Speed (RPM) *" name="speedRpm" value={f.speedRpm} onChange={set} type="number" required />
         <Inp label="Trim ratio" name="trimRatio" value={f.trimRatio} onChange={set} type="number" />
-        <Inp label="Q bep (m&sup3;/h)" name="qBepM3h" value={f.qBepM3h} onChange={set} type="number" />
-        <Inp label="H bep (m)" name="hBepM" value={f.hBepM} onChange={set} type="number" />
+        <Inp label="Q bep" q="flow" name="qBepM3h" value={f.qBepM3h} onChange={set} type="number" />
+        <Inp label="H bep" q="head" name="hBepM" value={f.hBepM} onChange={set} type="number" />
         <Inp label="&eta; bep (%)" name="etaBepPct" value={f.etaBepPct} onChange={set} type="number" />
-        <Inp label="P bep (kW)" name="pBepKw" value={f.pBepKw} onChange={set} type="number" />
-        <Inp label="NPSHr (m)" name="npshrAtBepM" value={f.npshrAtBepM} onChange={set} type="number" />
-        <Inp label="H shutoff (m)" name="hShutoffM" value={f.hShutoffM} onChange={set} type="number" />
+        <Inp label="P bep" q="power" name="pBepKw" value={f.pBepKw} onChange={set} type="number" />
+        <Inp label="NPSHr" q="head" name="npshrAtBepM" value={f.npshrAtBepM} onChange={set} type="number" />
+        <Inp label="H shutoff" q="head" name="hShutoffM" value={f.hShutoffM} onChange={set} type="number" />
         <Inp label="Test type" name="testType" value={f.testType} onChange={set} />
         <Inp label="Test date" name="testDate" value={f.testDate} onChange={set} type="date" />
       </div>
@@ -530,19 +539,23 @@ function DataPointEntry({ label, points, setPoints, newPt, setNewPt, onAdd }: {
   onAdd: () => void;
 }) {
   const canAdd = points.length < 20 && newPt.q && newPt.h;
+  const u = useUnits();
   return (
     <div>
       <span className="text-xs text-zinc-400 font-medium">{label} ({points.length}/20 pts)</span>
+      <span className="block text-[10px] text-zinc-500">
+        Q in {u.label('flow')}, H and NPSHr in {u.label('head')}, P in {u.label('power')}, {'\u03B7'} in %
+      </span>
       <div className="flex gap-1 mt-1">
-        <input placeholder="Q" value={newPt.q} onChange={e => setNewPt({ ...newPt, q: e.target.value })} type="number"
+        <input aria-label="Flow" placeholder="Q" value={newPt.q} onChange={e => setNewPt({ ...newPt, q: e.target.value })} type="number"
           className="flex-1 min-w-0 sm:flex-none sm:w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
-        <input placeholder="H" value={newPt.h} onChange={e => setNewPt({ ...newPt, h: e.target.value })} type="number"
+        <input aria-label="Head" placeholder="H" value={newPt.h} onChange={e => setNewPt({ ...newPt, h: e.target.value })} type="number"
           className="flex-1 min-w-0 sm:flex-none sm:w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
-        <input placeholder="P" value={newPt.p} onChange={e => setNewPt({ ...newPt, p: e.target.value })} type="number"
+        <input aria-label="Power" placeholder="P" value={newPt.p} onChange={e => setNewPt({ ...newPt, p: e.target.value })} type="number"
           className="flex-1 min-w-0 sm:flex-none sm:w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
-        <input placeholder="&eta;" value={newPt.eta} onChange={e => setNewPt({ ...newPt, eta: e.target.value })} type="number"
+        <input aria-label="Efficiency" placeholder="&eta;" value={newPt.eta} onChange={e => setNewPt({ ...newPt, eta: e.target.value })} type="number"
           className="flex-1 min-w-0 sm:flex-none sm:w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
-        <input placeholder="NPSHr" value={newPt.npshr} onChange={e => setNewPt({ ...newPt, npshr: e.target.value })} type="number"
+        <input aria-label="NPSH required" placeholder="NPSHr" value={newPt.npshr} onChange={e => setNewPt({ ...newPt, npshr: e.target.value })} type="number"
           className="flex-1 min-w-0 sm:flex-none sm:w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
         <button type="button" onClick={onAdd} disabled={!canAdd}
           className="text-xs px-2 py-1 bg-zinc-700 rounded text-zinc-300 disabled:opacity-30">+</button>
@@ -553,11 +566,11 @@ function DataPointEntry({ label, points, setPoints, newPt, setNewPt, onAdd }: {
             <tbody>
               {points.map((pt, i) => (
                 <tr key={i}>
-                  <td className="pr-1">{pt.q}</td>
-                  <td className="pr-1">{pt.h}</td>
-                  <td className="pr-1">{pt.p}</td>
+                  <td className="pr-1">{u.plain(pt.q, 'flow')}</td>
+                  <td className="pr-1">{u.plain(pt.h, 'head')}</td>
+                  <td className="pr-1">{u.plain(pt.p, 'power')}</td>
                   <td className="pr-1">{pt.eta}</td>
-                  <td className="pr-1">{pt.npshr}</td>
+                  <td className="pr-1">{u.plain(pt.npshr, 'head')}</td>
                   <td><button type="button" onClick={() => setPoints(points.filter((_, j) => j !== i))} className="text-red-500">&times;</button></td>
                 </tr>
               ))}
@@ -572,6 +585,7 @@ function DataPointEntry({ label, points, setPoints, newPt, setNewPt, onAdd }: {
 // ─── Test Result Detail (charts + data tables) ────────────────────────
 
 type CurveKey = 'h' | 'p' | 'eta' | 'npshr';
+const CURVE_QUANTITY: Record<CurveKey, Quantity | null> = { h: 'head', p: 'power', eta: null, npshr: 'head' };
 const CURVE_LABELS: Record<CurveKey, { label: string; unit: string; color: string }> = {
   h:     { label: 'Head',       unit: 'm',  color: '#3b82f6' },
   p:     { label: 'Power',      unit: 'kW', color: '#f59e0b' },
@@ -579,9 +593,20 @@ const CURVE_LABELS: Record<CurveKey, { label: string; unit: string; color: strin
   npshr: { label: 'NPSHr',     unit: 'm',  color: '#ef4444' },
 };
 
+/** Test points in the selected units, for charts and tables. Stored points stay metric. */
+function toDisplayPoints(pts: TestDataPoint[] | null | undefined, u: UnitFormat): TestDataPoint[] | null {
+  if (!pts) return null;
+  if (u.system === 'metric') return pts;
+  const c = (v: number, q: Quantity) => Number(u.to(v, q).toPrecision(4));
+  return pts.map(pt => ({ ...pt, q: c(pt.q, 'flow'), h: c(pt.h, 'head'), p: c(pt.p, 'power'), npshr: c(pt.npshr, 'head') }));
+}
+
 function TestResultDetail({ result }: { result: GeometryTestResult }) {
-  const before = result.dataPointsBefore;
-  const after = result.dataPointsAfter;
+  const u = useUnits();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const before = useMemo(() => toDisplayPoints(result.dataPointsBefore, u), [result.dataPointsBefore, u.system]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const after = useMemo(() => toDisplayPoints(result.dataPointsAfter, u), [result.dataPointsAfter, u.system]);
   const [activeTab, setActiveTab] = useState<'charts' | 'data'>('charts');
   const hasBefore = before && before.length > 0;
   const hasAfter = after && after.length > 0;
@@ -591,7 +616,7 @@ function TestResultDetail({ result }: { result: GeometryTestResult }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <h4 className="text-sm font-medium text-zinc-200">
-            Test Data — {result.d2ActualMm}mm
+            Test Data — {u.val(result.d2ActualMm, 'length')}
             {result.modificationsApplied && result.modificationsApplied.length > 0
               ? ` (${result.modificationsApplied.join(' + ')})`
               : ' (Baseline)'}
@@ -628,7 +653,11 @@ function BeforeAfterChart({ curveKey, before, after }: {
   curveKey: CurveKey; before: TestDataPoint[] | null; after: TestDataPoint[] | null;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const info = CURVE_LABELS[curveKey];
+  const u = useUnits();
+  const quantity = CURVE_QUANTITY[curveKey];
+  const unit = quantity ? u.label(quantity) : CURVE_LABELS[curveKey].unit;
+  const info = useMemo(() => ({ ...CURVE_LABELS[curveKey], unit }), [curveKey, unit]);
+  const flowUnit = u.label('flow');
 
   const draw = useCallback(() => {
     const el = ref.current;
@@ -682,9 +711,9 @@ function BeforeAfterChart({ curveKey, before, after }: {
     }
 
     svg.append('text').attr('x', margin.left).attr('y', 14).attr('text-anchor', 'start')
-      .attr('fill', '#a1a1aa').attr('font-size', '11px').attr('font-weight', '500').text(`${info.label} vs Flow`);
+      .attr('fill', '#a1a1aa').attr('font-size', '11px').attr('font-weight', '500').text(`${info.label} (${info.unit}) vs Flow`);
     svg.append('text').attr('x', margin.left + w / 2).attr('y', H - 4).attr('text-anchor', 'middle')
-      .attr('fill', '#71717a').attr('font-size', '10px').text('Q (m\u00B3/h)');
+      .attr('fill', '#71717a').attr('font-size', '10px').text(`Q (${flowUnit})`);
 
     // Legend
     const legendY = 11; // on the title line, clear of the data
@@ -733,7 +762,7 @@ function BeforeAfterChart({ curveKey, before, after }: {
         const flip = tipX + box.width + 12 > W - 8;
         tooltip.attr('transform', `translate(${flip ? mx + margin.left - box.width - 20 : tipX},${margin.top + 8})`);
       });
-  }, [before, after, curveKey, info]);
+  }, [before, after, curveKey, info, flowUnit]);
 
   useEffect(() => { draw(); }, [draw]);
   useEffect(() => {
@@ -746,17 +775,18 @@ function BeforeAfterChart({ curveKey, before, after }: {
 }
 
 function DataPointTable({ points }: { points: TestDataPoint[] }) {
+  const u = useUnits();
   return (
     <div className="overflow-x-auto max-h-[360px] overflow-y-auto">
       <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-xs">
         <thead className="sticky top-0 bg-zinc-950">
           <tr className="text-zinc-400 border-b border-zinc-800">
             <th className="text-left py-1.5 pr-2">#</th>
-            <th className="text-right py-1.5 pr-2">Q</th>
-            <th className="text-right py-1.5 pr-2">H</th>
-            <th className="text-right py-1.5 pr-2">P</th>
+            <th className="text-right py-1.5 pr-2">Q ({u.label('flow')})</th>
+            <th className="text-right py-1.5 pr-2">H ({u.label('head')})</th>
+            <th className="text-right py-1.5 pr-2">P ({u.label('power')})</th>
             <th className="text-right py-1.5 pr-2">&eta;</th>
-            <th className="text-right py-1.5">NPSHr</th>
+            <th className="text-right py-1.5">NPSHr ({u.label('head')})</th>
           </tr>
         </thead>
         <tbody>
@@ -778,9 +808,18 @@ function DataPointTable({ points }: { points: TestDataPoint[] }) {
 
 // ─── Shared helpers ────────────────────────────────────────────────
 
-function Inp({ label, name, value, onChange, type = 'text', required = false }: {
+function Inp({ label, name, value, onChange, type = 'text', required = false, q }: {
   label: string; name: string; value: string; onChange: (n: string, v: string) => void; type?: string; required?: boolean;
+  /** Physical quantity: the field is then shown and typed in the selected units, stored in metric. */
+  q?: Quantity;
 }) {
+  if (q) {
+    return (
+      <UnitInput label={label} q={q} value={value} required={required} onChange={v => onChange(name, v)}
+        wrapperClassName="block text-xs" labelClassName="text-zinc-400"
+        className="mt-0.5 w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-zinc-100 text-xs" />
+    );
+  }
   return (
     <label className="block text-xs">
       <span className="text-zinc-400">{label}</span>
@@ -800,12 +839,13 @@ function GSection({ title, children }: { title: string; children: React.ReactNod
   );
 }
 
-function GRow({ label, value, unit }: { label: string; value: string | number | null | undefined; unit?: string }) {
+function GRow({ label, value, unit, q }: { label: string; value: string | number | null | undefined; unit?: string; q?: Quantity }) {
+  const u = useUnits();
   return (
     <div className="flex justify-between text-sm">
       <span className="text-zinc-500">{label}</span>
       <span className="font-mono text-zinc-200">
-        {value != null ? `${value}${unit ? ` ${unit}` : ''}` : '--'}
+        {value == null ? '--' : q ? u.val(value, q) : `${value}${unit ? ` ${unit}` : ''}`}
       </span>
     </div>
   );
