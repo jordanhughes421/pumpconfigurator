@@ -542,7 +542,7 @@ export function MaterialsTab({ config, certs }: Props) {
           {isMechanical && (
             <>
               <SmallSelect
-                label="Seal Plan"
+                label="Seal plan"
                 value={sealPlan}
                 onChange={v => { setSealPlan(v); saveSealCoupling({ seal_plan: v || null }); }}
                 options={SEAL_PLAN_OPTIONS.map(p => ({ value: p.value, label: p.label }))}
@@ -551,7 +551,7 @@ export function MaterialsTab({ config, certs }: Props) {
                 <p className="text-[10px] text-amber-400">Dual/tandem seals typically require Plan 52, 53, or 54.</p>
               )}
               <SmallSelect
-                label="Face Material"
+                label="Face material"
                 value={sealFaceMaterial}
                 onChange={v => { setSealFaceMaterial(v); saveSealCoupling({ seal_face_material: v || null }); }}
                 options={SEAL_FACE_MATERIALS.map(m => ({ value: m, label: FACE_MATERIAL_LABELS[m] || m }))}
@@ -664,14 +664,14 @@ export function MaterialsTab({ config, certs }: Props) {
           title="Pick the lowest-cost allowed material for every component"
           className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded border border-zinc-700 hover:bg-zinc-700"
         >
-          Set Cheapest Compliant
+          Set cheapest compliant
         </button>
         <button
           onClick={resetToDefaults}
           title="Return every component to its standard material"
           className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded border border-zinc-700 hover:bg-zinc-700"
         >
-          Reset to Defaults
+          Reset to defaults
         </button>
       </div>
 
@@ -850,7 +850,7 @@ export function MaterialsTab({ config, certs }: Props) {
           onClick={runValidation}
           className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded border border-zinc-700 hover:bg-zinc-700"
         >
-          Validate Materials
+          Validate materials
         </button>
         {validation && (
           <div className="flex-1 space-y-1">

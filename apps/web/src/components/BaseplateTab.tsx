@@ -167,10 +167,10 @@ export function BaseplateTab({ config, certs }: Props) {
 
       {/* Configuration form */}
       <section className="p-4 border border-zinc-800 rounded-lg bg-zinc-900 space-y-4">
-        <h3 className="text-sm font-medium text-zinc-300">Baseplate Configuration</h3>
+        <h3 className="text-sm font-medium text-zinc-300">Baseplate configuration</h3>
 
         {/* Frame Type */}
-        <Field label="Frame Construction" hint={FRAME_TYPES.find(f => f.value === frameType)?.hint}>
+        <Field label="Frame construction" hint={FRAME_TYPES.find(f => f.value === frameType)?.hint}>
           <select
             value={frameType}
             onChange={e => { setFrameType(e.target.value); save({ baseplate_frame_type: e.target.value }); }}
@@ -194,7 +194,7 @@ export function BaseplateTab({ config, certs }: Props) {
         </Field>
 
         {/* Grout Type */}
-        <Field label="Grout Type" hint={GROUT_HINTS[groutType]}>
+        <Field label="Grout type" hint={GROUT_HINTS[groutType]}>
           <select
             value={groutType}
             onChange={e => { setGroutType(e.target.value); save({ baseplate_grout_type: e.target.value }); }}
@@ -207,17 +207,17 @@ export function BaseplateTab({ config, certs }: Props) {
         {/* Toggles */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Toggle
-            label="Drip Rim"
+            label="Drip rim"
             checked={hasDripRim}
             onChange={v => { setHasDripRim(v); save({ baseplate_has_drip_rim: v }); }}
           />
           <Toggle
-            label="Drain Port"
+            label="Drain port"
             checked={hasDrain}
             onChange={v => { setHasDrain(v); save({ baseplate_has_drain: v }); }}
           />
           <Toggle
-            label="Domestic Manufactured"
+            label="Domestic manufactured"
             checked={domestic}
             onChange={v => { setDomestic(v); save({ baseplate_domestic: v }); }}
             warn={requiresBABA && !domestic}
@@ -229,12 +229,12 @@ export function BaseplateTab({ config, certs }: Props) {
       {/* Summary */}
       {frameType && (
         <section className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-          <h3 className="text-sm font-medium text-zinc-300 mb-3">Baseplate Summary</h3>
+          <h3 className="text-sm font-medium text-zinc-300 mb-3">Baseplate summary</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
             <SummaryRow label="Frame" value={FRAME_TYPES.find(f => f.value === frameType)?.label || frameType} />
             <SummaryRow label="Material" value={material || '--'} />
             <SummaryRow label="Grout" value={GROUT_TYPES.find(g => g.value === groutType)?.label || groutType} />
-            <SummaryRow label="Drip Rim" value={hasDripRim ? 'Yes' : 'No'} />
+            <SummaryRow label="Drip rim" value={hasDripRim ? 'Yes' : 'No'} />
             <SummaryRow label="Drain" value={hasDrain ? 'Yes' : 'No'} />
             <SummaryRow label="Domestic" value={domestic ? 'Yes' : 'No'} />
           </div>

@@ -67,7 +67,7 @@ export function ProjectDetailPage() {
             onClick={() => navigate(`/projects/${projectId}/select`)}
             className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500 transition-colors"
           >
-            Add Pump
+            Add pump
           </button>
         </div>
       </div>

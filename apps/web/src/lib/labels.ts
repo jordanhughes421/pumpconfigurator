@@ -17,3 +17,8 @@ export function humanizeText(text: string): string {
   return text.replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, m =>
     m.split('_').map(w => (UPPER.has(w) ? w.toUpperCase() : w)).join(' '));
 }
+
+/** "1 material", "3 materials": a count with its noun, never "1 materials". */
+export function count(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}

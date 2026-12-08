@@ -10,7 +10,7 @@ import { MotorTab } from '../components/MotorTab';
 import { BaseplateTab } from '../components/BaseplateTab';
 import { ComplianceTab, SEAL_TYPE_LABELS } from '../components/ComplianceTab';
 import { useUnits } from '../lib/units';
-import { humanize } from '../lib/labels';
+import { humanize, count } from '../lib/labels';
 
 const TABS = ['Hydraulic', 'Materials', 'Motor', 'Baseplate', 'Compliance'] as const;
 type TabName = typeof TABS[number];
@@ -60,7 +60,7 @@ export function ConfiguratorPage() {
     Hydraulic: { done: !!config.impellerTrimMm, hint: 'Check the duty point on the curve and set trim and speed' },
     Materials: {
       done: missingMaterials === 0 && !!config.sealType && !!config.couplingType,
-      hint: missingMaterials ? `${missingMaterials} components still need a material` : 'Choose seal, coupling, lubrication and materials',
+      hint: missingMaterials ? `${count(missingMaterials, 'component')} still ${missingMaterials === 1 ? 'needs' : 'need'} a material` : 'Choose seal, coupling, lubrication and materials',
     },
     Motor: { done: !!config.motorOptionId, hint: 'Select a motor' },
     Baseplate: { done: !!(config.baseplateId || config.baseplateFrameType), hint: 'Choose a baseplate' },

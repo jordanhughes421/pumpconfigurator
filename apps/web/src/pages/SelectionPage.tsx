@@ -123,24 +123,24 @@ export function SelectionPage() {
         <span>/</span>
         <Link to={`/projects/${projectId}`} className="hover:text-zinc-300">{activeProject?.name || '...'}</Link>
         <span>/</span>
-        <span className="text-zinc-100">Select Pump</span>
+        <span className="text-zinc-100">Select pump</span>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)] gap-4 lg:gap-6">
         {/* Duty Point Form */}
         <div className="space-y-4">
           <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-            <h3 className="text-sm font-medium text-zinc-300 mb-3">Duty Point</h3>
+            <h3 className="text-sm font-medium text-zinc-300 mb-3">Duty point</h3>
             <div className="grid grid-cols-2 gap-3">
               {numField('Flow', 'flow_m3h', { q: 'flow' })}
               {numField('Head', 'head_m', { q: 'head' })}
-              {numField('NPSH Available', 'npsha_m', { q: 'head' })}
+              {numField('NPSH available', 'npsha_m', { q: 'head' })}
               {numField('Fluid SG', 'fluid_sg', '')}
               {numField('Viscosity', 'fluid_viscosity_cst', 'cSt')}
               {numField('Temperature', 'fluid_temperature_c', { q: 'temp' })}
             </div>
             <div className="mt-3">
-              <label htmlFor="duty-fluid" className="text-xs text-zinc-400 block mb-1">Fluid Type</label>
+              <label htmlFor="duty-fluid" className="text-xs text-zinc-400 block mb-1">Fluid type</label>
               <input
                 id="duty-fluid"
                 type="text"
@@ -174,7 +174,7 @@ export function SelectionPage() {
                   onChange={e => setConstraints({ vfd: e.target.checked })}
                   className="rounded border-zinc-600 bg-zinc-800"
                 />
-                Variable Frequency Drive (VFD)
+                Variable frequency drive (VFD)
               </label>
             </div>
           </div>
@@ -184,7 +184,7 @@ export function SelectionPage() {
             disabled={isSearching}
             className="w-full px-4 py-2.5 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500 disabled:opacity-50 transition-colors"
           >
-            {isSearching ? 'Searching...' : 'Search Pumps'}
+            {isSearching ? 'Searching...' : 'Search pumps'}
           </button>
           {error && <p className="text-red-400 text-sm">{error}</p>}
         </div>
