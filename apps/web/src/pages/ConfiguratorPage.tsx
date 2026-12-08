@@ -7,7 +7,9 @@ import { HydraulicTab } from '../components/HydraulicTab';
 import { MaterialsTab } from '../components/MaterialsTab';
 import { MotorTab } from '../components/MotorTab';
 import { BaseplateTab } from '../components/BaseplateTab';
-import { ComplianceTab } from '../components/ComplianceTab';
+import { ComplianceTab, SEAL_TYPE_LABELS } from '../components/ComplianceTab';
+import { useUnits } from '../lib/units';
+import { humanize } from '../lib/labels';
 
 const TABS = ['Hydraulic', 'Materials', 'Motor', 'Baseplate', 'Compliance'] as const;
 type TabName = typeof TABS[number];
@@ -18,6 +20,7 @@ export function ConfiguratorPage() {
     config, loading, fetchConfiguration, updateConfiguration, saving,
     validation, validating, validationError, revision, validate,
   } = useConfigurationStore();
+  const u = useUnits();
   const { activeProject, fetchProject } = useProjectStore();
 
   // The active tab lives in the URL so a refresh or a shared link lands on it.
@@ -62,6 +65,25 @@ export function ConfiguratorPage() {
     Baseplate: { done: !!(config.baseplateId || config.baseplateFrameType), hint: 'Choose a baseplate' },
     Compliance: { done: blocks === 0, hint: blocks ? `${blocks} blocking issue${blocks === 1 ? '' : 's'} to resolve` : 'Review the validation result' },
   };
+  const summaryItems: { label: string; value: string | null; tab: TabName }[] = [
+    { label: 'Duty', value: `${u.fmt(Number(config.dutyFlowM3h), 'flow')} at ${u.fmt(Number(config.dutyHeadM), 'head')}`, tab: 'Hydraulic' },
+    {
+      label: 'Impeller',
+      value: config.impellerTrimMm ? `${u.fmt(Number(config.impellerTrimMm), 'length')}${config.speedRpm ? ` at ${config.speedRpm} rpm` : ''}` : null,
+      tab: 'Hydraulic',
+    },
+    { label: 'Seal', value: config.sealType ? (SEAL_TYPE_LABELS[config.sealType] ?? humanize(config.sealType)) : null, tab: 'Materials' },
+    {
+      label: 'Motor',
+      value: config.motor ? `${config.motor.modelNumber ?? 'Selected'}${config.motor.powerKw != null ? ` (${u.fmt(Number(config.motor.powerKw), 'power', u.system === 'us' ? 0 : 1)})` : ''}` : null,
+      tab: 'Motor',
+    },
+    {
+      label: 'Baseplate',
+      value: config.baseplateFrameType ? `${humanize(config.baseplateFrameType)}${config.baseplateMaterial ? `, ${config.baseplateMaterial}` : ''}` : null,
+      tab: 'Baseplate',
+    },
+  ];
   const tabIndex = TABS.indexOf(activeTab);
   const nextTab = tabIndex < TABS.length - 1 ? TABS[tabIndex + 1] : null;
   const prevTab = tabIndex > 0 ? TABS[tabIndex - 1] : null;
@@ -111,6 +133,22 @@ export function ConfiguratorPage() {
 
       {/* Certification bar */}
       <CertificationBar projectId={projectId!} activeCerts={certs} />
+
+      {/* At-a-glance summary of the choices so far; each item opens its step. */}
+      <div aria-label="Configuration summary" role="group" className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-xs">
+        {summaryItems.map(item => (
+          <button
+            key={item.label}
+            type="button"
+            onClick={() => setActiveTab(item.tab)}
+            className="flex items-baseline gap-1.5 text-left rounded hover:bg-zinc-900"
+            title={`Open the ${item.tab} step`}
+          >
+            <span className="text-zinc-500">{item.label}</span>
+            <span className={item.value ? 'text-zinc-200 font-mono' : 'text-zinc-500 italic'}>{item.value || 'not chosen'}</span>
+          </button>
+        ))}
+      </div>
 
       {/* Tab bar */}
       <div role="navigation" aria-label="Configuration steps" className="relative flex overflow-x-auto border-b border-zinc-800 mt-4">
