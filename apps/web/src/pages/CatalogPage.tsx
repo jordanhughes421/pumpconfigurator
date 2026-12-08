@@ -1,8 +1,8 @@
-import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import * as d3 from 'd3';
+import { useEffect, useState, useMemo } from 'react';
+import { CurveSetPreview } from '../components/CurveSetPreview';
 import { useCatalogStore } from '../stores/catalogStore';
 import type { PumpFamily, PumpModel, PumpSize, CatalogMaterial, CatalogMotor, ComponentDef, ComponentDrawing, ComponentPropertyDef, CurveDataRow } from '../stores/catalogStore';
-import { CERTIFICATION_CODES, OH_BB_LUBRICATION_TYPES, evaluatePolynomial } from '@magnum-opus/shared';
+import { CERTIFICATION_CODES, OH_BB_LUBRICATION_TYPES } from '@magnum-opus/shared';
 
 const SUB_TABS = ['Pumps', 'Materials', 'Motors', 'Components'] as const;
 type SubTab = typeof SUB_TABS[number];
@@ -96,7 +96,7 @@ function PumpsPanel() {
               </div>
 
               {expandedFamily === f.id && (
-                <div className="border-t border-zinc-800 p-4 space-y-3">
+                <div className="border-t border-zinc-800 p-2 sm:p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs text-zinc-400 font-medium uppercase tracking-wider">Models</span>
                     <button onClick={() => setShowCreateModel(f.id)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500">Add Model</button>
@@ -254,7 +254,7 @@ function ModelCard({ model, onEdit, onDelete }: { model: PumpModel; onEdit: () =
         </div>
       </div>
       {expanded && (
-        <div className="border-t border-zinc-800 p-3">
+        <div className="border-t border-zinc-800 p-1.5 sm:p-3">
           <SizesSection sizes={model.sizes || []} />
         </div>
       )}
@@ -304,7 +304,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
   useEffect(() => { fetchCurveSets(sizeId); }, [sizeId, fetchCurveSets]);
 
   return (
-    <div className="border-t border-zinc-700/50 p-3 space-y-3">
+    <div className="border-t border-zinc-700/50 p-1.5 sm:p-3 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-zinc-400 font-medium">Curve Sets ({sets.length})</span>
         <button onClick={() => setShowCreate(true)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500">Add Curve Set</button>
@@ -345,7 +345,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
           </div>
 
           {expandedSet === cs.id && (
-            <div className="border-t border-zinc-700/30 p-3 space-y-2">
+            <div className="border-t border-zinc-700/30 p-1.5 sm:p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-zinc-500">Curves</span>
                 <button onClick={() => setShowAddCurve(cs.id)} className="px-2 py-0.5 text-[10px] bg-blue-600 text-white rounded hover:bg-blue-500">Add Curve</button>
@@ -375,34 +375,38 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
                           onCancel={() => setEditingCurve(null)}
                         />
                       ) : (
-                        <div className="flex items-start justify-between p-2 bg-zinc-800/50 rounded border border-zinc-700/30">
-                          <div className="flex-1">
-                            <div className="flex flex-wrap items-center gap-3 mb-1">
+                        <div className="p-2 bg-zinc-800/50 rounded border border-zinc-700/30">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
                               <span className="text-xs font-mono font-medium text-zinc-100">{c.curveType}</span>
                               <span className="text-xs text-zinc-500">{c.representation}</span>
                               {c.yUnit && <span className="text-xs text-zinc-600">y: {c.yUnit}</span>}
                               {c.validQMin != null && c.validQMax != null && (
-                                <span className="text-xs text-zinc-600">Q: {Number(c.validQMin)}-{Number(c.validQMax)} {c.xUnit}</span>
+                                <span className="text-xs text-zinc-600 whitespace-nowrap">Q: {Number(c.validQMin)}{'\u2013'}{Number(c.validQMax)} {c.xUnit}</span>
                               )}
                             </div>
-                            {c.coefficients && (
-                              <div className="text-xs font-mono text-zinc-400 break-all">
-                                coefficients: [{c.coefficients.map(v => typeof v === 'number' ? v.toPrecision(6) : v).join(', ')}]
-                              </div>
-                            )}
-                            {c.dataPoints && (
-                              <div className="text-xs font-mono text-zinc-400">
-                                {Array.isArray(c.dataPoints) ? `${c.dataPoints.length} data points` : 'data points (object)'}
-                              </div>
-                            )}
+                            <div className="flex gap-1 flex-shrink-0">
+                              <button onClick={() => setEditingCurve(c.id)} className="px-2 py-1 text-[11px] text-zinc-400 hover:text-zinc-200 bg-zinc-800 rounded">Edit</button>
+                              <button
+                                onClick={async () => { if (confirm(`Delete ${c.curveType} curve?`)) await deleteCurveData(c.id, sizeId); }}
+                                className="px-2 py-1 text-[11px] text-red-400 hover:text-red-300 bg-zinc-800 rounded"
+                              >Delete</button>
+                            </div>
                           </div>
-                          <div className="flex gap-1 ml-2">
-                            <button onClick={() => setEditingCurve(c.id)} className="px-2 py-0.5 text-[10px] text-zinc-400 hover:text-zinc-200 bg-zinc-800 rounded">Edit</button>
-                            <button
-                              onClick={async () => { if (confirm(`Delete ${c.curveType} curve?`)) await deleteCurveData(c.id, sizeId); }}
-                              className="px-2 py-0.5 text-[10px] text-red-400 hover:text-red-300 bg-zinc-800 rounded"
-                            >Delete</button>
-                          </div>
+                          {c.coefficients && (
+                            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] font-mono text-zinc-400">
+                              {c.coefficients.map((v, i) => (
+                                <span key={i} className="whitespace-nowrap">
+                                  <span className="text-zinc-600">a{i}</span> {formatCoefficient(v)}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {c.dataPoints && (
+                            <div className="mt-1 text-xs font-mono text-zinc-400">
+                              {Array.isArray(c.dataPoints) ? `${c.dataPoints.length} data points` : 'data points (object)'}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -471,95 +475,14 @@ function CurveSetForm({ defaults, onSave, onCancel }: {
 // CURVE PREVIEW COMPONENTS
 // ============================================================================
 
-const CURVE_COLORS: Record<string, string> = {
-  HQ: '#3b82f6',
-  EQ: '#4ade80',
-  PQ: '#a78bfa',
-  NPSHR: '#f472b6',
-};
-
-const CURVE_Y_LABELS: Record<string, string> = {
-  HQ: 'Head (m)',
-  EQ: 'Efficiency (%)',
-  PQ: 'Power (kW)',
-  NPSHR: 'NPSHr (m)',
-};
-
-/** Attach interactive crosshair + tooltip to an SVG chart area */
-function attachCrosshair(
-  svg: d3.Selection<SVGSVGElement, unknown, null, undefined>,
-  g: d3.Selection<SVGGElement, unknown, null, undefined>,
-  innerW: number,
-  innerH: number,
-  margin: { top: number; left: number },
-  xScale: d3.ScaleLinear<number, number>,
-  evalAtQ: (q: number) => { label: string; value: string; color: string }[],
-) {
-  const crosshairG = g.append('g').attr('class', 'crosshair').style('display', 'none');
-  crosshairG.append('line').attr('class', 'ch-x')
-    .attr('y1', 0).attr('y2', innerH)
-    .attr('stroke', '#71717a').attr('stroke-width', 0.5).attr('stroke-dasharray', '3,3');
-  crosshairG.append('line').attr('class', 'ch-y')
-    .attr('x1', 0).attr('x2', innerW)
-    .attr('stroke', '#71717a').attr('stroke-width', 0.5).attr('stroke-dasharray', '3,3');
-  const dot = crosshairG.append('circle').attr('r', 4).attr('fill', '#fff').attr('stroke', '#3b82f6').attr('stroke-width', 1.5);
-
-  const tooltip = svg.append('g').attr('class', 'tooltip-g').style('display', 'none');
-  const tooltipRect = tooltip.append('rect')
-    .attr('rx', 4).attr('ry', 4).attr('fill', '#18181b').attr('stroke', '#3f3f46').attr('stroke-width', 1).attr('opacity', 0.95);
-  const tooltipText = tooltip.append('text')
-    .attr('fill', '#e4e4e7').style('font-size', '11px').style('font-family', 'monospace');
-
-  // Invisible overlay for mouse events
-  svg.append('rect')
-    .attr('x', margin.left).attr('y', margin.top)
-    .attr('width', innerW).attr('height', innerH)
-    .attr('fill', 'none').attr('pointer-events', 'all')
-    .on('mouseenter', () => { crosshairG.style('display', null); tooltip.style('display', null); })
-    .on('mouseleave', () => { crosshairG.style('display', 'none'); tooltip.style('display', 'none'); })
-    .on('mousemove', function (event) {
-      const [mx] = d3.pointer(event, g.node());
-      const q = xScale.invert(Math.max(0, Math.min(mx, innerW)));
-      const items = evalAtQ(q);
-      if (items.length === 0) return;
-
-      crosshairG.select('.ch-x').attr('x1', mx).attr('x2', mx);
-      // Use the first item's value for the horizontal line & dot
-      const primaryY = parseFloat(items[0].value);
-      if (!isNaN(primaryY)) {
-        const py = parseFloat(items[0].value); // raw pixel already handled below
-      }
-      // Position dot on first series
-      dot.attr('cx', mx).attr('cy', 0).style('display', 'none');
-
-      // Build tooltip lines
-      tooltipText.selectAll('*').remove();
-      tooltipText.append('tspan')
-        .attr('x', 8).attr('dy', 16)
-        .attr('fill', '#a1a1aa')
-        .text(`Q = ${q.toFixed(1)} m\u00B3/h`);
-      items.forEach(item => {
-        tooltipText.append('tspan')
-          .attr('x', 8).attr('dy', 16)
-          .attr('fill', item.color)
-          .text(`${item.label}: ${item.value}`);
-      });
-
-      const lineCount = items.length + 1;
-      const boxW = 170;
-      const boxH = lineCount * 16 + 8;
-      tooltipRect.attr('width', boxW).attr('height', boxH);
-
-      // Position tooltip avoiding edge overflow
-      let tx = margin.left + mx + 12;
-      let ty = margin.top + 10;
-      if (tx + boxW > margin.left + innerW) tx = margin.left + mx - boxW - 12;
-      if (ty + boxH > margin.top + innerH) ty = margin.top + innerH - boxH;
-      tooltip.attr('transform', `translate(${tx},${ty})`);
-    });
+/** Short form of a polynomial coefficient for display: 4 significant figures. */
+function formatCoefficient(v: number): string {
+  if (v === 0) return '0';
+  const abs = Math.abs(v);
+  if (abs < 0.001 || abs >= 100000) return v.toExponential(2);
+  return String(Number(v.toPrecision(4)));
 }
 
-/** Live preview of a single curve while editing coefficients */
 function CurvePreview({ curveType, representation, coeffStr, validQMin, validQMax }: {
   curveType: string;
   representation: string;
@@ -567,9 +490,6 @@ function CurvePreview({ curveType, representation, coeffStr, validQMin, validQMa
   validQMin: string;
   validQMax: string;
 }) {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-
   const coefficients = useMemo(() => {
     if (!coeffStr.trim()) return null;
     const parsed = coeffStr.split(',').map(s => parseFloat(s.trim())).filter(n => !isNaN(n));
@@ -578,108 +498,17 @@ function CurvePreview({ curveType, representation, coeffStr, validQMin, validQMa
 
   const qMin = parseFloat(validQMin) || 0;
   const qMax = parseFloat(validQMax) || 0;
-  const color = CURVE_COLORS[curveType] || '#60a5fa';
-  const yLabel = CURVE_Y_LABELS[curveType] || curveType;
-
-  const draw = useCallback(() => {
-    if (!svgRef.current || !containerRef.current) return;
-    if (!coefficients || qMax <= qMin || representation !== 'polynomial') return;
-
-    const width = containerRef.current.clientWidth;
-    const height = 280;
-    const margin = { top: 16, right: 20, bottom: 36, left: 56 };
-    const innerW = width - margin.left - margin.right;
-    const innerH = height - margin.top - margin.bottom;
-
-    const steps = 200;
-    const qStep = (qMax - qMin) / steps;
-    const points: [number, number][] = [];
-    for (let i = 0; i <= steps; i++) {
-      const q = qMin + i * qStep;
-      const v = evaluatePolynomial(coefficients, q);
-      if (isFinite(v)) points.push([q, v]);
-    }
-
-    if (points.length < 2) return;
-
-    const svg = d3.select(svgRef.current);
-    svg.attr('width', width).attr('height', height);
-    svg.selectAll('*').remove();
-
-    const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
-
-    const yValues = points.map(p => p[1]);
-    const yMinVal = Math.min(...yValues);
-    const yMaxVal = Math.max(...yValues);
-    const yPad = (yMaxVal - yMinVal) * 0.1 || 1;
-
-    const xScale = d3.scaleLinear().domain([qMin, qMax]).range([0, innerW]);
-    const yScale = d3.scaleLinear().domain([Math.min(0, yMinVal - yPad), yMaxVal + yPad]).range([innerH, 0]);
-
-    // Horizontal grid lines
-    g.append('g')
-      .call(d3.axisLeft(yScale).ticks(6).tickSize(-innerW))
-      .call(s => {
-        s.selectAll('.tick line').attr('stroke', '#27272a');
-        s.selectAll('.tick text').attr('fill', '#a1a1aa').style('font-size', '10px');
-        s.select('.domain').attr('stroke', '#3f3f46');
-      });
-
-    // X axis
-    g.append('g').attr('transform', `translate(0,${innerH})`)
-      .call(d3.axisBottom(xScale).ticks(8))
-      .call(s => {
-        s.selectAll('text').attr('fill', '#a1a1aa').style('font-size', '10px');
-        s.selectAll('line').attr('stroke', '#3f3f46');
-        s.select('.domain').attr('stroke', '#3f3f46');
-      });
-
-    // Labels
-    g.append('text').attr('x', innerW / 2).attr('y', innerH + 32)
-      .attr('text-anchor', 'middle').attr('fill', '#71717a').style('font-size', '10px').text('Flow (m\u00B3/h)');
-    g.append('text').attr('transform', 'rotate(-90)').attr('x', -innerH / 2).attr('y', -42)
-      .attr('text-anchor', 'middle').attr('fill', color).style('font-size', '10px').text(yLabel);
-
-    // Filled area under curve
-    const area = d3.area<[number, number]>()
-      .x(d => xScale(d[0]))
-      .y0(innerH)
-      .y1(d => yScale(d[1]))
-      .curve(d3.curveCatmullRom);
-    g.append('path').datum(points).attr('d', area)
-      .attr('fill', color).attr('opacity', 0.06);
-
-    // Curve line
-    const line = d3.line<[number, number]>().x(d => xScale(d[0])).y(d => yScale(d[1])).curve(d3.curveCatmullRom);
-    g.append('path').datum(points).attr('d', line)
-      .attr('fill', 'none').attr('stroke', color).attr('stroke-width', 2.5);
-
-    // Interactive crosshair
-    const localCoeffs = coefficients;
-    attachCrosshair(svg, g, innerW, innerH, margin, xScale, (q) => {
-      if (q < qMin || q > qMax) return [];
-      const v = evaluatePolynomial(localCoeffs, q);
-      if (!isFinite(v)) return [];
-      return [{ label: yLabel, value: v.toFixed(2), color }];
-    });
-
-  }, [coefficients, qMin, qMax, representation, color, yLabel]);
-
-  useEffect(() => { draw(); }, [draw]);
-
-  useEffect(() => {
-    if (!containerRef.current) return;
-    const obs = new ResizeObserver(() => draw());
-    obs.observe(containerRef.current);
-    return () => obs.disconnect();
-  }, [draw]);
-
   const canRender = coefficients && qMax > qMin && representation === 'polynomial';
+
+  const curves = useMemo(
+    () => (canRender ? [{ curveType, representation, coefficients, validQMin: qMin, validQMax: qMax }] : []),
+    [canRender, curveType, representation, coefficients, qMin, qMax],
+  );
 
   if (!canRender) {
     return (
-      <div className="h-[280px] flex items-center justify-center border border-zinc-700/30 rounded bg-zinc-800/20">
-        <span className="text-xs text-zinc-600">
+      <div className="h-32 flex items-center justify-center border border-zinc-700/30 rounded bg-zinc-800/20 px-3 text-center">
+        <span className="text-xs text-zinc-500">
           {representation !== 'polynomial'
             ? 'Preview available for polynomial curves only'
             : !coefficients
@@ -690,187 +519,7 @@ function CurvePreview({ curveType, representation, coeffStr, validQMin, validQMa
     );
   }
 
-  return (
-    <div ref={containerRef} className="border border-zinc-700/30 rounded bg-zinc-800/20">
-      <svg ref={svgRef} className="w-full" style={{ cursor: 'crosshair' }} />
-    </div>
-  );
-}
-
-/** Preview of all curves in a curve set */
-function CurveSetPreview({ curves }: { curves: CurveDataRow[] }) {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const polyCurves = useMemo(() =>
-    curves.filter(c => c.representation === 'polynomial' && c.coefficients && c.validQMin != null && c.validQMax != null),
-    [curves]
-  );
-
-  const draw = useCallback(() => {
-    if (!svgRef.current || !containerRef.current || polyCurves.length === 0) return;
-
-    const width = containerRef.current.clientWidth;
-    const height = 340;
-    const margin = { top: 16, right: 70, bottom: 36, left: 56 };
-    const innerW = width - margin.left - margin.right;
-    const innerH = height - margin.top - margin.bottom;
-
-    const svg = d3.select(svgRef.current);
-    svg.attr('width', width).attr('height', height);
-    svg.selectAll('*').remove();
-
-    const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
-
-    // Q range from HQ curve or first available
-    const hqCurve = polyCurves.find(c => c.curveType === 'HQ') || polyCurves[0];
-    const qMin = Number(hqCurve.validQMin);
-    const qMax = Number(hqCurve.validQMax);
-    if (qMax <= qMin) return;
-
-    const steps = 200;
-    const xScale = d3.scaleLinear().domain([0, qMax * 1.1]).range([0, innerW]);
-
-    // Build series data with per-series y-scales
-    type Series = { type: string; points: [number, number][]; color: string; yScale: d3.ScaleLinear<number, number>; coefficients: number[]; qMin: number; qMax: number; yUnit: string };
-    const allSeries: Series[] = [];
-
-    for (const c of polyCurves) {
-      const cqMin = Number(c.validQMin);
-      const cqMax = Number(c.validQMax);
-      const cStep = (cqMax - cqMin) / steps;
-      const pts: [number, number][] = [];
-      for (let i = 0; i <= steps; i++) {
-        const q = cqMin + i * cStep;
-        const v = evaluatePolynomial(c.coefficients!, q);
-        if (isFinite(v)) pts.push([q, v]);
-      }
-      if (pts.length > 1) {
-        const vals = pts.map(p => p[1]);
-        const sYScale = d3.scaleLinear().domain([0, Math.max(...vals) * 1.15]).range([innerH, 0]);
-        allSeries.push({
-          type: c.curveType, points: pts, color: CURVE_COLORS[c.curveType] || '#71717a',
-          yScale: sYScale, coefficients: c.coefficients!, qMin: cqMin, qMax: cqMax,
-          yUnit: c.yUnit || '',
-        });
-      }
-    }
-
-    if (allSeries.length === 0) return;
-
-    // Primary y-axis (HQ)
-    const primary = allSeries.find(s => s.type === 'HQ') || allSeries[0];
-
-    // Horizontal grid
-    g.append('g')
-      .call(d3.axisLeft(primary.yScale).ticks(6).tickSize(-innerW))
-      .call(s => {
-        s.selectAll('.tick line').attr('stroke', '#27272a');
-        s.selectAll('.tick text').attr('fill', primary.color).style('font-size', '10px');
-        s.select('.domain').attr('stroke', '#3f3f46');
-      });
-
-    // Secondary y-axis (EQ, right side) if present
-    const eqSeries = allSeries.find(s => s.type === 'EQ');
-    if (eqSeries) {
-      g.append('g').attr('transform', `translate(${innerW},0)`)
-        .call(d3.axisRight(eqSeries.yScale).ticks(6))
-        .call(s => {
-          s.selectAll('.tick text').attr('fill', eqSeries.color).style('font-size', '10px');
-          s.selectAll('.tick line').attr('stroke', 'none');
-          s.select('.domain').attr('stroke', '#3f3f46');
-        });
-    }
-
-    // X axis
-    g.append('g').attr('transform', `translate(0,${innerH})`)
-      .call(d3.axisBottom(xScale).ticks(8))
-      .call(s => {
-        s.selectAll('text').attr('fill', '#a1a1aa').style('font-size', '10px');
-        s.selectAll('line').attr('stroke', '#3f3f46');
-        s.select('.domain').attr('stroke', '#3f3f46');
-      });
-
-    // Axis labels
-    g.append('text').attr('x', innerW / 2).attr('y', innerH + 32)
-      .attr('text-anchor', 'middle').attr('fill', '#71717a').style('font-size', '10px').text('Flow (m\u00B3/h)');
-    g.append('text').attr('transform', 'rotate(-90)').attr('x', -innerH / 2).attr('y', -42)
-      .attr('text-anchor', 'middle').attr('fill', primary.color).style('font-size', '10px')
-      .text(CURVE_Y_LABELS[primary.type] || primary.type);
-    if (eqSeries) {
-      g.append('text').attr('transform', 'rotate(90)').attr('x', innerH / 2).attr('y', -innerW - 50)
-        .attr('text-anchor', 'middle').attr('fill', eqSeries.color).style('font-size', '10px')
-        .text('Efficiency (%)');
-    }
-
-    // Draw filled area for HQ
-    const hqData = allSeries.find(s => s.type === 'HQ');
-    if (hqData) {
-      const area = d3.area<[number, number]>()
-        .x(d => xScale(d[0]))
-        .y0(innerH)
-        .y1(d => hqData.yScale(d[1]))
-        .curve(d3.curveCatmullRom);
-      g.append('path').datum(hqData.points).attr('d', area)
-        .attr('fill', hqData.color).attr('opacity', 0.04);
-    }
-
-    // Draw each series
-    for (const series of allSeries) {
-      const line = d3.line<[number, number]>()
-        .x(d => xScale(d[0]))
-        .y(d => series.yScale(d[1]))
-        .curve(d3.curveCatmullRom);
-
-      const dash = series.type === 'EQ' ? '6,3' : series.type === 'NPSHR' ? '4,2' : series.type === 'PQ' ? '8,4' : '';
-      g.append('path').datum(series.points).attr('d', line)
-        .attr('fill', 'none').attr('stroke', series.color).attr('stroke-width', 2.5)
-        .attr('stroke-dasharray', dash || 'none');
-    }
-
-    // Legend
-    const legend = g.append('g').attr('transform', `translate(${innerW + 8}, 4)`);
-    allSeries.forEach((s, i) => {
-      const row = legend.append('g').attr('transform', `translate(0,${i * 18})`);
-      const dash = s.type === 'EQ' ? '6,3' : s.type === 'NPSHR' ? '4,2' : s.type === 'PQ' ? '8,4' : 'none';
-      row.append('line').attr('x1', 0).attr('x2', 16).attr('y1', 5).attr('y2', 5)
-        .attr('stroke', s.color).attr('stroke-width', 2).attr('stroke-dasharray', dash);
-      row.append('text').attr('x', 22).attr('y', 9)
-        .attr('fill', '#a1a1aa').style('font-size', '10px').text(s.type);
-    });
-
-    // Interactive crosshair with multi-curve readout
-    const seriesRef = allSeries;
-    attachCrosshair(svg, g, innerW, innerH, margin, xScale, (q) => {
-      const items: { label: string; value: string; color: string }[] = [];
-      for (const s of seriesRef) {
-        if (q < s.qMin || q > s.qMax) continue;
-        const v = evaluatePolynomial(s.coefficients, q);
-        if (!isFinite(v)) continue;
-        const unit = s.yUnit || (CURVE_Y_LABELS[s.type]?.match(/\((.+)\)/)?.[1] || '');
-        items.push({ label: s.type, value: `${v.toFixed(2)} ${unit}`, color: s.color });
-      }
-      return items;
-    });
-
-  }, [polyCurves]);
-
-  useEffect(() => { draw(); }, [draw]);
-
-  useEffect(() => {
-    if (!containerRef.current) return;
-    const obs = new ResizeObserver(() => draw());
-    obs.observe(containerRef.current);
-    return () => obs.disconnect();
-  }, [draw]);
-
-  if (polyCurves.length === 0) return null;
-
-  return (
-    <div ref={containerRef} className="border border-zinc-700/30 rounded bg-zinc-800/20 mt-2">
-      <svg ref={svgRef} className="w-full" style={{ cursor: 'crosshair' }} />
-    </div>
-  );
+  return <CurveSetPreview curves={curves} />;
 }
 
 const CURVE_TYPES = ['HQ', 'EQ', 'PQ', 'NPSHR'] as const;
@@ -939,7 +588,7 @@ function CurveDataForm({ curveSetId, initial, existingTypes, onSave, onCancel }:
         <Input label="Valid Q Max" value={validQMax} onChange={setValidQMax} type="number" />
       </div>
       <div>
-        <label className="text-xs text-zinc-400 mb-1 block">Coefficients (comma-separated, highest degree first)</label>
+        <label className="text-xs text-zinc-400 mb-1 block">Coefficients (comma-separated: a0, a1, a2, constant term first)</label>
         <input
           value={coeffStr}
           onChange={e => setCoeffStr(e.target.value)}
@@ -1026,7 +675,41 @@ function MaterialsPanel() {
       {materialsLoading && materials.length === 0 ? (
         <p className="text-zinc-500 text-sm">Loading...</p>
       ) : (
-        <div className="overflow-x-auto">
+        <>
+        <div className="md:hidden space-y-2">
+          {filtered.map(m => (
+            editingId === m.id ? (
+              <MaterialForm
+                key={m.id}
+                initial={m}
+                onSave={async (data) => { await updateMaterial(m.id, data); setEditingId(null); }}
+                onCancel={() => setEditingId(null)}
+              />
+            ) : (
+              <div key={m.id} className="border border-zinc-800 rounded-lg bg-zinc-900 p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm text-zinc-100">{m.commonName}</div>
+                    <div className="font-mono text-xs text-zinc-400 break-all">{m.materialCode}</div>
+                  </div>
+                  <span className="shrink-0 px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded">{m.materialGroup}</span>
+                </div>
+                {m.specification && <div className="mt-1.5 text-xs text-zinc-500">{m.specification}</div>}
+                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
+                  {m.maxTemperatureC != null && <span><span className="text-zinc-600">Max temp</span> {m.maxTemperatureC} °C</span>}
+                  {m.hardnessMinBhn != null && <span><span className="text-zinc-600">BHN</span> {m.hardnessMinBhn}-{m.hardnessMaxBhn}</span>}
+                  {m.isFerrous != null && <span>{m.isFerrous ? 'Ferrous' : 'Non-ferrous'}</span>}
+                </div>
+                <div className="mt-2.5 flex gap-2">
+                  <button onClick={() => setDetailId(m.id)} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-blue-400">Details</button>
+                  <button onClick={() => setEditingId(m.id)} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-zinc-300">Edit</button>
+                  <button onClick={async () => { if (confirm(`Delete material "${m.commonName}"?`)) await deleteMaterial(m.id); }} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-red-400 ml-auto">Delete</button>
+                </div>
+              </div>
+            )
+          ))}
+        </div>
+        <div className="hidden md:block overflow-x-auto">
           <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-zinc-500 border-b border-zinc-800">
@@ -1045,11 +728,13 @@ function MaterialsPanel() {
                 editingId === m.id ? (
                   <tr key={m.id}>
                     <td colSpan={8} className="py-2">
+                      <div className="whitespace-normal max-lg:sticky max-lg:left-0 max-lg:w-[calc(100vw-1.5rem)] sm:max-lg:w-[calc(100vw-3rem)]">
                       <MaterialForm
                         initial={m}
                         onSave={async (data) => { await updateMaterial(m.id, data); setEditingId(null); }}
                         onCancel={() => setEditingId(null)}
                       />
+                      </div>
                     </td>
                   </tr>
                 ) : (
@@ -1078,6 +763,7 @@ function MaterialsPanel() {
             </tbody>
           </table></div>
         </div>
+        </>
       )}
     </div>
   );
@@ -1368,7 +1054,49 @@ function MotorsPanel() {
       {motorsLoading && motors.length === 0 ? (
         <p className="text-zinc-500 text-sm">Loading...</p>
       ) : (
-        <div className="overflow-x-auto">
+        <>
+        <div className="md:hidden space-y-2">
+          {filtered.map(m => (
+            editingId === m.id ? (
+              <MotorForm
+                key={m.id}
+                initial={m}
+                onSave={async (data) => { await updateMotor(m.id, data); setEditingId(null); }}
+                onCancel={() => setEditingId(null)}
+              />
+            ) : (
+              <div key={m.id} className="border border-zinc-800 rounded-lg bg-zinc-900 p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-mono text-sm text-zinc-100 break-all">{m.modelNumber || '-'}</div>
+                    <div className="text-xs text-zinc-500">{m.manufacturer || '-'}</div>
+                  </div>
+                  <div className="shrink-0 text-right text-sm text-zinc-200">
+                    {Number(m.powerKw)} kW
+                    {m.powerHp ? <div className="text-xs text-zinc-500">{Number(m.powerHp)} HP</div> : null}
+                  </div>
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
+                  <span>{m.speedRpm} RPM</span>
+                  {m.voltage && <span>{m.voltage}</span>}
+                  {m.frame && <span><span className="text-zinc-600">Frame</span> {m.frame}</span>}
+                  {m.enclosure && <span>{m.enclosure}</span>}
+                </div>
+                <div className="mt-2.5 flex items-center gap-2">
+                  <div className="flex gap-1 mr-auto">
+                    {m.ulListed && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">UL</span>}
+                    {m.fmApproved && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">FM</span>}
+                    {m.isInverterDuty && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">VFD</span>}
+                    {m.domesticManufactured && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">DOM</span>}
+                  </div>
+                  <button onClick={() => setEditingId(m.id)} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-zinc-300">Edit</button>
+                  <button onClick={async () => { if (confirm('Delete this motor?')) await deleteMotor(m.id); }} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-red-400">Delete</button>
+                </div>
+              </div>
+            )
+          ))}
+        </div>
+        <div className="hidden md:block overflow-x-auto">
           <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-zinc-500 border-b border-zinc-800">
@@ -1388,11 +1116,13 @@ function MotorsPanel() {
                 editingId === m.id ? (
                   <tr key={m.id}>
                     <td colSpan={9} className="py-2">
+                      <div className="whitespace-normal max-lg:sticky max-lg:left-0 max-lg:w-[calc(100vw-1.5rem)] sm:max-lg:w-[calc(100vw-3rem)]">
                       <MotorForm
                         initial={m}
                         onSave={async (data) => { await updateMotor(m.id, data); setEditingId(null); }}
                         onCancel={() => setEditingId(null)}
                       />
+                      </div>
                     </td>
                   </tr>
                 ) : (
@@ -1424,6 +1154,7 @@ function MotorsPanel() {
             </tbody>
           </table></div>
         </div>
+        </>
       )}
     </div>
   );

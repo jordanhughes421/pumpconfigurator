@@ -83,7 +83,7 @@ export function CorrelationsPage() {
     // Axes
     g.append('g')
       .attr('transform', `translate(0,${innerH})`)
-      .call(d3.axisBottom(xScale).ticks(8))
+      .call(d3.axisBottom(xScale).ticks(Math.max(3, Math.min(8, Math.floor(innerW / 60)))))
       .call(g => g.selectAll('text').attr('fill', '#a1a1aa').attr('font-size', '11px'))
       .call(g => g.selectAll('line,path').attr('stroke', '#3f3f46'));
 
@@ -139,7 +139,9 @@ export function CorrelationsPage() {
       .attr('text-anchor', 'end').attr('fill', '#ef4444').attr('font-size', '13px').attr('font-weight', 'bold')
       .text(`R\u00B2 = ${correlation.regression.r_squared.toFixed(4)}`);
 
-    g.append('text')
+    // The equation is repeated in the stat cards below; on a narrow chart it
+    // would sit on top of the data, so only draw it when there is room.
+    if (innerW >= 420) g.append('text')
       .attr('x', innerW - 5).attr('y', 32)
       .attr('text-anchor', 'end').attr('fill', '#71717a').attr('font-size', '11px')
       .text(`n = ${correlation.n}  |  y = ${slope.toFixed(2)}x + ${intercept.toFixed(2)}`);
