@@ -255,7 +255,7 @@ export function MaterialsTab({ config, certs }: Props) {
     setBearingLube(prev => ({ ...prev, [group]: value }));
     apiPut(`/api/configurations/${config.id}/bearing-lubrication`, {
       groups: [{ bearing_group: group, lubrication_type: value }],
-    });
+    }).then(() => useConfigurationStore.getState().touch());
   };
 
   // Filter components by lubrication type
@@ -433,7 +433,8 @@ export function MaterialsTab({ config, certs }: Props) {
     } else {
       payload.valueText = value || null;
     }
-    apiPut(`/api/configurations/${config.id}/properties`, { values: [payload] });
+    apiPut(`/api/configurations/${config.id}/properties`, { values: [payload] })
+      .then(() => useConfigurationStore.getState().touch());
   };
 
   const setAllCheapest = () => {
