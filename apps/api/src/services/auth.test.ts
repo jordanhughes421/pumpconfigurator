@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LoginThrottle, areaOf, can, hashPassword, parseUser, passwordMatches, refusal } from './auth.js';
+import { LoginThrottle, areaOf, can, seesCost, hashPassword, parseUser, passwordMatches, refusal } from './auth.js';
 
 describe('areaOf', () => {
   it('treats reads and calculations as changing nothing', () => {
@@ -73,5 +73,15 @@ describe('LoginThrottle', () => {
     t.fail('a', 20);
     expect(t.blockedFor('a', 30)).toBe(1);
     expect(t.blockedFor('a', 2000)).toBe(0);
+  });
+});
+
+describe('seesCost', () => {
+  it('shows cost to admins and while sign-in is off, to nobody else', () => {
+    expect(seesCost('admin')).toBe(true);
+    expect(seesCost(null)).toBe(true);
+    expect(seesCost(undefined)).toBe(true);
+    expect(seesCost('sales')).toBe(false);
+    expect(seesCost('engineering')).toBe(false);
   });
 });

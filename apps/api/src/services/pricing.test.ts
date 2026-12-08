@@ -1,6 +1,6 @@
 // Unit tests for the pricing rules (no database needed).
 import { describe, expect, it } from 'vitest';
-import { buildPrice, parsePriceEntries, sampleFormulas } from './pricing.js';
+import { buildPrice, parsePriceEntries, quoteMargin, sampleFormulas, withoutCost } from './pricing.js';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
@@ -65,5 +65,47 @@ describe('sampleFormulas', () => {
   it('adds for dearer construction materials only', () => {
     expect(sampleFormulas.construction([1, 1, 1])).toBe(0);
     expect(sampleFormulas.construction([1, 2, 4])).toBe(600);
+  });
+});
+
+describe('quoteMargin', () => {
+  it('takes the discount off the price, not off the cost', () => {
+    const m = quoteMargin([{ quantity: 2, unit_price: 1000, unit_cost: 600 }, { quantity: 1, unit_price: 500, unit_cost: 400 }], 10);
+    expect(m.net).toBe(2250);
+    expect(m.cost).toBe(1600);
+    expect(m.margin).toBe(650);
+    expect(m.margin_pct).toBe(28.9);
+    expect(m.line_margin_pct).toEqual([40, 20]);
+    expect(m.complete).toBe(true);
+  });
+
+  it('gives no quote margin while one pump has no cost', () => {
+    const m = quoteMargin([{ quantity: 1, unit_price: 1000, unit_cost: 600 }, { quantity: 1, unit_price: 500, unit_cost: null }], 0);
+    expect(m.cost).toBeNull();
+    expect(m.margin).toBeNull();
+    expect(m.margin_pct).toBeNull();
+    expect(m.line_margin_pct).toEqual([40, null]);
+    expect(m.complete).toBe(false);
+  });
+
+  it('shows a loss as a negative margin', () => {
+    const m = quoteMargin([{ quantity: 1, unit_price: 1000, unit_cost: 900 }], 20);
+    expect(m.margin).toBe(-100);
+    expect(m.margin_pct).toBe(-12.5);
+  });
+
+  it('has nothing to say about an empty or unpriced quote', () => {
+    expect(quoteMargin([], 0).margin_pct).toBeNull();
+    expect(quoteMargin([{ quantity: 1, unit_price: 0, unit_cost: 10 }], 0).margin_pct).toBeNull();
+  });
+});
+
+describe('withoutCost', () => {
+  it('removes every cost and the margin and keeps the prices', () => {
+    const price = { total: 100, total_cost: 60, margin_pct: 40, lines: [{ label: 'Pump', unit_price: 100, unit_cost: 60 }] };
+    const out = withoutCost(price);
+    expect(out).toEqual({ total: 100, total_cost: null, margin_pct: null, lines: [{ label: 'Pump', unit_price: 100, unit_cost: null }] });
+    expect(JSON.stringify(out)).not.toContain('60');
+    expect(price.total_cost).toBe(60);
   });
 });

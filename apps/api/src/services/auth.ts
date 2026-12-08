@@ -61,6 +61,11 @@ export function areaOf(method: string, path: string): Area | null {
   return 'catalog';
 }
 
+/** Internal cost and margin are for admins. While sign-in is off (no role) nothing is hidden. */
+export function seesCost(role: string | null | undefined): boolean {
+  return !role || role === 'admin';
+}
+
 export function can(role: Role, area: Area): boolean {
   return AREA_ROLES[area].includes(role);
 }

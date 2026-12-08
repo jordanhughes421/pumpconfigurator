@@ -47,3 +47,15 @@ describe('cleanExcludedIds', () => {
     expect(cleanExcludedIds([1], ['a'])).toHaveProperty('error');
   });
 });
+
+describe('unit cost', () => {
+  it('reads an internal cost next to the price', () => {
+    const parsed = parseMiscItem({ unit_price: 2.4, unit_cost: 1.256 }, false);
+    expect('data' in parsed && parsed.data).toEqual({ unitPrice: 2.4, unitCost: 1.26 });
+  });
+  it('clears the cost on an empty value and refuses a negative one', () => {
+    const cleared = parseMiscItem({ unit_cost: '' }, false);
+    expect('data' in cleared && cleared.data.unitCost).toBeNull();
+    expect(parseMiscItem({ unit_cost: -1 }, false)).toEqual({ error: 'unit_cost must be zero or more' });
+  });
+});

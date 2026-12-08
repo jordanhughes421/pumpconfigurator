@@ -8,8 +8,11 @@
 
 import { PrismaClient } from '@prisma/client';
 import { ModelPartError } from './modelParts.js';
-import { priceConfiguration } from './pricing.js';
+import { priceConfiguration, quoteMargin } from './pricing.js';
 import { pinRevision } from './modelRevisions.js';
+import { seesCost } from './auth.js';
+
+const marginPct = (price: number, cost: number) => (price > 0 ? Math.round(((price - cost) / price) * 1000) / 10 : null);
 
 const prisma = new PrismaClient();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -271,12 +274,14 @@ async function loadQuote(id: string) {
 }
 
 /** The quote as it stands now, priced from the active price book. */
-async function liveSnapshot(quote: Awaited<ReturnType<typeof loadQuote>>): Promise<QuoteSnapshot> {
+async function liveSnapshot(quote: Awaited<ReturnType<typeof loadQuote>>, costs?: Map<string, number | null>): Promise<QuoteSnapshot> {
   let book: QuoteSnapshot['price_book'] = null;
   const lines: SnapshotLine[] = [];
   for (const line of quote.lines) {
     const c = line.configuration;
     const price = await priceConfiguration(c.id);
+    // Internal cost stays out of the snapshot, which sales can open; it is handed back separately
+    costs?.set(c.id, price.total_cost);
     if (price.book) book = { name: price.book.name, currency: price.book.currency, is_sample: price.book.is_sample };
     const m = c.motor;
     lines.push({
@@ -395,12 +400,20 @@ export async function approveDiscount(id: string, approver: string) {
   await prisma.quote.update({ where: { id: quote.id }, data: { discountApprovedPct: quote.discountPct, discountApprovedBy: approver, discountApprovedAt: new Date() } });
 }
 
+/** Cost and margin of a priced quote state, for the people who may see them. */
+function marginOf(live: QuoteSnapshot, costs: Map<string, number | null>, discountPct: number) {
+  const m = quoteMargin(live.lines.map(l => ({ quantity: l.quantity, unit_price: l.unit_price, unit_cost: costs.get(l.configuration_id) ?? null })), discountPct);
+  const { line_margin_pct, ...rest } = m;
+  return { ...rest, lines: Object.fromEntries(live.lines.map((l, i) => [l.configuration_id, { unit_cost: costs.get(l.configuration_id) ?? null, margin_pct: line_margin_pct[i] }])) };
+}
+
 /** `role` is the role of the person looking, null while sign-in is off. */
 export async function getQuote(id: string, role: string | null = null) {
   const quote = await loadQuote(id);
   const limits = await getDiscountLimits();
   const approvedPct = quote.discountApprovedPct === null ? null : Number(quote.discountApprovedPct);
-  const live = await liveSnapshot(quote);
+  const costs = new Map<string, number | null>();
+  const live = await liveSnapshot(quote, costs);
   const last = quote.revisions[quote.revisions.length - 1];
   const changes = last ? compareSnapshots(last.snapshot as unknown as QuoteSnapshot, live) : [];
   const inQuote = new Set(quote.lines.map(l => l.configurationId));
@@ -411,6 +424,8 @@ export async function getQuote(id: string, role: string | null = null) {
   });
   return {
     quote: { ...summary(quote), customer_ref: quote.customerRef, discount_pct: Number(quote.discountPct), validity_days: quote.validityDays, lead_time: quote.leadTime, notes: quote.notes },
+    /** Internal cost and margin after discount; null for people who may not see cost */
+    margin: seesCost(role) ? marginOf(live, costs, Number(quote.discountPct)) : null,
     /** Where the discount stands against the limit of the person looking */
     discount: {
       ...discountCheck(Number(quote.discountPct), role, limits, approvedPct),
@@ -422,6 +437,7 @@ export async function getQuote(id: string, role: string | null = null) {
       revision: r.revision,
       issued_at: r.issuedAt,
       issued_by: r.issuedBy,
+      margin_pct: seesCost(role) && r.totalCost !== null ? marginPct((r.snapshot as unknown as QuoteSnapshot).totals.total, Number(r.totalCost)) : null,
       note: r.note,
       total: (r.snapshot as unknown as QuoteSnapshot).totals.total,
       currency: (r.snapshot as unknown as QuoteSnapshot).price_book?.currency ?? null,
@@ -468,7 +484,8 @@ export async function issueRevision(id: string, note: unknown, issuedBy: string 
   if (check.blocked) throw new ModelPartError(403, `A discount of ${Number(quote.discountPct)} % is over your limit of ${check.limit} %. Ask an admin to approve it, then issue the quote.`);
   if (quote.lines.length === 0) throw new ModelPartError(409, 'Add at least one pump before issuing the quote');
   if (quote.status === 'won' || quote.status === 'lost') throw new ModelPartError(409, `A quote that is ${quote.status} cannot be issued again. Set it back to issued first.`);
-  const live = await liveSnapshot(quote);
+  const costs = new Map<string, number | null>();
+  const live = await liveSnapshot(quote, costs);
   const last = quote.revisions[quote.revisions.length - 1];
   if (last && compareSnapshots(last.snapshot as unknown as QuoteSnapshot, live).length === 0) {
     throw new ModelPartError(409, `Nothing has changed since revision ${last.revision}`);
@@ -483,7 +500,7 @@ export async function issueRevision(id: string, note: unknown, issuedBy: string 
   }
   await prisma.$transaction([
     prisma.quoteRevision.create({
-      data: { quoteId: quote.id, revision, note: text(note ?? null, 300, 'Note'), issuedBy, snapshot: live as unknown as object },
+      data: { quoteId: quote.id, revision, note: text(note ?? null, 300, 'Note'), issuedBy, totalCost: marginOf(live, costs, Number(quote.discountPct)).cost, snapshot: live as unknown as object },
     }),
     prisma.quote.update({ where: { id: quote.id }, data: { status: 'issued' } }),
   ]);

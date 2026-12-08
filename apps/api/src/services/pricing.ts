@@ -169,6 +169,32 @@ export const sampleFormulas = {
   },
 };
 
+/** A price build-up without internal cost and margin, for people who may not see them. */
+export function withoutCost<T extends { lines: { unit_cost: number | null }[]; total_cost: number | null; margin_pct: number | null }>(price: T): T {
+  return { ...price, lines: price.lines.map(l => ({ ...l, unit_cost: null })), total_cost: null, margin_pct: null };
+}
+
+/**
+ * Cost and margin of a whole quote, after the discount. Null cost and margin while
+ * any pump has a priced line without a cost, since a partial margin would mislead.
+ */
+export function quoteMargin(lines: { quantity: number; unit_price: number; unit_cost: number | null }[], discountPct: number) {
+  const subtotal = round2(lines.reduce((s, l) => s + l.unit_price * l.quantity, 0));
+  const net = round2(subtotal * (1 - discountPct / 100));
+  const complete = lines.length > 0 && lines.every(l => l.unit_cost !== null);
+  const cost = complete ? round2(lines.reduce((s, l) => s + (l.unit_cost ?? 0) * l.quantity, 0)) : null;
+  const pct = (price: number, c: number | null) => (c === null || price <= 0 ? null : Math.round(((price - c) / price) * 1000) / 10);
+  return {
+    net,
+    cost,
+    margin: cost === null ? null : round2(net - cost),
+    margin_pct: pct(net, cost),
+    /** Margin of each line at list price, before the quote discount */
+    line_margin_pct: lines.map(l => pct(l.unit_price, l.unit_cost)),
+    complete,
+  };
+}
+
 // --- Data access: books ------------------------------------------------------
 
 async function loadBook(bookId: string) {
@@ -282,7 +308,7 @@ async function priceableItems() {
 }
 
 /** A book with every priceable item, priced or not, and how much of each kind is covered. */
-export async function getPriceBook(bookId: string) {
+export async function getPriceBook(bookId: string, showCost = true) {
   const book = await loadBook(bookId);
   const [entries, { items }] = await Promise.all([
     prisma.priceEntry.findMany({ where: { priceBookId: bookId } }),
@@ -294,7 +320,7 @@ export async function getPriceBook(bookId: string) {
     return {
       ...it,
       price: e ? Number(e.price) : null,
-      cost: e?.cost == null ? null : Number(e.cost),
+      cost: !showCost || e?.cost == null ? null : Number(e.cost),
       lead_time_weeks: e?.leadTimeWeeks ?? null,
     };
   });
@@ -302,7 +328,7 @@ export async function getPriceBook(bookId: string) {
     const ofKind = rows.filter(r => r.kind === kind);
     return { kind, total: ofKind.length, priced: ofKind.filter(r => r.price !== null).length };
   });
-  return { book: describeBook(book, entries.length), items: rows, coverage };
+  return { book: describeBook(book, entries.length), items: rows, coverage, costs_hidden: !showCost };
 }
 
 /** Set or replace prices in a book. */
@@ -405,7 +431,7 @@ export async function priceConfiguration(configurationId: string, bookId?: strin
   if (!config) throw new ModelPartError(404, 'Configuration not found');
 
   const book = bookId ? await loadBook(bookId) : await prisma.priceBook.findFirst({ where: { status: 'active' } });
-  const misc = await getPumpMiscItems(configurationId);
+  const misc = await getPumpMiscItems(configurationId, true);
   if (!book) {
     return { book: null, ...buildPrice([]), message: 'No price book is active yet. Create one under Catalog, Prices.' };
   }
@@ -466,13 +492,13 @@ export async function priceConfiguration(configurationId: string, bookId?: strin
   if (config.sealType) items.push({ layer: 'sealing', description: `Seal: ${config.sealType}`, price: find('seal_type', config.sealType) });
   if (config.couplingType) items.push({ layer: 'coupling', description: `Coupling: ${config.couplingType}`, price: find('coupling_type', config.couplingType) });
 
-  // Miscellaneous items carry their own unit price
+  // Miscellaneous items carry their own unit price and cost
   for (const m of misc.lines) {
     items.push({
       layer: 'miscellaneous',
       description: m.description,
       quantity: m.quantity,
-      price: m.unit_price === null ? null : { price: m.unit_price, cost: null },
+      price: m.unit_price === null ? null : { price: m.unit_price, cost: m.unit_cost ?? null },
     });
   }
 

@@ -87,5 +87,7 @@ export function useAuth() {
     if (!role) return false;
     return areas ? areas[area].includes(role) : role === 'admin';
   };
-  return { user, role, roleLabel: role ? roleLabels[role] : null, signInRequired, can };
+  /** Internal cost and margin are for admins; nothing is hidden while sign-in is off */
+  const seesCost = !signInRequired || role === 'admin';
+  return { user, role, roleLabel: role ? roleLabels[role] : null, signInRequired, can, seesCost };
 }
