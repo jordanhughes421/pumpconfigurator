@@ -8,6 +8,8 @@ import {
   formatPartNumber,
   parseScheme,
   uniquenessProblem,
+  numbersRepeatAcrossModels,
+  nextFreeNumber,
   type NumberContext,
   type Scheme,
 } from './partNumbering.js';
@@ -105,15 +107,32 @@ describe('uniquenessProblem', () => {
   it('is satisfied by a running number alone', () => {
     expect(uniquenessProblem({ segments: [{ type: 'sequence' }], separator: '-' })).toBeNull();
   });
-  it('does not accept the pump type in place of the model', () => {
-    expect(uniquenessProblem({ segments: [{ type: 'hi_type' }, { type: 'item' }, { type: 'material' }], separator: '-' }))
-      .toContain('model');
+  it('accepts pump type, item and material, and says the numbers repeat across models', () => {
+    const scheme = { segments: [{ type: 'hi_type' as const }, { type: 'item' as const }, { type: 'material' as const }], separator: '-' };
+    expect(uniquenessProblem(scheme)).toBeNull();
+    expect(numbersRepeatAcrossModels(scheme)).toBe(true);
+    expect(numbersRepeatAcrossModels(BUILT_IN_SCHEME)).toBe(false);
+    expect(numbersRepeatAcrossModels({ ...scheme, segments: [...scheme.segments, { type: 'sequence' }] })).toBe(false);
   });
+  it('still needs the item and the material', () => {
+    expect(uniquenessProblem({ segments: [{ type: 'hi_type' }, { type: 'item' }], separator: '-' })).toContain('material code');
+  });
+
 });
 
 describe('findDuplicates', () => {
   it('lists each repeated number once', () => {
     expect(findDuplicates(['A', 'B', 'A', 'C', 'A', 'B'])).toEqual(['A', 'B']);
     expect(findDuplicates(['A', 'B'])).toEqual([]);
+  });
+});
+
+describe('nextFreeNumber', () => {
+  it('adds the first free suffix', () => {
+    expect(nextFreeNumber('OH1-0010-CI', new Set(['OH1-0010-CI']), '-')).toBe('OH1-0010-CI-2');
+    expect(nextFreeNumber('OH1-0010-CI', new Set(['OH1-0010-CI', 'OH1-0010-CI-2']), '-')).toBe('OH1-0010-CI-3');
+  });
+  it('uses a dash when the pattern has no separator', () => {
+    expect(nextFreeNumber('OH10010CI', new Set(), '')).toBe('OH10010CI-2');
   });
 });

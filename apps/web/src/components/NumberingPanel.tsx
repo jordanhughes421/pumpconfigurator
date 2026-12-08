@@ -15,7 +15,18 @@ interface Preview {
   samples: { part: string; number: string }[];
   total: number;
   duplicates: string[];
+  repeats_across_models: boolean;
+  in_use_elsewhere: number;
 }
+
+// Ready patterns to start from; every segment can still be changed afterwards
+const PRESETS: { label: string; segments: Segment[] }[] = [
+  { label: 'Model, item, material', segments: [{ type: 'model' }, { type: 'item', length: 4 }, { type: 'material' }] },
+  { label: 'Pump type, item, material', segments: [{ type: 'hi_type' }, { type: 'item', length: 4 }, { type: 'material' }] },
+  { label: 'Pump type, item, material, running number', segments: [{ type: 'hi_type' }, { type: 'item', length: 4 }, { type: 'material' }, { type: 'sequence', length: 3 }] },
+];
+const sameSegments = (a: Segment[], b: Segment[]) =>
+  a.length === b.length && a.every((s, i) => s.type === b[i].type && (s.type !== 'text' || s.value === b[i].value));
 
 const SEGMENT_LABELS: Record<SegmentType, string> = {
   model: 'Model code',
@@ -108,6 +119,23 @@ export function NumberingPanel() {
         {!saved && ' This is the starting pattern; it has not been changed yet.'}
       </p>
 
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <span className="text-xs text-zinc-500">Start from:</span>
+        {PRESETS.map(p => {
+          const current = sameSegments(segments, p.segments);
+          return (
+            <button
+              key={p.label}
+              onClick={() => change(p.segments.map(seg => ({ ...seg })))}
+              aria-pressed={current}
+              className={`px-2 py-1 text-xs rounded border ${current ? 'border-blue-500 text-blue-300 bg-blue-950/40' : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:text-white'}`}
+            >
+              {p.label}
+            </button>
+          );
+        })}
+      </div>
+
       <ol className="space-y-2 mb-3">
         {segments.map((seg, i) => (
           <li key={i} className="flex flex-wrap items-center gap-2 border border-zinc-800 rounded bg-zinc-900 p-2">
@@ -198,6 +226,16 @@ export function NumberingPanel() {
               <p className="text-sm text-amber-300 mt-2" role="alert">
                 {preview.duplicates.length} number{preview.duplicates.length === 1 ? ' repeats' : 's repeat'} within this model, e.g. {preview.duplicates[0]}.
                 Give the part types or materials different codes, or add a running number.
+              </p>
+            )}
+            {preview.repeats_across_models && (
+              <p className="text-sm text-zinc-400 mt-2 border-t border-zinc-800 pt-2">
+                Without the model code or a running number, the same part type and material gets the same number on
+                every model of a pump type. That is what you want for a part those models share. When you number a
+                model and a number is already in use on another model
+                {preview.in_use_elsewhere > 0 ? ` (${preview.in_use_elsewhere} of these are)` : ''}, you are asked
+                whether it is the same part, which is then shared, or a different part, which gets the number
+                with {separator === '' || separator === ' ' ? '-' : separator}2 added.
               </p>
             )}
           </>

@@ -149,6 +149,13 @@ export function hydraulicMessages(
   return out;
 }
 
+/** The distinct models other than `modelId`, sorted by code. */
+export function otherModels(modelId: string, models: Array<{ id: string; modelCode: string }>): Array<{ id: string; model_code: string }> {
+  const seen = new Map<string, string>();
+  for (const m of models) if (m.id !== modelId) seen.set(m.id, m.modelCode);
+  return [...seen].map(([id, model_code]) => ({ id, model_code })).sort((a, b) => a.model_code.localeCompare(b.model_code));
+}
+
 // --- Data access -------------------------------------------------------------
 
 async function loadModel(modelId: string) {
@@ -164,15 +171,32 @@ function num(v: unknown): number | null {
 /** The impellers, volutes and hydraulics of a model. */
 export async function getHydraulics(modelId: string) {
   const model = await loadModel(modelId);
-  const [impellers, volutes, hydraulics] = await Promise.all([
-    prisma.impellerGeometry.findMany({ where: { modelId }, orderBy: { createdAt: 'asc' } }),
-    prisma.voluteGeometry.findMany({ where: { modelId }, orderBy: { createdAt: 'asc' } }),
-    prisma.modelHydraulic.findMany({
-      where: { modelId },
-      include: { _count: { select: { curveSets: true, configurations: true } } },
-      orderBy: { code: 'asc' },
+  const hydraulics = await prisma.modelHydraulic.findMany({
+    where: { modelId },
+    include: { _count: { select: { curveSets: true, configurations: true } } },
+    orderBy: { code: 'asc' },
+  });
+  // The model's own impellers and volutes, plus any it pairs that another model owns.
+  // Each lists the other models that use it, so a shared casting is visible as shared.
+  const usage = { hydraulics: { select: { model: { select: { id: true, modelCode: true } } } }, model: { select: { id: true, modelCode: true } } } as const;
+  const [impellers, volutes] = await Promise.all([
+    prisma.impellerGeometry.findMany({
+      where: { OR: [{ modelId }, { id: { in: hydraulics.map(h => h.impellerId) } }] },
+      include: usage,
+      orderBy: { createdAt: 'asc' },
+    }),
+    prisma.voluteGeometry.findMany({
+      where: { OR: [{ modelId }, { id: { in: hydraulics.map(h => h.voluteId) } }] },
+      include: usage,
+      orderBy: { createdAt: 'asc' },
     }),
   ]);
+  const sharing = (g: { modelId: string | null; model: { id: string; modelCode: string } | null; hydraulics: Array<{ model: { id: string; modelCode: string } }> }) => ({
+    // Set when another model owns this impeller or volute
+    owner_model: g.modelId && g.modelId !== modelId && g.model ? { id: g.model.id, model_code: g.model.modelCode } : null,
+    // Every other model with a combination that uses it
+    used_by_models: otherModels(modelId, g.hydraulics.map(h => h.model)),
+  });
 
   return {
     model: {
@@ -189,6 +213,7 @@ export async function getHydraulics(modelId: string) {
       revision: i.revision,
       full_diameter_mm: num(i.d2MaxMm),
       vanes: i.z,
+      ...sharing(i),
     })),
     volutes: volutes.map(v => ({
       id: v.id,
@@ -196,6 +221,7 @@ export async function getHydraulics(modelId: string) {
       part_number: v.partNumber,
       kind: v.componentKind,
       volute_type: v.voluteType,
+      ...sharing(v),
     })),
     hydraulics: hydraulics.map(h => ({
       id: h.id,
@@ -262,8 +288,9 @@ export async function createHydraulic(modelId: string, input: HydraulicInput) {
     prisma.voluteGeometry.findUnique({ where: { id: input.volute_id } }),
     prisma.modelHydraulic.findMany({ where: { modelId } }),
   ]);
-  if (!impeller || impeller.modelId !== modelId) throw new ModelPartError(400, 'The impeller does not belong to this model');
-  if (!volute || volute.modelId !== modelId) throw new ModelPartError(400, 'The volute does not belong to this model');
+  // An impeller or volute may belong to another model: models can share castings
+  if (!impeller) throw new ModelPartError(400, 'The impeller was not found');
+  if (!volute) throw new ModelPartError(400, 'The volute was not found');
   if (existing.some(h => h.impellerId === impeller.id && h.voluteId === volute.id)) {
     throw new ModelPartError(409, 'This impeller and volute are already paired on this model');
   }
@@ -386,4 +413,27 @@ export async function assertHydraulicChoice(hydraulicId: unknown, modelId: strin
   const hydraulic = await prisma.modelHydraulic.findUnique({ where: { id: hydraulicId } });
   const problem = hydraulicChoiceProblem(hydraulic, modelId, hydraulicId === currentId);
   if (problem) throw new ModelPartError(hydraulic ? 400 : 404, problem);
+}
+
+/** Find impellers or volutes of other models by pattern or part number, to pair on this model. */
+export async function searchHydraulicParts(kind: unknown, q: unknown, excludeModelId: unknown) {
+  const term = typeof q === 'string' ? q.trim() : '';
+  if (term.length < 2) return { items: [] };
+  const where = {
+    ...(typeof excludeModelId === 'string' && UUID.test(excludeModelId) ? { NOT: { modelId: excludeModelId } } : {}),
+    OR: [
+      { patternNumber: { contains: term, mode: 'insensitive' as const } },
+      { partNumber: { contains: term, mode: 'insensitive' as const } },
+    ],
+  };
+  const include = { model: { select: { modelCode: true } } } as const;
+  if (kind === 'impeller') {
+    const rows = await prisma.impellerGeometry.findMany({ where, include, take: 20, orderBy: { patternNumber: 'asc' } });
+    return { items: rows.map(r => ({ id: r.id, pattern_number: r.patternNumber, part_number: r.partNumber, model_code: r.model?.modelCode ?? null, full_diameter_mm: num(r.d2MaxMm), kind: 'impeller' })) };
+  }
+  if (kind === 'volute') {
+    const rows = await prisma.voluteGeometry.findMany({ where, include, take: 20, orderBy: { patternNumber: 'asc' } });
+    return { items: rows.map(r => ({ id: r.id, pattern_number: r.patternNumber, part_number: r.partNumber, model_code: r.model?.modelCode ?? null, full_diameter_mm: null, kind: r.componentKind })) };
+  }
+  throw new ModelPartError(400, 'kind must be impeller or volute');
 }

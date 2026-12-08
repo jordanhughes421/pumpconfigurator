@@ -258,7 +258,8 @@ async function priceableItems() {
   const [sizes, constructions, parts, motors, baseplates] = await Promise.all([
     prisma.pumpSize.findMany({ include: { model: { include: { family: true } } } }),
     prisma.modelConstruction.findMany({ include: { model: true } }),
-    prisma.part.findMany({ where: { variant: '' }, include: { material: true, modelPart: { include: { model: true, componentDef: true } } } }),
+    // Only owning parts are priced; models sharing a part use its price
+    prisma.part.findMany({ where: { variant: '', sharedPartId: null }, include: { material: true, modelPart: { include: { model: true, componentDef: true } } } }),
     prisma.motorOption.findMany({ orderBy: { powerKw: 'asc' } }),
     prisma.baseplateOption.findMany(),
   ]);
@@ -449,7 +450,7 @@ export async function priceConfiguration(configurationId: string, bookId?: strin
         layer: 'materials',
         description: `${part.modelPart.componentDef.displayName} in ${s.material.commonName}`,
         quantity: part.modelPart.quantity * (part.modelPart.componentDef.isPerStage ? Math.max(1, config.numStages) : 1),
-        price: find('part', part.id),
+        price: find('part', part.sharedPartId ?? part.id),
         optional_adder: true,
       });
     }

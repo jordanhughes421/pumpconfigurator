@@ -166,7 +166,15 @@ export async function getPartsList(modelId: string) {
     }),
     prisma.modelPart.findMany({
       where: { modelId },
-      include: { materials: { include: { material: true } }, parts: true },
+      include: {
+        materials: { include: { material: true } },
+        parts: {
+          include: {
+            sharedPart: { include: { modelPart: { include: { model: true } } } },
+            _count: { select: { usedBy: true } },
+          },
+        },
+      },
     }),
   ]);
   const partByDef = new Map(parts.map((p) => [p.componentDefId, p]));
@@ -192,14 +200,21 @@ export async function getPartsList(modelId: string) {
       const numbered = new Map(part.parts.filter((p) => p.variant === '').map((p) => [p.materialId, p]));
       const withNumber = <T extends { material_id: string }>(m: T) => {
         const p = numbered.get(m.material_id);
+        // A part that uses another model's part shows that part's numbers
+        const src = p?.sharedPart ?? p;
         return {
           ...m,
           part_id: p?.id ?? null,
-          part_number: p ? p.externalNumber ?? p.generatedNumber : null,
-          generated_number: p?.generatedNumber ?? null,
-          external_number: p?.externalNumber ?? null,
-          pattern_number: p?.patternNumber ?? null,
-          revision: p?.revision ?? null,
+          part_number: src ? src.externalNumber ?? src.generatedNumber : null,
+          generated_number: src?.generatedNumber ?? null,
+          external_number: src?.externalNumber ?? null,
+          pattern_number: src?.patternNumber ?? null,
+          revision: src?.revision ?? null,
+          shared_from: p?.sharedPart
+            ? { part_id: p.sharedPart.id, model_id: p.sharedPart.modelPart.modelId, model_code: p.sharedPart.modelPart.model.modelCode }
+            : null,
+          // Other models using this part (when this model owns it)
+          used_by_models: p ? p._count.usedBy : 0,
         };
       };
       const typeMaterials = pt.materialOptions

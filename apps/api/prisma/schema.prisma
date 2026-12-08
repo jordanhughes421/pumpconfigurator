@@ -359,14 +359,21 @@ model Part {
   patternNumber   String?  @map("pattern_number") @db.VarChar(50)
   revision        String   @default("A") @db.VarChar(10)
   notes           String?  @db.Text
+  // Set when this model uses a part that another model owns. The shared part then
+  // supplies the part number, pattern number, revision and price; this row only
+  // records that the model uses it. Always points at an owning part, never a chain.
+  sharedPartId    String?  @map("shared_part_id")
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
-  modelPart ModelPart @relation(fields: [modelPartId], references: [id], onDelete: Cascade)
-  material  Material  @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  modelPart  ModelPart @relation(fields: [modelPartId], references: [id], onDelete: Cascade)
+  material   Material  @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  sharedPart Part?     @relation("PartShare", fields: [sharedPartId], references: [id], onDelete: SetNull)
+  usedBy     Part[]    @relation("PartShare")
 
   @@unique([modelPartId, materialId, variant])
   @@index([patternNumber], map: "idx_part_pattern_number")
+  @@index([sharedPartId])
   @@map("part")
 }
 
