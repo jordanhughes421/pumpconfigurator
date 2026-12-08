@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { apiGet } from '../lib/api';
 import type { CurveSet, OperatingPoint } from '@magnum-opus/shared';
 import { scaleCurveBySpeed, scaleCurveByTrim, evaluateCurve } from '@magnum-opus/shared';
-import { computeFullOperatingPoint } from '@magnum-opus/shared';
+import { computeFullOperatingPoint, findBepFlow, evaluatePerformanceAtFlow } from '@magnum-opus/shared';
 
 /**
  * Evaluate H-Q curve at a flow value, using polynomial coefficients directly
@@ -74,7 +74,12 @@ function findOptimalTrim(
 interface CurveState {
   referenceCurves: CurveSet | null;
   scaledCurves: CurveSet | null;
+  /** Intersection with the system curve; null when no system curve is defined. */
   operatingPoint: OperatingPoint | null;
+  /** Performance on the pump curve at the duty flow; null when the duty flow is off the curve. */
+  dutyPerformance: OperatingPoint | null;
+  /** Flow at peak efficiency for the current trim and speed. */
+  bepFlow: number | null;
   trimMm: number;
   speedRpm: number;
   systemHStatic: number | null;
@@ -85,7 +90,16 @@ interface CurveState {
   minDiameter: number;
   maxDiameter: number;
 
-  fetchCurves: (sizeId: string, dutyFlow?: number, dutyHead?: number, minD?: number, maxD?: number) => Promise<void>;
+  /**
+   * Load curves for a pump size. A saved trim that differs from the size's
+   * catalog diameter is treated as a deliberate choice and kept; otherwise the
+   * trim is auto-selected for the duty point. Pass forceAuto to always re-run
+   * auto-trim. Resolves to the trim and speed now in effect, or null on failure.
+   */
+  fetchCurves: (
+    sizeId: string, dutyFlow?: number, dutyHead?: number, minD?: number, maxD?: number,
+    saved?: { trimMm?: number | null; speedRpm?: number | null; forceAuto?: boolean },
+  ) => Promise<{ trimMm: number; speedRpm: number } | null>;
   setTrim: (mm: number) => void;
   setSpeed: (rpm: number) => void;
   setSystemCurve: (hStatic: number | null, kFriction: number | null) => void;
@@ -96,6 +110,8 @@ export const useCurveStore = create<CurveState>((set, get) => ({
   referenceCurves: null,
   scaledCurves: null,
   operatingPoint: null,
+  dutyPerformance: null,
+  bepFlow: null,
   trimMm: 0,
   speedRpm: 0,
   systemHStatic: null,
@@ -106,7 +122,7 @@ export const useCurveStore = create<CurveState>((set, get) => ({
   minDiameter: 0,
   maxDiameter: 0,
 
-  fetchCurves: async (sizeId, dutyFlow, dutyHead, minD, maxD) => {
+  fetchCurves: async (sizeId, dutyFlow, dutyHead, minD, maxD, saved) => {
     set({ loading: true });
     try {
       const data = await apiGet<{
@@ -126,15 +142,22 @@ export const useCurveStore = create<CurveState>((set, get) => ({
 
       // Auto-select optimal trim if duty point provided
       let initialTrim = data.impeller_diameter_mm;
-      if (dutyFlow && dutyHead && minD && maxD) {
+      const savedTrim = saved?.trimMm ? Number(saved.trimMm) : null;
+      const keepSavedTrim = !saved?.forceAuto && savedTrim !== null
+        && savedTrim !== data.impeller_diameter_mm
+        && (!minD || savedTrim >= minD) && (!maxD || savedTrim <= maxD);
+      if (keepSavedTrim) {
+        initialTrim = savedTrim!;
+      } else if (dutyFlow && dutyHead && minD && maxD) {
         initialTrim = findOptimalTrim(curveSet, dutyFlow, dutyHead, minD, maxD);
       }
+      const initialSpeed = !saved?.forceAuto && saved?.speedRpm ? Number(saved.speedRpm) : data.speed_rpm;
 
       set({
         referenceCurves: curveSet,
         scaledCurves: curveSet,
         trimMm: initialTrim,
-        speedRpm: data.speed_rpm,
+        speedRpm: initialSpeed,
         dutyFlow: dutyFlow || 0,
         dutyHead: dutyHead || 0,
         minDiameter: minD || 0,
@@ -142,8 +165,10 @@ export const useCurveStore = create<CurveState>((set, get) => ({
         loading: false,
       });
       get().recalculate();
+      return { trimMm: initialTrim, speedRpm: initialSpeed };
     } catch {
       set({ loading: false });
+      return null;
     }
   },
 
@@ -163,7 +188,7 @@ export const useCurveStore = create<CurveState>((set, get) => ({
   },
 
   recalculate: () => {
-    const { referenceCurves, trimMm, speedRpm, systemHStatic, systemKFriction } = get();
+    const { referenceCurves, trimMm, speedRpm, systemHStatic, systemKFriction, dutyFlow } = get();
     if (!referenceCurves) return;
 
     let scaled = referenceCurves;
@@ -174,11 +199,14 @@ export const useCurveStore = create<CurveState>((set, get) => ({
       scaled = scaleCurveBySpeed(scaled, speedRpm);
     }
 
+    const bepFlow = findBepFlow(scaled);
+
     let op: OperatingPoint | null = null;
     if (systemHStatic !== null && systemKFriction !== null) {
-      op = computeFullOperatingPoint(scaled, systemHStatic, systemKFriction);
+      op = computeFullOperatingPoint(scaled, systemHStatic, systemKFriction, bepFlow ?? undefined);
     }
+    const dutyPerformance = dutyFlow > 0 ? evaluatePerformanceAtFlow(scaled, dutyFlow, bepFlow) : null;
 
-    set({ scaledCurves: scaled, operatingPoint: op });
+    set({ scaledCurves: scaled, operatingPoint: op, dutyPerformance, bepFlow });
   },
 }));

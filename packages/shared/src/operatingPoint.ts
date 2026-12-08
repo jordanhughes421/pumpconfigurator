@@ -88,17 +88,11 @@ export function computeFullOperatingPoint(
   const Q = intersection.Q;
   const values = evaluateCurveSet(curveSet, Q);
 
-  const refFlow = ratedFlow ?? qMax / 1.4; // Estimate BEP flow from valid range
+  // Callers that know the BEP flow (see findBepFlow) should pass it; the
+  // fallback keeps the historical estimate from the valid range.
+  const refFlow = ratedFlow ?? qMax / 1.4;
   const pctOfBep = (Q / refFlow) * 100;
-
-  let operatingRegion: 'POR' | 'AOR' | 'outside';
-  if (pctOfBep >= 80 && pctOfBep <= 110) {
-    operatingRegion = 'POR';
-  } else if (pctOfBep >= 70 && pctOfBep <= 120) {
-    operatingRegion = 'AOR';
-  } else {
-    operatingRegion = 'outside';
-  }
+  const operatingRegion = classifyOperatingRegion(pctOfBep);
 
   return {
     flow_m3h: Math.round(Q * 100) / 100,
@@ -108,5 +102,75 @@ export function computeFullOperatingPoint(
     npshr_m: Math.round(values.npshr * 100) / 100,
     pct_of_bep: Math.round(pctOfBep * 100) / 100,
     operating_region: operatingRegion,
+  };
+}
+
+/** Preferred / allowable operating region limits, as a percent of BEP flow. */
+export const POR_LIMITS_PCT = { min: 80, max: 110 } as const;
+export const AOR_LIMITS_PCT = { min: 70, max: 120 } as const;
+
+export function classifyOperatingRegion(pctOfBep: number): 'POR' | 'AOR' | 'outside' {
+  if (pctOfBep >= POR_LIMITS_PCT.min && pctOfBep <= POR_LIMITS_PCT.max) return 'POR';
+  if (pctOfBep >= AOR_LIMITS_PCT.min && pctOfBep <= AOR_LIMITS_PCT.max) return 'AOR';
+  return 'outside';
+}
+
+/**
+ * Find the best efficiency point flow: the flow at which the efficiency curve
+ * peaks within its valid range. Coarse scan followed by golden-section
+ * refinement, so it works for polynomial, spline and point curves alike.
+ * Returns null when the efficiency curve cannot be evaluated.
+ */
+export function findBepFlow(curveSet: CurveSet): number | null {
+  const eq = curveSet.EQ;
+  const qMin = eq.valid_q_min;
+  const qMax = eq.valid_q_max;
+  if (!(qMax > qMin)) return null;
+
+  const steps = 100;
+  const dq = (qMax - qMin) / steps;
+  let bestI = -1;
+  let bestE = -Infinity;
+  for (let i = 0; i <= steps; i++) {
+    const e = evaluateCurve(eq, qMin + i * dq);
+    if (!isNaN(e) && e > bestE) { bestE = e; bestI = i; }
+  }
+  if (bestI < 0) return null;
+
+  let a = qMin + Math.max(bestI - 1, 0) * dq;
+  let b = qMin + Math.min(bestI + 1, steps) * dq;
+  const phi = (Math.sqrt(5) - 1) / 2;
+  for (let i = 0; i < 40; i++) {
+    const c = b - phi * (b - a);
+    const d = a + phi * (b - a);
+    if (evaluateCurve(eq, c) > evaluateCurve(eq, d)) b = d; else a = c;
+  }
+  return (a + b) / 2;
+}
+
+/**
+ * Evaluate pump performance at a given flow on the pump's own curve (no system
+ * curve needed). Returns null when the flow is outside the curve's valid range.
+ */
+export function evaluatePerformanceAtFlow(
+  curveSet: CurveSet,
+  flow: number,
+  bepFlow?: number | null
+): OperatingPoint | null {
+  const values = evaluateCurveSet(curveSet, flow);
+  if (isNaN(values.head)) return null;
+
+  const refFlow = bepFlow ?? findBepFlow(curveSet) ?? curveSet.HQ.valid_q_max / 1.4;
+  const pctOfBep = (flow / refFlow) * 100;
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+
+  return {
+    flow_m3h: r2(flow),
+    head_m: r2(values.head),
+    efficiency_pct: r2(values.efficiency),
+    power_kw: r2(values.power),
+    npshr_m: r2(values.npshr),
+    pct_of_bep: r2(pctOfBep),
+    operating_region: classifyOperatingRegion(pctOfBep),
   };
 }

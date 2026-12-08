@@ -1,10 +1,20 @@
 import { useRef, useEffect, useCallback } from 'react';
 import * as d3 from 'd3';
-import { evaluateCurve, scaleCurveByTrim } from '@magnum-opus/shared';
-import type { CurveSet, OperatingPoint } from '@magnum-opus/shared';
+import {
+  evaluateCurve, evaluateCurveSet, scaleCurveBySpeed, scaleCurveByTrim,
+  POR_LIMITS_PCT, AOR_LIMITS_PCT,
+} from '@magnum-opus/shared';
+import type { CurveCoefficients, CurveSet, OperatingPoint } from '@magnum-opus/shared';
 
 interface Props {
+  /** Curves at the selected trim and speed. */
   curveSet: CurveSet;
+  /** Catalog curves the trim envelope is derived from. */
+  referenceCurves: CurveSet;
+  /** Flow at peak efficiency for curveSet; null hides the BEP regions. */
+  bepFlow: number | null;
+  /** Performance on the pump curve at the duty flow. */
+  dutyPerformance: OperatingPoint | null;
   dutyFlow: number;
   dutyHead: number;
   npshaM: number;
@@ -13,208 +23,359 @@ interface Props {
   systemK: number | null;
   minImpellerMm: number;
   maxImpellerMm: number;
-  refSpeed: number;
 }
 
-const MARGIN = { top: 20, right: 60, bottom: 40, left: 60 };
-const SMALL_H = 180;
+type Pt = [number, number];
+
+const MARGIN = { top: 22, right: 60, bottom: 20, left: 60 };
+const MAIN_H = 380;
+const SMALL_H = 130;
+const PANEL_GAP = 26;
+const X_AXIS_H = 38;
+const STEPS = 200;
+
+const C = {
+  axis: '#3f3f46',
+  grid: '#27272a',
+  tick: '#a1a1aa',
+  label: '#71717a',
+  head: '#3b82f6',
+  headAxis: '#60a5fa',
+  eff: '#4ade80',
+  power: '#a78bfa',
+  npsh: '#f472b6',
+  duty: '#ef4444',
+  system: '#f97316',
+  envelope: '#71717a',
+  por: '#16a34a',
+  aor: '#ca8a04',
+};
+
+function sample(curve: CurveCoefficients): Pt[] {
+  const pts: Pt[] = [];
+  const dq = (curve.valid_q_max - curve.valid_q_min) / STEPS;
+  for (let i = 0; i <= STEPS; i++) {
+    // Clamp the last step so floating point drift cannot push it out of range.
+    const q = Math.min(curve.valid_q_min + i * dq, curve.valid_q_max);
+    const v = evaluateCurve(curve, q);
+    if (!isNaN(v)) pts.push([q, v]);
+  }
+  return pts;
+}
+
+function trimEnvelope(ref: CurveSet, diameter: number, speed: number): CurveSet | null {
+  if (!(diameter > 0) || ref.HQ.representation !== 'polynomial') return null;
+  let set = ref;
+  if (diameter !== set.impeller_diameter_mm) set = scaleCurveByTrim(set, diameter);
+  if (speed !== set.speed_rpm) set = scaleCurveBySpeed(set, speed);
+  return set;
+}
 
 export function HQChart({
-  curveSet, dutyFlow, dutyHead, npshaM, operatingPoint,
-  systemHStatic, systemK, minImpellerMm, maxImpellerMm, refSpeed,
+  curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
+  systemHStatic, systemK, minImpellerMm, maxImpellerMm,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const powerSvgRef = useRef<SVGSVGElement>(null);
-  const npshSvgRef = useRef<SVGSVGElement>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
 
   const draw = useCallback(() => {
     if (!svgRef.current || !containerRef.current) return;
 
     const width = containerRef.current.clientWidth;
-    const height = 400;
+    if (width < MARGIN.left + MARGIN.right + 40) return;
     const innerW = width - MARGIN.left - MARGIN.right;
-    const innerH = height - MARGIN.top - MARGIN.bottom;
+    const mainInnerH = MAIN_H - MARGIN.top - MARGIN.bottom;
+    const powerTop = MAIN_H + PANEL_GAP;
+    const npshTop = powerTop + SMALL_H + PANEL_GAP;
+    const height = npshTop + SMALL_H + X_AXIS_H;
 
-    const hq = curveSet.HQ;
-    const eq = curveSet.EQ;
-    const pq = curveSet.PQ;
-    const npshr = curveSet.NPSHR;
+    const hqPoints = sample(curveSet.HQ);
+    const eqPoints = sample(curveSet.EQ);
+    const pqPoints = sample(curveSet.PQ);
+    const npshPoints = sample(curveSet.NPSHR);
 
-    const qMin = hq.valid_q_min;
-    const qMax = hq.valid_q_max;
-    const steps = 200;
-    const qStep = (qMax - qMin) / steps;
+    const trim = curveSet.impeller_diameter_mm;
+    const maxSet = trim < maxImpellerMm ? trimEnvelope(referenceCurves, maxImpellerMm, curveSet.speed_rpm) : null;
+    const minSet = trim > minImpellerMm ? trimEnvelope(referenceCurves, minImpellerMm, curveSet.speed_rpm) : null;
+    const maxTrimPoints = maxSet ? sample(maxSet.HQ) : [];
+    const minTrimPoints = minSet ? sample(minSet.HQ) : [];
 
-    // Generate curve data points
-    const hqPoints: [number, number][] = [];
-    const eqPoints: [number, number][] = [];
-    const pqPoints: [number, number][] = [];
-    const npshPoints: [number, number][] = [];
+    // Shared flow axis for all three panels
+    const qMax = Math.max(curveSet.HQ.valid_q_max, maxSet?.HQ.valid_q_max ?? 0, dutyFlow);
+    const x = d3.scaleLinear().domain([0, qMax * 1.08]).range([0, innerW]);
 
-    for (let i = 0; i <= steps; i++) {
-      const q = qMin + i * qStep;
-      const h = evaluateCurve(hq, q);
-      const e = evaluateCurve(eq, q);
-      const p = evaluateCurve(pq, q);
-      const n = evaluateCurve(npshr, q);
-      if (!isNaN(h)) hqPoints.push([q, h]);
-      if (!isNaN(e)) eqPoints.push([q, e]);
-      if (!isNaN(p)) pqPoints.push([q, p]);
-      if (!isNaN(n)) npshPoints.push([q, n]);
-    }
-
-    // Min/max impeller curves (at reference speed, just trim)
-    const minTrimSet = scaleCurveByTrim(
-      { ...curveSet, impeller_diameter_mm: maxImpellerMm, speed_rpm: curveSet.speed_rpm, HQ: curveSet.HQ, EQ: curveSet.EQ, PQ: curveSet.PQ, NPSHR: curveSet.NPSHR },
-      minImpellerMm
+    const headMax = Math.max(
+      d3.max(hqPoints, d => d[1]) ?? 0,
+      d3.max(maxTrimPoints, d => d[1]) ?? 0,
+      dutyHead,
     );
-    const maxTrimPoints: [number, number][] = [];
-    const minTrimPoints: [number, number][] = [];
-    for (let i = 0; i <= steps; i++) {
-      const q0 = hq.valid_q_min + i * qStep;
-      const h0 = evaluateCurve(hq, q0);
-      if (!isNaN(h0)) maxTrimPoints.push([q0, h0]);
+    const yH = d3.scaleLinear().domain([0, headMax * 1.12]).range([mainInnerH, 0]).nice();
+    const yE = d3.scaleLinear().domain([0, 100]).range([mainInnerH, 0]);
+    const yP = d3.scaleLinear().domain([0, (d3.max(pqPoints, d => d[1]) ?? 1) * 1.15]).range([SMALL_H, 0]).nice();
+    const yN = d3.scaleLinear()
+      .domain([0, Math.max(d3.max(npshPoints, d => d[1]) ?? 1, npshaM || 0) * 1.2])
+      .range([SMALL_H, 0]).nice();
 
-      const qM = minTrimSet.HQ.valid_q_min + i * (minTrimSet.HQ.valid_q_max - minTrimSet.HQ.valid_q_min) / steps;
-      const hM = evaluateCurve(minTrimSet.HQ, qM);
-      if (!isNaN(hM)) minTrimPoints.push([qM, hM]);
-    }
-
-    // Scales
-    const allH = hqPoints.map(d => d[1]).concat(minTrimPoints.map(d => d[1]));
-    const xScale = d3.scaleLinear().domain([0, qMax * 1.1]).range([0, innerW]);
-    const yScale = d3.scaleLinear().domain([0, Math.max(...allH) * 1.15]).range([innerH, 0]);
-    const allE = eqPoints.map(d => d[1]);
-    const yScaleE = d3.scaleLinear().domain([0, Math.max(...allE, 100) * 1.1]).range([innerH, 0]);
-
-    // Draw main chart
     const svg = d3.select(svgRef.current);
     svg.attr('width', width).attr('height', height);
     svg.selectAll('*').remove();
 
-    const g = svg.append('g').attr('transform', `translate(${MARGIN.left},${MARGIN.top})`);
+    const uid = `hq-${Math.random().toString(36).slice(2, 8)}`;
+    const defs = svg.append('defs');
+    const addClip = (id: string, h: number) =>
+      defs.append('clipPath').attr('id', `${uid}-${id}`)
+        .append('rect').attr('width', innerW).attr('height', h);
+    addClip('main', mainInnerH);
+    addClip('small', SMALL_H);
 
-    // BEP region (80-110% of BEP flow)
-    const bepFlow = Number(curveSet.HQ.valid_q_max) / 1.4; // estimate BEP
-    const bepLo = bepFlow * 0.8;
-    const bepHi = bepFlow * 1.1;
-    g.append('rect')
-      .attr('x', xScale(bepLo))
-      .attr('y', 0)
-      .attr('width', xScale(bepHi) - xScale(bepLo))
-      .attr('height', innerH)
-      .attr('fill', '#16a34a').attr('opacity', 0.06);
+    const styleAxis = (sel: d3.Selection<SVGGElement, unknown, null, undefined>, color = C.tick, size = '11px') => {
+      sel.selectAll('text').attr('fill', color).style('font-size', size);
+      sel.selectAll('line').attr('stroke', C.axis);
+      sel.select('.domain').attr('stroke', C.axis);
+    };
+    const gridY = (g: d3.Selection<SVGGElement, unknown, null, undefined>, scale: d3.ScaleLinear<number, number>, ticks: number) => {
+      g.append('g').selectAll('line').data(scale.ticks(ticks)).join('line')
+        .attr('x1', 0).attr('x2', innerW)
+        .attr('y1', d => scale(d)).attr('y2', d => scale(d))
+        .attr('stroke', C.grid).attr('stroke-width', 1);
+    };
+    const gridX = (g: d3.Selection<SVGGElement, unknown, null, undefined>, h: number) => {
+      g.append('g').selectAll('line').data(x.ticks(8)).join('line')
+        .attr('x1', d => x(d)).attr('x2', d => x(d))
+        .attr('y1', 0).attr('y2', h)
+        .attr('stroke', C.grid).attr('stroke-width', 1);
+    };
+    const lineFor = (y: d3.ScaleLinear<number, number>) =>
+      d3.line<Pt>().x(d => x(d[0])).y(d => y(d[1])).curve(d3.curveMonotoneX);
+
+    // ───────────────────────── Main panel: head + efficiency ─────────────────────────
+    const g = svg.append('g').attr('transform', `translate(${MARGIN.left},${MARGIN.top})`);
+    const plot = g.append('g').attr('clip-path', `url(#${uid}-main)`);
+
+    // Operating regions around the true BEP
+    if (bepFlow && bepFlow > 0) {
+      const band = (lim: { min: number; max: number }, color: string, opacity: number) => {
+        const x0 = x(bepFlow * lim.min / 100), x1 = x(bepFlow * lim.max / 100);
+        plot.append('rect').attr('x', x0).attr('y', 0).attr('width', x1 - x0).attr('height', mainInnerH)
+          .attr('fill', color).attr('opacity', opacity);
+      };
+      band(AOR_LIMITS_PCT, C.aor, 0.05);
+      band(POR_LIMITS_PCT, C.por, 0.09);
+    }
+
+    gridY(plot, yH, 6);
+    gridX(plot, mainInnerH);
+
+    if (bepFlow && bepFlow > 0) {
+      plot.append('line').attr('x1', x(bepFlow)).attr('x2', x(bepFlow)).attr('y1', 0).attr('y2', mainInnerH)
+        .attr('stroke', C.por).attr('stroke-width', 1).attr('stroke-dasharray', '2,3').attr('opacity', 0.8);
+      g.append('text').attr('x', x(bepFlow)).attr('y', -8).attr('text-anchor', 'middle')
+        .attr('fill', C.eff).style('font-size', '10px').text(`BEP ${bepFlow.toFixed(0)}`);
+      const porLeft = x(bepFlow * POR_LIMITS_PCT.min / 100);
+      const aorLeft = x(bepFlow * AOR_LIMITS_PCT.min / 100);
+      plot.append('text').attr('x', porLeft + 4).attr('y', mainInnerH - 6)
+        .attr('fill', C.eff).attr('opacity', 0.7).style('font-size', '9px').text('preferred');
+      plot.append('text').attr('x', aorLeft - 4).attr('y', mainInnerH - 6).attr('text-anchor', 'end')
+        .attr('fill', '#eab308').attr('opacity', 0.7).style('font-size', '9px').text('allowable');
+    }
 
     // Axes
-    g.append('g').attr('transform', `translate(0,${innerH})`)
-      .call(d3.axisBottom(xScale).ticks(8))
-      .call(s => s.selectAll('text').attr('fill', '#a1a1aa').style('font-size', '11px'))
-      .call(s => s.selectAll('line').attr('stroke', '#3f3f46'))
-      .call(s => s.select('.domain').attr('stroke', '#3f3f46'));
-
-    g.append('g')
-      .call(d3.axisLeft(yScale).ticks(6))
-      .call(s => s.selectAll('text').attr('fill', '#60a5fa').style('font-size', '11px'))
-      .call(s => s.selectAll('line').attr('stroke', '#3f3f46'))
-      .call(s => s.select('.domain').attr('stroke', '#3f3f46'));
-
+    g.append('g').attr('transform', `translate(0,${mainInnerH})`)
+      .call(d3.axisBottom(x).ticks(8).tickFormat(() => '')).call(styleAxis);
+    g.append('g').call(d3.axisLeft(yH).ticks(6)).call(s => styleAxis(s, C.headAxis));
     g.append('g').attr('transform', `translate(${innerW},0)`)
-      .call(d3.axisRight(yScaleE).ticks(6))
-      .call(s => s.selectAll('text').attr('fill', '#4ade80').style('font-size', '11px'))
-      .call(s => s.selectAll('line').attr('stroke', 'none'))
-      .call(s => s.select('.domain').attr('stroke', '#3f3f46'));
+      .call(d3.axisRight(yE).ticks(5)).call(s => styleAxis(s, C.eff));
+    g.append('text').attr('transform', 'rotate(-90)').attr('x', -mainInnerH / 2).attr('y', -44)
+      .attr('text-anchor', 'middle').attr('fill', C.headAxis).style('font-size', '11px').text('Head (m)');
+    g.append('text').attr('transform', 'rotate(90)').attr('x', mainInnerH / 2).attr('y', -innerW - 44)
+      .attr('text-anchor', 'middle').attr('fill', C.eff).style('font-size', '11px').text('Efficiency (%)');
 
-    // Axis labels
-    g.append('text').attr('x', innerW / 2).attr('y', innerH + 35)
-      .attr('text-anchor', 'middle').attr('fill', '#71717a').style('font-size', '11px')
-      .text('Flow (m\u00B3/h)');
-    g.append('text').attr('transform', 'rotate(-90)').attr('x', -innerH / 2).attr('y', -45)
-      .attr('text-anchor', 'middle').attr('fill', '#60a5fa').style('font-size', '11px')
-      .text('Head (m)');
-    g.append('text').attr('transform', 'rotate(90)').attr('x', innerH / 2).attr('y', -innerW - 45)
-      .attr('text-anchor', 'middle').attr('fill', '#4ade80').style('font-size', '11px')
-      .text('Efficiency (%)');
-
-    const line = d3.line<[number, number]>()
-      .x(d => xScale(d[0]))
-      .y(d => yScale(d[1]))
-      .curve(d3.curveCatmullRom);
-
-    const lineE = d3.line<[number, number]>()
-      .x(d => xScale(d[0]))
-      .y(d => yScaleE(d[1]))
-      .curve(d3.curveCatmullRom);
-
-    // Min/max trim curves (gray)
-    if (curveSet.impeller_diameter_mm !== maxImpellerMm) {
-      g.append('path').datum(maxTrimPoints).attr('d', line)
-        .attr('fill', 'none').attr('stroke', '#52525b').attr('stroke-width', 1).attr('stroke-dasharray', '4,4');
-    }
-    g.append('path').datum(minTrimPoints).attr('d', line)
-      .attr('fill', 'none').attr('stroke', '#52525b').attr('stroke-width', 1).attr('stroke-dasharray', '4,4');
-
-    // H-Q curve (blue)
-    g.append('path').datum(hqPoints).attr('d', line)
-      .attr('fill', 'none').attr('stroke', '#3b82f6').attr('stroke-width', 2.5);
-
-    // Efficiency curve (green, dashed)
-    g.append('path').datum(eqPoints).attr('d', lineE)
-      .attr('fill', 'none').attr('stroke', '#4ade80').attr('stroke-width', 1.5).attr('stroke-dasharray', '6,3');
+    // Trim envelope (min / max impeller) with end labels
+    const envelope = (pts: Pt[], label: string) => {
+      if (pts.length === 0) return;
+      plot.append('path').datum(pts).attr('d', lineFor(yH))
+        .attr('fill', 'none').attr('stroke', C.envelope).attr('stroke-width', 1).attr('stroke-dasharray', '4,4');
+      const end = pts[pts.length - 1];
+      g.append('text').attr('x', Math.min(x(end[0]) + 4, innerW - 2)).attr('y', yH(end[1]) + 3)
+        .attr('fill', C.tick).style('font-size', '9px').text(label);
+    };
+    envelope(maxTrimPoints, `Ø${maxImpellerMm} max`);
+    envelope(minTrimPoints, `Ø${minImpellerMm} min`);
 
     // System curve
     if (systemHStatic !== null && systemK !== null) {
-      const sysPoints: [number, number][] = [];
-      for (let i = 0; i <= steps; i++) {
-        const q = qMin + i * qStep;
-        const h = systemHStatic + systemK * q * q;
-        if (h <= yScale.domain()[1]) sysPoints.push([q, h]);
+      const sysPoints: Pt[] = [];
+      const xMax = x.domain()[1];
+      for (let i = 0; i <= STEPS; i++) {
+        const q = (i / STEPS) * xMax;
+        sysPoints.push([q, systemHStatic + systemK * q * q]);
       }
-      g.append('path').datum(sysPoints).attr('d', line)
-        .attr('fill', 'none').attr('stroke', '#f97316').attr('stroke-width', 1.5).attr('stroke-dasharray', '4,2');
+      plot.append('path').datum(sysPoints).attr('d', lineFor(yH))
+        .attr('fill', 'none').attr('stroke', C.system).attr('stroke-width', 1.5).attr('stroke-dasharray', '4,2');
     }
 
-    // Duty point (red crosshair)
+    // Efficiency, then head on top
+    plot.append('path').datum(eqPoints).attr('d', lineFor(yE))
+      .attr('fill', 'none').attr('stroke', C.eff).attr('stroke-width', 1.5).attr('stroke-dasharray', '6,3');
+    plot.append('path').datum(hqPoints).attr('d', lineFor(yH))
+      .attr('fill', 'none').attr('stroke', C.head).attr('stroke-width', 2.5);
+    if (hqPoints.length > 0) {
+      const end = hqPoints[hqPoints.length - 1];
+      g.append('text').attr('x', Math.min(x(end[0]) + 4, innerW - 2)).attr('y', yH(end[1]) + 3)
+        .attr('fill', C.headAxis).style('font-size', '10px').style('font-weight', '600')
+        .text(`Ø${Math.round(trim)}`);
+    }
+
+    // Duty point (labelled crosshair)
     if (dutyFlow > 0 && dutyHead > 0) {
-      const dx = xScale(dutyFlow), dy = yScale(dutyHead);
+      const dx = x(dutyFlow), dy = yH(dutyHead);
       g.append('line').attr('x1', dx - 8).attr('x2', dx + 8).attr('y1', dy).attr('y2', dy)
-        .attr('stroke', '#ef4444').attr('stroke-width', 2);
+        .attr('stroke', C.duty).attr('stroke-width', 2);
       g.append('line').attr('x1', dx).attr('x2', dx).attr('y1', dy - 8).attr('y2', dy + 8)
-        .attr('stroke', '#ef4444').attr('stroke-width', 2);
+        .attr('stroke', C.duty).attr('stroke-width', 2);
+      const onRight = dx < innerW - 150;
+      g.append('text')
+        .attr('x', dx + (onRight ? 12 : -12)).attr('y', dy - 10)
+        .attr('text-anchor', onRight ? 'start' : 'end')
+        .attr('fill', '#fca5a5').style('font-size', '10px')
+        .attr('paint-order', 'stroke').attr('stroke', '#09090b').attr('stroke-width', 3)
+        .text(`Duty ${dutyFlow} m³/h · ${dutyHead} m`);
     }
 
-    // Operating point (orange diamond)
+    // Operating point on the system curve
     if (operatingPoint) {
-      const ox = xScale(operatingPoint.flow_m3h), oy = yScale(operatingPoint.head_m);
       const diamond = d3.symbol().type(d3.symbolDiamond).size(80);
-      g.append('path').attr('d', diamond()!).attr('transform', `translate(${ox},${oy})`)
-        .attr('fill', '#f97316').attr('stroke', '#fff').attr('stroke-width', 0.5);
+      g.append('path').attr('d', diamond()!)
+        .attr('transform', `translate(${x(operatingPoint.flow_m3h)},${yH(operatingPoint.head_m)})`)
+        .attr('fill', C.system).attr('stroke', '#fff').attr('stroke-width', 0.5);
     }
 
-    // Legend
-    const legend = g.append('g').attr('transform', `translate(${innerW - 160}, 5)`);
-    const items = [
-      { label: 'H-Q', color: '#3b82f6', dash: '' },
-      { label: 'Efficiency', color: '#4ade80', dash: '6,3' },
-      { label: 'Duty Point', color: '#ef4444', dash: '' },
-    ];
-    if (systemHStatic !== null) items.push({ label: 'System Curve', color: '#f97316', dash: '4,2' });
-    items.forEach((item, i) => {
-      const row = legend.append('g').attr('transform', `translate(0,${i * 16})`);
-      row.append('line').attr('x1', 0).attr('x2', 20).attr('y1', 5).attr('y2', 5)
-        .attr('stroke', item.color).attr('stroke-width', 2)
-        .attr('stroke-dasharray', item.dash || 'none');
-      row.append('text').attr('x', 26).attr('y', 9)
-        .attr('fill', '#a1a1aa').style('font-size', '10px').text(item.label);
-    });
+    // ───────────────────────── Small panels: power and NPSH ─────────────────────────
+    const smallPanel = (
+      top: number, y: d3.ScaleLinear<number, number>, pts: Pt[], color: string, yLabel: string, withXAxis: boolean,
+    ) => {
+      const pg = svg.append('g').attr('transform', `translate(${MARGIN.left},${top})`);
+      const pp = pg.append('g').attr('clip-path', `url(#${uid}-small)`);
+      gridY(pp, y, 4);
+      gridX(pp, SMALL_H);
+      pg.append('g').attr('transform', `translate(0,${SMALL_H})`)
+        .call(withXAxis ? d3.axisBottom(x).ticks(8) : d3.axisBottom(x).ticks(8).tickFormat(() => ''))
+        .call(s => styleAxis(s));
+      pg.append('g').call(d3.axisLeft(y).ticks(4)).call(s => styleAxis(s, C.tick, '10px'));
+      pg.append('text').attr('transform', 'rotate(-90)').attr('x', -SMALL_H / 2).attr('y', -44)
+        .attr('text-anchor', 'middle').attr('fill', color).style('font-size', '11px').text(yLabel);
+      pp.append('path').datum(pts).attr('d', lineFor(y))
+        .attr('fill', 'none').attr('stroke', color).attr('stroke-width', 2);
+      // Duty flow guide
+      if (dutyFlow > 0) {
+        pp.append('line').attr('x1', x(dutyFlow)).attr('x2', x(dutyFlow)).attr('y1', 0).attr('y2', SMALL_H)
+          .attr('stroke', C.duty).attr('stroke-width', 1).attr('stroke-dasharray', '3,3').attr('opacity', 0.6);
+      }
+      return { pg, pp };
+    };
 
-    // ── Power chart ──
-    drawSmallChart(powerSvgRef.current, width, pqPoints, xScale.domain() as [number, number], '#a78bfa', 'Power (kW)');
+    const marker = (
+      layer: d3.Selection<SVGGElement, unknown, null, undefined>, q: number, v: number,
+      y: d3.ScaleLinear<number, number>, fill: string,
+    ) => {
+      if (isNaN(v)) return;
+      layer.append('circle').attr('cx', x(q)).attr('cy', y(v)).attr('r', 3.5)
+        .attr('fill', fill).attr('stroke', '#09090b').attr('stroke-width', 1);
+    };
 
-    // ── NPSH chart ──
-    drawNpshChart(npshSvgRef.current, width, npshPoints, xScale.domain() as [number, number], npshaM);
+    const power = smallPanel(powerTop, yP, pqPoints, C.power, 'Power (kW)', false);
+    const npsh = smallPanel(npshTop, yN, npshPoints, C.npsh, 'NPSH (m)', true);
+    svg.append('text')
+      .attr('x', MARGIN.left + innerW / 2).attr('y', npshTop + SMALL_H + 32)
+      .attr('text-anchor', 'middle').attr('fill', C.label).style('font-size', '11px')
+      .text('Flow (m³/h)');
 
-  }, [curveSet, dutyFlow, dutyHead, npshaM, operatingPoint, systemHStatic, systemK, minImpellerMm, maxImpellerMm]);
+    // NPSHa line and margin at the duty flow
+    if (npshaM > 0) {
+      npsh.pp.append('line').attr('x1', 0).attr('x2', innerW).attr('y1', yN(npshaM)).attr('y2', yN(npshaM))
+        .attr('stroke', C.duty).attr('stroke-width', 1).attr('stroke-dasharray', '6,4');
+      npsh.pg.append('text').attr('x', innerW - 4).attr('y', yN(npshaM) - 4)
+        .attr('text-anchor', 'end').attr('fill', C.duty).style('font-size', '10px').text(`NPSHa ${npshaM} m`);
+      if (dutyPerformance && !isNaN(dutyPerformance.npshr_m)) {
+        const margin = npshaM - dutyPerformance.npshr_m;
+        const ok = margin >= 0;
+        const y0 = yN(Math.max(npshaM, dutyPerformance.npshr_m));
+        const y1 = yN(Math.min(npshaM, dutyPerformance.npshr_m));
+        npsh.pp.append('rect').attr('x', x(dutyFlow) - 5).attr('width', 10).attr('y', y0).attr('height', Math.max(y1 - y0, 1))
+          .attr('fill', ok ? C.por : C.duty).attr('opacity', 0.35);
+        npsh.pg.append('text').attr('x', x(dutyFlow) + 10).attr('y', (y0 + y1) / 2 + 3)
+          .attr('fill', ok ? C.eff : '#fca5a5').style('font-size', '10px')
+          .attr('paint-order', 'stroke').attr('stroke', '#09090b').attr('stroke-width', 3)
+          .text(`margin ${margin.toFixed(1)} m`);
+      }
+    }
+
+    if (dutyPerformance) {
+      marker(power.pg, dutyPerformance.flow_m3h, dutyPerformance.power_kw, yP, C.duty);
+      marker(npsh.pg, dutyPerformance.flow_m3h, dutyPerformance.npshr_m, yN, C.duty);
+    }
+    if (operatingPoint) {
+      marker(power.pg, operatingPoint.flow_m3h, operatingPoint.power_kw, yP, C.system);
+      marker(npsh.pg, operatingPoint.flow_m3h, operatingPoint.npshr_m, yN, C.system);
+    }
+
+    // ───────────────────────── Hover crosshair + readout ─────────────────────────
+    const hover = svg.append('g').style('display', 'none').style('pointer-events', 'none');
+    const vline = hover.append('line')
+      .attr('y1', MARGIN.top).attr('y2', npshTop + SMALL_H)
+      .attr('stroke', '#d4d4d8').attr('stroke-width', 1).attr('opacity', 0.5);
+    const dot = (fill: string) => hover.append('circle').attr('r', 4).attr('fill', fill)
+      .attr('stroke', '#09090b').attr('stroke-width', 1.5);
+    const dH = dot(C.head), dE = dot(C.eff), dP = dot(C.power), dN = dot(C.npsh);
+    const tip = d3.select(tipRef.current);
+    const qLo = curveSet.HQ.valid_q_min, qHi = curveSet.HQ.valid_q_max;
+
+    const place = (d: d3.Selection<SVGCircleElement, unknown, null, undefined>, cx: number, cy: number, v: number) => {
+      d.attr('visibility', isNaN(v) ? 'hidden' : 'visible').attr('cx', cx).attr('cy', cy);
+    };
+    const fmt = (v: number, digits = 1) => (isNaN(v) ? '--' : v.toFixed(digits));
+
+    const onMove = (event: PointerEvent) => {
+      const [mx] = d3.pointer(event, svgRef.current);
+      const q = Math.min(Math.max(x.invert(mx - MARGIN.left), qLo), qHi);
+      const v = evaluateCurveSet(curveSet, q);
+      if (isNaN(v.head)) { hover.style('display', 'none'); tip.style('display', 'none'); return; }
+      const cx = MARGIN.left + x(q);
+      hover.style('display', null);
+      vline.attr('x1', cx).attr('x2', cx);
+      place(dH, cx, MARGIN.top + yH(v.head), v.head);
+      place(dE, cx, MARGIN.top + yE(v.efficiency), v.efficiency);
+      place(dP, cx, powerTop + yP(v.power), v.power);
+      place(dN, cx, npshTop + yN(v.npshr), v.npshr);
+
+      const pctBep = bepFlow ? `${((q / bepFlow) * 100).toFixed(0)}% BEP` : '';
+      const margin = npshaM > 0 && !isNaN(v.npshr) ? npshaM - v.npshr : NaN;
+      const row = (color: string, label: string, value: string) =>
+        `<div style="display:flex;justify-content:space-between;gap:16px"><span><span style="color:${color}">●</span> ${label}</span><span>${value}</span></div>`;
+      tip.style('display', 'block').html(
+        `<div style="display:flex;justify-content:space-between;gap:16px;color:#f4f4f5;margin-bottom:2px"><span>${fmt(q)} m³/h</span><span style="color:#a1a1aa">${pctBep}</span></div>`
+        + row(C.head, 'Head', `${fmt(v.head)} m`)
+        + row(C.eff, 'Efficiency', `${fmt(v.efficiency)} %`)
+        + row(C.power, 'Power', `${fmt(v.power)} kW`)
+        + row(C.npsh, 'NPSHr', `${fmt(v.npshr)} m`)
+        + (isNaN(margin) ? '' : row(margin >= 0 ? C.eff : C.duty, 'NPSH margin', `${fmt(margin)} m`)),
+      );
+      const tipW = (tipRef.current?.offsetWidth ?? 170);
+      const left = cx + 14 + tipW > width ? cx - 14 - tipW : cx + 14;
+      tip.style('left', `${left}px`).style('top', `${MARGIN.top + 8}px`);
+    };
+    const onLeave = () => { hover.style('display', 'none'); tip.style('display', 'none'); };
+
+    svg.append('rect')
+      .attr('x', MARGIN.left).attr('y', MARGIN.top)
+      .attr('width', innerW).attr('height', npshTop + SMALL_H - MARGIN.top)
+      .attr('fill', 'transparent').style('cursor', 'crosshair')
+      .on('pointermove', onMove).on('pointerleave', onLeave);
+  }, [
+    curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
+    systemHStatic, systemK, minImpellerMm, maxImpellerMm,
+  ]);
 
   // Redraw on data change and resize
   useEffect(() => { draw(); }, [draw]);
@@ -226,105 +387,51 @@ export function HQChart({
     return () => observer.disconnect();
   }, [draw]);
 
+  const summary = dutyPerformance
+    ? `Pump performance curves. At the duty flow of ${dutyFlow} cubic metres per hour the pump delivers `
+      + `${dutyPerformance.head_m} metres of head at ${dutyPerformance.efficiency_pct} percent efficiency, `
+      + `drawing ${dutyPerformance.power_kw} kilowatts, with ${dutyPerformance.npshr_m} metres NPSH required.`
+    : 'Pump performance curves: head, efficiency, power and NPSH required against flow.';
+
+  const showSystem = systemHStatic !== null && systemK !== null;
+
   return (
-    <div ref={containerRef} className="w-full">
-      <svg ref={svgRef} className="w-full" />
-      <div className="grid grid-cols-2 gap-4 mt-4">
-        <div>
-          <h4 className="text-xs text-zinc-500 mb-1">Power</h4>
-          <svg ref={powerSvgRef} className="w-full" />
-        </div>
-        <div>
-          <h4 className="text-xs text-zinc-500 mb-1">NPSH</h4>
-          <svg ref={npshSvgRef} className="w-full" />
-        </div>
+    <div ref={containerRef} className="w-full relative">
+      <svg ref={svgRef} className="block" role="img" aria-label={summary} />
+      <div
+        ref={tipRef}
+        className="absolute hidden pointer-events-none min-w-[170px] px-2.5 py-2 rounded border border-zinc-700 bg-zinc-900/95 text-[11px] font-mono text-zinc-300 shadow-lg"
+      />
+      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 pl-[60px] text-[11px] text-zinc-400">
+        <LegendItem color={C.head} label="Head (selected trim)" />
+        <LegendItem color={C.eff} label="Efficiency" dashed />
+        <LegendItem color={C.envelope} label="Min / max impeller" dashed />
+        <LegendItem color={C.duty} label="Duty point" />
+        {showSystem && <LegendItem color={C.system} label="System curve / operating point" dashed />}
+        {bepFlow !== null && (
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block w-3 h-3 rounded-sm bg-green-600/30 border border-green-700/50" />
+            Preferred {POR_LIMITS_PCT.min}–{POR_LIMITS_PCT.max}% BEP
+          </span>
+        )}
+        {bepFlow !== null && (
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block w-3 h-3 rounded-sm bg-yellow-600/20 border border-yellow-700/40" />
+            Allowable {AOR_LIMITS_PCT.min}–{AOR_LIMITS_PCT.max}% BEP
+          </span>
+        )}
       </div>
     </div>
   );
 }
 
-function drawSmallChart(
-  svgEl: SVGSVGElement | null,
-  width: number,
-  points: [number, number][],
-  xDomain: [number, number],
-  color: string,
-  yLabel: string,
-) {
-  if (!svgEl || points.length === 0) return;
-  const innerW = width / 2 - MARGIN.left - MARGIN.right;
-  const innerH = SMALL_H - MARGIN.top - MARGIN.bottom;
-
-  const svg = d3.select(svgEl);
-  svg.attr('width', width / 2).attr('height', SMALL_H);
-  svg.selectAll('*').remove();
-
-  const g = svg.append('g').attr('transform', `translate(${MARGIN.left},${MARGIN.top})`);
-
-  const xScale = d3.scaleLinear().domain(xDomain).range([0, innerW]);
-  const yMax = Math.max(...points.map(d => d[1])) * 1.15;
-  const yScale = d3.scaleLinear().domain([0, yMax]).range([innerH, 0]);
-
-  g.append('g').attr('transform', `translate(0,${innerH})`)
-    .call(d3.axisBottom(xScale).ticks(5))
-    .call(s => { s.selectAll('text').attr('fill', '#a1a1aa').style('font-size', '10px'); s.selectAll('line').attr('stroke', '#3f3f46'); s.select('.domain').attr('stroke', '#3f3f46'); });
-
-  g.append('g')
-    .call(d3.axisLeft(yScale).ticks(4))
-    .call(s => { s.selectAll('text').attr('fill', '#a1a1aa').style('font-size', '10px'); s.selectAll('line').attr('stroke', '#3f3f46'); s.select('.domain').attr('stroke', '#3f3f46'); });
-
-  g.append('text').attr('transform', 'rotate(-90)').attr('x', -innerH / 2).attr('y', -40)
-    .attr('text-anchor', 'middle').attr('fill', '#71717a').style('font-size', '10px').text(yLabel);
-
-  const line = d3.line<[number, number]>().x(d => xScale(d[0])).y(d => yScale(d[1])).curve(d3.curveCatmullRom);
-  g.append('path').datum(points).attr('d', line)
-    .attr('fill', 'none').attr('stroke', color).attr('stroke-width', 2);
-}
-
-function drawNpshChart(
-  svgEl: SVGSVGElement | null,
-  width: number,
-  points: [number, number][],
-  xDomain: [number, number],
-  npshaM: number,
-) {
-  if (!svgEl || points.length === 0) return;
-  const innerW = width / 2 - MARGIN.left - MARGIN.right;
-  const innerH = SMALL_H - MARGIN.top - MARGIN.bottom;
-
-  const svg = d3.select(svgEl);
-  svg.attr('width', width / 2).attr('height', SMALL_H);
-  svg.selectAll('*').remove();
-
-  const g = svg.append('g').attr('transform', `translate(${MARGIN.left},${MARGIN.top})`);
-
-  const xScale = d3.scaleLinear().domain(xDomain).range([0, innerW]);
-  const yMax = Math.max(...points.map(d => d[1]), npshaM) * 1.2;
-  const yScale = d3.scaleLinear().domain([0, yMax]).range([innerH, 0]);
-
-  g.append('g').attr('transform', `translate(0,${innerH})`)
-    .call(d3.axisBottom(xScale).ticks(5))
-    .call(s => { s.selectAll('text').attr('fill', '#a1a1aa').style('font-size', '10px'); s.selectAll('line').attr('stroke', '#3f3f46'); s.select('.domain').attr('stroke', '#3f3f46'); });
-
-  g.append('g')
-    .call(d3.axisLeft(yScale).ticks(4))
-    .call(s => { s.selectAll('text').attr('fill', '#a1a1aa').style('font-size', '10px'); s.selectAll('line').attr('stroke', '#3f3f46'); s.select('.domain').attr('stroke', '#3f3f46'); });
-
-  g.append('text').attr('transform', 'rotate(-90)').attr('x', -innerH / 2).attr('y', -40)
-    .attr('text-anchor', 'middle').attr('fill', '#71717a').style('font-size', '10px').text('NPSH (m)');
-
-  // NPSHr curve
-  const line = d3.line<[number, number]>().x(d => xScale(d[0])).y(d => yScale(d[1])).curve(d3.curveCatmullRom);
-  g.append('path').datum(points).attr('d', line)
-    .attr('fill', 'none').attr('stroke', '#f472b6').attr('stroke-width', 2);
-
-  // NPSHa line
-  g.append('line')
-    .attr('x1', 0).attr('x2', innerW)
-    .attr('y1', yScale(npshaM)).attr('y2', yScale(npshaM))
-    .attr('stroke', '#ef4444').attr('stroke-width', 1).attr('stroke-dasharray', '6,4');
-
-  // Labels
-  g.append('text').attr('x', innerW - 4).attr('y', yScale(npshaM) - 4)
-    .attr('text-anchor', 'end').attr('fill', '#ef4444').style('font-size', '10px').text('NPSHa');
+function LegendItem({ color, label, dashed }: { color: string; label: string; dashed?: boolean }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <svg width="20" height="6" aria-hidden="true">
+        <line x1="0" x2="20" y1="3" y2="3" stroke={color} strokeWidth="2" strokeDasharray={dashed ? '5,3' : undefined} />
+      </svg>
+      {label}
+    </span>
+  );
 }
