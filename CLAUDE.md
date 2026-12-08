@@ -78,6 +78,8 @@ pumpconfigurator/
 
 11. **Shared parts** ✅ — A part used by several models has one owner; other models' parts point at it (`Part.sharedPartId`, `services/sharedParts.ts`) and show the owner's part number, pattern number, revision and price. Edits from any model land on the owner. "Where used" and "Use an existing part" are in Model setup, Part numbers. Impellers and volutes can be paired on models other than their own (`services/hydraulics.ts`, `searchHydraulicParts`). A numbering pattern without the model code or a running number (preset "Pump type, item, material") repeats across models: `generatePartNumbers` then reports the clash and the user chooses `on_clash: "share"` (same part) or `"suffix"` (different part, number gets -2, -3).
 
+12. **Life cycle cost** ✅ — Purchase, installation, energy and maintenance over the pump's life in today's money (`packages/shared/src/lifeCycleCost.ts`, pure and unit tested from the API). Inputs are saved per pump in `pump_configuration.lcc_inputs` through the configuration PUT (`lcc_inputs`). Printable sheet at `/projects/:projectId/configure/:configId/life-cycle` (`pages/LifeCyclePage.tsx`), linked from the configurator, data sheet and BOM. The purchase price comes from the price build-up and carries the sample banner.
+
 **Keep features connected.** Every new screen links into the existing flow (model setup, configurator, data sheet, BOM, prices, later quotes) in both directions, and reuses the shared patterns: `confirmDialog`, save-on-blur fields, `useUnits`, `humanize`, the white printable sheet of the data sheet and BOM. `ModelSetupPage` and `CatalogPage` open a tab named in the link state (`state={{ view }}`, `state={{ tab }}`).
 
 ## Critical Domain Rules

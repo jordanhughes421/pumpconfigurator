@@ -4,6 +4,7 @@ import { ProjectDetailPage } from './pages/ProjectDetailPage';
 import { SelectionPage } from './pages/SelectionPage';
 import { ConfiguratorPage } from './pages/ConfiguratorPage';
 import { DataSheetPage } from './pages/DataSheetPage';
+import { LifeCyclePage } from './pages/LifeCyclePage';
 import { BomPage } from './pages/BomPage';
 import { ProjectSummaryPage } from './pages/ProjectSummaryPage';
 import { GeometryDashboard } from './pages/GeometryDashboard';
@@ -73,6 +74,7 @@ export default function App() {
           <Route path="/projects/:projectId/configure/:configId" element={<ConfiguratorPage />} />
           <Route path="/projects/:projectId/configure/:configId/datasheet" element={<DataSheetPage />} />
           <Route path="/projects/:projectId/configure/:configId/bom" element={<BomPage />} />
+          <Route path="/projects/:projectId/configure/:configId/life-cycle" element={<LifeCyclePage />} />
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/catalog/models/:modelId" element={<ModelSetupPage />} />
           <Route path="/geometry" element={<GeometryDashboard />} />

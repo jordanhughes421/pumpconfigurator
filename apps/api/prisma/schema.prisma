@@ -725,6 +725,8 @@ model PumpConfigurationRecord {
   constructionId     String?  @map("construction_id")
   // Model default miscellaneous items left off this pump's BOM (ids of misc_item rows)
   excludedMiscItemIds Json    @default("[]") @map("excluded_misc_item_ids")
+  // Life cycle cost inputs (LccInputs in the shared package); null = the defaults
+  lccInputs          Json?    @map("lcc_inputs")
 
   project            Project         @relation(fields: [projectId], references: [id])
   construction       ModelConstruction? @relation(fields: [constructionId], references: [id], onDelete: SetNull)

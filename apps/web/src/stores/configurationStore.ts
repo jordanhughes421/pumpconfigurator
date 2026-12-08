@@ -16,6 +16,8 @@ export interface ConfigurationData {
   speedRpm: number | null;
   numStages: number;
   motorOptionId: string | null;
+  /** Life cycle cost inputs; null = the defaults */
+  lccInputs?: Partial<import('@magnum-opus/shared').LccInputs> | null;
   baseplateId: string | null;
   baseplateFrameType: string | null;
   baseplateMaterial: string | null;

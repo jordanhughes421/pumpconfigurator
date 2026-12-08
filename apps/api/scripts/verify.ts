@@ -1604,6 +1604,14 @@ async function verifyConstructions(): Promise<boolean> {
       pass('a model can stop sharing and keeps the numbers it was using');
     } else fail(`stopping sharing failed (status ${res.status})`);
 
+    // Life cycle cost inputs are saved on the pump
+    res = await send(`${API_BASE}/api/configurations/${cfg.id}`, 'PUT', { lcc_inputs: { hoursPerYear: 8000, years: 20 } });
+    body = await res.json() as any;
+    const bad = await send(`${API_BASE}/api/configurations/${cfg.id}`, 'PUT', { lcc_inputs: { hoursPerYear: 99999 } });
+    if (res.ok && body.lccInputs?.hoursPerYear === 8000 && body.lccInputs.years === 20 && body.lccInputs.energyPrice > 0 && bad.status === 400) {
+      pass('life cycle cost inputs are saved with defaults filled in, and out of range values are refused');
+    } else fail(`life cycle cost inputs failed (status ${res.status}, bad ${bad.status})`);
+
     // A pattern of pump type, item and material repeats across models of one type
     const hadOverride = await prisma.numberingScheme.findUnique({ where: { scope: 'OH2' } });
     if (!hadOverride) {
