@@ -1180,3 +1180,41 @@ model AppSession {
   @@index([userId])
   @@map("app_session")
 }
+
+// Error monitoring. One row per distinct problem (same place, same message), counted
+// each time it happens, so a burst of the same failure is one line to read.
+model ErrorGroup {
+  id          String    @id @default(uuid())
+  // Hash of source, normalized message, location and top stack frame
+  fingerprint String    @unique @db.VarChar(64)
+  // api | web
+  source      String    @db.VarChar(10)
+  message     String    @db.Text
+  stack       String?   @db.Text
+  // "POST /api/quotes/:id" for the API, the page path for the web app
+  location    String?   @db.VarChar(300)
+  // Deployed commit the problem was last seen on
+  release     String?   @db.VarChar(40)
+  userAgent   String?   @map("user_agent") @db.VarChar(300)
+  // Signed-in person who last hit it, when known
+  userName    String?   @map("user_name") @db.VarChar(200)
+  count       Int       @default(1)
+  firstSeenAt DateTime  @default(now()) @map("first_seen_at") @db.Timestamptz()
+  lastSeenAt  DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz()
+  // Set when someone marks it dealt with; cleared when it happens again
+  resolvedAt  DateTime? @map("resolved_at") @db.Timestamptz()
+  alertedAt   DateTime? @map("alerted_at") @db.Timestamptz()
+
+  @@index([resolvedAt, lastSeenAt], map: "idx_error_group_open")
+  @@map("error_group")
+}
+
+// Where alerts about new problems are sent (one row, id "monitoring").
+model MonitoringSettings {
+  id         String   @id @db.VarChar(20)
+  // Incoming webhook of a chat tool (Slack, Teams, Discord) or any https endpoint
+  webhookUrl String?  @map("webhook_url") @db.VarChar(500)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("monitoring_settings")
+}

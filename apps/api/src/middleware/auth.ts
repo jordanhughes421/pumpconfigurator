@@ -27,7 +27,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     const user = await userForToken(tokenOf(req));
     if (user) req.user = user;
     // Signing in, and asking whether sign-in is needed, work without a session
-    if (path === '/api/auth/status' || path === '/api/auth/login' || path === '/api/auth/setup') { next(); return; }
+    // So does reporting a problem: a crash on the sign-in screen should still be recorded
+    if (path === '/api/auth/status' || path === '/api/auth/login' || path === '/api/auth/setup' || path === '/api/errors/report') { next(); return; }
     if (!user) { res.status(401).json({ error: 'Sign in to continue', code: 'SIGN_IN' }); return; }
     const why = refusal(user.role, req.method, path);
     if (why) { res.status(403).json({ error: why, code: 'ROLE' }); return; }
