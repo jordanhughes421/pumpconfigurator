@@ -14,7 +14,7 @@ export function HydraulicTab({ config }: Props) {
   const refSpeed = ps.speedRpm;
 
   const {
-    scaledCurves, operatingPoint, trimMm, speedRpm,
+    referenceCurves, scaledCurves, operatingPoint, dutyPerformance, bepFlow, trimMm, speedRpm,
     systemHStatic, systemKFriction, loading,
     fetchCurves, setTrim, setSpeed, setSystemCurve,
   } = useCurveStore();
@@ -24,38 +24,36 @@ export function HydraulicTab({ config }: Props) {
   const [localHStatic, setLocalHStatic] = useState(systemHStatic ?? 30);
   const [localK, setLocalK] = useState(systemKFriction ?? 0.002);
 
-  // Fetch curves on mount — pass duty point so store can auto-select optimal trim
-  useEffect(() => {
-    fetchCurves(
+  // Load curves, then persist the trim/speed in effect so every tab (and the
+  // saved configuration) agrees with what this chart shows.
+  const loadCurves = useCallback(async (forceAuto: boolean) => {
+    const savedTrim = config.impellerTrimMm ? Number(config.impellerTrimMm) : null;
+    const result = await fetchCurves(
       config.pumpSizeId,
       Number(config.dutyFlowM3h),
       Number(config.dutyHeadM),
       minD,
       maxD,
+      { trimMm: savedTrim, speedRpm: config.speedRpm, forceAuto },
     );
-  }, [config.pumpSizeId, config.dutyFlowM3h, config.dutyHeadM, minD, maxD, fetchCurves]);
-
-  // On first render, skip saved trim/speed override so auto-trim takes effect.
-  // On subsequent config changes (e.g., after save), apply saved values.
-  const initialLoadRef = useRef(true);
-  useEffect(() => {
-    if (initialLoadRef.current) {
-      initialLoadRef.current = false;
-      return;
+    if (result && (result.trimMm !== savedTrim || result.speedRpm !== config.speedRpm)) {
+      updateConfiguration(config.id, { impeller_trim_mm: result.trimMm, speed_rpm: result.speedRpm });
     }
-    if (config.impellerTrimMm) setTrim(Number(config.impellerTrimMm));
-    if (config.speedRpm) setSpeed(config.speedRpm);
-  }, [config.impellerTrimMm, config.speedRpm, setTrim, setSpeed]);
+    // Saved trim/speed are read once per load on purpose; they are outputs of this effect too.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config.id, config.pumpSizeId, config.dutyFlowM3h, config.dutyHeadM, minD, maxD, fetchCurves, updateConfiguration]);
+
+  useEffect(() => { loadCurves(false); }, [loadCurves]);
 
   // Debounced save on trim/speed change
-  const [saveTimer, setSaveTimer] = useState<ReturnType<typeof setTimeout> | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const debouncedSave = useCallback((trimVal: number, speedVal: number) => {
-    if (saveTimer) clearTimeout(saveTimer);
-    const t = setTimeout(() => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
       updateConfiguration(config.id, { impeller_trim_mm: trimVal, speed_rpm: speedVal });
     }, 500);
-    setSaveTimer(t);
-  }, [config.id, updateConfiguration, saveTimer]);
+  }, [config.id, updateConfiguration]);
+  useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current); }, []);
 
   const handleTrimChange = (mm: number) => {
     setTrim(mm);
@@ -93,6 +91,9 @@ export function HydraulicTab({ config }: Props) {
       <div className="space-y-4">
         <HQChart
           curveSet={scaledCurves}
+          referenceCurves={referenceCurves ?? scaledCurves}
+          bepFlow={bepFlow}
+          dutyPerformance={dutyPerformance}
           dutyFlow={Number(config.dutyFlowM3h)}
           dutyHead={Number(config.dutyHeadM)}
           npshaM={Number(config.npshaM)}
@@ -101,7 +102,6 @@ export function HydraulicTab({ config }: Props) {
           systemK={showSystem ? localK : null}
           minImpellerMm={minD}
           maxImpellerMm={maxD}
-          refSpeed={refSpeed}
         />
       </div>
 
@@ -112,15 +112,7 @@ export function HydraulicTab({ config }: Props) {
           <div className="flex items-center justify-between mb-2">
             <h4 className="text-xs text-zinc-400 font-medium">Impeller Trim</h4>
             <button
-              onClick={() => {
-                fetchCurves(
-                  config.pumpSizeId,
-                  Number(config.dutyFlowM3h),
-                  Number(config.dutyHeadM),
-                  minD,
-                  maxD,
-                );
-              }}
+              onClick={() => loadCurves(true)}
               className="text-[10px] text-blue-400 hover:text-blue-300"
             >
               Auto Trim
@@ -167,10 +159,44 @@ export function HydraulicTab({ config }: Props) {
           </div>
         </div>
 
+        {/* Performance at the duty flow — always shown */}
+        <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
+          <h4 className="text-xs text-zinc-400 font-medium mb-2">
+            At Duty Flow <span className="text-zinc-600 font-normal">({Number(config.dutyFlowM3h)} m{'\u00B3'}/h)</span>
+          </h4>
+          {dutyPerformance ? (
+            <>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <Readout
+                  label="Head on curve"
+                  value={`${dutyPerformance.head_m.toFixed(1)} m`}
+                  note={headNote(dutyPerformance.head_m, Number(config.dutyHeadM))}
+                />
+                <Readout label="Efficiency" value={`${dutyPerformance.efficiency_pct.toFixed(1)}%`} />
+                <Readout label="Power" value={`${dutyPerformance.power_kw.toFixed(1)} kW`} />
+                <Readout label="NPSH Required" value={`${dutyPerformance.npshr_m.toFixed(1)} m`} />
+                <NpshMargin npsha={Number(config.npshaM)} npshr={dutyPerformance.npshr_m} />
+                <Readout
+                  label="% of BEP flow"
+                  value={`${dutyPerformance.pct_of_bep.toFixed(0)}%`}
+                  note={bepFlow ? `BEP ${bepFlow.toFixed(0)} m\u00B3/h` : undefined}
+                />
+              </div>
+              <div className="mt-2">
+                <RegionBadge region={dutyPerformance.operating_region} />
+              </div>
+            </>
+          ) : (
+            <p className="text-xs text-amber-400">
+              The duty flow is outside this curve's range at the current trim and speed.
+            </p>
+          )}
+        </div>
+
         {/* Operating Point Readout */}
         {operatingPoint && (
           <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-            <h4 className="text-xs text-zinc-400 font-medium mb-2">Operating Point</h4>
+            <h4 className="text-xs text-zinc-400 font-medium mb-2">Operating Point <span className="text-zinc-600 font-normal">(on system curve)</span></h4>
             <div className="grid grid-cols-2 gap-2 text-sm">
               <Readout label="Flow" value={`${operatingPoint.flow_m3h.toFixed(1)} m\u00B3/h`} />
               <Readout label="Head" value={`${operatingPoint.head_m.toFixed(1)} m`} />
@@ -225,11 +251,31 @@ export function HydraulicTab({ config }: Props) {
   );
 }
 
-function Readout({ label, value }: { label: string; value: string }) {
+function Readout({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div>
       <span className="text-xs text-zinc-500">{label}</span>
       <div className="font-mono text-zinc-100">{value}</div>
+      {note && <div className="text-[10px] text-zinc-500">{note}</div>}
+    </div>
+  );
+}
+
+function headNote(curveHead: number, dutyHead: number): string | undefined {
+  if (!(dutyHead > 0)) return undefined;
+  const pct = ((curveHead - dutyHead) / dutyHead) * 100;
+  if (Math.abs(pct) < 0.05) return `matches duty ${dutyHead} m`;
+  return `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}% vs duty ${dutyHead} m`;
+}
+
+function NpshMargin({ npsha, npshr }: { npsha: number; npshr: number }) {
+  if (!(npsha > 0)) return <Readout label="NPSH Margin" value="--" note="No NPSHa entered" />;
+  const margin = npsha - npshr;
+  return (
+    <div>
+      <span className="text-xs text-zinc-500">NPSH Margin</span>
+      <div className={`font-mono ${margin < 0 ? 'text-red-400' : 'text-zinc-100'}`}>{margin.toFixed(1)} m</div>
+      <div className="text-[10px] text-zinc-500">NPSHa {npsha} m</div>
     </div>
   );
 }
