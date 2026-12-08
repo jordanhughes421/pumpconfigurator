@@ -6,7 +6,7 @@ const prisma = new PrismaClient();
 
 /** One search hit. `path` is the page in the web app; `state` is router state for pages that open on a tab. */
 interface Hit {
-  kind: 'project' | 'pump' | 'model' | 'size' | 'part' | 'material' | 'impeller' | 'casing';
+  kind: 'project' | 'pump' | 'model' | 'size' | 'part' | 'material' | 'impeller' | 'casing' | 'quote';
   id: string;
   title: string;
   detail: string;
@@ -25,7 +25,7 @@ router.get('/', async (req, res, next) => {
     const q = String(req.query.q ?? '').trim().slice(0, 80);
     if (q.length < 2) { res.json({ query: q, hits: [] }); return; }
 
-    const [projects, configs, models, sizes, parts, catalogNumbers, materials, impellers, volutes] = await Promise.all([
+    const [projects, configs, models, sizes, parts, catalogNumbers, materials, impellers, volutes, quotes] = await Promise.all([
       prisma.project.findMany({
         where: { OR: [{ name: has(q) }, { description: has(q) }] },
         orderBy: { createdAt: 'desc' }, take: PER_GROUP,
@@ -64,9 +64,18 @@ router.get('/', async (req, res, next) => {
         where: { OR: [{ patternNumber: has(q) }, { partNumber: has(q) }] },
         orderBy: { createdAt: 'desc' }, take: PER_GROUP,
       }),
+      prisma.quote.findMany({
+        where: { OR: [{ number: has(q) }, { customerName: has(q) }, { customerRef: has(q) }] },
+        include: { project: true }, orderBy: { number: 'desc' }, take: PER_GROUP,
+      }),
     ]);
 
     const hits: Hit[] = [
+      ...quotes.map((x): Hit => ({
+        kind: 'quote', id: x.id, title: x.number,
+        detail: join(x.customerName, x.project.name, x.status),
+        path: `/quotes/${x.id}`,
+      })),
       ...projects.map((p): Hit => ({
         kind: 'project', id: p.id, title: p.name, detail: p.description ?? 'Project', path: `/projects/${p.id}`,
       })),

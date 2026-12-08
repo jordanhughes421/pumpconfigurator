@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { compareSnapshots, nextQuoteNumber, parseQuoteFields, quoteTotals, type QuoteSnapshot, type SnapshotLine } from './quotes.js';
+
+const line = (over: Partial<SnapshotLine> = {}): SnapshotLine => ({
+  configuration_id: 'c1', tag: 'P-101', service: null, model_code: 'OH1-4x3-10', size: '4x3-10', hi_type_code: 'OH1',
+  duty_flow_m3h: 85, duty_head_m: 32, impeller_trim_mm: 240, speed_rpm: 1780, motor: 'WEG W22', motor_power_kw: 15,
+  construction: null, hydraulic_code: 'A', seal_type: 'single_mechanical', quantity: 1, unit_price: 1000, extended: 1000,
+  complete: true, unpriced: 0,
+  price_lines: [{ layer: 'base', description: 'Pump', quantity: 1, unit_price: 1000, extended: 1000 }],
+  ...over,
+});
+const snap = (lines: SnapshotLine[], over: Partial<QuoteSnapshot['quote']> = {}, discount = 0): QuoteSnapshot => ({
+  quote: { number: 'Q-0001', customer_name: 'Acme', customer_ref: null, validity_days: 30, lead_time: null, notes: null, ...over },
+  project: { id: 'p', name: 'Project' },
+  price_book: { name: 'Book', currency: 'USD', is_sample: false },
+  lines,
+  totals: quoteTotals(lines, discount),
+});
+
+describe('nextQuoteNumber', () => {
+  it('starts at Q-0001 and counts up from the highest', () => {
+    expect(nextQuoteNumber([])).toBe('Q-0001');
+    expect(nextQuoteNumber(['Q-0001', 'Q-0007', 'other'])).toBe('Q-0008');
+  });
+});
+
+describe('quoteTotals', () => {
+  it('applies the discount to the subtotal', () => {
+    expect(quoteTotals([{ extended: 1000, complete: true }, { extended: 500, complete: true }], 10))
+      .toEqual({ subtotal: 1500, discount_pct: 10, discount: 150, total: 1350, complete: true });
+  });
+  it('is incomplete while any pump has an unpriced item, or there are no pumps', () => {
+    expect(quoteTotals([{ extended: 1000, complete: false }], 0).complete).toBe(false);
+    expect(quoteTotals([], 0).complete).toBe(false);
+  });
+});
+
+describe('parseQuoteFields', () => {
+  it('cleans text and checks numbers', () => {
+    expect(parseQuoteFields({ customer_name: ' Acme ', discount_pct: 5, validity_days: 60 }))
+      .toEqual({ customerName: 'Acme', discountPct: 5, validityDays: 60 });
+    expect(() => parseQuoteFields({ discount_pct: 120 })).toThrow();
+    expect(() => parseQuoteFields({ status: 'sent' })).toThrow();
+  });
+});
+
+describe('compareSnapshots', () => {
+  it('finds nothing between identical states', () => {
+    expect(compareSnapshots(snap([line()]), snap([line()]))).toEqual([]);
+  });
+  it('names the pump, the field and both values', () => {
+    const changes = compareSnapshots(snap([line()]), snap([line({ impeller_trim_mm: 230, quantity: 2, extended: 2000 })]));
+    expect(changes).toContainEqual({ where: 'P-101', what: 'Impeller diameter', before: 240, after: 230, quantity: 'length' });
+    expect(changes).toContainEqual({ where: 'P-101', what: 'Quantity', before: 1, after: 2, quantity: undefined });
+    expect(changes).toContainEqual({ where: 'Quote', what: 'Total', before: 1000, after: 2000, quantity: 'money' });
+  });
+  it('reports pumps added and removed, price items and terms', () => {
+    const before = snap([line()]);
+    const after = snap([
+      line({ configuration_id: 'c2', tag: 'P-102' }),
+    ], { lead_time: '12 weeks' }, 5);
+    const whats = compareSnapshots(before, after).map(c => `${c.where}: ${c.what}`);
+    expect(whats).toEqual(['Quote: Lead time', 'P-102: Pump added', 'P-101: Pump removed', 'Quote: Discount, %', 'Quote: Total']);
+    const priced = compareSnapshots(before, snap([line({ unit_price: 1200, extended: 1200, price_lines: [
+      { layer: 'base', description: 'Pump', quantity: 1, unit_price: 1100, extended: 1100 },
+      { layer: 'motor', description: 'Motor', quantity: 1, unit_price: 100, extended: 100 },
+    ] })])).map(c => c.what);
+    expect(priced).toEqual(['Unit price', 'Price of Pump', 'Price item added: Motor', 'Total']);
+  });
+});

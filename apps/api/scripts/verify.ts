@@ -1612,6 +1612,40 @@ async function verifyConstructions(): Promise<boolean> {
       pass('life cycle cost inputs are saved with defaults filled in, and out of range values are refused');
     } else fail(`life cycle cost inputs failed (status ${res.status}, bad ${bad.status})`);
 
+    // Quotes: a draft, an issued revision, a change, and the comparison
+    res = await send(`${API_BASE}/api/quotes`, 'POST', { project_id: project.id, customer_name: 'Verify customer' });
+    body = await res.json() as any;
+    const quoteId = body.quote?.id;
+    if (res.status === 201 && /^Q-\d{4}$/.test(body.quote.number) && body.live.lines.length >= 1 && body.live.totals.complete === (body.live.price_book !== null && body.live.lines.every((l: any) => l.complete)) && body.revisions.length === 0) {
+      pass(`a new quote ${body.quote.number} holds the project's pumps`);
+    } else fail(`creating a quote failed (status ${res.status})`);
+
+    res = await send(`${API_BASE}/api/quotes/${quoteId}/issue`, 'POST', { note: 'First offer' });
+    body = await res.json() as any;
+    const again = await send(`${API_BASE}/api/quotes/${quoteId}/issue`, 'POST', {});
+    if (res.status === 201 && body.issued === 0 && body.quote.status === 'issued' && body.changes_since_issue.length === 0 && again.status === 409) {
+      pass('issuing freezes revision 0, and an unchanged quote cannot be issued again');
+    } else fail(`issuing a quote failed (status ${res.status}, second ${again.status})`);
+
+    await send(`${API_BASE}/api/quotes/${quoteId}/lines`, 'PUT', { configuration_id: cfg.id, quantity: 3 });
+    res = await send(`${API_BASE}/api/quotes/${quoteId}`, 'PUT', { discount_pct: 10, lead_time: '12 weeks' });
+    body = await res.json() as any;
+    const rev0 = await (await fetch(`${API_BASE}/api/quotes/${quoteId}/revisions/0`)).json() as any;
+    const whats = (body.changes_since_issue ?? []).map((c: any) => c.what);
+    if (res.ok && whats.includes('Quantity') && whats.includes('Lead time') && whats.includes('Discount, %')
+      && rev0.snapshot?.lines.find((l: any) => l.configuration_id === cfg.id)?.quantity === 1
+      && body.live.lines.find((l: any) => l.configuration_id === cfg.id)?.quantity === 3) {
+      pass('later changes are listed against the issued revision, which stays as issued');
+    } else fail(`quote changes failed (status ${res.status}, changes ${whats.join(', ')})`);
+
+    await send(`${API_BASE}/api/quotes/${quoteId}/issue`, 'POST', { note: 'Three pumps' });
+    res = await fetch(`${API_BASE}/api/quotes/${quoteId}/compare?from=0&to=1`);
+    body = await res.json() as any;
+    const del = await send(`${API_BASE}/api/quotes/${quoteId}`, 'DELETE');
+    if (res.ok && body.from.label === 'Revision 0' && body.changes.some((c: any) => c.what === 'Quantity' && c.before !== 3 && c.after === 3) && del.status === 409) {
+      pass('two revisions can be compared, and an issued quote cannot be deleted');
+    } else fail(`comparing revisions failed (status ${res.status}, delete ${del.status})`);
+
     // A pattern of pump type, item and material repeats across models of one type
     const hadOverride = await prisma.numberingScheme.findUnique({ where: { scope: 'OH2' } });
     if (!hadOverride) {

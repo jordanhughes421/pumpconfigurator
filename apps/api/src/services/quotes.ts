@@ -1,0 +1,452 @@
+// Quotes — an offer for pumps of one project. While a quote is being worked on its
+// lines are priced live from the active price book. Issuing it freezes everything it
+// says as a numbered revision (0, 1, 2, ...), so later changes to the pumps or to prices
+// never alter what was sent. Two revisions, or a revision and the live quote, can be
+// compared line by line.
+//
+// The pure functions at the top hold the rules; the functions below load and save.
+
+import { PrismaClient } from '@prisma/client';
+import { ModelPartError } from './modelParts.js';
+import { priceConfiguration } from './pricing.js';
+
+const prisma = new PrismaClient();
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// --- Pure rules --------------------------------------------------------------
+
+export const QUOTE_STATUSES = ['draft', 'issued', 'won', 'lost'] as const;
+export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
+
+/** Q-0001, Q-0002, ...: one more than the highest number in use. */
+export function nextQuoteNumber(existing: string[]): string {
+  const highest = existing.reduce((max, n) => {
+    const m = /^Q-(\d+)$/.exec(n);
+    return m ? Math.max(max, Number(m[1])) : max;
+  }, 0);
+  return `Q-${String(highest + 1).padStart(4, '0')}`;
+}
+
+export interface QuoteFields {
+  customerName?: string | null;
+  customerRef?: string | null;
+  status?: QuoteStatus;
+  discountPct?: number;
+  validityDays?: number;
+  leadTime?: string | null;
+  notes?: string | null;
+}
+
+function text(v: unknown, max: number, name: string): string | null {
+  if (v === null) return null;
+  if (typeof v !== 'string' || v.trim().length > max) throw new ModelPartError(400, `${name} must be text of at most ${max} characters`);
+  return v.trim() || null;
+}
+
+/** Validate the editable fields of a quote sent by a client. */
+export function parseQuoteFields(input: Record<string, unknown> | null | undefined): QuoteFields {
+  const out: QuoteFields = {};
+  if (!input) return out;
+  if (input.customer_name !== undefined) out.customerName = text(input.customer_name, 200, 'Customer');
+  if (input.customer_ref !== undefined) out.customerRef = text(input.customer_ref, 100, 'Customer reference');
+  if (input.lead_time !== undefined) out.leadTime = text(input.lead_time, 100, 'Lead time');
+  if (input.notes !== undefined) out.notes = text(input.notes, 4000, 'Notes');
+  if (input.status !== undefined) {
+    if (!(QUOTE_STATUSES as readonly unknown[]).includes(input.status)) throw new ModelPartError(400, `Status must be one of: ${QUOTE_STATUSES.join(', ')}`);
+    out.status = input.status as QuoteStatus;
+  }
+  if (input.discount_pct !== undefined) {
+    const v = input.discount_pct;
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 100) throw new ModelPartError(400, 'Discount must be a number from 0 to 100');
+    out.discountPct = Math.round(v * 100) / 100;
+  }
+  if (input.validity_days !== undefined) {
+    const v = input.validity_days;
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 365) throw new ModelPartError(400, 'Validity must be a whole number of days from 1 to 365');
+    out.validityDays = v;
+  }
+  return out;
+}
+
+const round2 = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * Totals of a quote. Only priced lines count; `complete` is false while any pump has
+ * an item with no price, so an incomplete total is never mistaken for the offer.
+ */
+export function quoteTotals(lines: { extended: number; complete: boolean }[], discountPct: number) {
+  const subtotal = round2(lines.reduce((s, l) => s + l.extended, 0));
+  const discount = round2(subtotal * (discountPct / 100));
+  return {
+    subtotal,
+    discount_pct: discountPct,
+    discount,
+    total: round2(subtotal - discount),
+    complete: lines.length > 0 && lines.every(l => l.complete),
+  };
+}
+
+export interface SnapshotLine {
+  configuration_id: string;
+  tag: string | null;
+  service: string | null;
+  model_code: string;
+  size: string;
+  hi_type_code: string;
+  duty_flow_m3h: number;
+  duty_head_m: number;
+  impeller_trim_mm: number | null;
+  speed_rpm: number | null;
+  motor: string | null;
+  motor_power_kw: number | null;
+  construction: string | null;
+  hydraulic_code: string | null;
+  seal_type: string | null;
+  quantity: number;
+  unit_price: number;
+  extended: number;
+  complete: boolean;
+  unpriced: number;
+  price_lines: { layer: string; description: string; quantity: number; unit_price: number | null; extended: number | null }[];
+}
+
+export interface QuoteSnapshot {
+  quote: {
+    number: string;
+    customer_name: string | null;
+    customer_ref: string | null;
+    validity_days: number;
+    lead_time: string | null;
+    notes: string | null;
+  };
+  project: { id: string; name: string };
+  price_book: { name: string; currency: string; is_sample: boolean } | null;
+  lines: SnapshotLine[];
+  totals: ReturnType<typeof quoteTotals>;
+}
+
+export interface SnapshotChange {
+  /** "Quote", or the tag or model of the pump the change is on */
+  where: string;
+  what: string;
+  before: string | number | null;
+  after: string | number | null;
+  /** Physical quantity of a number, so the screen can show it in the chosen units */
+  quantity?: 'flow' | 'head' | 'length' | 'power' | 'money';
+}
+
+const LINE_FIELDS: [keyof SnapshotLine, string, SnapshotChange['quantity']?][] = [
+  ['quantity', 'Quantity'],
+  ['model_code', 'Model'],
+  ['size', 'Size'],
+  ['duty_flow_m3h', 'Duty flow', 'flow'],
+  ['duty_head_m', 'Duty head', 'head'],
+  ['impeller_trim_mm', 'Impeller diameter', 'length'],
+  ['speed_rpm', 'Speed'],
+  ['hydraulic_code', 'Impeller and volute'],
+  ['construction', 'Construction'],
+  ['motor', 'Motor'],
+  ['seal_type', 'Seal'],
+  ['service', 'Service'],
+  ['unit_price', 'Unit price', 'money'],
+];
+
+const lineName = (l: SnapshotLine) => l.tag || `${l.model_code} ${l.size}`;
+
+/** Exactly what differs between two states of a quote, in reading order. */
+export function compareSnapshots(before: QuoteSnapshot, after: QuoteSnapshot): SnapshotChange[] {
+  const changes: SnapshotChange[] = [];
+  const quoteFields: [keyof QuoteSnapshot['quote'], string][] = [
+    ['customer_name', 'Customer'], ['customer_ref', 'Customer reference'], ['validity_days', 'Validity, days'], ['lead_time', 'Lead time'], ['notes', 'Notes'],
+  ];
+  for (const [key, what] of quoteFields) {
+    if (before.quote[key] !== after.quote[key]) changes.push({ where: 'Quote', what, before: before.quote[key], after: after.quote[key] });
+  }
+  if ((before.price_book?.name ?? null) !== (after.price_book?.name ?? null)) {
+    changes.push({ where: 'Quote', what: 'Price book', before: before.price_book?.name ?? null, after: after.price_book?.name ?? null });
+  }
+
+  const old = new Map(before.lines.map(l => [l.configuration_id, l]));
+  const seen = new Set<string>();
+  for (const line of after.lines) {
+    seen.add(line.configuration_id);
+    const was = old.get(line.configuration_id);
+    if (!was) {
+      changes.push({ where: lineName(line), what: 'Pump added', before: null, after: `${line.quantity} x ${line.model_code} ${line.size}` });
+      continue;
+    }
+    for (const [key, what, quantity] of LINE_FIELDS) {
+      if (was[key] !== line[key]) changes.push({ where: lineName(line), what, before: was[key] as string | number | null, after: line[key] as string | number | null, quantity });
+    }
+    // Price items that came, went or changed, so a changed unit price can be traced
+    const wasItems = new Map(was.price_lines.map(p => [`${p.layer}|${p.description}`, p]));
+    const nowKeys = new Set<string>();
+    for (const p of line.price_lines) {
+      const k = `${p.layer}|${p.description}`;
+      nowKeys.add(k);
+      const w = wasItems.get(k);
+      if (!w) changes.push({ where: lineName(line), what: `Price item added: ${p.description}`, before: null, after: p.extended, quantity: 'money' });
+      else if (w.extended !== p.extended) changes.push({ where: lineName(line), what: `Price of ${p.description}`, before: w.extended, after: p.extended, quantity: 'money' });
+    }
+    for (const [k, w] of wasItems) {
+      if (!nowKeys.has(k)) changes.push({ where: lineName(line), what: `Price item removed: ${w.description}`, before: w.extended, after: null, quantity: 'money' });
+    }
+  }
+  for (const line of before.lines) {
+    if (!seen.has(line.configuration_id)) {
+      changes.push({ where: lineName(line), what: 'Pump removed', before: `${line.quantity} x ${line.model_code} ${line.size}`, after: null });
+    }
+  }
+
+  if (before.totals.discount_pct !== after.totals.discount_pct) {
+    changes.push({ where: 'Quote', what: 'Discount, %', before: before.totals.discount_pct, after: after.totals.discount_pct });
+  }
+  if (before.totals.total !== after.totals.total) {
+    changes.push({ where: 'Quote', what: 'Total', before: before.totals.total, after: after.totals.total, quantity: 'money' });
+  }
+  return changes;
+}
+
+// --- Data access -------------------------------------------------------------
+
+const LINE_INCLUDE = {
+  configuration: {
+    include: {
+      pumpSize: { include: { model: { include: { family: true } } } },
+      motor: true,
+      construction: true,
+      hydraulic: true,
+    },
+  },
+} as const;
+
+async function loadQuote(id: string) {
+  const quote = UUID.test(id)
+    ? await prisma.quote.findUnique({
+        where: { id },
+        include: {
+          project: true,
+          lines: { include: LINE_INCLUDE, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] },
+          revisions: { orderBy: { revision: 'asc' } },
+        },
+      })
+    : null;
+  if (!quote) throw new ModelPartError(404, 'Quote not found');
+  return quote;
+}
+
+/** The quote as it stands now, priced from the active price book. */
+async function liveSnapshot(quote: Awaited<ReturnType<typeof loadQuote>>): Promise<QuoteSnapshot> {
+  let book: QuoteSnapshot['price_book'] = null;
+  const lines: SnapshotLine[] = [];
+  for (const line of quote.lines) {
+    const c = line.configuration;
+    const price = await priceConfiguration(c.id);
+    if (price.book) book = { name: price.book.name, currency: price.book.currency, is_sample: price.book.is_sample };
+    const m = c.motor;
+    lines.push({
+      configuration_id: c.id,
+      tag: c.tagNumber,
+      service: c.service,
+      model_code: c.pumpSize.model.modelCode,
+      size: c.pumpSize.sizeDesignation,
+      hi_type_code: c.pumpSize.model.family.hiTypeCode,
+      duty_flow_m3h: Number(c.dutyFlowM3h),
+      duty_head_m: Number(c.dutyHeadM),
+      impeller_trim_mm: c.impellerTrimMm === null ? null : Number(c.impellerTrimMm),
+      speed_rpm: c.speedRpm ?? c.pumpSize.speedRpm ?? null,
+      motor: m ? [[m.manufacturer, m.modelNumber].filter(Boolean).join(' '), m.enclosure, `frame ${m.frame}`].filter(Boolean).join(', ') : null,
+      motor_power_kw: m ? Number(m.powerKw) : null,
+      construction: c.construction ? `${c.construction.code} · ${c.construction.name}` : null,
+      hydraulic_code: c.hydraulic?.code ?? null,
+      seal_type: c.sealType,
+      quantity: line.quantity,
+      unit_price: price.total,
+      extended: round2(price.total * line.quantity),
+      complete: price.complete,
+      unpriced: price.unpriced,
+      price_lines: price.lines.map(l => ({
+        layer: l.layer, description: l.description, quantity: l.quantity,
+        unit_price: l.unit_price ?? null, extended: l.extended ?? null,
+      })),
+    });
+  }
+  return {
+    quote: {
+      number: quote.number,
+      customer_name: quote.customerName,
+      customer_ref: quote.customerRef,
+      validity_days: quote.validityDays,
+      lead_time: quote.leadTime,
+      notes: quote.notes,
+    },
+    project: { id: quote.project.id, name: quote.project.name },
+    price_book: book,
+    lines,
+    totals: quoteTotals(lines, Number(quote.discountPct)),
+  };
+}
+
+function summary(q: { id: string; number: string; projectId: string; customerName: string | null; status: string; updatedAt: Date; revisions: { revision: number; issuedAt: Date }[]; _count?: { lines: number } }) {
+  const last = q.revisions[q.revisions.length - 1];
+  return {
+    id: q.id,
+    number: q.number,
+    project_id: q.projectId,
+    customer_name: q.customerName,
+    status: q.status,
+    updated_at: q.updatedAt,
+    revision: last ? last.revision : null,
+    issued_at: last ? last.issuedAt : null,
+    lines: q._count?.lines,
+  };
+}
+
+export async function listQuotes(projectId?: unknown) {
+  if (projectId !== undefined && (typeof projectId !== 'string' || !UUID.test(projectId))) throw new ModelPartError(400, 'Invalid project ID');
+  const rows = await prisma.quote.findMany({
+    where: projectId ? { projectId: projectId as string } : {},
+    include: { revisions: { select: { revision: true, issuedAt: true }, orderBy: { revision: 'asc' } }, _count: { select: { lines: true } }, project: { select: { name: true } } },
+    orderBy: { number: 'desc' },
+  });
+  return { quotes: rows.map(r => ({ ...summary(r), project_name: r.project.name })) };
+}
+
+/** A new draft quote holding every configured pump of the project, one of each. */
+export async function createQuote(projectId: unknown, input?: Record<string, unknown>): Promise<string> {
+  if (typeof projectId !== 'string' || !UUID.test(projectId)) throw new ModelPartError(400, 'project_id must be a valid id');
+  const project = await prisma.project.findUnique({ where: { id: projectId }, include: { configurations: { orderBy: { createdAt: 'asc' } } } });
+  if (!project) throw new ModelPartError(404, 'Project not found');
+  const fields = parseQuoteFields(input);
+  // Two quotes created at the same moment could take the same number; the second retries
+  for (let attempt = 0; ; attempt++) {
+    const numbers = await prisma.quote.findMany({ select: { number: true } });
+    try {
+      const quote = await prisma.quote.create({
+        data: {
+          projectId,
+          number: nextQuoteNumber(numbers.map(n => n.number)),
+          ...fields,
+          lines: { create: project.configurations.map((c, i) => ({ configurationId: c.id, quantity: 1, sortOrder: i })) },
+        },
+      });
+      return quote.id;
+    } catch (err) {
+      if (attempt >= 3 || (err as { code?: string }).code !== 'P2002') throw err;
+    }
+  }
+}
+
+export async function getQuote(id: string) {
+  const quote = await loadQuote(id);
+  const live = await liveSnapshot(quote);
+  const last = quote.revisions[quote.revisions.length - 1];
+  const changes = last ? compareSnapshots(last.snapshot as unknown as QuoteSnapshot, live) : [];
+  const inQuote = new Set(quote.lines.map(l => l.configurationId));
+  const others = await prisma.pumpConfigurationRecord.findMany({
+    where: { projectId: quote.projectId, id: { notIn: [...inQuote] } },
+    include: { pumpSize: { include: { model: true } } },
+    orderBy: { createdAt: 'asc' },
+  });
+  return {
+    quote: { ...summary(quote), customer_ref: quote.customerRef, discount_pct: Number(quote.discountPct), validity_days: quote.validityDays, lead_time: quote.leadTime, notes: quote.notes },
+    live,
+    line_ids: Object.fromEntries(quote.lines.map(l => [l.configurationId, l.id])),
+    revisions: quote.revisions.map(r => ({
+      revision: r.revision,
+      issued_at: r.issuedAt,
+      note: r.note,
+      total: (r.snapshot as unknown as QuoteSnapshot).totals.total,
+      currency: (r.snapshot as unknown as QuoteSnapshot).price_book?.currency ?? null,
+    })),
+    /** What has changed since the last issued revision; empty when nothing was issued yet */
+    changes_since_issue: changes,
+    /** Pumps of the project that are not on the quote */
+    available: others.map(c => ({ configuration_id: c.id, tag: c.tagNumber, model_code: c.pumpSize.model.modelCode, size: c.pumpSize.sizeDesignation })),
+  };
+}
+
+export async function updateQuote(id: string, input: Record<string, unknown>) {
+  const quote = await loadQuote(id);
+  const data = parseQuoteFields(input);
+  if (Object.keys(data).length > 0) await prisma.quote.update({ where: { id: quote.id }, data });
+}
+
+/** Add a pump of the project to the quote, or change its quantity. */
+export async function setQuoteLine(id: string, configurationId: unknown, quantity: unknown) {
+  const quote = await loadQuote(id);
+  if (typeof configurationId !== 'string' || !UUID.test(configurationId)) throw new ModelPartError(400, 'configuration_id must be a valid id');
+  const qty = quantity === undefined ? 1 : quantity;
+  if (typeof qty !== 'number' || !Number.isInteger(qty) || qty < 1 || qty > 9999) throw new ModelPartError(400, 'Quantity must be a whole number from 1 to 9999');
+  const config = await prisma.pumpConfigurationRecord.findUnique({ where: { id: configurationId } });
+  if (!config || config.projectId !== quote.projectId) throw new ModelPartError(400, 'That pump is not in the project of this quote');
+  await prisma.quoteLine.upsert({
+    where: { quoteId_configurationId: { quoteId: quote.id, configurationId } },
+    create: { quoteId: quote.id, configurationId, quantity: qty, sortOrder: quote.lines.length },
+    update: { quantity: qty },
+  });
+  await prisma.quote.update({ where: { id: quote.id }, data: { updatedAt: new Date() } });
+}
+
+export async function removeQuoteLine(id: string, configurationId: string) {
+  const quote = await loadQuote(id);
+  if (!UUID.test(configurationId)) throw new ModelPartError(400, 'Invalid configuration ID');
+  await prisma.quoteLine.deleteMany({ where: { quoteId: quote.id, configurationId } });
+}
+
+/** Freeze the quote as it stands as the next revision. */
+export async function issueRevision(id: string, note: unknown) {
+  const quote = await loadQuote(id);
+  if (quote.lines.length === 0) throw new ModelPartError(409, 'Add at least one pump before issuing the quote');
+  if (quote.status === 'won' || quote.status === 'lost') throw new ModelPartError(409, `A quote that is ${quote.status} cannot be issued again. Set it back to issued first.`);
+  const live = await liveSnapshot(quote);
+  const last = quote.revisions[quote.revisions.length - 1];
+  if (last && compareSnapshots(last.snapshot as unknown as QuoteSnapshot, live).length === 0) {
+    throw new ModelPartError(409, `Nothing has changed since revision ${last.revision}`);
+  }
+  const revision = last ? last.revision + 1 : 0;
+  await prisma.$transaction([
+    prisma.quoteRevision.create({
+      data: { quoteId: quote.id, revision, note: text(note ?? null, 300, 'Note'), snapshot: live as unknown as object },
+    }),
+    prisma.quote.update({ where: { id: quote.id }, data: { status: 'issued' } }),
+  ]);
+  return revision;
+}
+
+async function snapshotOf(quote: Awaited<ReturnType<typeof loadQuote>>, which: unknown): Promise<{ label: string; snapshot: QuoteSnapshot; issued_at: Date | null; note: string | null }> {
+  if (which === 'live') return { label: 'Current', snapshot: await liveSnapshot(quote), issued_at: null, note: null };
+  const n = Number(which);
+  const rev = Number.isInteger(n) ? quote.revisions.find(r => r.revision === n) : undefined;
+  if (!rev) throw new ModelPartError(404, `Revision ${String(which)} not found`);
+  return { label: `Revision ${rev.revision}`, snapshot: rev.snapshot as unknown as QuoteSnapshot, issued_at: rev.issuedAt, note: rev.note };
+}
+
+/** One issued revision exactly as it was issued. */
+export async function getRevision(id: string, revision: string) {
+  const quote = await loadQuote(id);
+  const r = await snapshotOf(quote, revision);
+  return { quote: summary(quote), revision: Number(revision), issued_at: r.issued_at, note: r.note, snapshot: r.snapshot };
+}
+
+/** What changed from one revision to another; either side can be "live". */
+export async function compareRevisions(id: string, from: unknown, to: unknown) {
+  const quote = await loadQuote(id);
+  const a = await snapshotOf(quote, from);
+  const b = await snapshotOf(quote, to);
+  return {
+    quote: summary(quote),
+    from: { label: a.label, issued_at: a.issued_at, total: a.snapshot.totals.total },
+    to: { label: b.label, issued_at: b.issued_at, total: b.snapshot.totals.total },
+    currency: b.snapshot.price_book?.currency ?? a.snapshot.price_book?.currency ?? null,
+    changes: compareSnapshots(a.snapshot, b.snapshot),
+  };
+}
+
+/** Only a quote that was never issued can be deleted; an issued one is a record. */
+export async function deleteQuote(id: string) {
+  const quote = await loadQuote(id);
+  if (quote.revisions.length > 0) throw new ModelPartError(409, 'This quote has been issued and is kept as a record. Mark it lost instead.');
+  await prisma.quote.delete({ where: { id: quote.id } });
+  return quote.projectId;
+}
