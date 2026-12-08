@@ -16,13 +16,19 @@ interface BaseplatePreset {
 }
 
 const FRAME_TYPES = [
-  { value: 'bent_plate', label: 'Bent Plate' },
-  { value: 'c_channel', label: 'C-Channel' },
-  { value: 'i_beam', label: 'I-Beam / W-Beam' },
-  { value: 'cast', label: 'Cast (one-piece)' },
-  { value: 'soleplate', label: 'Soleplate' },
-  { value: 'spring_mounted', label: 'Spring-Isolated' },
+  { value: 'bent_plate', label: 'Bent Plate', hint: 'Formed steel plate. The economical standard for small and mid-size pumps.' },
+  { value: 'c_channel', label: 'C-Channel', hint: 'Welded channel frame. Stiffer than bent plate for larger motors.' },
+  { value: 'i_beam', label: 'I-Beam / W-Beam', hint: 'Heavy structural frame for large or high-power sets.' },
+  { value: 'cast', label: 'Cast (one-piece)', hint: 'One-piece casting. Good damping, usually with a drip rim.' },
+  { value: 'soleplate', label: 'Soleplate', hint: 'Separate plates under pump and driver, grouted into the foundation.' },
+  { value: 'spring_mounted', label: 'Spring-Isolated', hint: 'Sits on springs to keep vibration out of the structure. Not grouted.' },
 ];
+
+const GROUT_HINTS: Record<string, string> = {
+  none: 'No grout. Typical for spring-isolated or skid-mounted sets.',
+  cementitious: 'Standard grout for general service.',
+  epoxy: 'Higher strength and chemical resistance. Usual for API 610 and critical service.',
+};
 
 const MATERIALS = [
   { value: 'Carbon Steel', label: 'Carbon Steel' },
@@ -95,31 +101,68 @@ export function BaseplateTab({ config, certs }: Props) {
   };
 
   const requiresBABA = certs.includes('BABA' as CertificationCode);
+  const activePreset = presets.find(p => p.id === config.baseplateId);
+  const customised = !!activePreset && (
+    activePreset.material !== material
+    || activePreset.hasDripRim !== hasDripRim
+    || activePreset.hasDrain !== hasDrain
+    || (activePreset.groutType || 'none') !== groutType
+    || activePreset.domesticManufactured !== domestic
+  );
 
   return (
     <div className="max-w-3xl space-y-6">
       {/* Presets */}
       <section>
-        <h3 className="text-sm font-medium text-zinc-300 mb-2">Start from a preset</h3>
-        <div className="flex gap-2 flex-wrap">
-          {loadingPresets ? (
-            <span className="text-xs text-zinc-500">Loading...</span>
-          ) : (
-            presets.map(p => (
-              <button
-                key={p.id}
-                onClick={() => applyPreset(p)}
-                className={`px-3 py-1.5 text-xs rounded border transition-colors ${
-                  config.baseplateId === p.id
-                    ? 'border-blue-600 bg-blue-900/30 text-blue-300'
-                    : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:border-zinc-500'
-                }`}
-              >
-                {humanize(p.type)}
-              </button>
-            ))
-          )}
-        </div>
+        <h3 className="text-sm font-medium text-zinc-300">Start from a standard baseplate</h3>
+        <p className="text-xs text-zinc-500 mt-0.5 mb-3">
+          Pick the closest one, then adjust the details below if needed.
+        </p>
+        {loadingPresets ? (
+          <span className="text-xs text-zinc-500">Loading...</span>
+        ) : presets.length === 0 ? (
+          <p className="text-xs text-amber-400">
+            No standard baseplate meets the selected certifications. Fill in the details below by hand.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {presets.map(p => {
+              const selected = config.baseplateId === p.id;
+              const features = [
+                p.hasDripRim && 'drip rim',
+                p.hasDrain && 'drain',
+                p.groutType && p.groutType !== 'none' && `${p.groutType} grout`,
+                p.domesticManufactured && 'domestic',
+              ].filter(Boolean).join(' · ');
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => applyPreset(p)}
+                  className={`text-left p-3 rounded-lg border transition-colors ${
+                    selected
+                      ? 'border-blue-600 bg-blue-900/30'
+                      : 'border-zinc-700 bg-zinc-900 hover:border-zinc-500'
+                  }`}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className={`text-sm font-medium ${selected ? 'text-blue-200' : 'text-zinc-100'}`}>
+                      {humanize(p.type)}
+                    </span>
+                    {selected && (
+                      <span className="text-[10px] uppercase tracking-wide text-blue-300">
+                        {customised ? 'Selected, adjusted' : 'Selected'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-zinc-400 mt-0.5">{p.material}{features && ` · ${features}`}</div>
+                  {p.description && <div className="text-xs text-zinc-500 mt-1">{p.description}</div>}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Configuration form */}
@@ -127,7 +170,7 @@ export function BaseplateTab({ config, certs }: Props) {
         <h3 className="text-sm font-medium text-zinc-300">Baseplate Configuration</h3>
 
         {/* Frame Type */}
-        <Field label="Frame Construction">
+        <Field label="Frame Construction" hint={FRAME_TYPES.find(f => f.value === frameType)?.hint}>
           <select
             value={frameType}
             onChange={e => { setFrameType(e.target.value); save({ baseplate_frame_type: e.target.value }); }}
@@ -151,7 +194,7 @@ export function BaseplateTab({ config, certs }: Props) {
         </Field>
 
         {/* Grout Type */}
-        <Field label="Grout Type">
+        <Field label="Grout Type" hint={GROUT_HINTS[groutType]}>
           <select
             value={groutType}
             onChange={e => { setGroutType(e.target.value); save({ baseplate_grout_type: e.target.value }); }}
@@ -178,7 +221,7 @@ export function BaseplateTab({ config, certs }: Props) {
             checked={domestic}
             onChange={v => { setDomestic(v); save({ baseplate_domestic: v }); }}
             warn={requiresBABA && !domestic}
-            warnText="BABA requires domestic"
+            warnText="BABA requires a domestically made baseplate"
           />
         </div>
       </section>
@@ -201,12 +244,13 @@ export function BaseplateTab({ config, certs }: Props) {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div>
-      <label className="block text-xs text-zinc-400 mb-1">{label}</label>
+    <label className="block">
+      <span className="block text-xs text-zinc-400 mb-1">{label}</span>
       {children}
-    </div>
+      {hint && <span className="block text-xs text-zinc-500 mt-1">{hint}</span>}
+    </label>
   );
 }
 
@@ -219,18 +263,20 @@ function Toggle({ label, checked, onChange, warn, warnText }: {
 }) {
   return (
     <div>
-      <label className="flex items-center gap-2 cursor-pointer">
-        <button
-          type="button"
-          onClick={() => onChange(!checked)}
-          className={`w-9 h-5 rounded-full transition-colors relative ${checked ? 'bg-blue-600' : 'bg-zinc-700'}`}
-        >
-          <span className={`block w-3.5 h-3.5 rounded-full bg-white absolute top-0.5 transition-transform ${checked ? 'translate-x-4' : 'translate-x-0.5'}`} />
-        </button>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className="flex items-center gap-2 py-1 text-left rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+      >
+        <span className={`shrink-0 w-9 h-5 rounded-full transition-colors relative ${checked ? 'bg-blue-600' : 'bg-zinc-700'}`}>
+          <span className={`block w-3.5 h-3.5 rounded-full bg-white absolute top-[3px] transition-transform ${checked ? 'translate-x-[18px]' : 'translate-x-[3px]'}`} />
+        </span>
         <span className="text-sm text-zinc-300">{label}</span>
-      </label>
+      </button>
       {warn && warnText && (
-        <p className="text-[10px] text-amber-400 mt-0.5 ml-11">{warnText}</p>
+        <p className="text-xs text-amber-400 mt-0.5 ml-11">{warnText}</p>
       )}
     </div>
   );
