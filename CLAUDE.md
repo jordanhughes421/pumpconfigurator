@@ -35,7 +35,7 @@ pumpconfigurator/
 │   ├── api/          # Express API + Prisma ORM (Phase 1-6 + M0 complete)
 │   │   ├── src/
 │   │   │   ├── routes/       # pumps, materials, certifications, components, curves, geometry, projects, configurations, motors, baseplates
-│   │   │   ├── services/     # selectionEngine, curveEngine, materialEngine, certificationEngine, validationEngine, correlationEngine, modelParts, partNumbering, hydraulics, constructions, bom
+│   │   │   ├── services/     # selectionEngine, curveEngine, materialEngine, certificationEngine, validationEngine, correlationEngine, modelParts, partNumbering, hydraulics, constructions, bom, miscItems, pricing
 │   │   │   └── middleware/   # validateRequest
 │   │   ├── prisma/
 │   │   │   ├── schema.prisma # 25+ tables
@@ -73,6 +73,10 @@ pumpconfigurator/
 8. **Seed coverage for all 18 HI types** ✅ — Component lists for OH2–OH6, BB2–BB5 and VS1–VS7 generated from the v4.1 Section 1.5 tables (`scripts/generateComponentDefinitions.ts` → `fixtures/componentDefinitionsV41.ts`, 411 rows); 46 more Appendix B materials with certification rows; role-based component-material options; sample families, sizes and specific-speed-shaped curves for every type (`fixtures/pumpFamiliesExpanded.ts`, `fixtures/curveShapes.ts`). OH1 and BB1 components are still on the legacy keys (`wear_ring_casing`, `mechanical_seal`, …) that the UI and validation engine reference.
 
 9. **Model engineering data for quoting** ✅ — Per-model parts list with usage, quantity, spare class and allowed materials (`services/modelParts.ts`, `ModelPart`, `ModelPartMaterial`); user-defined part number patterns plus external and pattern numbers (`services/partNumbering.ts`, `Part`, `NumberingScheme`); impeller and volute (casing, diffuser) combinations with their own trim range, chosen per configuration (`services/hydraulics.ts`, `ModelHydraulic`); construction presets, named material sets applied in one step (`services/constructions.ts`, `ModelConstruction`); a BOM generated from the configuration with spares view and CSV (`services/bom.ts`, `pages/BomPage.tsx`). Model setup lives at `/catalog/models/:modelId` (`pages/ModelSetupPage.tsx`). Each service keeps pure rule functions at the top (unit tested, no database) and data access below; errors are `ModelPartError(status, message)`. The design and remaining phases (pricing, quotes, data sheet formats) are in the "Quoting, data sheets and part numbers" design doc.
+
+10. **Pricing** (in progress) — Dated price books with optional prices per pump size (base), construction, single part, motor, baseplate, seal and coupling (`services/pricing.ts`, `PriceBook`, `PriceEntry`, `routes/priceBooks.ts`); one book is active. `GET /api/configurations/:id/price` returns the build-up; a line with no price is "not priced", never zero. `POST /api/price-books/sample` generates the "Sample prices" book by formula; anything priced from it must show the sample banner. Miscellaneous BOM items (`services/miscItems.ts`, `MiscItem`) carry their own unit price. Screens: Catalog, Prices (`components/PricesPanel.tsx`) and the price build-up on the BOM page.
+
+**Keep features connected.** Every new screen links into the existing flow (model setup, configurator, data sheet, BOM, prices, later quotes) in both directions, and reuses the shared patterns: `confirmDialog`, save-on-blur fields, `useUnits`, `humanize`, the white printable sheet of the data sheet and BOM. `ModelSetupPage` and `CatalogPage` open a tab named in the link state (`state={{ view }}`, `state={{ tab }}`).
 
 ## Critical Domain Rules
 

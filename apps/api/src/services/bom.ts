@@ -244,6 +244,7 @@ export async function getBom(configurationId: string) {
       tag_number: config.tagNumber,
       service: config.service,
       project: config.project,
+      model_id: model.id,
       model_code: model.modelCode,
       size: config.pumpSize.sizeDesignation,
       hi_type_code: hiTypeCode,

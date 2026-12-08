@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { useCurveStore } from '../stores/curveStore';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 import { HQChart } from './HQChart';
@@ -200,9 +201,12 @@ export function HydraulicTab({ config }: Props) {
         {/* Impeller and volute combination */}
         {hydraulicOptions.length > 0 && (
           <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-            <label htmlFor="hydraulic-choice" className="text-xs text-zinc-400 font-medium block mb-2">
-              Impeller and volute
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <label htmlFor="hydraulic-choice" className="text-xs text-zinc-400 font-medium">Impeller and volute</label>
+              <Link to={`/catalog/models/${modelId}`} state={{ view: 'hydraulics' }} className="text-[10px] text-blue-400 hover:text-blue-300">
+                Manage
+              </Link>
+            </div>
             <select
               id="hydraulic-choice"
               value={config.hydraulicId ?? ''}

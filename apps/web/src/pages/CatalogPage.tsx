@@ -6,13 +6,14 @@ import type { PumpFamily, PumpModel, PumpSize, CatalogMaterial, CatalogMotor, Co
 import { CERTIFICATION_CODES, MATERIAL_GROUPS, OH_BB_LUBRICATION_TYPES, type MaterialGroup } from '@magnum-opus/shared';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { NumberingPanel } from '../components/NumberingPanel';
+import { PricesPanel } from '../components/PricesPanel';
 import { useUnits, type UnitFormat } from '../lib/units';
 import { UnitInput } from '../components/UnitInput';
 import { humanize } from '../lib/labels';
 
 const CURVE_NAMES: Record<string, string> = { HQ: 'Head', EQ: 'Efficiency', PQ: 'Power', NPSHR: 'NPSH required' };
 
-const SUB_TABS = ['Pumps', 'Materials', 'Motors', 'Components', 'Part numbers'] as const;
+const SUB_TABS = ['Pumps', 'Materials', 'Motors', 'Components', 'Part numbers', 'Prices'] as const;
 type SubTab = typeof SUB_TABS[number];
 
 export function CatalogPage() {
@@ -45,6 +46,7 @@ export function CatalogPage() {
       {activeTab === 'Motors' && <MotorsPanel />}
       {activeTab === 'Components' && <ComponentsPanel />}
       {activeTab === 'Part numbers' && <NumberingPanel />}
+      {activeTab === 'Prices' && <PricesPanel />}
     </div>
   );
 }

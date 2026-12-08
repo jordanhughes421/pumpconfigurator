@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { confirmDialog } from './ConfirmDialog';
 
@@ -82,6 +83,7 @@ export function ConstructionsSection({ modelId, onGoToParts }: { modelId: string
       <p className="text-xs text-zinc-500">
         A construction is a named set of materials, such as "Bronze fitted" or "All 316SS". On a configured pump it fills in
         every part it covers in one step. Each part offers only the materials allowed for it on this model.
+        A construction can carry a price adder under <Link to="/catalog" state={{ tab: 'Prices' }} className="text-blue-400 hover:text-blue-300 underline">Catalog, Prices</Link>.
       </p>
       {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
 

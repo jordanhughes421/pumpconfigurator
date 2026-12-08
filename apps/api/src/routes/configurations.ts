@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { validateMaterialSelection } from '../services/validationEngine.js';
 import { getMutualRequirements } from '../services/certificationEngine.js';
 import { getBom } from '../services/bom.js';
+import { priceConfiguration } from '../services/pricing.js';
 import { createMiscItem, deleteMiscItem, getPumpMiscItems, setExcludedMiscItems, updateMiscItem } from '../services/miscItems.js';
 import { assertConstructionChoice } from '../services/constructions.js';
 import { assertHydraulicChoice, defaultHydraulicId, hydraulicMessages } from '../services/hydraulics.js';
@@ -303,6 +304,17 @@ router.put('/:id', async (req, res, next) => {
 router.get('/:id/bom', async (req, res, next) => {
   try {
     res.json(await getBom(req.params.id));
+  } catch (err) {
+    if (err instanceof ModelPartError) { res.status(err.status).json({ error: err.message }); return; }
+    next(err);
+  }
+});
+
+// GET /api/configurations/:id/price?bookId= — Price build-up from the active price book
+router.get('/:id/price', async (req, res, next) => {
+  try {
+    const bookId = typeof req.query.bookId === 'string' ? req.query.bookId : undefined;
+    res.json(await priceConfiguration(req.params.id, bookId));
   } catch (err) {
     if (err instanceof ModelPartError) { res.status(err.status).json({ error: err.message }); return; }
     next(err);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { humanize } from '../lib/labels';
 import { confirmDialog } from '../components/ConfirmDialog';
@@ -79,7 +79,11 @@ export function ModelSetupPage() {
   const [busy, setBusy] = useState(false);
   const [openPart, setOpenPart] = useState<string | null>(null);
   const [openNumbers, setOpenNumbers] = useState<string | null>(null);
-  const [view, setView] = useState<'parts' | 'constructions' | 'hydraulics' | 'misc'>('parts');
+  // Links from the configurator and the BOM open the tab they are about
+  const requested = (useLocation().state as { view?: string } | null)?.view;
+  const [view, setView] = useState<'parts' | 'constructions' | 'hydraulics' | 'misc'>(
+    requested === 'constructions' || requested === 'hydraulics' || requested === 'misc' ? requested : 'parts',
+  );
 
   useEffect(() => {
     setList(null);

@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { constructionState } from '../lib/construction';
 import { apiGet, apiPost, apiPut } from '../lib/api';
 import { useUnits, quantityForUnit, type Quantity } from '../lib/units';
@@ -648,6 +649,9 @@ export function MaterialsTab({ config, certs }: Props) {
                 ? <>Current: <span className="text-zinc-200">{applied.label}</span>{applied.modified && <span className="text-amber-400"> (changed since)</span>}</>
                 : 'None applied yet.'}
             </span>
+            <Link to={`/catalog/models/${modelId}`} state={{ view: 'constructions' }} className="sm:ml-auto text-xs text-blue-400 hover:text-blue-300">
+              Manage constructions
+            </Link>
           </div>
           {constructionNote && <p className="text-xs text-zinc-400 mt-2" role="status">{constructionNote}</p>}
         </div>
