@@ -13,6 +13,11 @@ import { sampleMotorOptions, sampleBaseplateOptions } from './fixtures/motorOpti
 import { sampleImpellers, sampleVolutes, sampleModifications, sampleTestResults } from './fixtures/geometryData.js';
 import { corePropertyDefs } from './fixtures/componentProperties.js';
 import { lubricationRules } from './fixtures/lubricationRules.js';
+import { v41ComponentDefinitions } from './fixtures/componentDefinitionsV41.js';
+import { expandedMaterials, expandedMaterialCertifications } from './fixtures/materialsExpanded.js';
+import { COMPONENT_MATERIAL_MAP_V41 } from './fixtures/componentMaterialOptionsV41.js';
+import { expandedPumpFamilies, expandedPerformanceCurves } from './fixtures/pumpFamiliesExpanded.js';
+import { v41PropertyDefs } from './fixtures/componentPropertiesV41.js';
 
 const prisma = new PrismaClient();
 
@@ -29,7 +34,7 @@ async function seedCertifications() {
 
 async function seedMaterials() {
   console.log('Seeding sample materials...');
-  for (const mat of sampleMaterials) {
+  for (const mat of [...sampleMaterials, ...expandedMaterials]) {
     await prisma.material.upsert({
       where: { materialCode: mat.materialCode },
       update: mat,
@@ -40,7 +45,7 @@ async function seedMaterials() {
 
 async function seedPumpFamilies() {
   console.log('Seeding sample pump families...');
-  for (const family of samplePumpFamilies) {
+  for (const family of [...samplePumpFamilies, ...expandedPumpFamilies]) {
     const { models, ...familyData } = family;
 
     const upsertedFamily = await prisma.pumpFamily.upsert({
@@ -100,7 +105,7 @@ async function seedPumpFamilies() {
 
 async function seedComponentDefinitions() {
   console.log('Seeding sample component definitions...');
-  for (const comp of sampleComponentDefinitions) {
+  for (const comp of [...sampleComponentDefinitions, ...v41ComponentDefinitions]) {
     await prisma.componentDefinition.upsert({
       where: {
         hiTypeCode_componentKey: {
@@ -116,7 +121,7 @@ async function seedComponentDefinitions() {
 
 async function seedMaterialCertifications() {
   console.log('Seeding sample material-certification mappings...');
-  for (const mc of sampleMaterialCertifications) {
+  for (const mc of [...sampleMaterialCertifications, ...expandedMaterialCertifications]) {
     const material = await prisma.material.findUnique({
       where: { materialCode: mc.materialCode },
     });
@@ -162,7 +167,7 @@ async function seedMaterialCertifications() {
 
 async function seedPerformanceCurves() {
   console.log('Seeding sample performance curves...');
-  for (const curveSeed of samplePerformanceCurves) {
+  for (const curveSeed of [...samplePerformanceCurves, ...expandedPerformanceCurves]) {
     // Find the pump size by designation
     const pumpSize = await prisma.pumpSize.findFirst({
       where: { sizeDesignation: curveSeed.sizeDesignation },
@@ -215,7 +220,7 @@ async function seedPerformanceCurves() {
 async function seedComponentMaterialOptions() {
   console.log('Seeding component-material options...');
   let count = 0;
-  for (const [hiTypeCode, components] of Object.entries(COMPONENT_MATERIAL_MAP)) {
+  for (const [hiTypeCode, components] of Object.entries({ ...COMPONENT_MATERIAL_MAP, ...COMPONENT_MATERIAL_MAP_V41 })) {
     for (const [componentKey, entry] of Object.entries(components)) {
       const compDef = await prisma.componentDefinition.findUnique({
         where: { hiTypeCode_componentKey: { hiTypeCode, componentKey } },
@@ -472,7 +477,7 @@ async function seedGeometryData() {
 async function seedComponentProperties() {
   console.log('Seeding core component property definitions...');
   let count = 0;
-  for (const [hiTypeCode, defs] of Object.entries(corePropertyDefs)) {
+  for (const [hiTypeCode, defs] of Object.entries({ ...corePropertyDefs, ...v41PropertyDefs })) {
     for (let i = 0; i < defs.length; i++) {
       const [componentKey, propertyKey, displayName, unit, dataType] = defs[i];
       const compDef = await prisma.componentDefinition.findUnique({

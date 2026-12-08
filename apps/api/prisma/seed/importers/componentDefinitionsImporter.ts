@@ -24,7 +24,8 @@ import { PrismaClient } from '@prisma/client';
 // Source: Magnum Opus Sections 1.5.1 through 1.5.18 (one table per HI type).
 
 export async function importComponentDefinitions(prisma: PrismaClient): Promise<number> {
-  console.warn('⚠️  Full component definitions import not yet available — using sample data only');
-  console.warn('   Source needed: Magnum Opus Section 1.5.1–1.5.18 (380+ rows across 18 HI types)');
+  // 16 of the 18 types are now seeded from the v4.1 tables by fixtures/componentDefinitionsV41.ts.
+  console.warn('⚠️  OH1 and BB1 component definitions are still on the legacy sample keys');
+  console.warn('   Remaining: reconcile them with Magnum Opus v4.1 Section 1.5.1 and 1.5.7 (audit record §6 item 14)');
   return 0;
 }
