@@ -23,6 +23,7 @@ interface Item {
   group: string;
   price: number | null;
   cost: number | null;
+  lead_time_weeks: number | null;
 }
 interface BookDetail {
   book: Book;
@@ -93,19 +94,20 @@ export function PricesPanel() {
   const book = detail?.book;
   const showCost = !detail?.costs_hidden;
 
-  const savePrice = (item: Item, key: 'price' | 'cost') => (e: React.FocusEvent<HTMLInputElement>) => {
+  const savePrice = (item: Item, key: 'price' | 'cost' | 'lead_time_weeks') => (e: React.FocusEvent<HTMLInputElement>) => {
     if (!book) return;
     const text = e.target.value.trim();
     const next = text === '' ? null : Number(text);
     if (next === item[key] || (next !== null && !isFinite(next))) return;
+    if (key === 'lead_time_weeks' && next !== null && (!Number.isInteger(next) || next < 0 || next > 520)) { e.target.value = item.lead_time_weeks === null ? '' : String(item.lead_time_weeks); return; }
     if (key === 'price' && next === null) {
       run(() => apiDelete(`/api/price-books/${book.id}/entries?kind=${item.kind}&ref_id=${encodeURIComponent(item.ref_id)}`) as unknown as Promise<BookDetail>);
       return;
     }
-    // A cost needs a price to sit beside
-    if (key === 'cost' && item.price === null) return;
+    // A cost or a lead time needs a price to sit beside
+    if (key !== 'price' && item.price === null) return;
     run(() => apiPut<BookDetail>(`/api/price-books/${book.id}/entries`, {
-      entries: [{ kind: item.kind, ref_id: item.ref_id, price: key === 'price' ? next : item.price, cost: key === 'cost' ? next : item.cost }],
+      entries: [{ kind: item.kind, ref_id: item.ref_id, price: key === 'price' ? next : item.price, cost: key === 'cost' ? next : item.cost, lead_time_weeks: key === 'lead_time_weeks' ? next : item.lead_time_weeks }],
     }));
   };
 
@@ -219,6 +221,7 @@ export function PricesPanel() {
                   <th scope="col" className="px-3 py-2 font-medium">Belongs to</th>
                   <th scope="col" className="px-3 py-2 font-medium w-32">Price ({book.currency})</th>
                   {showCost && <th scope="col" className="px-3 py-2 font-medium w-32">Cost ({book.currency})</th>}
+                  <th scope="col" className="px-3 py-2 font-medium w-28">Lead time (weeks)</th>
                 </tr>
               </thead>
               <tbody>
@@ -234,15 +237,19 @@ export function PricesPanel() {
                       <input key={`c-${i.cost}-${i.price}`} type="number" min="0" step="any" defaultValue={i.cost ?? ''} placeholder="optional" disabled={busy || i.price === null}
                         aria-label={`Cost of ${i.label}`} onBlur={savePrice(i, 'cost')} className={field} />
                     </td>}
+                    <td className="px-3 py-1.5">
+                      <input key={`l-${i.lead_time_weeks}-${i.price}`} type="number" min="0" max="520" step="1" defaultValue={i.lead_time_weeks ?? ''} placeholder="optional" disabled={busy || i.price === null}
+                        aria-label={`Lead time of ${i.label}`} onBlur={savePrice(i, 'lead_time_weeks')} className={field} />
+                    </td>
                   </tr>
                 ))}
                 {rows.length === 0 && (
-                  <tr><td colSpan={showCost ? 4 : 3} className="px-3 py-3 text-zinc-500">Nothing of this kind exists yet.</td></tr>
+                  <tr><td colSpan={showCost ? 5 : 4} className="px-3 py-3 text-zinc-500">Nothing of this kind exists yet.</td></tr>
                 )}
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-zinc-500">Prices save when you leave a field. Clear a price to mark the item as not priced.{showCost ? ' Cost is internal: only admins see it, and it is never printed. It gives the margin on the BOM and on quotes.' : ''}</p>
+          <p className="text-xs text-zinc-500">Prices save when you leave a field. Clear a price to mark the item as not priced. The lead time of a pump is that of its slowest item, and it goes onto the quote.{showCost ? ' Cost is internal: only admins see it, and it is never printed. It gives the margin on the BOM and on quotes.' : ''}</p>
         </>
       )}
     </div>

@@ -97,3 +97,16 @@ describe('discount limits', () => {
     expect(() => parseDiscountLimits({ engineering: 'lots' })).toThrow();
   });
 });
+
+describe('lead time in compareSnapshots', () => {
+  it('reports a changed lead time of a pump', () => {
+    const changes = compareSnapshots(snap([line({ lead_time_weeks: 8 })]), snap([line({ lead_time_weeks: 12 })]));
+    expect(changes).toEqual([expect.objectContaining({ what: 'Lead time, weeks', before: 8, after: 12 })]);
+  });
+  it('says nothing against a revision issued before lead times were recorded', () => {
+    expect(compareSnapshots(snap([line()]), snap([line({ lead_time_weeks: 12 })]))).toEqual([]);
+  });
+  it('reports a lead time that became unknown', () => {
+    expect(compareSnapshots(snap([line({ lead_time_weeks: 8 })]), snap([line({ lead_time_weeks: null })]))).toHaveLength(1);
+  });
+});
