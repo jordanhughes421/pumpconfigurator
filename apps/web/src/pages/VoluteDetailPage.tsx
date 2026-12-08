@@ -6,6 +6,8 @@ import {
 } from '../stores/geometryStore';
 import { apiGet } from '../lib/api';
 import * as d3 from 'd3';
+import { confirmDialog } from '../components/ConfirmDialog';
+import { humanize } from '../lib/labels';
 
 export function VoluteDetailPage() {
   const { voluteId } = useParams<{ voluteId: string }>();
@@ -72,7 +74,7 @@ export function VoluteDetailPage() {
           <h3 className="text-sm font-medium text-zinc-300 mb-3">Volute Parameters</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
             <Row label="Pattern #" value={volute.patternNumber} />
-            <Row label="Volute type" value={volute.voluteType} />
+            <Row label="Volute type" value={humanize(volute.voluteType) || null} />
             <Row label="A3" value={volute.a3Mm2} unit="mm²" />
             <Row label="b3" value={volute.b3Mm} unit="mm" />
             <Row label="D3" value={volute.d3Mm} unit="mm" />
@@ -121,7 +123,7 @@ export function VoluteDetailPage() {
                       {mod.performedBy && ` by ${mod.performedBy}`}
                     </span>
                     <button onClick={async () => {
-                      if (confirm('Delete this modification?')) {
+                      if (await confirmDialog('Delete this modification?')) {
                         await store.deleteModification(mod.id);
                         reload();
                       }
@@ -211,7 +213,7 @@ export function VoluteDetailPage() {
                         </td>
                         <td className="py-2">
                           <button onClick={async () => {
-                            if (confirm('Delete this test result?')) {
+                            if (await confirmDialog('Delete this test result?')) {
                               await store.deleteTestResult(tr.id);
                               reload();
                             }

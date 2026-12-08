@@ -6,6 +6,8 @@ import {
 } from '../stores/geometryStore';
 import { apiGet } from '../lib/api';
 import * as d3 from 'd3';
+import { confirmDialog } from '../components/ConfirmDialog';
+import { humanize } from '../lib/labels';
 
 export function ImpellerDetailPage() {
   const { impellerId } = useParams<{ impellerId: string }>();
@@ -84,13 +86,13 @@ export function ImpellerDetailPage() {
               <GRow label={'\u03B8 wrap'} value={impeller.thetaWrapDeg} unit="°" />
               <GRow label="t1" value={impeller.t1Mm} unit="mm" />
               <GRow label="t2" value={impeller.t2Mm} unit="mm" />
-              <GRow label="Profile" value={impeller.bladeProfileType} />
+              <GRow label="Profile" value={humanize(impeller.bladeProfileType) || null} />
             </GSection>
             <GSection title="Exit">
               <GRow label="D2 max" value={impeller.d2MaxMm} unit="mm" />
               <GRow label="b2" value={impeller.b2Mm} unit="mm" />
               <GRow label="A2 total" value={impeller.a2TotalMm2} unit="mm²" />
-              <GRow label="Shroud" value={impeller.shroudType} />
+              <GRow label="Shroud" value={humanize(impeller.shroudType) || null} />
               <GRow label="Back vanes" value={impeller.hasBackVanes ? 'Yes' : 'No'} />
             </GSection>
           </div>
@@ -133,7 +135,7 @@ export function ImpellerDetailPage() {
                       {mod.performedBy && ` by ${mod.performedBy}`}
                     </span>
                     <button onClick={async () => {
-                      if (confirm('Delete this modification?')) {
+                      if (await confirmDialog('Delete this modification?')) {
                         await store.deleteModification(mod.id);
                       }
                     }} className="text-xs text-red-400 hover:text-red-300">Delete</button>
@@ -222,7 +224,7 @@ export function ImpellerDetailPage() {
                         </td>
                         <td className="py-2">
                           <button onClick={async () => {
-                            if (confirm('Delete this test result?')) {
+                            if (await confirmDialog('Delete this test result?')) {
                               await store.deleteTestResult(tr.id);
                             }
                           }} className="text-xs text-red-400 hover:text-red-300">Del</button>

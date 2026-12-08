@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { humanize } from '../lib/labels';
 import { apiGet } from '../lib/api';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 import type { CertificationCode } from '@magnum-opus/shared';
@@ -114,7 +115,7 @@ export function BaseplateTab({ config, certs }: Props) {
                     : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:border-zinc-500'
                 }`}
               >
-                {p.type.replace(/_/g, ' ')}
+                {humanize(p.type)}
               </button>
             ))
           )}

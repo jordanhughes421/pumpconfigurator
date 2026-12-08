@@ -1,5 +1,6 @@
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 import { useUnits } from '../lib/units';
+import { humanize, humanizeText } from '../lib/labels';
 
 const SEAL_TYPE_LABELS: Record<string, string> = {
   single_mechanical: 'Single Mechanical',
@@ -113,27 +114,38 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
           {/* Section 3: Messages by tier */}
           <div className="space-y-4">
             {tiers.map(t => {
-              const msgs = grouped[t.key];
-              if (!msgs || msgs.length === 0) return null;
+              const all = grouped[t.key];
+              if (!all || all.length === 0) return null;
+              // Many components failing the same rule read better as one line than as a wall of cards.
+              const byCode = new Map<string, typeof all>();
+              for (const m of all) byCode.set(m.code, [...(byCode.get(m.code) ?? []), m]);
+              const msgs = [...byCode.values()].flatMap(group => {
+                if (group.length < 4 || group.some(m => !m.component_key)) return group;
+                const names = group.map(m => humanize(m.component_key)).join(', ');
+                const what = group[0].code === 'MISSING_MATERIAL'
+                  ? `${group.length} required components have no material selected`
+                  : `${group.length} components: ${humanizeText(group[0].message)}`;
+                return [{ ...group[0], component_key: undefined, message: `${what}: ${names}.` }];
+              });
               return (
                 <div key={t.key}>
                   <h4 className="text-sm font-medium text-zinc-300 mb-2">{t.icon} {t.label}</h4>
                   <div className="space-y-1">
                     {msgs.map((m, i) => (
                       <div key={i} className={`px-3 py-2 rounded text-sm ${tierBg(t.key)}`}>
-                        <span className="font-medium font-mono">{m.code}</span>
                         {m.component_key && (
-                          <span className="text-zinc-400 ml-2">[{m.component_key}]</span>
+                          <span className="font-medium mr-2">{humanize(m.component_key)}:</span>
                         )}
-                        <span className="ml-2">{m.message}</span>
+                        <span>{humanizeText(m.message)}</span>
                         {m.suggestion && (
-                          <span className="block text-xs text-zinc-400 mt-0.5 ml-4">{m.suggestion}</span>
+                          <span className="block text-xs text-zinc-400 mt-0.5">{humanizeText(m.suggestion)}</span>
                         )}
+                        <span className="block text-[10px] font-mono text-zinc-500 mt-1 break-all" title="Rule code">{m.code}</span>
                         {onFixInMaterials && (
                           <button
                             type="button"
                             onClick={onFixInMaterials}
-                            className="block text-xs text-blue-400 hover:text-blue-300 mt-1 ml-4"
+                            className="block text-xs text-blue-400 hover:text-blue-300 mt-1"
                           >
                             Fix in Materials {'\u2192'}
                           </button>
@@ -170,7 +182,7 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
               {isMechSeal && <SummaryRow label="Elastomer" value={config.sealElastomer ? (ELASTOMER_LABELS[config.sealElastomer] || config.sealElastomer) : '--'} />}
               <SummaryRow label="Coupling" value={config.couplingType ? (COUPLING_LABELS[config.couplingType] || config.couplingType) : '--'} />
               <SummaryRow label="Motor" value={config.motor?.modelNumber || '--'} />
-              <SummaryRow label="Baseplate" value={config.baseplate?.type?.replace(/_/g, ' ') || '--'} />
+              <SummaryRow label="Baseplate" value={humanize(config.baseplate?.type) || '--'} />
             </div>
 
             {config.materialSelections.length > 0 && (
@@ -178,15 +190,15 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
                 <h5 className="text-xs text-zinc-400 mb-2">Material Selections</h5>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs">
                   {config.materialSelections.map(ms => {
-                    let label = ms.componentKey.replace(/_/g, ' ');
+                    let label = humanize(ms.componentKey);
                     if (ms.componentKey === 'mechanical_seal') {
-                      if (config.sealType === 'packed') label = 'packing';
-                      else if (config.sealType === 'dynamic_expeller') label = 'dynamic seal / expeller';
+                      if (config.sealType === 'packed') label = 'Packing';
+                      else if (config.sealType === 'dynamic_expeller') label = 'Dynamic seal / expeller';
                     }
                     return (
-                      <div key={ms.componentKey} className="flex justify-between py-0.5">
+                      <div key={ms.componentKey} className="flex justify-between gap-3 py-0.5">
                         <span className="text-zinc-400">{label}</span>
-                        <span className="text-zinc-300 font-mono">{ms.material.commonName}</span>
+                        <span className="text-zinc-300 text-right">{ms.material.commonName}</span>
                       </div>
                     );
                   })}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useGeometryStore } from '../stores/geometryStore';
+import { confirmDialog } from '../components/ConfirmDialog';
 
 export function ModelGeometryPage() {
   const { modelId } = useParams<{ modelId: string }>();
@@ -69,7 +70,7 @@ export function ModelGeometryPage() {
                   </div>
                 </Link>
                 <button onClick={async () => {
-                  if (confirm(`Delete impeller ${imp.patternNumber}? This will also delete associated modifications and test results.`)) {
+                  if (await confirmDialog(`Delete impeller ${imp.patternNumber}? This will also delete associated modifications and test results.`)) {
                     await deleteImpeller(imp.id);
                   }
                 }} className="text-xs text-red-400 hover:text-red-300 px-2 py-1 ml-3">Delete</button>
@@ -117,7 +118,7 @@ export function ModelGeometryPage() {
                   </div>
                 </Link>
                 <button onClick={async () => {
-                  if (confirm(`Delete volute ${vol.patternNumber}? This will also delete associated modifications and test results.`)) {
+                  if (await confirmDialog(`Delete volute ${vol.patternNumber}? This will also delete associated modifications and test results.`)) {
                     await deleteVolute(vol.id);
                   }
                 }} className="text-xs text-red-400 hover:text-red-300 px-2 py-1 ml-3">Delete</button>
