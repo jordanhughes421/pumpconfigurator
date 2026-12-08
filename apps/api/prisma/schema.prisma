@@ -775,6 +775,8 @@ model PumpConfigurationRecord {
   lccInputs          Json?    @map("lcc_inputs")
   // The data sheet format last chosen for this pump; null = chosen from the project's certifications
   dataSheetFormat    String?  @map("data_sheet_format") @db.VarChar(20)
+  // The piping this pump runs against and how many run together (SystemInputs in the shared package); null = none entered
+  systemCurve        Json?    @map("system_curve")
 
   project            Project         @relation(fields: [projectId], references: [id])
   quoteLines         QuoteLine[]

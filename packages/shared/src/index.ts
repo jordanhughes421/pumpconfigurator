@@ -10,3 +10,4 @@ export * from './scaleDesign.js';
 export * from './hydraulicDesign.js';
 export * from './geometrySketch.js';
 export * from './tour.js';
+export * from './systemCurve.js';

@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { DATA_SHEET_FORMATS, availableFormats, chooseFormat, firePumpPoints, type DataSheetFormat } from '@magnum-opus/shared';
+import {
+  DATA_SHEET_FORMATS, availableFormats, chooseFormat, firePumpPoints, computeFullOperatingPoint, frictionCoefficient, perPumpSystem,
+  readSystemInputs, solveSystem, speedForFlow, systemDesignFlow, systemDesignHead, type DataSheetFormat,
+} from '@magnum-opus/shared';
+import { arrangementText, REASON_TEXT } from '../lib/systemNotes';
 import { apiGet } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import type { DataSheetSetupData } from '../components/DataSheetSetup';
@@ -114,6 +118,40 @@ export function DataSheetPage() {
   const listings = certs.filter(c => c === 'NFPA20' || c === 'UL448' || c === 'FM');
   const testing = certs.filter(c => c === 'CMTR_31' || c === 'CMTR_32' || c === 'PMI');
 
+  // The system the pump runs against, when one is saved with it
+  const system = readSystemInputs(config.systemCurve);
+  const systemFlow = system ? systemDesignFlow(system, dutyFlow) : 0;
+  const systemK = system ? frictionCoefficient(system, dutyFlow) : 0;
+  const systemBank = system ? { running: system.pumps, arrangement: system.arrangement } : null;
+  const systemRun = system && systemBank && scaledCurves
+    ? solveSystem(scaledCurves, { ...systemBank, speedRatio: 1 }, { staticHeadM: system.staticHeadM, k: systemK, sg, bepFlowM3h: bepFlow })
+    : null;
+  const systemSpeed = system?.variableSpeed && systemBank && scaledCurves
+    ? speedForFlow(scaledCurves, systemBank, systemFlow, { staticHeadM: system.staticHeadM, k: systemK, sg, bepFlowM3h: bepFlow })
+    : null;
+  const onePump = system ? perPumpSystem(system, dutyFlow) : null;
+  const systemSection = system && format !== 'nfpa20' && (
+    <Section title="System">
+      <Row label="Arrangement" value={`${arrangementText(system)}, ${system.variableSpeed ? 'variable speed' : 'fixed speed'}`} />
+      <Row label="Static head" value={u.fmt(system.staticHeadM, 'head')} />
+      <Row label={`Friction loss at ${u.fmt(systemFlow, 'flow', 0)}`} value={u.fmt(system.frictionHeadM, 'head')} />
+      <Row label="System head at the design flow" value={u.fmt(systemDesignHead(system), 'head')} />
+      {systemRun && (
+        <Row
+          label={system.arrangement === 'single' ? 'Runs at, full speed' : `Runs at, all ${system.pumps} pumps at full speed`}
+          value={systemRun.point
+            ? `${u.fmt(systemRun.point.flow_m3h, 'flow', 0)} at ${u.fmt(systemRun.point.head_m, 'head')}, ${systemRun.point.pct_of_bep.toFixed(0)} % of BEP`
+            : REASON_TEXT[systemRun.reason]}
+        />
+      )}
+      {systemSpeed && systemSpeed.point.speed_pct < 99.5 && (
+        <Row
+          label="Speed for the design flow"
+          value={`${systemSpeed.point.speed_pct.toFixed(0)} % (${systemSpeed.point.speed_rpm} rpm), ${u.fmt(systemSpeed.point.total_power_kw, 'power')}`}
+        />
+      )}
+    </Section>
+  );
   const dutySection = (title: string) => (
     <Section title={title}>
       {format !== 'nfpa20' && <Row label="Flow" value={u.fmt(dutyFlow, 'flow')} />}
@@ -299,9 +337,9 @@ export function DataSheetPage() {
         </header>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-8">
-          {format === 'house' && <>{dutySection('Duty conditions')}{pumpSection}{performanceSection}{constructionSection}{driverSection}{certSection}</>}
-          {format === 'hi' && <>{liquidSection}{dutySection('Operating conditions')}{performanceSection}{pumpSection}{constructionSection}{driverSection}</>}
-          {format === 'api610' && <>{dutySection('Operating conditions')}{liquidSection}{performanceSection}{pumpSection}{constructionSection}{driverSection}</>}
+          {format === 'house' && <>{dutySection('Duty conditions')}{pumpSection}{performanceSection}{systemSection}{constructionSection}{driverSection}{certSection}</>}
+          {format === 'hi' && <>{liquidSection}{dutySection('Operating conditions')}{performanceSection}{systemSection}{pumpSection}{constructionSection}{driverSection}</>}
+          {format === 'api610' && <>{dutySection('Operating conditions')}{liquidSection}{performanceSection}{systemSection}{pumpSection}{constructionSection}{driverSection}</>}
           {format === 'nfpa20' && <>{firePumpSection}{pumpSection}{driverSection}{certSection}{constructionSection}{dutySection('Suction conditions')}</>}
         </div>
         {format === 'api610' && certSection}
@@ -338,9 +376,9 @@ export function DataSheetPage() {
                 dutyFlow={Number(config.dutyFlowM3h)}
                 dutyHead={Number(config.dutyHeadM)}
                 npshaM={npsha}
-                operatingPoint={null}
-                systemHStatic={null}
-                systemK={null}
+                operatingPoint={onePump && format !== 'nfpa20' ? computeFullOperatingPoint(scaledCurves, onePump.staticHeadM, onePump.k, bepFlow ?? undefined) : null}
+                systemHStatic={onePump && format !== 'nfpa20' ? onePump.staticHeadM : null}
+                systemK={onePump && format !== 'nfpa20' ? onePump.k : null}
                 minImpellerMm={trimLimits(config).minD}
                 maxImpellerMm={trimLimits(config).maxD}
                 motorPowerKw={motor?.powerKw != null ? Number(motor.powerKw) : null}
