@@ -4,12 +4,14 @@ import { useProjectStore } from '../stores/projectStore';
 import { useConfigurationStore } from '../stores/configurationStore';
 import { CertificationBar } from '../components/CertificationBar';
 import { confirmDialog } from '../components/ConfirmDialog';
+import { useUnits } from '../lib/units';
 
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const { activeProject, loading, fetchProject } = useProjectStore();
   const { deleteConfiguration } = useConfigurationStore();
   const navigate = useNavigate();
+  const u = useUnits();
 
   const handleDelete = async (e: React.MouseEvent, configId: string) => {
     e.stopPropagation();
@@ -51,52 +53,78 @@ export function ProjectDetailPage() {
         activeCerts={activeProject.certifications}
       />
 
-      <h3 className="text-sm font-medium text-zinc-400 mt-6 mb-3">Configurations ({configs.length})</h3>
+      <h3 className="text-sm font-medium text-zinc-400 mt-6 mb-3">Pumps ({configs.length})</h3>
 
       {configs.length === 0 ? (
-        <p className="text-zinc-500 text-sm">No configurations yet. Click "Add Pump" to search and select a pump.</p>
+        <div className="p-5 border border-zinc-800 rounded-lg bg-zinc-900 text-sm">
+          <p className="text-zinc-200 font-medium">No pumps in this project yet.</p>
+          <ol className="mt-2 space-y-1 text-zinc-400 list-decimal pl-5">
+            <li>Add a pump and enter the duty point: flow, head and NPSH available.</li>
+            <li>Pick from the ranked pumps, then choose materials, motor and baseplate.</li>
+            <li>Print the data sheet once the configuration is valid.</li>
+          </ol>
+          <button
+            onClick={() => navigate(`/projects/${projectId}/select`)}
+            className="mt-4 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500"
+          >
+            Add the first pump
+          </button>
+        </div>
       ) : (
-        <div className="border border-zinc-800 rounded-lg overflow-hidden">
-          <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
-            <thead>
-              <tr className="bg-zinc-900 border-b border-zinc-800">
-                <th className="text-left px-4 py-2 text-zinc-400 font-medium">Tag</th>
-                <th className="text-left px-4 py-2 text-zinc-400 font-medium">Service</th>
-                <th className="text-left px-4 py-2 text-zinc-400 font-medium">Pump</th>
-                <th className="text-left px-4 py-2 text-zinc-400 font-medium">Type</th>
-                <th className="text-left px-4 py-2 text-zinc-400 font-medium">Status</th>
-                <th className="w-10"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {configs.map(c => (
-                <tr
-                  key={c.id}
-                  onClick={() => navigate(`/projects/${projectId}/configure/${c.id}`)}
-                  className="border-b border-zinc-800 hover:bg-zinc-800/50 cursor-pointer transition-colors"
-                >
-                  <td className="px-4 py-3 font-mono text-zinc-100">{c.tagNumber || '--'}</td>
-                  <td className="px-4 py-3 text-zinc-300">{c.service || '--'}</td>
-                  <td className="px-4 py-3 text-zinc-300 font-mono text-xs">{c.pumpSize.sizeDesignation}</td>
-                  <td className="px-4 py-3 text-zinc-400 text-xs">{c.pumpSize.model.family.hiTypeCode}</td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={c.validationStatus} />
-                  </td>
-                  <td className="px-2 py-3">
-                    <button
-                      onClick={e => handleDelete(e, c.id)}
-                      className="text-zinc-600 hover:text-red-400 transition-colors"
-                      title="Delete configuration"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table></div>
+        <div className="grid gap-3 lg:grid-cols-2">
+          {configs.map(c => {
+            const open = `/projects/${projectId}/configure/${c.id}`;
+            return (
+              <div key={c.id} className="p-4 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-700 transition-colors">
+                <div className="flex items-start justify-between gap-3">
+                  <Link to={open} className="min-w-0 group">
+                    <div className="text-zinc-100 font-medium break-words group-hover:text-white">
+                      {c.tagNumber || c.pumpSize.model.modelCode}
+                      {c.service && <span className="text-zinc-400 font-normal"> {'\u00B7'} {c.service}</span>}
+                    </div>
+                    <div className="text-xs text-zinc-400 font-mono break-words mt-0.5">
+                      {c.pumpSize.sizeDesignation} {'\u00B7'} {c.pumpSize.model.family.hiTypeCode}
+                    </div>
+                  </Link>
+                  <StatusBadge status={c.validationStatus} />
+                </div>
+                <dl className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 text-xs">
+                  <Fact label="Duty flow" value={c.dutyFlowM3h != null ? u.fmt(Number(c.dutyFlowM3h), 'flow') : '--'} />
+                  <Fact label="Duty head" value={c.dutyHeadM != null ? u.fmt(Number(c.dutyHeadM), 'head') : '--'} />
+                  <Fact label="Impeller" value={c.impellerTrimMm ? u.fmt(Number(c.impellerTrimMm), 'length') : '--'} />
+                  <Fact label="Motor" value={c.motor ? u.fmt(Number(c.motor.powerKw), 'power', u.system === 'us' ? 0 : 1) : 'Not selected'} />
+                </dl>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <Link to={open} className="px-3 py-1.5 text-xs font-medium rounded bg-blue-600 text-white hover:bg-blue-500">
+                    Configure
+                  </Link>
+                  <Link to={`${open}/datasheet`} className="px-3 py-1.5 text-xs font-medium rounded border border-zinc-700 text-zinc-300 hover:bg-zinc-800">
+                    Data sheet
+                  </Link>
+                  {c.updatedAt && (
+                    <span className="text-[11px] text-zinc-500">Updated {new Date(c.updatedAt).toLocaleDateString()}</span>
+                  )}
+                  <button
+                    onClick={e => handleDelete(e, c.id)}
+                    className="ml-auto px-2.5 py-1.5 text-xs rounded bg-zinc-800 text-red-400 hover:text-red-300"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
+    </div>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-zinc-500">{label}</dt>
+      <dd className="font-mono text-zinc-200">{value}</dd>
     </div>
   );
 }
@@ -109,8 +137,8 @@ function StatusBadge({ status }: { status: string }) {
     pending: 'bg-zinc-800 text-zinc-400 border-zinc-700',
   };
   return (
-    <span className={`px-2 py-0.5 text-xs rounded border ${colors[status] || colors.pending}`}>
-      {status}
+    <span className={`shrink-0 px-2 py-0.5 text-xs rounded border ${colors[status] || colors.pending}`}>
+      {{ valid: 'Valid', warning: 'Valid with warnings', invalid: 'Needs attention', pending: 'Not checked' }[status] || status}
     </span>
   );
 }

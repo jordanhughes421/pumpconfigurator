@@ -11,6 +11,7 @@ router.get('/', async (_req, res, next) => {
   try {
     const projects = await prisma.project.findMany({
       orderBy: { createdAt: 'desc' },
+      include: { _count: { select: { configurations: true } } },
     });
     res.json(projects);
   } catch (err) { next(err); }
@@ -54,6 +55,12 @@ router.get('/:id', async (req, res, next) => {
             tagNumber: true,
             service: true,
             validationStatus: true,
+            dutyFlowM3h: true,
+            dutyHeadM: true,
+            impellerTrimMm: true,
+            speedRpm: true,
+            updatedAt: true,
+            motor: { select: { modelNumber: true, powerKw: true } },
             pumpSize: {
               select: { sizeDesignation: true, model: { select: { modelCode: true, family: { select: { hiTypeCode: true } } } } },
             },

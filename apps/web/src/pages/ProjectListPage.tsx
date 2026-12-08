@@ -78,7 +78,18 @@ export function ProjectListPage() {
       {loading ? (
         <p className="text-zinc-500 text-sm">Loading...</p>
       ) : projects.length === 0 ? (
-        <p className="text-zinc-500 text-sm">No projects yet. Create one to get started.</p>
+        <div className="p-5 border border-zinc-800 rounded-lg bg-zinc-900 text-sm">
+          <p className="text-zinc-200 font-medium">No projects yet.</p>
+          <p className="mt-1 text-zinc-400">
+            A project groups the pumps for one job and holds the certifications every pump in it must meet.
+          </p>
+          <button
+            onClick={() => setShowCreate(true)}
+            className="mt-4 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500"
+          >
+            Create the first project
+          </button>
+        </div>
       ) : (
         <div className="grid gap-3">
           {projects.map(p => (
@@ -89,12 +100,13 @@ export function ProjectListPage() {
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium text-zinc-100">{p.name}</span>
-                <span className="text-xs text-zinc-500 font-mono">
+                <span className="text-xs text-zinc-500">
+                  {p._count ? `${p._count.configurations} ${p._count.configurations === 1 ? 'pump' : 'pumps'} \u00B7 ` : ''}
                   {new Date(p.createdAt).toLocaleDateString()}
                 </span>
               </div>
               {p.certifications.length > 0 && (
-                <div className="flex gap-1 mt-2">
+                <div className="flex flex-wrap gap-1 mt-2">
                   {p.certifications.map(c => (
                     <span key={c} className="px-1.5 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">
                       {c}
