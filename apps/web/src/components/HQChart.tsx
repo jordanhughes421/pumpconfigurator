@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback } from 'react';
+import { useRef, useEffect, useCallback, useState } from 'react';
 import * as d3 from 'd3';
 import {
   evaluateCurve, evaluateCurveSet, scaleCurveBySpeed, scaleCurveByTrim,
@@ -95,6 +95,53 @@ function sample(curve: CurveCoefficients): Pt[] {
   return pts;
 }
 
+const FAMILY_KEY = 'magnum-opus.curveFamily';
+
+/**
+ * Iso-efficiency lines across the trim range: for each efficiency level, the
+ * points on each trim's head curve where efficiency equals that level, joined
+ * across trims. Each level gives a branch left of BEP and one right of it.
+ */
+function isoEfficiency(sets: CurveSet[]): { level: number; left: Pt[]; right: Pt[] }[] {
+  if (sets.length < 2) return [];
+  const sampled = sets.map(set => {
+    const pts: { q: number; h: number; e: number }[] = [];
+    const lo = Math.max(set.HQ.valid_q_min, set.EQ.valid_q_min), hi = Math.min(set.HQ.valid_q_max, set.EQ.valid_q_max);
+    for (let i = 0; i <= STEPS; i++) {
+      const q = lo + ((hi - lo) * i) / STEPS;
+      const h = evaluateCurve(set.HQ, q), e = evaluateCurve(set.EQ, q);
+      if (!isNaN(h) && !isNaN(e)) pts.push({ q, h, e });
+    }
+    return pts;
+  });
+  const peak = Math.min(...sampled.map(pts => Math.max(...pts.map(p => p.e))));
+  if (!isFinite(peak) || peak < 30) return [];
+  // Round levels below the lowest peak, so every level crosses every trim curve.
+  const top = Math.floor((peak - 1) / 5) * 5;
+  const levels = [top, top - 5, top - 10, top - 20].filter(l => l >= 20);
+  return levels.map(level => {
+    const left: Pt[] = [], right: Pt[] = [];
+    for (const pts of sampled) {
+      const iPeak = pts.reduce((best, p, i) => (p.e > pts[best].e ? i : best), 0);
+      const cross = (from: number, to: number, step: number): Pt | null => {
+        for (let i = from; i !== to; i += step) {
+          const a = pts[i], b = pts[i + step];
+          if (!b) break;
+          if ((a.e - level) * (b.e - level) <= 0 && a.e !== b.e) {
+            const t = (level - a.e) / (b.e - a.e);
+            return [a.q + t * (b.q - a.q), a.h + t * (b.h - a.h)];
+          }
+        }
+        return null;
+      };
+      const l = cross(iPeak, 0, -1), r = cross(iPeak, pts.length - 1, 1);
+      if (l) left.push(l);
+      if (r) right.push(r);
+    }
+    return { level, left, right };
+  });
+}
+
 function trimEnvelope(ref: CurveSet, diameter: number, speed: number): CurveSet | null {
   if (!(diameter > 0) || ref.HQ.representation !== 'polynomial') return null;
   let set = ref;
@@ -112,6 +159,14 @@ export function HQChart({
   const svgRef = useRef<SVGSVGElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const u = useUnits();
+  // Intermediate trim curves and iso-efficiency lines; a personal display choice.
+  const [family, setFamily] = useState(() => {
+    try { return localStorage.getItem(FAMILY_KEY) !== 'off'; } catch { return true; }
+  });
+  const toggleFamily = (on: boolean) => {
+    setFamily(on);
+    try { localStorage.setItem(FAMILY_KEY, on ? 'on' : 'off'); } catch { /* keep in memory */ }
+  };
 
   const draw = useCallback(() => {
     if (!svgRef.current || !containerRef.current) return;
@@ -138,6 +193,25 @@ export function HQChart({
     const minSet = trim > minImpellerMm ? trimEnvelope(referenceCurves, minImpellerMm, curveSet.speed_rpm) : null;
     const maxTrimPoints = maxSet ? sample(maxSet.HQ) : [];
     const minTrimPoints = minSet ? sample(minSet.HQ) : [];
+
+    // Curve family: three trims between the limits, and iso-efficiency lines over the whole range.
+    const familySets: { d: number; set: CurveSet }[] = [];
+    let isoLines: ReturnType<typeof isoEfficiency> = [];
+    if (family && maxImpellerMm > minImpellerMm && referenceCurves.HQ.representation === 'polynomial') {
+      for (const f of [0.25, 0.5, 0.75]) {
+        const d = minImpellerMm + (maxImpellerMm - minImpellerMm) * f;
+        const set = trimEnvelope(referenceCurves, d, curveSet.speed_rpm);
+        // Skip a family curve that would sit on top of the selected trim.
+        if (set && Math.abs(d - trim) > (maxImpellerMm - minImpellerMm) * 0.06) familySets.push({ d, set });
+      }
+      const isoSets: CurveSet[] = [];
+      for (let i = 0; i <= 8; i++) {
+        const set = trimEnvelope(referenceCurves, minImpellerMm + ((maxImpellerMm - minImpellerMm) * i) / 8, curveSet.speed_rpm);
+        if (set) isoSets.push(set);
+      }
+      // Narrow screens: every other level, so the labels do not collide.
+      isoLines = isoEfficiency(isoSets).filter((_, i) => !narrow || i % 2 === 0);
+    }
 
     // Shared flow axis for all three panels
     const qMax = Math.max(curveSet.HQ.valid_q_max, maxSet?.HQ.valid_q_max ?? 0, dutyFlow);
@@ -261,6 +335,31 @@ export function HQChart({
     };
     envelope(maxTrimPoints, `Ø${dia(maxImpellerMm)} max`, -5);
     envelope(minTrimPoints, `Ø${dia(minImpellerMm)} min`, 12);
+
+    // Curve family: intermediate trims and iso-efficiency lines, kept faint behind the selected curve.
+    for (const { d, set } of familySets) {
+      const pts = sample(set.HQ);
+      plot.append('path').datum(pts).attr('d', lineFor(yH))
+        .attr('fill', 'none').attr('stroke', C.envelope).attr('stroke-width', 0.8).attr('opacity', 0.55);
+      const end = pts[pts.length - 1];
+      if (end && x(end[0]) + 30 <= innerW) {
+        g.append('text').attr('x', x(end[0]) + 4).attr('y', yH(end[1]) + 3)
+          .attr('fill', C.tick).style('font-size', '9px').attr('opacity', 0.8).text(`Ø${dia(d)}`);
+      }
+    }
+    const isoLine = d3.line<Pt>().x(d => x(d[0])).y(d => yH(d[1])).curve(d3.curveNatural);
+    for (const iso of isoLines) {
+      for (const branch of [iso.left, iso.right]) {
+        if (branch.length < 2) continue;
+        plot.append('path').datum(branch).attr('d', isoLine)
+          .attr('fill', 'none').attr('stroke', C.eff).attr('stroke-width', 0.8).attr('opacity', 0.45);
+        // Label at the top end (largest trim), where printed pump curves put it.
+        const topPt = branch[branch.length - 1];
+        g.append('text').attr('x', x(topPt[0])).attr('y', Math.max(yH(topPt[1]) - 4, 8))
+          .attr('text-anchor', 'middle').attr('fill', C.eff).style('font-size', '9px').attr('opacity', 0.8)
+          .text(`${iso.level}%`);
+      }
+    }
 
     // System curve
     if (systemHStatic !== null && systemK !== null) {
@@ -453,7 +552,7 @@ export function HQChart({
       .on('pointermove', onMove).on('pointerleave', onLeave);
   }, [
     curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
-    systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw, u.system, C,
+    systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw, u.system, C, family,
   ]);
 
   // Redraw on data change and resize
@@ -485,6 +584,17 @@ export function HQChart({
         <LegendItem color={C.head} label="Head (selected trim)" />
         <LegendItem color={C.eff} label="Efficiency" dashed />
         <LegendItem color={C.envelope} label="Min / max impeller" dashed />
+        {!light && (
+          <label className="flex items-center gap-1.5 cursor-pointer print:hidden">
+            <input
+              type="checkbox"
+              checked={family}
+              onChange={e => toggleFamily(e.target.checked)}
+              className="rounded border-zinc-600 bg-zinc-800"
+            />
+            Trim family and iso-efficiency
+          </label>
+        )}
         <LegendItem color={C.duty} label="Duty point" />
         {showSystem && <LegendItem color={C.system} label="System curve / operating point" dashed />}
         {bepFlow !== null && (
