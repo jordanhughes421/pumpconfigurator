@@ -3,7 +3,7 @@ import { PrismaClient } from '@prisma/client';
 
 import { isApi610MaterialClass } from '../services/complianceRules.js';
 
-const router = Router();
+const router: Router = Router();
 const prisma = new PrismaClient();
 
 // GET /api/projects — List all projects

@@ -949,17 +949,22 @@ async function verifyPhase6(): Promise<boolean> {
     }
 
     // Test 9: Filter impellers by modelId
-    if (summary.length > 0) {
-      const testModelId = summary[0].id;
-      console.log(`Testing GET /api/geometry/impellers?modelId=...`);
+    // Pick a model that actually has impeller geometry. Models are sorted by code,
+    // so the first one in the summary is not guaranteed to have any.
+    const modelWithImpellers = summary.find((m: any) => m.impellerCount > 0);
+    if (!modelWithImpellers) {
+      console.log('FAIL  no model in summary has impeller geometry');
+      allPassed = false;
+    } else {
+      const testModelId = modelWithImpellers.id;
+      console.log(`Testing GET /api/geometry/impellers?modelId=... (${modelWithImpellers.modelCode})`);
       const filteredRes = await fetch(`${API_BASE}/api/geometry/impellers?modelId=${testModelId}`);
       const filtered = await filteredRes.json() as any[];
-      if (filteredRes.status === 200 && filtered.length > 0 && filtered.length < impellers.length) {
-        console.log(`PASS  filtered impellers returned ${filtered.length}/${impellers.length} records`);
-      } else if (filteredRes.status === 200 && filtered.length > 0) {
-        console.log(`PASS  filtered impellers returned ${filtered.length} records`);
+      const allMatch = filtered.every((i: any) => i.modelId === testModelId);
+      if (filteredRes.status === 200 && filtered.length === modelWithImpellers.impellerCount && allMatch) {
+        console.log(`PASS  filtered impellers returned ${filtered.length}/${impellers.length} records, all for the requested model`);
       } else {
-        console.log(`FAIL  filtered impellers returned ${filteredRes.status}, ${filtered.length} records`);
+        console.log(`FAIL  filtered impellers returned ${filteredRes.status}, ${filtered.length} records (expected ${modelWithImpellers.impellerCount}, all matching model: ${allMatch})`);
         allPassed = false;
       }
     }

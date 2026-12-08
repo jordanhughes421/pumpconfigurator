@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-smoke:
+    name: Build and smoke checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: magnumopus
+          POSTGRES_PASSWORD: magnumopus
+          POSTGRES_DB: magnumopus
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U magnumopus"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://magnumopus:magnumopus@localhost:5432/magnumopus?schema=public
+      API_PORT: 3001
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm --filter @magnum-opus/shared build
+
+      - name: Generate Prisma client
+        run: pnpm --filter @magnum-opus/api exec prisma generate
+
+      - name: Unit tests
+        run: pnpm --filter @magnum-opus/api test
+
+      - name: Build API
+        run: pnpm --filter @magnum-opus/api build
+
+      - name: Build web
+        run: pnpm --filter @magnum-opus/web build
+
+      - name: Apply migrations
+        run: pnpm --filter @magnum-opus/api exec prisma migrate deploy
+
+      - name: Seed database
+        run: pnpm --filter @magnum-opus/api seed
+
+      - name: Start API (production build)
+        run: |
+          nohup pnpm --filter @magnum-opus/api start > api.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS "http://localhost:${API_PORT}/api/health" > /dev/null; then
+              echo "API is up"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "API did not become healthy in time"
+          cat api.log
+          exit 1
+
+      - name: Run smoke checks
+        run: pnpm --filter @magnum-opus/api verify
+
+      - name: Show API log
+        if: failure()
+        run: cat api.log || true

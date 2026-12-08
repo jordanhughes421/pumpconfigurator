@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { type Express } from 'express';
 import cors from 'cors';
 import pumpsRouter from './routes/pumps.js';
 import materialsRouter from './routes/materials.js';
@@ -11,7 +11,7 @@ import motorsRouter from './routes/motors.js';
 import baseplatesRouter from './routes/baseplates.js';
 import geometryRouter from './routes/geometry.js';
 
-const app = express();
+const app: Express = express();
 const PORT = process.env.API_PORT ? parseInt(process.env.API_PORT) : 3001;
 
 app.use(cors({ origin: 'http://localhost:5173' }));

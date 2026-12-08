@@ -7,7 +7,7 @@ import { getMutualRequirements } from '../services/certificationEngine.js';
 import { validateMaterialSelection } from '../services/validationEngine.js';
 import { isApi610MaterialClass } from '../services/complianceRules.js';
 
-const router = Router();
+const router: Router = Router();
 const prisma = new PrismaClient();
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
