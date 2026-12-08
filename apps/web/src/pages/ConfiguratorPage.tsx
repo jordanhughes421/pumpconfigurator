@@ -101,6 +101,12 @@ export function ConfiguratorPage() {
         >
           Data sheet
         </Link>
+        <Link
+          to={`/projects/${projectId}/configure/${configId}/bom`}
+          className="px-2.5 py-1 text-xs font-medium rounded border border-zinc-700 text-zinc-300 hover:bg-zinc-800"
+        >
+          BOM
+        </Link>
         <ValidationChip
           validation={validation}
           validating={validating}

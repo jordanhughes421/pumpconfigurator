@@ -1477,6 +1477,20 @@ async function verifyConstructions(): Promise<boolean> {
       pass('a configuration records the construction applied with its materials');
     } else fail(`applying a construction failed (status ${res.status})`);
 
+    // The BOM follows the configuration
+    res = await fetch(`${API_BASE}/api/configurations/${cfg.id}/bom`);
+    body = await res.json() as any;
+    const bomLine = (body.lines ?? []).find((l: any) => l.component_key === p1.component_key);
+    if (res.ok && body.parts_list_built === true && body.lines.length > 5 && body.lines[0].line === 1
+      && bomLine?.material_code === p1.materials[1].material_code && body.configuration?.construction?.startsWith('STD')
+      && Array.isArray(body.open_items)) {
+      pass(`the BOM lists the model's parts (${body.lines.length} lines) with the chosen material`);
+    } else fail(`BOM was not as expected (status ${res.status})`);
+
+    res = await fetch(`${API_BASE}/api/configurations/00000000-0000-4000-8000-000000000000/bom`);
+    if (res.status === 404) pass('the BOM of an unknown configuration is not found');
+    else fail(`unknown configuration BOM returned ${res.status}, expected 404`);
+
     res = await send(`${API_BASE}/api/configurations/${cfg.id}`, 'PUT', { construction_id: '00000000-0000-4000-8000-000000000000' });
     if (res.status === 404) pass('an unknown construction is rejected');
     else fail(`unknown construction returned ${res.status}, expected 404`);

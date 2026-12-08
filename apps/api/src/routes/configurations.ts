@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { validateMaterialSelection } from '../services/validationEngine.js';
 import { getMutualRequirements } from '../services/certificationEngine.js';
+import { getBom } from '../services/bom.js';
 import { assertConstructionChoice } from '../services/constructions.js';
 import { assertHydraulicChoice, defaultHydraulicId, hydraulicMessages } from '../services/hydraulics.js';
 import { ModelPartError } from '../services/modelParts.js';
@@ -295,6 +296,16 @@ router.put('/:id', async (req, res, next) => {
 
     res.json(config);
   } catch (err) { next(err); }
+});
+
+// GET /api/configurations/:id/bom — Bill of materials generated from the configuration
+router.get('/:id/bom', async (req, res, next) => {
+  try {
+    res.json(await getBom(req.params.id));
+  } catch (err) {
+    if (err instanceof ModelPartError) { res.status(err.status).json({ error: err.message }); return; }
+    next(err);
+  }
 });
 
 // POST /api/configurations/:id/validate — Run full validation

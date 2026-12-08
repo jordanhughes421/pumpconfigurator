@@ -35,7 +35,7 @@ pumpconfigurator/
 │   ├── api/          # Express API + Prisma ORM (Phase 1-6 + M0 complete)
 │   │   ├── src/
 │   │   │   ├── routes/       # pumps, materials, certifications, components, curves, geometry, projects, configurations, motors, baseplates
-│   │   │   ├── services/     # selectionEngine, curveEngine, materialEngine, certificationEngine, validationEngine, correlationEngine
+│   │   │   ├── services/     # selectionEngine, curveEngine, materialEngine, certificationEngine, validationEngine, correlationEngine, modelParts, partNumbering, hydraulics, constructions, bom
 │   │   │   └── middleware/   # validateRequest
 │   │   ├── prisma/
 │   │   │   ├── schema.prisma # 25+ tables
@@ -71,6 +71,8 @@ pumpconfigurator/
 7. **M0: Component Catalog, Properties & Lubrication** ✅ — Part numbers with model applicability, lubrication compatibility, and certification compliance tags; linked drawings; dynamic configurable properties per component (admin-defined, collapsible in Materials Tab); pump-level lubrication system (global for OH/BB, per-bearing-group for VS) with component BOM filtering, material option filtering, and certification-constraint rules (API610, FM); selection engine head tolerance bug fix
 
 8. **Seed coverage for all 18 HI types** ✅ — Component lists for OH2–OH6, BB2–BB5 and VS1–VS7 generated from the v4.1 Section 1.5 tables (`scripts/generateComponentDefinitions.ts` → `fixtures/componentDefinitionsV41.ts`, 411 rows); 46 more Appendix B materials with certification rows; role-based component-material options; sample families, sizes and specific-speed-shaped curves for every type (`fixtures/pumpFamiliesExpanded.ts`, `fixtures/curveShapes.ts`). OH1 and BB1 components are still on the legacy keys (`wear_ring_casing`, `mechanical_seal`, …) that the UI and validation engine reference.
+
+9. **Model engineering data for quoting** ✅ — Per-model parts list with usage, quantity, spare class and allowed materials (`services/modelParts.ts`, `ModelPart`, `ModelPartMaterial`); user-defined part number patterns plus external and pattern numbers (`services/partNumbering.ts`, `Part`, `NumberingScheme`); impeller and volute (casing, diffuser) combinations with their own trim range, chosen per configuration (`services/hydraulics.ts`, `ModelHydraulic`); construction presets, named material sets applied in one step (`services/constructions.ts`, `ModelConstruction`); a BOM generated from the configuration with spares view and CSV (`services/bom.ts`, `pages/BomPage.tsx`). Model setup lives at `/catalog/models/:modelId` (`pages/ModelSetupPage.tsx`). Each service keeps pure rule functions at the top (unit tested, no database) and data access below; errors are `ModelPartError(status, message)`. The design and remaining phases (pricing, quotes, data sheet formats) are in the "Quoting, data sheets and part numbers" design doc.
 
 ## Critical Domain Rules
 
