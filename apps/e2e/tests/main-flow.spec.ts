@@ -12,10 +12,10 @@ test('duty point to ranked pumps to a configured pump', async ({ page }) => {
   await createProject(page, projectName);
   projectUrl = page.url();
 
-  await page.getByRole('button', { name: /^Add (Pump|the first pump)$/ }).first().click();
+  await page.getByRole('button', { name: /^add (pump|the first pump)$/i }).first().click();
   await page.getByLabel(/^Flow/).fill('100');
   await page.getByLabel(/^Head/).fill('50');
-  await page.getByRole('button', { name: 'Search Pumps' }).click();
+  await page.getByRole('button', { name: /^search pumps$/i }).click();
 
   // Ranked results with values at the duty point
   await expect(page.getByText(/\d+ pumps? for 100\.0 m³\/h at 50\.0 m/)).toBeVisible();
@@ -35,7 +35,7 @@ test('duty point to ranked pumps to a configured pump', async ({ page }) => {
   // Hydraulic step: chart, trim and performance at duty
   await expect(page.getByRole('img', { name: /Pump performance curves/ })).toBeVisible();
   await expect(page.getByRole('slider', { name: 'Impeller trim diameter' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: /At Duty Flow \(100\.0 m³\/h\)/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /at duty flow \(100\.0 m³\/h\)/i })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Hydraulic (done)' })).toBeVisible();
 });
 
@@ -48,7 +48,7 @@ test('trim slider moves the curve and the head at duty', async ({ page }) => {
   const max = await slider.getAttribute('max');
   await slider.fill(max!);
   await expect(chart).not.toHaveAttribute('aria-label', before!);
-  await page.getByRole('button', { name: 'Auto Trim' }).click();
+  await page.getByRole('button', { name: /^auto trim$/i }).click();
   await expect(chart).toHaveAttribute('aria-label', before!);
 });
 
@@ -70,8 +70,8 @@ test('materials, motor and baseplate are chosen and kept', async ({ page }) => {
   await expect(summary.getByRole('button', { name: /^Baseplate/ })).not.toContainText('not chosen');
 
   await page.getByRole('button', { name: /^Compliance \(/ }).click();
-  await expect(page.getByText(/Hard Blocks/)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Configuration Summary' })).toBeVisible();
+  await expect(page.getByText(/hard blocks/i)).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^configuration summary$/i })).toBeVisible();
 
   // Everything was saved: a fresh load shows the same choices
   await page.reload();
@@ -82,24 +82,27 @@ test('materials, motor and baseplate are chosen and kept', async ({ page }) => {
 
 test('data sheet shows the configured pump', async ({ page }) => {
   await page.goto(configUrl);
-  await page.getByRole('link', { name: 'Data sheet' }).click();
+  const pumpPages = page.getByRole('navigation', { name: 'Pages for this pump' });
+  await pumpPages.getByRole('link', { name: 'Data sheet' }).click();
   const sheet = page.getByRole('article');
-  await expect(sheet.getByText('Pump data sheet')).toBeVisible();
-  await expect(sheet.getByText(projectName)).toBeVisible();
-  await expect(sheet.getByRole('heading', { name: 'Duty conditions' })).toBeVisible();
+  await expect(sheet.getByText('Pump data sheet').first()).toBeVisible();
+  await expect(sheet.getByText(projectName).first()).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: /^duty conditions$/i })).toBeVisible();
   await expect(sheet).toContainText('100.0 m³/h');
   await expect(sheet).toContainText('50.0 m');
   await expect(sheet).toContainText('Single Mechanical');
   await expect(sheet.getByText('No motor selected.')).toHaveCount(0);
-  await expect(sheet.getByRole('heading', { name: 'Materials of construction' })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: /^materials of construction$/i })).toBeVisible();
   await expect(sheet.getByRole('img', { name: /Pump performance curves/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Print or save as PDF' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /print or save as pdf/i })).toBeVisible();
 
   // Linked onward to the BOM and back to the configuration
-  await page.getByRole('link', { name: 'Bill of materials' }).click();
-  await expect(page.getByRole('article').getByText('Bill of materials')).toBeVisible();
-  await page.getByRole('link', { name: /Back to configuration/ }).click();
-  await expect(page).toHaveURL(new RegExp(configUrl.split('/configure/')[1]));
+  await pumpPages.getByRole('link', { name: 'Bill of materials' }).click();
+  await expect(page.getByRole('article').getByText('Bill of materials').first()).toBeVisible();
+  await expect(pumpPages.getByRole('link', { name: 'Bill of materials' })).toHaveAttribute('aria-current', 'page');
+  await pumpPages.getByRole('link', { name: 'Configure' }).click();
+  await expect(page).toHaveURL(new RegExp(`${configUrl.split('/configure/')[1]}(\\?.*)?$`));
+  await expect(page.getByRole('img', { name: /Pump performance curves/ })).toBeVisible();
 });
 
 test('bill of materials lists the parts and downloads as CSV', async ({ page }) => {
@@ -110,34 +113,34 @@ test('bill of materials lists the parts and downloads as CSV', async ({ page }) 
   expect(await sheet.locator('tbody tr').count()).toBeGreaterThan(5);
 
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download CSV' }).click();
+  await page.getByRole('button', { name: /download csv/i }).click();
   expect((await download).suggestedFilename()).toMatch(/\.csv$/);
 });
 
 test('quote gathers the pump, takes a quantity and is issued as revision 0', async ({ page }) => {
   await page.goto(projectUrl);
-  await page.getByRole('button', { name: 'New quote' }).click();
+  await page.getByRole('button', { name: /^new quote$/i }).click();
   await page.waitForURL(/\/quotes\/[0-9a-f-]{36}/);
   const quote = page.getByRole('article');
-  await expect(quote.getByText('Quotation')).toBeVisible();
-  await expect(quote.getByText(projectName)).toBeVisible();
+  await expect(quote.getByText('Quotation').first()).toBeVisible();
+  await expect(quote.getByText(projectName).first()).toBeVisible();
   await expect(quote.getByText('Draft. Not issued yet.')).toBeVisible();
 
   await page.getByLabel('Customer', { exact: true }).fill('Acme Water');
   await page.getByLabel('Customer', { exact: true }).blur();
-  await expect(quote.getByText('Acme Water')).toBeVisible();
+  await expect(quote.getByText('Acme Water').first()).toBeVisible();
 
   const qty = quote.getByRole('spinbutton', { name: /^Quantity of/ });
   await qty.fill('3');
   await qty.blur();
 
-  await page.getByRole('button', { name: 'Issue revision 0' }).click();
+  await page.getByRole('button', { name: /^issue revision 0$/i }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: /Issue/ }).click();
   await expect(page.getByRole('combobox', { name: 'Showing' })).toContainText('Revision 0');
 
   // The quote is listed on the project and in the quote list
   await page.goto(projectUrl);
-  await expect(page.getByRole('heading', { name: 'Quotes (1)' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^quotes \(1\)$/i })).toBeVisible();
   await page.goto('/quotes');
   await expect(page.getByText(projectName).first()).toBeVisible();
 });

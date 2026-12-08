@@ -21,9 +21,9 @@ export { expect };
 /** Create a project from the project list and land on its page. Returns the project id. */
 export async function createProject(page: Page, name: string): Promise<string> {
   await page.goto('/');
-  await page.getByRole('button', { name: 'New Project' }).click();
+  await page.getByRole('button', { name: /^new project$/i }).first().click();
   await page.getByPlaceholder('Project name', { exact: true }).fill(name);
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByRole('button', { name: /^create( project)?$/i }).click();
   await page.waitForURL(/\/projects\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
   return page.url().split('/projects/')[1];
@@ -31,11 +31,11 @@ export async function createProject(page: Page, name: string): Promise<string> {
 
 /** Search for the duty point and pick the top ranked pump. Lands on the configurator. */
 export async function addPump(page: Page, flow = '100', head = '50'): Promise<void> {
-  await page.getByRole('button', { name: /^Add (Pump|the first pump)$/ }).first().click();
+  await page.getByRole('button', { name: /^add (pump|the first pump)$/i }).first().click();
   await page.waitForURL(/\/select$/);
   await page.getByLabel(/^Flow/).fill(flow);
   await page.getByLabel(/^Head/).fill(head);
-  await page.getByRole('button', { name: 'Search Pumps' }).click();
+  await page.getByRole('button', { name: /^search pumps$/i }).click();
   await expect(page.getByText(/\d+ pumps? for /)).toBeVisible();
   await page.getByRole('button', { name: 'Select', exact: true }).first().click();
   await page.waitForURL(/\/configure\/[0-9a-f-]{36}/);

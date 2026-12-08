@@ -1,3 +1,4 @@
+import { DOCUMENT_KIND_LABELS, DocumentRef, type DocumentRow } from '../components/DocumentLinks';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
@@ -5,6 +6,8 @@ import { AddMiscItemForm, type MiscItem } from '../components/MiscItems';
 import { useUnits } from '../lib/units';
 import { humanize, humanizeText } from '../lib/labels';
 import { money } from '../lib/money';
+import { PumpPageTabs } from '../components/PumpPageTabs';
+import { SheetBrand } from '../components/SheetBrand';
 
 // Bill of materials of a configured pump: a printable sheet generated from the
 // configuration, with a spare parts view and a CSV download.
@@ -20,6 +23,7 @@ interface BomLine {
   material_name: string | null;
   part_number: string | null;
   pattern_number: string | null;
+  documents?: DocumentRow[];
   revision: string | null;
   spare_class: string | null;
 }
@@ -114,8 +118,8 @@ export function BomPage() {
   const today = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
   const downloadCsv = () => {
-    const head = ['Line', 'Item', 'Description', 'Qty', 'Material code', 'Material', 'Part number', 'Rev', 'Pattern number', 'Spare class', 'Usage'];
-    const rows: Array<Array<string | number | null>> = lines.map(l => [l.line, l.item_code, l.description, l.quantity, l.material_code, l.material_name, l.part_number, l.revision, l.pattern_number, l.spare_class, l.usage]);
+    const head = ['Line', 'Item', 'Description', 'Qty', 'Material code', 'Material', 'Part number', 'Rev', 'Pattern number', 'Spare class', 'Usage', 'Drawings'];
+    const rows: Array<Array<string | number | null>> = lines.map(l => [l.line, l.item_code, l.description, l.quantity, l.material_code, l.material_name, l.part_number, l.revision, l.pattern_number, l.spare_class, l.usage, (l.documents ?? []).map(d => `${d.number || d.title || ''}${d.revision ? ` rev ${d.revision}` : ''}`).filter(Boolean).join('; ')]);
     if (!sparesOnly) {
       for (const m of bom.misc) rows.push(['', '', m.description, `${m.quantity}${m.unit === 'ea' ? '' : ` ${m.unit}`}`, '', m.material, m.part_number, '', '', '', 'miscellaneous']);
     }
@@ -130,14 +134,9 @@ export function BomPage() {
 
   return (
     <div>
-      <div className="print:hidden flex flex-wrap items-center gap-3 mb-4">
-        <Link to={`/projects/${projectId}/configure/${configId}`} className="text-sm text-zinc-400 hover:text-zinc-200">
-          {'←'} Back to configuration
-        </Link>
-        <Link to={`/projects/${projectId}/configure/${configId}/datasheet`} className="text-sm text-zinc-400 hover:text-zinc-200">Data sheet</Link>
-        <Link to={`/projects/${projectId}/configure/${configId}/life-cycle`} className="text-sm text-zinc-400 hover:text-zinc-200">Life cycle cost</Link>
+      <PumpPageTabs projectId={projectId!} configId={configId!} active="bom">
         <Link to={`/catalog/models/${c.model_id}`} className="text-sm text-zinc-400 hover:text-zinc-200">Model setup</Link>
-        <label className="sm:ml-auto flex items-center gap-2 text-sm text-zinc-300" title={hasSpares ? undefined : 'No part of this model has a spare class yet'}>
+        <label className="flex items-center gap-2 text-sm text-zinc-300" title={hasSpares ? undefined : 'No part of this model has a spare class yet'}>
           <input type="checkbox" checked={sparesOnly} disabled={!hasSpares} onChange={e => setSparesOnly(e.target.checked)}
             className="rounded border-zinc-600 bg-zinc-800" />
           Spare parts only
@@ -148,9 +147,10 @@ export function BomPage() {
         <button type="button" onClick={() => window.print()} className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500">
           Print or save as PDF
         </button>
-      </div>
+      </PumpPageTabs>
 
       <article className="datasheet mx-auto max-w-[980px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
+        <SheetBrand />
         <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-zinc-900 pb-3">
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-wider text-zinc-500">{sparesOnly ? 'Recommended spare parts' : 'Bill of materials'}</p>
@@ -218,6 +218,9 @@ export function BomPage() {
                   </td>
                   <td className="py-[3px] pr-2 font-mono text-[12px]">
                     {l.part_number ? <>{l.part_number}{l.revision && <span className="text-zinc-500"> rev {l.revision}</span>}</> : dash}
+                    {(l.documents ?? []).map(d => (
+                      <div key={d.id} className="text-[11px] text-zinc-600">{DOCUMENT_KIND_LABELS[d.kind]} <DocumentRef doc={d} className="text-zinc-800" /></div>
+                    ))}
                   </td>
                   <td className="py-[3px] pr-2 font-mono text-[12px]">{l.pattern_number || dash}</td>
                   <td className="py-[3px]">{l.spare_class ? (SPARE_LABELS[l.spare_class] ?? humanize(l.spare_class)) : dash}</td>

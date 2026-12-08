@@ -8,6 +8,8 @@ import { useUnits } from '../lib/units';
 import { useConfigurationStore } from '../stores/configurationStore';
 import { useCurveStore } from '../stores/curveStore';
 import { useProjectStore } from '../stores/projectStore';
+import { PumpPageTabs } from '../components/PumpPageTabs';
+import { SheetBrand } from '../components/SheetBrand';
 
 // Life cycle cost of one configured pump: purchase, installation, energy and
 // maintenance over its life, in today's money. A printable sheet for a quote.
@@ -94,14 +96,11 @@ export function LifeCyclePage() {
 
   return (
     <div>
-      <div className="print:hidden flex flex-wrap items-center gap-3 mb-4">
-        <Link to={base} className="text-sm text-zinc-400 hover:text-zinc-200">{'←'} Back to configuration</Link>
-        <Link to={`${base}/datasheet`} className="text-sm text-zinc-400 hover:text-zinc-200">Data sheet</Link>
-        <Link to={`${base}/bom`} className="text-sm text-zinc-400 hover:text-zinc-200">Bill of materials</Link>
-        <button type="button" onClick={() => window.print()} className="ml-auto px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500">
+      <PumpPageTabs projectId={projectId!} configId={configId!} active="life-cycle">
+        <button type="button" onClick={() => window.print()} className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500">
           Print or save as PDF
         </button>
-      </div>
+      </PumpPageTabs>
 
       <section className="print:hidden mx-auto max-w-[820px] border border-zinc-800 rounded-lg bg-zinc-900 p-4 mb-4">
         <h2 className="text-sm font-semibold text-zinc-100 mb-1">Assumptions</h2>
@@ -132,6 +131,7 @@ export function LifeCyclePage() {
       </section>
 
       <article className="datasheet mx-auto max-w-[820px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
+        <SheetBrand />
         <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-zinc-900 pb-3">
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-wider text-zinc-500">Life cycle cost</p>
