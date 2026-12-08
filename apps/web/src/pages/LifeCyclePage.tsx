@@ -9,6 +9,8 @@ import { useConfigurationStore } from '../stores/configurationStore';
 import { useCurveStore } from '../stores/curveStore';
 import { useProjectStore } from '../stores/projectStore';
 import { PumpPageTabs } from '../components/PumpPageTabs';
+import { SheetFooter } from '../components/SheetFooter';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { SheetBrand } from '../components/SheetBrand';
 
 // Life cycle cost of one configured pump: purchase, installation, energy and
@@ -58,6 +60,8 @@ export function LifeCyclePage() {
     // Load once per configuration.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, configId]);
+
+  useDocumentTitle(config ? ['Life cycle cost', config.pumpSize?.model?.modelCode, config.tagNumber].filter(Boolean).join(' ') : null);
 
   if (loading || !ready || !config) return <p className="text-zinc-500 text-sm">Loading life cycle cost...</p>;
 
@@ -219,11 +223,11 @@ export function LifeCyclePage() {
           </>
         )}
 
-        <footer className="mt-5 pt-2 border-t border-zinc-300 text-[11px] text-zinc-500">
+        <SheetFooter document="Life cycle cost">
           Calculated at the duty point from catalog curves, for constant operation at that point. Future costs are brought to
           today's money with the discount rate shown. Downtime, environmental and disposal costs are not included.
           An estimate for comparison, not a guarantee of operating cost.
-        </footer>
+        </SheetFooter>
       </article>
     </div>
   );
@@ -248,10 +252,11 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 function Meta({ label, value }: { label: string; value: string }) {
+  const empty = !value || value === '—';
   return (
-    <div className="flex justify-end gap-2">
+    <div className={`flex justify-end gap-2 ${empty ? 'print:hidden' : ''}`}>
       <dt className="text-zinc-500">{label}</dt>
-      <dd className="font-medium break-words">{value}</dd>
+      <dd className={empty ? 'text-zinc-400 italic' : 'font-medium break-words'}>{empty ? 'Not set' : value}</dd>
     </div>
   );
 }

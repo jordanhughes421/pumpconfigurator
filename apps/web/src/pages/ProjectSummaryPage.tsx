@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useProjectStore } from '../stores/projectStore';
 import { useUnits } from '../lib/units';
+import { SheetFooter } from '../components/SheetFooter';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { SheetBrand } from '../components/SheetBrand';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -21,6 +23,8 @@ export function ProjectSummaryPage() {
   const u = useUnits();
 
   useEffect(() => { if (projectId) fetchProject(projectId); }, [projectId, fetchProject]);
+
+  useDocumentTitle(activeProject ? `Pump schedule ${activeProject.name}` : null);
 
   if (loading || !activeProject || activeProject.id !== projectId) {
     return <p className="text-zinc-500 text-sm">Loading summary...</p>;
@@ -137,12 +141,12 @@ export function ProjectSummaryPage() {
           </>
         )}
 
-        <footer className="mt-5 pt-2 border-t border-zinc-300 text-[11px] text-zinc-500">
+        <SheetFooter document="Pump schedule" reference={activeProject.name}>
           {open > 0
             ? `${open} of ${pumps.length} pumps still need attention before this schedule is final. `
             : pumps.length > 0 ? 'All pumps pass validation. ' : ''}
           Open a pump's data sheet for performance, materials and construction details.
-        </footer>
+        </SheetFooter>
       </article>
     </div>
   );

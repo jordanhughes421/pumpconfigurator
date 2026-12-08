@@ -9,6 +9,8 @@ import { useUnits } from '../lib/units';
 import { HQChart } from '../components/HQChart';
 import { humanize, humanizeText } from '../lib/labels';
 import { PumpPageTabs } from '../components/PumpPageTabs';
+import { SheetFooter } from '../components/SheetFooter';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { SheetBrand } from '../components/SheetBrand';
 import {
   SEAL_TYPE_LABELS, FACE_MATERIAL_LABELS, ELASTOMER_LABELS, COUPLING_LABELS,
@@ -51,6 +53,8 @@ export function DataSheetPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, configId]);
 
+  useDocumentTitle(config ? ['Data sheet', config.pumpSize?.model?.modelCode, config.tagNumber].filter(Boolean).join(' ') : null);
+
   if (loading || !ready || !config) return <p className="text-zinc-500 text-sm">Loading data sheet...</p>;
 
   const ps = config.pumpSize;
@@ -59,6 +63,8 @@ export function DataSheetPage() {
   const npsha = Number(config.npshaM);
   const perf = dutyPerformance;
   const dash = '—';
+  const notSelected = 'Not selected';
+  const notGiven = 'Not given';
   const blocks = validation ? validation.messages.filter(m => m.tier === 'hard_block' || m.tier === 'cert_block') : [];
   const warnings = validation ? validation.messages.filter(m => m.tier === 'warning') : [];
   const status = !validation ? 'Not checked' : blocks.length > 0 ? 'Not valid' : warnings.length > 0 ? 'Valid with warnings' : 'Valid';
@@ -97,9 +103,9 @@ export function DataSheetPage() {
           <Section title="Duty conditions">
             <Row label="Flow" value={u.fmt(Number(config.dutyFlowM3h), 'flow')} />
             <Row label="Head" value={u.fmt(Number(config.dutyHeadM), 'head')} />
-            <Row label="NPSH available" value={npsha > 0 ? u.fmt(npsha, 'head') : dash} />
+            <Row label="NPSH available" value={npsha > 0 ? u.fmt(npsha, 'head') : notGiven} />
             <Row label="Specific gravity" value={String(Number(config.fluidSg))} />
-            <Row label="Fluid temperature" value={config.fluidTempC != null ? u.fmt(Number(config.fluidTempC), 'temp') : dash} />
+            <Row label="Fluid temperature" value={config.fluidTempC != null ? u.fmt(Number(config.fluidTempC), 'temp') : notGiven} />
           </Section>
 
           <Section title="Pump">
@@ -117,7 +123,7 @@ export function DataSheetPage() {
                 <Row label="Efficiency" value={`${perf.efficiency_pct.toFixed(1)} %`} />
                 <Row label="Power absorbed" value={u.fmt(perf.power_kw, 'power')} />
                 <Row label="NPSH required" value={u.fmt(perf.npshr_m, 'head')} />
-                <Row label="NPSH margin" value={npsha > 0 ? u.fmt(npsha - perf.npshr_m, 'head') : dash} />
+                <Row label="NPSH margin" value={npsha > 0 ? u.fmt(npsha - perf.npshr_m, 'head') : notGiven} />
                 <Row label="Best efficiency flow" value={bepFlow ? u.fmt(bepFlow, 'flow', 0) : dash} />
                 <Row label="Duty as % of BEP" value={`${perf.pct_of_bep.toFixed(0)} %`} />
                 <Row label="Operating region" value={REGION_LABELS[perf.operating_region] || perf.operating_region} />
@@ -134,22 +140,22 @@ export function DataSheetPage() {
               const c = constructionState(config);
               return c ? <Row label="Materials" value={c.modified ? `${c.label} (with changes)` : c.label} /> : null;
             })()}
-            <Row label="Seal" value={config.sealType ? (SEAL_TYPE_LABELS[config.sealType] || humanize(config.sealType)) : dash} />
-            {isMechSeal && <Row label="Seal plan" value={config.sealPlan ? `Plan ${config.sealPlan}` : dash} />}
-            {isMechSeal && <Row label="Seal faces" value={config.sealFaceMaterial ? (FACE_MATERIAL_LABELS[config.sealFaceMaterial] || humanize(config.sealFaceMaterial)) : dash} />}
-            {isMechSeal && <Row label="Elastomer" value={config.sealElastomer ? (ELASTOMER_LABELS[config.sealElastomer] || humanize(config.sealElastomer)) : dash} />}
-            <Row label="Coupling" value={config.couplingType ? (COUPLING_LABELS[config.couplingType] || humanize(config.couplingType)) : dash} />
-            <Row label="Lubrication" value={config.lubricationType ? humanize(config.lubricationType) : dash} />
+            <Row label="Seal" value={config.sealType ? (SEAL_TYPE_LABELS[config.sealType] || humanize(config.sealType)) : notSelected} />
+            {isMechSeal && <Row label="Seal plan" value={config.sealPlan ? `Plan ${config.sealPlan}` : notSelected} />}
+            {isMechSeal && <Row label="Seal faces" value={config.sealFaceMaterial ? (FACE_MATERIAL_LABELS[config.sealFaceMaterial] || humanize(config.sealFaceMaterial)) : notSelected} />}
+            {isMechSeal && <Row label="Elastomer" value={config.sealElastomer ? (ELASTOMER_LABELS[config.sealElastomer] || humanize(config.sealElastomer)) : notSelected} />}
+            <Row label="Coupling" value={config.couplingType ? (COUPLING_LABELS[config.couplingType] || humanize(config.couplingType)) : notSelected} />
+            <Row label="Lubrication" value={config.lubricationType ? humanize(config.lubricationType) : notSelected} />
             {config.bearingLubrication.map(b => (
               <Row key={b.id} label={`${humanize(b.bearingGroup)} lubrication`} value={humanize(b.lubricationType)} />
             ))}
-            <Row label="Baseplate" value={humanize(config.baseplate?.type || config.baseplateFrameType) || dash} />
+            <Row label="Baseplate" value={humanize(config.baseplate?.type || config.baseplateFrameType) || notSelected} />
           </Section>
 
           <Section title="Driver">
             {motor ? (
               <>
-                <Row label="Motor" value={[motor.manufacturer, motor.modelNumber].filter(Boolean).join(' ') || dash} />
+                <Row label="Motor" value={[motor.manufacturer, motor.modelNumber].filter(Boolean).join(' ') || notSelected} />
                 <Row label="Rated power" value={u.fmt(Number(motor.powerKw), 'power', u.system === 'us' ? 0 : 1)} />
                 <Row label="Speed" value={motor.speedRpm ? `${motor.speedRpm} rpm` : dash} />
                 <Row label="Enclosure" value={motor.enclosure || dash} />
@@ -222,10 +228,10 @@ export function DataSheetPage() {
           </Section>
         )}
 
-        <footer className="mt-5 pt-2 border-t border-zinc-300 text-[11px] text-zinc-500">
+        <SheetFooter document="Pump data sheet" reference={[ps.model.modelCode, config.tagNumber].filter(Boolean).join(' · ')}>
           Performance is calculated from catalog curves scaled by the affinity laws for the impeller diameter and speed shown.
           For reference only until confirmed by a certified test.
-        </footer>
+        </SheetFooter>
       </article>
     </div>
   );
@@ -241,19 +247,21 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Row({ label, value }: { label: string; value: string }) {
+  const empty = value === 'Not selected' || value === 'Not given';
   return (
     <div className="flex justify-between gap-4 py-[3px] border-b border-zinc-100">
       <span className="text-zinc-600 shrink-0">{label}</span>
-      <span className="text-right font-medium min-w-0 break-words">{value}</span>
+      <span className={`text-right min-w-0 break-words ${empty ? 'text-zinc-400 italic' : 'font-medium'}`}>{value}</span>
     </div>
   );
 }
 
 function Meta({ label, value }: { label: string; value: string }) {
+  const empty = !value || value === '—';
   return (
-    <div className="flex justify-end gap-2">
+    <div className={`flex justify-end gap-2 ${empty ? 'print:hidden' : ''}`}>
       <dt className="text-zinc-500">{label}</dt>
-      <dd className="font-medium break-words">{value}</dd>
+      <dd className={empty ? 'text-zinc-400 italic' : 'font-medium break-words'}>{empty ? 'Not set' : value}</dd>
     </div>
   );
 }

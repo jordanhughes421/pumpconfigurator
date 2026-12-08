@@ -5,6 +5,8 @@ import { confirmDialog } from '../components/ConfirmDialog';
 import { humanize } from '../lib/labels';
 import { money } from '../lib/money';
 import { useUnits, type UnitFormat } from '../lib/units';
+import { SheetFooter } from '../components/SheetFooter';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { SheetBrand } from '../components/SheetBrand';
 
 // One quote: the pumps offered, prices and terms. The current state is edited here;
@@ -163,6 +165,8 @@ export function QuotePage() {
       setBusy(false);
     }
   }, []);
+
+  useDocumentTitle(data ? ['Quotation', data.quote.number, data.quote.customer_name].filter(Boolean).join(' ') : null);
 
   if (!data) return <p className="text-sm text-zinc-500">{error ? `Could not load this quote: ${error}` : 'Loading quote...'}</p>;
 
@@ -446,10 +450,10 @@ export function QuotePage() {
           {snap.quote.notes && <p className="mt-2 whitespace-pre-wrap">{snap.quote.notes}</p>}
         </section>
 
-        <footer className="mt-5 pt-2 border-t border-zinc-300 text-[11px] text-zinc-500">
+        <SheetFooter document="Quotation">
           Performance is calculated from catalog curves and is for reference until confirmed by a certified test.
           A data sheet for each pump is available on request.
-        </footer>
+        </SheetFooter>
       </article>
 
       <section className="print:hidden mx-auto max-w-[820px] border border-zinc-800 rounded-lg bg-zinc-900 p-4 mt-4">
