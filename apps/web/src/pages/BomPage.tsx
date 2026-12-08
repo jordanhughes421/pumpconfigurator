@@ -56,7 +56,9 @@ type MiscLine = MiscItem & { source: 'model' | 'pump' };
 
 interface Price {
   book: { name: string; currency: string; is_sample: boolean } | null;
-  lines: Array<{ layer: string; description: string; quantity: number; unit_price: number | null; extended: number | null; unpriced: boolean }>;
+  lines: Array<{ layer: string; description: string; quantity: number; unit_price: number | null; extended: number | null; unpriced: boolean; lead_time_weeks?: number | null }>;
+  lead_time_weeks?: number | null;
+  lead_time_item?: string | null;
   total: number;
   total_cost: number | null;
   margin_pct: number | null;
@@ -349,7 +351,8 @@ export function BomPage() {
                       <th scope="col" className="py-1 pr-2 font-medium">Item</th>
                       <th scope="col" className="py-1 pr-2 font-medium text-right w-14">Qty</th>
                       <th scope="col" className="py-1 pr-2 font-medium text-right w-28">Unit price</th>
-                      <th scope="col" className="py-1 font-medium text-right w-28">Total</th>
+                      <th scope="col" className="py-1 pr-2 font-medium text-right w-28">Total</th>
+                      <th scope="col" className="py-1 font-medium text-right w-24">Lead time</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -361,14 +364,16 @@ export function BomPage() {
                         </td>
                         <td className="py-1 pr-2 text-right text-zinc-300">{l.quantity}</td>
                         <td className="py-1 pr-2 text-right font-mono text-zinc-300">{l.unpriced ? <span className="text-amber-400 font-sans">Not priced</span> : money(l.unit_price, price.book!.currency)}</td>
-                        <td className="py-1 text-right font-mono text-zinc-100">{money(l.extended, price.book!.currency)}</td>
+                        <td className="py-1 pr-2 text-right font-mono text-zinc-100">{money(l.extended, price.book!.currency)}</td>
+                        <td className={`py-1 text-right ${l.lead_time_weeks != null && l.lead_time_weeks === price.lead_time_weeks ? 'text-zinc-100 font-medium' : 'text-zinc-400'}`}>{l.lead_time_weeks != null ? weeks(l.lead_time_weeks) : '—'}</td>
                       </tr>
                     ))}
                   </tbody>
                   <tfoot>
                     <tr>
                       <td colSpan={3} className="pt-2 pr-2 text-right text-zinc-400">{price.complete ? 'List price' : 'Total of priced lines'}</td>
-                      <td className="pt-2 text-right font-mono font-semibold text-zinc-100">{money(price.total, price.book.currency)}</td>
+                      <td className="pt-2 pr-2 text-right font-mono font-semibold text-zinc-100">{money(price.total, price.book.currency)}</td>
+                      <td className="pt-2 text-right font-semibold text-zinc-100">{price.lead_time_weeks != null ? weeks(price.lead_time_weeks) : ''}</td>
                     </tr>
                   </tfoot>
                 </table>
@@ -378,6 +383,9 @@ export function BomPage() {
                   ? `${price.unpriced} line${price.unpriced === 1 ? ' has' : 's have'} no price yet, so this is not a complete price.`
                   : 'Every line is priced.'}
                 {price.margin_pct !== null && ` Margin on priced lines: ${price.margin_pct}%.`}
+                {price.lead_time_weeks != null
+                  ? ` Lead time ${weeks(price.lead_time_weeks)}, set by the slowest item: ${humanizeText(price.lead_time_item ?? '')}.`
+                  : ' No item has a lead time yet; add them under Catalog, Prices.'}
               </p>
             </>
           )}
@@ -386,6 +394,8 @@ export function BomPage() {
     </div>
   );
 }
+
+const weeks = (n: number) => `${n} week${n === 1 ? '' : 's'}`;
 
 function Meta({ label, value }: { label: string; value: string }) {
   const empty = !value || value === '—';

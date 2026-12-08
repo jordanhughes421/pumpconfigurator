@@ -84,6 +84,8 @@ export interface PriceLine {
   unit_price: number | null;
   extended: number | null;
   unit_cost: number | null;
+  /** Weeks to get this item, when the price book says */
+  lead_time_weeks: number | null;
   /** True when the line is part of the pump but has no price yet. */
   unpriced: boolean;
 }
@@ -93,7 +95,7 @@ export interface PriceItem {
   description: string;
   quantity?: number;
   /** null = this item is on the pump but the book has no price for it. */
-  price: { price: number; cost: number | null } | null;
+  price: { price: number; cost: number | null; lead_time_weeks?: number | null } | null;
   /** Adders are left off when they have no price; other items are listed as not priced. */
   optional_adder?: boolean;
 }
@@ -109,6 +111,8 @@ export function buildPrice(items: PriceItem[]): {
   margin_pct: number | null;
   complete: boolean;
   unpriced: number;
+  lead_time_weeks: number | null;
+  lead_time_item: string | null;
 } {
   const lines: PriceLine[] = [];
   for (const it of items) {
@@ -121,6 +125,7 @@ export function buildPrice(items: PriceItem[]): {
       unit_price: it.price?.price ?? null,
       extended: it.price ? round2(it.price.price * quantity) : null,
       unit_cost: it.price?.cost ?? null,
+      lead_time_weeks: it.price?.lead_time_weeks ?? null,
       unpriced: !it.price,
     });
   }
@@ -137,7 +142,22 @@ export function buildPrice(items: PriceItem[]): {
     margin_pct: total_cost !== null && total > 0 ? Math.round(((total - total_cost) / total) * 1000) / 10 : null,
     complete: lines.length > 0 && unpriced === 0,
     unpriced,
+    ...longestLeadTime(lines),
   };
+}
+
+/**
+ * The lead time of a pump is that of its slowest item, since the items are bought
+ * or made side by side. Null while no item has a lead time; the first of equals is named.
+ */
+export function longestLeadTime(lines: { description: string; lead_time_weeks?: number | null }[]): { lead_time_weeks: number | null; lead_time_item: string | null } {
+  let weeks: number | null = null;
+  let item: string | null = null;
+  for (const l of lines) {
+    if (l.lead_time_weeks === null || l.lead_time_weeks === undefined) continue;
+    if (weeks === null || l.lead_time_weeks > weeks) { weeks = l.lead_time_weeks; item = l.description; }
+  }
+  return { lead_time_weeks: weeks, lead_time_item: item };
 }
 
 /** Formulas behind the sample price book. Plausible in proportion; not market prices. */
@@ -166,6 +186,16 @@ export const sampleFormulas = {
   },
   cost(price: number): number {
     return round2(price * 0.62);
+  },
+  /** Weeks, rising with the price of the item. The same rule fills the sample book in the lead time migration. */
+  leadTimeWeeks(kind: PriceKind, price: number): number | null {
+    if (kind === 'pump_size') return price >= 15000 ? 14 : price >= 8000 ? 10 : 8;
+    if (kind === 'motor') return price >= 8000 ? 10 : 6;
+    if (kind === 'baseplate') return 4;
+    if (kind === 'seal_type') return price >= 1600 ? 6 : 3;
+    if (kind === 'coupling_type') return 2;
+    if (kind === 'construction') return price >= 900 ? 12 : price > 0 ? 10 : null;
+    return null;
   },
 };
 
@@ -407,7 +437,7 @@ export async function generateSamplePriceBook() {
   await prisma.$transaction([
     prisma.priceEntry.deleteMany({ where: { priceBookId: book.id } }),
     prisma.priceEntry.createMany({
-      data: priced.map(p => ({ priceBookId: book.id, kind: p.kind, refId: p.refId, price: p.price, cost: sampleFormulas.cost(p.price) })),
+      data: priced.map(p => ({ priceBookId: book.id, kind: p.kind, refId: p.refId, price: p.price, cost: sampleFormulas.cost(p.price), leadTimeWeeks: sampleFormulas.leadTimeWeeks(p.kind, p.price) })),
     }),
   ]);
   return book.id;
@@ -439,7 +469,7 @@ export async function priceConfiguration(configurationId: string, bookId?: strin
   const entries = await prisma.priceEntry.findMany({ where: { priceBookId: book.id } });
   const find = (kind: PriceKind, refId: string | null | undefined) => {
     const e = refId ? entries.find(x => x.kind === kind && x.refId === refId) : undefined;
-    return e ? { price: Number(e.price), cost: e.cost === null ? null : Number(e.cost) } : null;
+    return e ? { price: Number(e.price), cost: e.cost === null ? null : Number(e.cost), lead_time_weeks: e.leadTimeWeeks } : null;
   };
 
   const items: PriceItem[] = [{

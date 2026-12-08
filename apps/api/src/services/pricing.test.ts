@@ -1,6 +1,6 @@
 // Unit tests for the pricing rules (no database needed).
 import { describe, expect, it } from 'vitest';
-import { buildPrice, parsePriceEntries, quoteMargin, sampleFormulas, withoutCost } from './pricing.js';
+import { buildPrice, longestLeadTime, parsePriceEntries, quoteMargin, sampleFormulas, withoutCost } from './pricing.js';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
@@ -107,5 +107,34 @@ describe('withoutCost', () => {
     expect(out).toEqual({ total: 100, total_cost: null, margin_pct: null, lines: [{ label: 'Pump', unit_price: 100, unit_cost: null }] });
     expect(JSON.stringify(out)).not.toContain('60');
     expect(price.total_cost).toBe(60);
+  });
+});
+
+describe('lead time', () => {
+  it('is the lead time of the slowest item, and names it', () => {
+    const p = buildPrice([
+      { layer: 'base', description: 'Pump', price: { price: 5000, cost: null, lead_time_weeks: 8 } },
+      { layer: 'driver', description: 'Motor 15 kW', price: { price: 1800, cost: null, lead_time_weeks: 10 } },
+      { layer: 'coupling', description: 'Coupling', price: { price: 350, cost: null } },
+    ]);
+    expect(p.lead_time_weeks).toBe(10);
+    expect(p.lead_time_item).toBe('Motor 15 kW');
+    expect(p.lines.map(l => l.lead_time_weeks)).toEqual([8, 10, null]);
+  });
+
+  it('is unknown while no item has one, and zero weeks counts as known', () => {
+    expect(longestLeadTime([{ description: 'Pump' }, { description: 'Seal', lead_time_weeks: null }])).toEqual({ lead_time_weeks: null, lead_time_item: null });
+    expect(longestLeadTime([{ description: 'Stock pump', lead_time_weeks: 0 }])).toEqual({ lead_time_weeks: 0, lead_time_item: 'Stock pump' });
+  });
+
+  it('names the first of two equally slow items', () => {
+    expect(longestLeadTime([{ description: 'Pump', lead_time_weeks: 10 }, { description: 'Motor', lead_time_weeks: 10 }]).lead_time_item).toBe('Pump');
+  });
+
+  it('gives sample lead times that rise with the price', () => {
+    expect(sampleFormulas.leadTimeWeeks('pump_size', 5000)).toBe(8);
+    expect(sampleFormulas.leadTimeWeeks('pump_size', 20000)).toBe(14);
+    expect(sampleFormulas.leadTimeWeeks('construction', 0)).toBeNull();
+    expect(sampleFormulas.leadTimeWeeks('part', 100)).toBeNull();
   });
 });

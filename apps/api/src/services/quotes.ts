@@ -143,6 +143,9 @@ export interface SnapshotLine {
   complete: boolean;
   unpriced: number;
   price_lines: { layer: string; description: string; quantity: number; unit_price: number | null; extended: number | null }[];
+  /** Weeks for the slowest item of the pump and which item that is; absent on revisions issued before lead times */
+  lead_time_weeks?: number | null;
+  lead_time_item?: string | null;
   model_id?: string;
   /** On an issued revision: the revision of the model's engineering data it was built on */
   model_revision?: number;
@@ -187,6 +190,7 @@ const LINE_FIELDS: [keyof SnapshotLine, string, SnapshotChange['quantity']?][] =
   ['seal_type', 'Seal'],
   ['service', 'Service'],
   ['unit_price', 'Unit price', 'money'],
+  ['lead_time_weeks', 'Lead time, weeks'],
 ];
 
 const lineName = (l: SnapshotLine) => l.tag || `${l.model_code} ${l.size}`;
@@ -214,6 +218,8 @@ export function compareSnapshots(before: QuoteSnapshot, after: QuoteSnapshot): S
       continue;
     }
     for (const [key, what, quantity] of LINE_FIELDS) {
+      // A revision issued before a field existed says nothing about it
+      if (was[key] === undefined || line[key] === undefined) continue;
       if (was[key] !== line[key]) changes.push({ where: lineName(line), what, before: was[key] as string | number | null, after: line[key] as string | number | null, quantity });
     }
     // Price items that came, went or changed, so a changed unit price can be traced
@@ -310,6 +316,8 @@ async function liveSnapshot(quote: Awaited<ReturnType<typeof loadQuote>>, costs?
         layer: l.layer, description: l.description, quantity: l.quantity,
         unit_price: l.unit_price ?? null, extended: l.extended ?? null,
       })),
+      lead_time_weeks: price.lead_time_weeks,
+      lead_time_item: price.lead_time_item,
     });
   }
   return {

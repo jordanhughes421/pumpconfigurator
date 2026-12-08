@@ -34,6 +34,8 @@ interface SnapshotLine {
   extended: number;
   complete: boolean;
   unpriced: number;
+  lead_time_weeks?: number | null;
+  lead_time_item?: string | null;
   model_id?: string;
   model_revision?: number;
 }
@@ -44,6 +46,14 @@ interface Snapshot {
   price_book: { name: string; currency: string; is_sample: boolean } | null;
   lines: SnapshotLine[];
   totals: { subtotal: number; discount_pct: number; discount: number; total: number; complete: boolean };
+}
+
+const weeks = (n: number) => `${n} week${n === 1 ? '' : 's'}`;
+
+/** The quote ships when its slowest pump does. No figure while any pump has no lead time. */
+function quoteLeadTime(lines: SnapshotLine[]): { weeks: number | null } {
+  if (lines.length === 0 || lines.some(l => l.lead_time_weeks == null)) return { weeks: null };
+  return { weeks: Math.max(...lines.map(l => l.lead_time_weeks as number)) };
 }
 
 export interface Change { where: string; what: string; before: string | number | null; after: string | number | null; quantity?: 'flow' | 'head' | 'length' | 'power' | 'money' | 'temp' | 'pressure' | 'mass' }
@@ -185,6 +195,8 @@ export function QuotePage() {
   const nextRevision = last ? last.revision + 1 : 0;
   const changed = data.changes_since_issue.length;
   const disc = data.discount;
+  const lead = quoteLeadTime(snap.lines);
+  const liveLead = quoteLeadTime(data.live.lines);
   const canIssue = snap.lines.length > 0 && (!last || changed > 0) && q.status !== 'won' && q.status !== 'lost' && !disc?.blocked;
   const sheetDate = viewingIssued ? issued!.issued_at : new Date();
   const validUntil = new Date(new Date(sheetDate).getTime() + snap.quote.validity_days * 86400000);
@@ -277,7 +289,9 @@ export function QuotePage() {
               <input key={`r-${q.customer_ref}`} defaultValue={q.customer_ref ?? ''} maxLength={100} placeholder="Their enquiry or RFQ number" onBlur={saveText('customer_ref', q.customer_ref)} className={field} />
             </label>
             <label className={label}>Lead time
-              <input key={`l-${q.lead_time}`} defaultValue={q.lead_time ?? ''} maxLength={100} placeholder="e.g. 12 to 14 weeks" onBlur={saveText('lead_time', q.lead_time)} className={field} />
+              <input key={`l-${q.lead_time}`} defaultValue={q.lead_time ?? ''} maxLength={100} placeholder={liveLead.weeks !== null ? `${weeks(liveLead.weeks)}, from the price book` : 'e.g. 12 to 14 weeks'}
+                title="Leave empty to print the lead time worked out from the price book: the slowest item of the slowest pump. Type here to print your own wording instead."
+                onBlur={saveText('lead_time', q.lead_time)} className={field} />
             </label>
             <label className={label}>Valid for (days)
               <input key={`v-${q.validity_days}`} type="number" min={1} max={365} step={1} defaultValue={q.validity_days} onBlur={saveNumber('validity_days', q.validity_days)} className={field} />
@@ -407,6 +421,12 @@ export function QuotePage() {
                           l.seal_type && `Seal: ${humanize(l.seal_type)}`,
                         ].filter(Boolean).join(' · ') || 'Motor and seal not chosen yet'}
                       </div>
+                      {l.lead_time_weeks != null && (
+                        <div className="text-zinc-700">
+                          Lead time {weeks(l.lead_time_weeks)}
+                          {l.lead_time_item && <span className="print:hidden text-zinc-500">, set by {l.lead_time_item}</span>}
+                        </div>
+                      )}
                       {viewingIssued && l.model_revision !== undefined && (
                         <div className="text-zinc-500 text-[12px]">
                           Model data revision {l.model_revision}
@@ -475,7 +495,7 @@ export function QuotePage() {
 
         <section className="mt-5 break-inside-avoid">
           <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-300 pb-1 mb-1">Terms</h2>
-          <Row label="Lead time" value={snap.quote.lead_time || 'To be confirmed'} />
+          <Row label="Lead time" value={snap.quote.lead_time || (lead.weeks !== null ? `${weeks(lead.weeks)} after order` : 'To be confirmed')} />
           <Row label="Validity" value={`${snap.quote.validity_days} days, until ${day(validUntil)}`} />
           {snap.quote.notes && <p className="mt-2 whitespace-pre-wrap">{snap.quote.notes}</p>}
         </section>
@@ -529,7 +549,7 @@ export function QuotePage() {
             </dl>
           ) : (
             <p className="mt-2 text-sm text-amber-400">
-              No quote margin yet: a pump has a priced item without a cost. Fill in the costs under <Link to="/catalog" state={{ tab: 'prices' }} className="underline">Catalog, Prices</Link>.
+              No quote margin yet: a pump has a priced item without a cost. Fill in the costs under <Link to="/catalog" state={{ tab: 'Prices' }} className="underline">Catalog, Prices</Link>.
             </p>
           )}
           {data.live.price_book?.is_sample && <p className="mt-2 text-xs text-amber-400">Sample prices and costs, generated by formula. Not real figures.</p>}
