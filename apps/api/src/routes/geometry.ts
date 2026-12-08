@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { PrismaClient, Prisma } from '@prisma/client';
 import { linearRegression } from '../services/correlationEngine.js';
 
-const router = Router();
+const router: Router = Router();
 const prisma = new PrismaClient();
 
 // ─── Impeller Geometries ────────────────────────────────────────────
