@@ -24,6 +24,8 @@ interface Props {
   systemK: number | null;
   minImpellerMm: number;
   maxImpellerMm: number;
+  /** Static head varies by plus or minus this much (metric); drawn as a band around the system curve. */
+  systemStaticRange?: number;
   /** Rated power of the selected motor; drawn on the power panel with a non-overloading check. */
   motorPowerKw?: number | null;
   /** Light colors and no hover readout, for the printable data sheet. */
@@ -152,7 +154,7 @@ function trimEnvelope(ref: CurveSet, diameter: number, speed: number): CurveSet 
 
 export function HQChart({
   curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
-  systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw = null, light = false,
+  systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw = null, systemStaticRange = 0, light = false,
 }: Props) {
   const C = light ? LIGHT : DARK;
   const containerRef = useRef<HTMLDivElement>(null);
@@ -369,6 +371,12 @@ export function HQChart({
         const q = (i / STEPS) * xMax;
         sysPoints.push([q, systemHStatic + systemK * q * q]);
       }
+      // Band between the lowest and highest static head, when the level varies.
+      if (systemStaticRange > 0) {
+        const band = d3.area<Pt>().x(d => x(d[0]))
+          .y0(d => yH(Math.max(d[1] - systemStaticRange, 0))).y1(d => yH(d[1] + systemStaticRange));
+        plot.append('path').datum(sysPoints).attr('d', band).attr('fill', C.system).attr('opacity', 0.12);
+      }
       plot.append('path').datum(sysPoints).attr('d', lineFor(yH))
         .attr('fill', 'none').attr('stroke', C.system).attr('stroke-width', 1.5).attr('stroke-dasharray', '4,2');
     }
@@ -552,7 +560,7 @@ export function HQChart({
       .on('pointermove', onMove).on('pointerleave', onLeave);
   }, [
     curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
-    systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw, u.system, C, family,
+    systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw, systemStaticRange, u.system, C, family,
   ]);
 
   // Redraw on data change and resize
