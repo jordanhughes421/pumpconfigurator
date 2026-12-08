@@ -573,6 +573,58 @@ export function HQChart({
 
   const showSystem = systemHStatic !== null && systemK !== null;
 
+  const save = (blob: Blob, name: string) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const fileStem = `pump-curve-${Math.round(curveSet.impeller_diameter_mm)}mm-${curveSet.speed_rpm}rpm`;
+
+  /** The curve at the selected trim and speed as a table, in the units on screen. */
+  const downloadCsv = () => {
+    const rows = [[
+      `Flow (${u.label('flow')})`, `Head (${u.label('head')})`, 'Efficiency (%)',
+      `Power (${u.label('power')})`, `NPSH required (${u.label('head')})`,
+    ].join(',')];
+    const lo = curveSet.HQ.valid_q_min, hi = curveSet.HQ.valid_q_max, n = 40;
+    const cell = (v: number, k: number) => (isNaN(v) ? '' : (v * k).toFixed(2));
+    for (let i = 0; i <= n; i++) {
+      const q = Math.min(lo + ((hi - lo) * i) / n, hi);
+      const v = evaluateCurveSet(curveSet, q);
+      rows.push([
+        cell(q, u.factor('flow')), cell(v.head, u.factor('head')), cell(Math.max(v.efficiency, 0), 1),
+        cell(v.power, u.factor('power')), cell(v.npshr, u.factor('head')),
+      ].join(','));
+    }
+    // The byte order mark makes spreadsheet apps read "m³/h" as UTF-8.
+    save(new Blob(['\ufeff' + rows.join('\n') + '\n'], { type: 'text/csv;charset=utf-8' }), `${fileStem}.csv`);
+  };
+
+  /** The chart as drawn, as a PNG at twice screen size on a solid background. */
+  const downloadPng = () => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const w = svg.width.baseVal.value, h = svg.height.baseVal.value;
+    const copy = svg.cloneNode(true) as SVGSVGElement;
+    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    copy.setAttribute('font-family', 'Inter, system-ui, sans-serif');
+    copy.querySelectorAll('[data-hover]').forEach(n => n.remove());
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = w * 2; canvas.height = h * 2;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.fillStyle = light ? '#ffffff' : '#09090b';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(b => { if (b) save(b, `${fileStem}.png`); }, 'image/png');
+    };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
+  };
+
   return (
     <div ref={containerRef} className="w-full relative">
       <svg ref={svgRef} className="block" role="img" aria-label={summary} />
@@ -584,6 +636,16 @@ export function HQChart({
         <LegendItem color={C.head} label="Head (selected trim)" />
         <LegendItem color={C.eff} label="Efficiency" dashed />
         <LegendItem color={C.envelope} label="Min / max impeller" dashed />
+        {!light && (
+          <span className="flex items-center gap-3 print:hidden order-last w-full sm:w-auto sm:ml-auto">
+            <button type="button" onClick={downloadPng} className="underline decoration-dotted underline-offset-2 hover:text-zinc-200">
+              Save chart (PNG)
+            </button>
+            <button type="button" onClick={downloadCsv} className="underline decoration-dotted underline-offset-2 hover:text-zinc-200">
+              Curve data (CSV)
+            </button>
+          </span>
+        )}
         {!light && (
           <label className="flex items-center gap-1.5 cursor-pointer print:hidden">
             <input
