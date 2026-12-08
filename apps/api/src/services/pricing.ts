@@ -1,7 +1,7 @@
 // Pricing — dated price books and the price build-up of a configured pump.
 //
 // Prices are optional everywhere. A pump is priced as a base price per pump size plus
-// adders (construction, single parts, driver, baseplate, seal, coupling, miscellaneous
+// adders (construction, single parts, motor, variable speed drive, baseplate, seal, coupling, miscellaneous
 // items). A line with no price is listed as not priced and the total is marked
 // incomplete, so quoting works before a full price list exists.
 //
@@ -12,11 +12,12 @@ import { SEAL_TYPES } from '@magnum-opus/shared';
 import { ModelPartError } from './modelParts.js';
 import { presetState } from './constructions.js';
 import { getPumpMiscItems } from './miscItems.js';
+import { driveLabel } from './drives.js';
 
 const prisma = new PrismaClient();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const PRICE_KINDS = ['pump_size', 'construction', 'part', 'motor', 'baseplate', 'seal_type', 'coupling_type'] as const;
+export const PRICE_KINDS = ['pump_size', 'construction', 'part', 'motor', 'drive', 'baseplate', 'seal_type', 'coupling_type'] as const;
 export type PriceKind = (typeof PRICE_KINDS)[number];
 export const BOOK_STATUSES = ['draft', 'active', 'archived'] as const;
 
@@ -24,7 +25,7 @@ export const BOOK_STATUSES = ['draft', 'active', 'archived'] as const;
 export const COUPLING_TYPE_KEYS = ['flexible_jaw', 'flexible_disc', 'flexible_grid', 'flexible_gear', 'rigid_flange', 'rigid_sleeve', 'magnetic', 'spacer'] as const;
 
 /** Kinds whose refId is a row id; the others are option keys such as cartridge_single. */
-const ID_KINDS: PriceKind[] = ['pump_size', 'construction', 'part', 'motor', 'baseplate'];
+const ID_KINDS: PriceKind[] = ['pump_size', 'construction', 'part', 'motor', 'drive', 'baseplate'];
 
 // --- Pure rules --------------------------------------------------------------
 
@@ -170,6 +171,10 @@ export const sampleFormulas = {
   motor(m: { powerKw: number }): number {
     return Math.round((400 + 95 * m.powerKw) / 10) * 10;
   },
+  /** A drive costs more with a bypass and its sealed enclosure. */
+  drive(d: { powerKw: number; hasBypass: boolean }): number {
+    return Math.round(((700 + 120 * d.powerKw) * (d.hasBypass ? 1.6 : 1)) / 10) * 10;
+  },
   baseplate(b: { material: string }): number {
     return /stainless|ss/i.test(b.material) ? 1450 : 650;
   },
@@ -191,6 +196,7 @@ export const sampleFormulas = {
   leadTimeWeeks(kind: PriceKind, price: number): number | null {
     if (kind === 'pump_size') return price >= 15000 ? 14 : price >= 8000 ? 10 : 8;
     if (kind === 'motor') return price >= 8000 ? 10 : 6;
+    if (kind === 'drive') return price >= 8000 ? 8 : 4;
     if (kind === 'baseplate') return 4;
     if (kind === 'seal_type') return price >= 1600 ? 6 : 3;
     if (kind === 'coupling_type') return 2;
@@ -311,13 +317,14 @@ export async function deletePriceBook(bookId: string) {
 
 /** Everything a price can be set for, with the label a person recognises. */
 async function priceableItems() {
-  const [sizes, constructions, parts, motors, baseplates] = await Promise.all([
+  const [sizes, constructions, parts, motors, baseplates, drives] = await Promise.all([
     prisma.pumpSize.findMany({ include: { model: { include: { family: true } } } }),
     prisma.modelConstruction.findMany({ include: { model: true } }),
     // Only owning parts are priced; models sharing a part use its price
     prisma.part.findMany({ where: { variant: '', sharedPartId: null }, include: { material: true, modelPart: { include: { model: true, componentDef: true } } } }),
     prisma.motorOption.findMany({ orderBy: { powerKw: 'asc' } }),
     prisma.baseplateOption.findMany(),
+    prisma.driveOption.findMany({ orderBy: [{ outputCurrentA: 'asc' }, { modelNumber: 'asc' }] }),
   ]);
   const items: Array<{ kind: PriceKind; ref_id: string; label: string; group: string }> = [];
   for (const s of sizes) items.push({ kind: 'pump_size', ref_id: s.id, label: s.sizeDesignation, group: s.model.modelCode });
@@ -331,10 +338,11 @@ async function priceableItems() {
   for (const m of motors) {
     items.push({ kind: 'motor', ref_id: m.id, group: 'Motors', label: [[m.manufacturer, m.modelNumber].filter(Boolean).join(' '), `${m.poles} pole`, m.enclosure, `frame ${m.frame}`].filter(Boolean).join(', ') });
   }
+  for (const d of drives) items.push({ kind: 'drive', ref_id: d.id, group: 'Drives', label: driveLabel(d) });
   for (const b of baseplates) items.push({ kind: 'baseplate', ref_id: b.id, group: 'Baseplates', label: `${b.type}, ${b.material}` });
   for (const k of SEAL_TYPES) items.push({ kind: 'seal_type', ref_id: k, group: 'Seals', label: k });
   for (const k of COUPLING_TYPE_KEYS) items.push({ kind: 'coupling_type', ref_id: k, group: 'Couplings', label: k });
-  return { items, sizes, constructions, motors, baseplates };
+  return { items, sizes, constructions, motors, baseplates, drives };
 }
 
 /** A book with every priceable item, priced or not, and how much of each kind is covered. */
@@ -387,10 +395,11 @@ export const SAMPLE_BOOK_NAME = 'Sample prices';
  * book only when no real book is active, so it never displaces real prices.
  */
 export async function generateSamplePriceBook() {
-  const { items, sizes, constructions, motors, baseplates } = await priceableItems();
+  const { items, sizes, constructions, motors, baseplates, drives } = await priceableItems();
   const sizeById = new Map(sizes.map(s => [s.id, s]));
   const motorById = new Map(motors.map(m => [m.id, m]));
   const baseplateById = new Map(baseplates.map(b => [b.id, b]));
+  const driveById = new Map(drives.map(d => [d.id, d]));
   const tiers = await prisma.modelConstructionMaterial.findMany({
     where: { constructionId: { in: constructions.map(c => c.id) } },
     select: { constructionId: true, materialId: true, modelPart: { select: { componentDefId: true } } },
@@ -414,7 +423,10 @@ export async function generateSamplePriceBook() {
         hiTypeCode: s.model.family.hiTypeCode,
       });
     } else if (it.kind === 'motor') price = sampleFormulas.motor({ powerKw: Number(motorById.get(it.ref_id)!.powerKw) });
-    else if (it.kind === 'baseplate') price = sampleFormulas.baseplate({ material: baseplateById.get(it.ref_id)!.material });
+    else if (it.kind === 'drive') {
+      const d = driveById.get(it.ref_id)!;
+      price = sampleFormulas.drive({ powerKw: Number(d.powerKw), hasBypass: d.hasBypass });
+    } else if (it.kind === 'baseplate') price = sampleFormulas.baseplate({ material: baseplateById.get(it.ref_id)!.material });
     else if (it.kind === 'seal_type') price = sampleFormulas.sealType(it.ref_id);
     else if (it.kind === 'coupling_type') price = 350;
     else if (it.kind === 'construction') {
@@ -453,6 +465,7 @@ export async function priceConfiguration(configurationId: string, bookId?: strin
     include: {
       pumpSize: { include: { model: true } },
       motor: true,
+      drive: true,
       baseplate: true,
       materialSelections: { include: { material: true } },
       construction: { include: { materials: { include: { modelPart: { include: { componentDef: true } } } } } },
@@ -515,6 +528,9 @@ export async function priceConfiguration(configurationId: string, bookId?: strin
   if (config.motor) {
     const m = config.motor;
     items.push({ layer: 'driver', description: `Motor ${[m.manufacturer, m.modelNumber].filter(Boolean).join(' ')}`.trim(), price: find('motor', m.id) });
+  }
+  if (config.drive) {
+    items.push({ layer: 'driver', description: `Variable speed drive ${driveLabel(config.drive)}`, price: find('drive', config.drive.id) });
   }
   if (config.baseplate) {
     items.push({ layer: 'mounting', description: `Baseplate ${config.baseplate.type}, ${config.baseplate.material}`, price: find('baseplate', config.baseplate.id) });

@@ -11,3 +11,4 @@ export * from './hydraulicDesign.js';
 export * from './geometrySketch.js';
 export * from './tour.js';
 export * from './systemCurve.js';
+export * from './driveSizing.js';

@@ -55,6 +55,8 @@ const ACTION_STYLES: Record<PlannedRow['action'], string> = {
 const SEE_IN: Record<string, { tab: string; text: string }> = {
   pumps: { tab: 'Pumps', text: 'See the pumps' },
   materials: { tab: 'Materials', text: 'See the materials' },
+  motors: { tab: 'Motors', text: 'See the motors' },
+  drives: { tab: 'Drives', text: 'See the drives' },
   parts_list: { tab: 'Pumps', text: 'Open a model under Pumps to see its parts' },
   part_numbers: { tab: 'Pumps', text: 'Open a model under Pumps to see its part numbers' },
   prices: { tab: 'Prices', text: 'Open the price books' },

@@ -62,7 +62,7 @@ export function ConfiguratorPage() {
       done: missingMaterials === 0 && !!config.sealType && !!config.couplingType,
       hint: missingMaterials ? `${count(missingMaterials, 'component')} still ${missingMaterials === 1 ? 'needs' : 'need'} a material` : 'Choose seal, coupling, lubrication and materials',
     },
-    Motor: { done: !!config.motorOptionId, hint: 'Select a motor' },
+    Motor: { done: !!config.motorOptionId, hint: 'Select a motor, and a drive if the pump runs at variable speed' },
     Baseplate: { done: !!(config.baseplateId || config.baseplateFrameType), hint: 'Choose a baseplate' },
     Compliance: { done: blocks === 0, hint: blocks ? `${blocks} blocking issue${blocks === 1 ? '' : 's'} to resolve` : 'Review the validation result' },
   };
@@ -76,7 +76,7 @@ export function ConfiguratorPage() {
     { label: 'Seal', value: config.sealType ? (SEAL_TYPE_LABELS[config.sealType] ?? humanize(config.sealType)) : null, tab: 'Materials' },
     {
       label: 'Motor',
-      value: config.motor ? `${config.motor.modelNumber ?? 'Selected'}${config.motor.powerKw != null ? ` (${u.fmt(Number(config.motor.powerKw), 'power', u.system === 'us' ? 0 : 1)})` : ''}` : null,
+      value: config.motor ? `${config.motor.modelNumber ?? 'Selected'}${config.motor.powerKw != null ? ` (${u.fmt(Number(config.motor.powerKw), 'power', u.system === 'us' ? 0 : 1)})` : ''}${config.drive ? ' with drive' : ''}` : null,
       tab: 'Motor',
     },
     {
