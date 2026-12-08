@@ -11,6 +11,7 @@ import {
   updatePart,
 } from '../services/modelParts.js';
 import { generatePartNumbers, updatePartNumber } from '../services/partNumbering.js';
+import { createHydraulic, deleteHydraulic, getHydraulics, updateHydraulic } from '../services/hydraulics.js';
 
 const router: Router = Router();
 const prisma = new PrismaClient();
@@ -287,6 +288,39 @@ router.put('/parts/:partId', async (req, res, next) => {
   try {
     const modelId = await updatePartNumber(req.params.partId, req.body ?? {});
     res.json(await getPartsList(modelId));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// --- Hydraulics: the valid impeller and volute pairings of a model ---
+
+// GET /api/pumps/models/:id/hydraulics — Impellers, volutes and their pairings
+router.get('/models/:id/hydraulics', async (req, res, next) => {
+  try {
+    res.json(await getHydraulics(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// POST /api/pumps/models/:id/hydraulics — Pair an impeller with a volute
+router.post('/models/:id/hydraulics', async (req, res, next) => {
+  try {
+    await createHydraulic(req.params.id, req.body ?? {});
+    res.status(201).json(await getHydraulics(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// PUT /api/pumps/models/:id/hydraulics/:hydraulicId — Code, name, trim range, status, default
+router.put('/models/:id/hydraulics/:hydraulicId', async (req, res, next) => {
+  try {
+    await updateHydraulic(req.params.id, req.params.hydraulicId, req.body ?? {});
+    res.json(await getHydraulics(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// DELETE /api/pumps/models/:id/hydraulics/:hydraulicId
+router.delete('/models/:id/hydraulics/:hydraulicId', async (req, res, next) => {
+  try {
+    await deleteHydraulic(req.params.id, req.params.hydraulicId);
+    res.json(await getHydraulics(req.params.id));
   } catch (err) { sendPartError(err, res, next); }
 });
 
