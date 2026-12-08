@@ -100,6 +100,10 @@ function PumpsPanel() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <p className="text-sm text-zinc-400">{count(families.length, 'pump family', 'pump families')}</p>
+        <Link to="/catalog" state={{ tab: 'Import', importKind: 'pumps' }} className="ml-auto px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:text-white"
+          title="Load families, models and sizes from a spreadsheet.">
+          Import from Excel
+        </Link>
         <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">
           New family
         </button>

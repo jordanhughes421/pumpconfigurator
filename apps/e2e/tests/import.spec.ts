@@ -82,3 +82,38 @@ test('prices import loads a price book from its own download', async ({ page, re
     await request.delete(`${api}/api/price-books/${bookId}`);
   }
 });
+
+test('pumps import adds a family, model and sizes that selection then finds', async ({ page }) => {
+  const tag = Date.now().toString(36).toUpperCase();
+  const model = `E2E-${tag}`;
+  await page.goto('/catalog');
+  await page.getByRole('link', { name: /import from excel/i }).click();
+  await expect(page.getByRole('group', { name: 'What to import' }).getByRole('button', { name: 'Pumps' })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByLabel(/choose a file/i).setInputFiles({
+    name: 'pumps.csv', mimeType: 'text/csv',
+    buffer: csv([
+      ['Family', 'Pump type', 'Model', 'Size', 'Impeller diameter (mm)', 'Rated flow (m³/h)', 'Rated head (m)', 'Rated efficiency (%)', 'Rated NPSHr (m)', 'Min flow (m³/h)', 'Max flow (m³/h)', 'Model max impeller (mm)', 'Model min impeller (mm)', 'Model rated speed (rpm)'],
+      [`E2E family ${tag}`, 'OH2', model, `${model}/400`, '400', '7777', '61', '80', '3', '6000', '9000', '420', '360', '1180'],
+      [`E2E family ${tag}`, 'OH2', model, `${model}/410`, '410', '7900', '64', '81', '3', '6000', '9200', '', '', ''],
+      [`E2E family ${tag}`, 'OH2', model, `${model}/500`, '500', '8000', '70', '', '', '', '', '', '', ''],
+    ]),
+  });
+  await expect(page.getByText(/3 rows read: 2 new, 0 changed, 0 with no change, 1 with problems/)).toBeVisible();
+  await expect(page.getByText(/Impeller diameter 500 mm is outside the model range 360 to 420 mm/)).toBeVisible();
+  await page.getByLabel(/leave out the 1 row with problems/i).check();
+  await page.getByRole('button', { name: /^import 2 rows$/i }).click();
+  await expect(page.getByText(/Imported: 2 added, 0 updated/)).toBeVisible();
+
+  // The new sizes are offered for a duty point inside their range
+  const projectName = uniqueName('E2E imported pump');
+  await page.goto('/');
+  await page.getByRole('button', { name: /^new project$/i }).first().click();
+  await page.getByPlaceholder('Project name', { exact: true }).fill(projectName);
+  await page.getByRole('button', { name: /^create( project)?$/i }).click();
+  await page.getByRole('button', { name: /^add (pump|the first pump)$/i }).first().click();
+  await page.getByLabel(/^Flow/).fill('7777');
+  await page.getByLabel(/^Head/).fill('60');
+  await page.getByRole('button', { name: /^search pumps$/i }).click();
+  await expect(page.getByText(model).filter({ visible: true }).first()).toBeVisible();
+});

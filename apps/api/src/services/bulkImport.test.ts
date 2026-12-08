@@ -5,6 +5,8 @@ import {
   type ColumnDef, coerceCell, diffRow, mapHeaders, normalizeHeader, parseCsv, parseNumber, readRows, summarize, toCsv,
 } from './importTable.js';
 import { KINDS, planMaterials, planPrices, type MaterialRecord, type PriceableItem } from './bulkImport.js';
+import { defaultOrientation, planPumps, type ExistingCatalog } from './importPumps.js';
+import { planPartNumbers, planPartsList, type ExistingModelPart, type ExistingPart } from './importParts.js';
 
 describe('parseCsv', () => {
   it('reads quoted cells, doubled quotes and line breaks inside quotes', () => {
@@ -195,5 +197,138 @@ describe('import kinds', () => {
       expect(m.keys).toEqual(kind.columns.map(c => c.key));
       expect(new Set(m.keys).size).toBe(kind.columns.length);
     }
+  });
+});
+
+describe('planPumps', () => {
+  const existing: ExistingCatalog = {
+    families: [{ id: 'f1', name: 'End Suction', hi_type_code: 'OH1' }],
+    models: [{ id: 'm1', family_id: 'f1', model_code: 'ES-6x4', values: { max_impeller_mm: 330, min_impeller_mm: 260, rated_speed_rpm: 1750, max_stages: 1, frame_size: null } }],
+    sizes: [{ id: 's1', model_id: 'm1', size_designation: '6x4/300', values: { impeller_diameter_mm: 300, speed_rpm: 1750, rated_flow_m3h: 160, rated_head_m: 50 } }],
+  };
+  const base = { family: 'End Suction', hi_type_code: 'OH1', model_code: 'ES-6x4' };
+
+  it('adds a size to an existing model and updates a size and its model', () => {
+    const { plan, ops } = planPumps([
+      row(2, { ...base, size_designation: '6x4/320', impeller_diameter_mm: 320, rated_flow_m3h: 170 }),
+      row(3, { ...base, size_designation: '6x4/300', rated_head_m: 52, frame_size: 'MTX' }),
+      row(4, { ...base, size_designation: '6X4/300 ' }),
+    ], existing);
+    expect(plan.map(p => p.action)).toEqual(['create', 'update', 'error']);
+    expect(ops.get(2)).toMatchObject({ family: { id: 'f1' }, model: { id: 'm1', set: {} }, size: { id: null, set: { impeller_diameter_mm: 320, speed_rpm: 1750, rated_flow_m3h: 170 } } });
+    expect(plan[1].changes).toEqual([{ column: 'frame_size', from: null, to: 'MTX' }, { column: 'rated_head_m', from: 50, to: 52 }]);
+    expect(ops.get(3)).toMatchObject({ model: { id: 'm1', set: { frame_size: 'MTX' } }, size: { id: 's1', set: { rated_head_m: 52 } } });
+    expect(plan[2].issues[0].message).toMatch(/Same model and size as row 3/);
+  });
+  it('leaves a matching row unchanged', () => {
+    const { plan } = planPumps([row(2, { ...base, size_designation: '6x4/300', impeller_diameter_mm: 300, max_impeller_mm: 330 })], existing);
+    expect(plan[0]).toMatchObject({ action: 'unchanged', changes: [] });
+  });
+  it('creates a family and model once, and later rows of the model reuse its columns', () => {
+    const fresh = { family: 'Ring Section', hi_type_code: 'BB4', model_code: 'RS-4x3' };
+    const { plan, ops } = planPumps([
+      row(2, { ...fresh, size_designation: 'A', impeller_diameter_mm: 200, max_impeller_mm: 220, min_impeller_mm: 180, rated_speed_rpm: 3560, max_stages: 8 }),
+      row(3, { ...fresh, size_designation: 'B', impeller_diameter_mm: 210 }),
+    ], existing);
+    expect(plan.map(p => p.action)).toEqual(['create', 'create']);
+    expect(plan[0].changes.slice(0, 2).map(c => c.to)).toEqual(['Ring Section (new family)', 'RS-4x3 (new model)']);
+    expect(plan[1].changes.map(c => c.column)).toEqual(['impeller_diameter_mm', 'speed_rpm']);
+    expect(ops.get(3)).toMatchObject({
+      family: { id: null, orientation: 'horizontal', staging: 'multi_stage', flow_regime: 'radial' },
+      model: { id: null, set: { max_impeller_mm: 220, rated_speed_rpm: 3560 } },
+      size: { set: { impeller_diameter_mm: 210, speed_rpm: 3560 } },
+    });
+  });
+  it('explains what a new model or size is missing and catches impossible values', () => {
+    const { plan } = planPumps([
+      row(2, { family: 'New', hi_type_code: 'VS1', model_code: 'VT-1', size_designation: 'A', impeller_diameter_mm: 200 }),
+      row(3, { ...base, size_designation: 'new' }),
+      row(4, { ...base, size_designation: 'big', impeller_diameter_mm: 400 }),
+      row(5, { ...base, size_designation: 'flows', impeller_diameter_mm: 300, min_flow_m3h: 50, max_flow_m3h: 40 }),
+      row(6, { family: 'Other', hi_type_code: 'OH2', model_code: 'ES-6x4', size_designation: 'x', impeller_diameter_mm: 300 }),
+      row(7, { family: null, hi_type_code: null, model_code: 'X', size_designation: null }),
+    ], existing);
+    expect(plan.every(p => p.action === 'error')).toBe(true);
+    expect(plan[0].issues.map(i => i.column)).toEqual(['max_impeller_mm', 'min_impeller_mm', 'rated_speed_rpm']);
+    expect(plan[1].issues[0].message).toBe('Impeller diameter is required for a new size');
+    expect(plan[2].issues[0].message).toMatch(/outside the model range 260 to 330 mm/);
+    expect(plan[3].issues[0].message).toBe('Min flow is larger than max flow');
+    expect(plan[4].issues[0].message).toMatch(/already in family End Suction \(OH1\)/);
+    expect(plan[5].issues.map(i => i.column)).toEqual(['family', 'hi_type_code', 'size_designation']);
+  });
+  it('flags rows of one model that disagree', () => {
+    const fresh = { family: 'F', hi_type_code: 'OH2', model_code: 'M', max_impeller_mm: 300, min_impeller_mm: 200, rated_speed_rpm: 1750 };
+    const { plan } = planPumps([
+      row(2, { ...fresh, size_designation: 'A', impeller_diameter_mm: 250 }),
+      row(3, { ...fresh, size_designation: 'B', impeller_diameter_mm: 250, max_impeller_mm: 310 }),
+    ], existing);
+    expect(plan[1].issues[0].message).toBe('Model max impeller (mm) differs from row 2 for the same model');
+  });
+  it('picks the usual orientation for the pump type', () => {
+    expect(['OH1', 'OH4', 'BB3', 'VS6'].map(defaultOrientation)).toEqual(['horizontal', 'inline', 'horizontal', 'vertical']);
+  });
+});
+
+describe('planPartsList', () => {
+  const existing: ExistingModelPart[] = [
+    { id: 'p1', model_code: 'ES-6x4', component_key: 'impeller', component_name: 'Impeller', values: { usage: 'standard', quantity: 1, spare_class: null, notes: null } },
+    { id: 'p2', model_code: 'ES-6x4', component_key: 'wear_ring_casing', component_name: 'Casing Wear Ring', values: { usage: 'standard', quantity: 1, spare_class: 'operating', notes: null } },
+  ];
+  it('matches on part name or key and updates only what a row fills in', () => {
+    const { plan, ops } = planPartsList([
+      row(2, { model_code: 'es-6X4', component: 'impeller', quantity: 2, spare_class: 'capital' }),
+      row(3, { model_code: 'ES-6x4', component: 'wear_ring_casing', spare_class: 'none' }),
+      row(4, { model_code: 'ES-6x4', component: 'Casing wear ring', usage: 'standard' }),
+    ], existing);
+    expect(plan.map(p => p.action)).toEqual(['update', 'update', 'error']);
+    expect(ops.get(2)).toEqual({ id: 'p1', set: { quantity: 2, spare_class: 'capital' } });
+    expect(ops.get(3)).toEqual({ id: 'p2', set: { spare_class: 'none' } });
+    expect(plan[2].issues[0].message).toMatch(/Same model and part as row 3/);
+  });
+  it('treats "none" on a part that is not a spare as no change', () => {
+    expect(planPartsList([row(2, { model_code: 'ES-6x4', component: 'Impeller', spare_class: 'none', quantity: 1 })], existing).plan[0].action).toBe('unchanged');
+  });
+  it('says where to go when the model or part is not there', () => {
+    const { plan } = planPartsList([
+      row(2, { model_code: 'NOPE', component: 'Impeller' }),
+      row(3, { model_code: 'ES-6x4', component: 'Flux capacitor' }),
+      row(4, { model_code: null, component: null }),
+    ], existing);
+    expect(plan[0].issues[0].message).toMatch(/Build the parts list in Model setup first/);
+    expect(plan[1].issues[0].message).toMatch(/has no part called "Flux capacitor"/);
+    expect(plan[2].issues.map(i => i.column)).toEqual(['model_code', 'component']);
+  });
+});
+
+describe('planPartNumbers', () => {
+  const part = (over: Partial<ExistingPart>): ExistingPart => ({
+    id: 'a', target_id: 'a', model_code: 'ES-6x4', component_key: 'impeller', component_name: 'Impeller', material_code: 'SS_CF8M',
+    values: { generated_number: 'ES-0230-S6', external_number: null, pattern_number: null, revision: 'A', notes: null }, ...over,
+  });
+  const existing = [part({}), part({ id: 'b', target_id: 'a', model_code: 'ES-8x6' }), part({ id: 'c', target_id: 'c', material_code: 'CI_A48' })];
+
+  it('fills in your number, pattern and revision; the generated number is never changed', () => {
+    const { plan, ops } = planPartNumbers([
+      row(2, { model_code: 'ES-6x4', component: 'Impeller', material_code: 'ss_cf8m', generated_number: 'SOMETHING-ELSE', external_number: 'ERP-1', pattern_number: 'D-5727', revision: 'b' }),
+      row(3, { model_code: 'ES-6x4', component: 'Impeller', material_code: 'CI_A48', revision: 'A' }),
+    ], existing);
+    expect(plan.map(p => p.action)).toEqual(['update', 'unchanged']);
+    expect(ops.get(2)).toEqual({ id: 'a', set: { external_number: 'ERP-1', pattern_number: 'D-5727', revision: 'B' } });
+  });
+  it('updates a shared part once and rejects a second row for it', () => {
+    const { plan, ops } = planPartNumbers([
+      row(2, { model_code: 'ES-8x6', component: 'Impeller', material_code: 'SS_CF8M', external_number: 'ERP-1' }),
+      row(3, { model_code: 'ES-6x4', component: 'Impeller', material_code: 'SS_CF8M', external_number: 'ERP-2' }),
+    ], existing);
+    expect(ops.get(2)).toEqual({ id: 'a', set: { external_number: 'ERP-1' } });
+    expect(plan[1]).toMatchObject({ action: 'error', issues: [{ message: 'Same part as row 2. Keep one of them.' }] });
+  });
+  it('checks the revision and points to Model setup for a part with no number', () => {
+    const { plan } = planPartNumbers([
+      row(2, { model_code: 'ES-6x4', component: 'Impeller', material_code: 'SS_CF8M', revision: 'rev 2!' }),
+      row(3, { model_code: 'ES-6x4', component: 'Impeller', material_code: 'BRONZE' }),
+    ], existing);
+    expect(plan[0].issues[0].message).toBe('Revision must be 1 to 10 letters or digits');
+    expect(plan[1].issues[0].message).toMatch(/no numbered part in BRONZE\. Generate part numbers in Model setup first/);
   });
 });

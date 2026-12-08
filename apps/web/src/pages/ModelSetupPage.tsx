@@ -186,7 +186,11 @@ export function ModelSetupPage() {
       {view === 'parts' && (
         <p className="text-sm text-zinc-500 mb-4 max-w-3xl">
           The parts this model uses, and the materials allowed for each one. A part offers the
-          materials of its pump type until you give it a list of its own.
+          materials of its pump type until you give it a list of its own.{' '}
+          Quantities, spare classes and your own part numbers can also be loaded from Excel:{' '}
+          <Link to="/catalog" state={{ tab: 'Import', importKind: 'parts_list' }} className="text-blue-400 hover:text-blue-300">import parts lists</Link>
+          {' or '}
+          <Link to="/catalog" state={{ tab: 'Import', importKind: 'part_numbers' }} className="text-blue-400 hover:text-blue-300">import part numbers</Link>.
         </p>
       )}
 
