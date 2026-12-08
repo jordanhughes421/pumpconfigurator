@@ -21,12 +21,20 @@ export function GeometryDashboard() {
           <h2 className="text-xl font-semibold text-zinc-100">Geometry Dashboard</h2>
           <p className="text-sm text-zinc-400 mt-1">Impeller & volute geometry data, modifications, and correlations</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <Link
+          to="/geometry/similar"
+          className="px-4 py-2 border border-zinc-700 text-zinc-200 text-sm font-medium rounded hover:border-zinc-500 transition-colors"
+        >
+          Find a similar design
+        </Link>
         <Link
           to="/geometry/correlations"
           className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500 transition-colors"
         >
           Correlation Analysis
         </Link>
+        </div>
       </div>
 
       {modelSummaries.length === 0 ? (

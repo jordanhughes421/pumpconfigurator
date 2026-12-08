@@ -11,6 +11,9 @@ import * as d3 from 'd3';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { humanize } from '../lib/labels';
 import { DocumentLinks } from '../components/DocumentLinks';
+import { throatCount } from '@magnum-opus/shared';
+import { VolutePlanSketch } from '../components/geometry/Sketches';
+import { GeometryEngineering } from '../components/geometry/GeometryEngineering';
 import { ScalingLineage } from '../components/ScalingLineage';
 
 export function VoluteDetailPage() {
@@ -92,6 +95,28 @@ export function VoluteDetailPage() {
             <Row label="Diffuser vanes" value={volute.hasDiffuserVanes ? 'Yes' : 'No'} />
           </div>
         </div>
+      )}
+
+      {!editing && (
+        <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
+          <h3 className="text-sm font-medium text-zinc-300 mb-1">Sketch</h3>
+          <p className="text-xs text-zinc-500 mb-3">Drawn from the dimensions above, to scale, with the passage area growing evenly round the casing.</p>
+          <div className="max-w-lg mx-auto">
+            <VolutePlanSketch g={{
+              d3: Number(volute.d3Mm) || null, a3: Number(volute.a3Mm2) || null, b3: Number(volute.b3Mm) || null,
+              throats: throatCount({ voluteType: volute.voluteType, hasSplitter: volute.hasSplitter }),
+              d2: Number(volute.testResults?.[0]?.impellerGeometry?.d2MaxMm) || null,
+            }} />
+          </div>
+        </div>
+      )}
+
+      {!editing && (
+        <GeometryEngineering
+          focus="volute" volute={volute} modelId={volute.modelId || null}
+          nextSeq={(modifications.length > 0 ? Math.max(...modifications.map(m => m.sequenceOrder)) : 0) + 1}
+          onRecorded={reload}
+        />
       )}
 
       {/* Drawings, CAD models and other documents for this pattern */}

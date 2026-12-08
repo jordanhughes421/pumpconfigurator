@@ -62,3 +62,18 @@ test('global search finds a pump model', async ({ page }) => {
   await dialog.getByRole('combobox', { name: 'Search the app' }).fill('OH1');
   await expect(dialog.getByRole('option').filter({ hasText: /OH1/ }).first()).toBeVisible();
 });
+
+test('geometry: similar designs search leads to the scaling screen', async ({ page }) => {
+  await page.goto('/geometry');
+  await page.getByRole('link', { name: 'Find a similar design' }).click();
+  await expect(page).toHaveURL(/\/geometry\/similar/);
+  await page.getByLabel('Flow (m³/h)').fill('250');
+  await page.getByLabel('Head (m)').fill('60');
+  await expect(page.getByText(/close match/)).toBeVisible();
+  await expect(page.getByText('Fits by scaling').first()).toBeVisible();
+
+  await page.getByRole('link', { name: 'Scale to this size' }).first().click();
+  await expect(page).toHaveURL(/\/scale\?factor=/);
+  await expect(page.getByRole('heading', { name: 'Scale to a new size' })).toBeVisible();
+  await expect(page.getByText('What will be created')).toBeVisible();
+});

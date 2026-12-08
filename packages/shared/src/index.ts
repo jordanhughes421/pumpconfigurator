@@ -7,3 +7,5 @@ export * from './trim.js';
 export * from './lifeCycleCost.js';
 export * from './dataSheets.js';
 export * from './scaleDesign.js';
+export * from './hydraulicDesign.js';
+export * from './geometrySketch.js';

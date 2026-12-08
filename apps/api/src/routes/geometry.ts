@@ -1,5 +1,6 @@
 import { Router, type NextFunction, type Response } from 'express';
 import { PrismaClient, Prisma } from '@prisma/client';
+import { designCandidate } from '@magnum-opus/shared';
 import { linearRegression } from '../services/correlationEngine.js';
 import { ModelPartError } from '../services/modelParts.js';
 import { createScaledModel, getScalingSource, previewScaledModel } from '../services/scaling.js';
@@ -228,12 +229,14 @@ router.delete('/modifications/:id', async (req, res, next) => {
 
 // ─── Test Results ───────────────────────────────────────────────────
 
-// GET /api/geometry/test-results?impellerGeometryId=...
+// GET /api/geometry/test-results?impellerGeometryId=...&voluteGeometryId=...&modelId=...
 router.get('/test-results', async (req, res, next) => {
   try {
     const where: Prisma.GeometryTestResultWhereInput = {};
     if (req.query.impellerGeometryId) where.impellerGeometryId = req.query.impellerGeometryId as string;
     if (req.query.voluteGeometryId) where.voluteGeometryId = req.query.voluteGeometryId as string;
+    // Every test on a model's impellers, for calibrating predictions
+    if (req.query.modelId) where.impellerGeometry = { modelId: req.query.modelId as string };
 
     const results = await prisma.geometryTestResult.findMany({
       where,
@@ -408,6 +411,46 @@ router.get('/models/summary', async (_req, res, next) => {
     );
 
     res.json(summary);
+  } catch (err) { next(err); }
+});
+
+// ─── Similar designs ────────────────────────────────────────────────
+
+// GET /api/geometry/designs — Every pump size with a rated point, as a candidate for the similar designs search
+router.get('/designs', async (_req, res, next) => {
+  try {
+    const sizes = await prisma.pumpSize.findMany({
+      where: { ratedFlowM3h: { not: null }, ratedHeadM: { not: null } },
+      include: {
+        model: {
+          include: { family: true, _count: { select: { impellerGeometries: true, voluteGeometries: true } } },
+        },
+      },
+    });
+    const tested = await prisma.geometryTestResult.findMany({ select: { impellerGeometry: { select: { modelId: true } } } });
+    const testsByModel = new Map<string, number>();
+    for (const t of tested) {
+      const id = t.impellerGeometry.modelId;
+      if (id) testsByModel.set(id, (testsByModel.get(id) ?? 0) + 1);
+    }
+    res.json(sizes.map(s => designCandidate({
+      sizeId: s.id,
+      modelId: s.modelId,
+      modelCode: s.model.modelCode,
+      familyName: s.model.family.name,
+      hiTypeCode: s.model.family.hiTypeCode,
+      sizeDesignation: s.sizeDesignation,
+      speedRpm: s.speedRpm,
+      stages: s.numStages,
+      ratedFlowM3h: Number(s.ratedFlowM3h),
+      ratedHeadM: Number(s.ratedHeadM),
+      ratedEfficiency: s.ratedEfficiency === null ? null : Number(s.ratedEfficiency),
+      impellerDiameterMm: Number(s.impellerDiameterMm),
+      scaled: s.model.scaledFromModelId !== null,
+      impellers: s.model._count.impellerGeometries,
+      volutes: s.model._count.voluteGeometries,
+      tests: testsByModel.get(s.modelId) ?? 0,
+    })));
   } catch (err) { next(err); }
 });
 
