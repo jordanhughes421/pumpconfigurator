@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { LoginThrottle, areaOf, can, hashPassword, parseUser, passwordMatches, refusal } from './auth.js';
+
+describe('areaOf', () => {
+  it('treats reads and calculations as changing nothing', () => {
+    expect(areaOf('GET', '/api/price-books')).toBeNull();
+    expect(areaOf('POST', '/api/pumps/search')).toBeNull();
+    expect(areaOf('POST', '/api/numbering/preview')).toBeNull();
+    expect(areaOf('POST', '/api/auth/login')).toBeNull();
+  });
+  it('sorts writes into areas', () => {
+    expect(areaOf('POST', '/api/quotes')).toBe('projects');
+    expect(areaOf('PUT', '/api/configurations/abc')).toBe('projects');
+    expect(areaOf('PUT', '/api/price-books/abc/entries')).toBe('prices');
+    expect(areaOf('PUT', '/api/settings/company')).toBe('settings');
+    expect(areaOf('POST', '/api/auth/users')).toBe('users');
+    expect(areaOf('POST', '/api/pumps/models/abc/revisions')).toBe('catalog');
+    expect(areaOf('DELETE', '/api/documents/abc')).toBe('catalog');
+  });
+});
+
+describe('roles', () => {
+  it('lets sales quote but not change the catalog or prices', () => {
+    expect(refusal('sales', 'POST', '/api/quotes')).toBeNull();
+    expect(refusal('sales', 'PUT', '/api/pumps/parts/abc')).toContain('Engineering');
+    expect(refusal('sales', 'PUT', '/api/price-books/abc')).toContain('Admin');
+  });
+  it('lets engineering change the catalog but not prices or users', () => {
+    expect(can('engineering', 'catalog')).toBe(true);
+    expect(can('engineering', 'prices')).toBe(false);
+    expect(can('engineering', 'users')).toBe(false);
+  });
+  it('lets an admin change everything', () => {
+    for (const path of ['/api/quotes', '/api/pumps/models', '/api/price-books', '/api/settings/company', '/api/auth/users']) {
+      expect(refusal('admin', 'POST', path)).toBeNull();
+    }
+  });
+});
+
+describe('passwords', () => {
+  it('match only the right password, and are salted', () => {
+    const stored = hashPassword('correct horse battery');
+    expect(passwordMatches('correct horse battery', stored)).toBe(true);
+    expect(passwordMatches('wrong horse battery', stored)).toBe(false);
+    expect(hashPassword('correct horse battery')).not.toBe(stored);
+    expect(passwordMatches('x', 'garbage')).toBe(false);
+  });
+});
+
+describe('parseUser', () => {
+  it('cleans a new user and needs a long password', () => {
+    expect(parseUser({ name: ' Jo ', email: ' Jo@Example.com ', password: '0123456789', role: 'sales' }, true))
+      .toEqual({ name: 'Jo', email: 'jo@example.com', password: '0123456789', role: 'sales' });
+    expect(() => parseUser({ name: 'Jo', email: 'jo@example.com', password: 'short' }, true)).toThrow();
+    expect(() => parseUser({ role: 'owner' }, false)).toThrow();
+  });
+});
+
+describe('LoginThrottle', () => {
+  it('blocks after repeated failures and recovers after the wait', () => {
+    const t = new LoginThrottle(3, 1000);
+    t.fail('a', 0); t.fail('a', 10);
+    expect(t.blockedFor('a', 20)).toBe(0);
+    t.fail('a', 20);
+    expect(t.blockedFor('a', 30)).toBe(1);
+    expect(t.blockedFor('a', 2000)).toBe(0);
+  });
+});

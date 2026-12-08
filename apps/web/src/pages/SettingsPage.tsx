@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCompanyStore } from '../stores/companyStore';
 import { SheetBrand } from '../components/SheetBrand';
+import { UsersPanel } from '../components/UsersPanel';
 
 /** Longest side of the stored logo in pixels: sharp in print at the size it is shown, small to store. */
 const MAX_SIDE = 640;
@@ -122,6 +123,8 @@ export function SettingsPage() {
           </div>
         </div>
       </section>
+
+      <UsersPanel />
     </div>
   );
 }

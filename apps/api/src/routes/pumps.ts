@@ -324,7 +324,8 @@ router.get('/models/:id/revisions', async (req, res, next) => {
 // POST /api/pumps/models/:id/revisions — { author, reason } record the data as it stands
 router.post('/models/:id/revisions', async (req, res, next) => {
   try {
-    const revision = await recordRevision(req.params.id, req.body?.author, req.body?.reason);
+    // A signed-in person is the author; a typed name is used only while sign-in is not set up
+    const revision = await recordRevision(req.params.id, req.user?.name ?? req.body?.author, req.body?.reason);
     res.status(201).json({ recorded: revision, ...(await getModelHistory(req.params.id)) });
   } catch (err) { sendPartError(err, res, next); }
 });
@@ -337,7 +338,7 @@ router.get('/models/:id/revisions/compare', async (req, res, next) => {
 // POST /api/pumps/models/:id/revisions/:revision/restore — { author, sections } put sections back
 router.post('/models/:id/revisions/:revision/restore', async (req, res, next) => {
   try {
-    const result = await restoreRevision(req.params.id, req.params.revision, req.body?.author, req.body?.sections);
+    const result = await restoreRevision(req.params.id, req.params.revision, req.user?.name ?? req.body?.author, req.body?.sections);
     res.json({ ...result, ...(await getModelHistory(req.params.id)) });
   } catch (err) { sendPartError(err, res, next); }
 });
