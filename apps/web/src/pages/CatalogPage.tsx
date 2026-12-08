@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { CurveSetPreview } from '../components/CurveSetPreview';
+import { CurveBuilder } from '../components/CurveBuilder';
 import { useCatalogStore } from '../stores/catalogStore';
 import type { PumpFamily, PumpModel, PumpSize, CatalogMaterial, CatalogMotor, ComponentDef, ComponentDrawing, ComponentPropertyDef, CurveDataRow } from '../stores/catalogStore';
 import { CERTIFICATION_CODES, MATERIAL_GROUPS, OH_BB_LUBRICATION_TYPES, type MaterialGroup } from '@magnum-opus/shared';
@@ -371,7 +372,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
               </div>
 
               {showAddCurve === cs.id && (
-                <CurveDataForm
+                <CurveBuilder
                   curveSetId={cs.id}
                   existingTypes={cs.curves.map(c => c.curveType)}
                   onSave={async (data) => { await createCurveData(data); setShowAddCurve(null); }}
@@ -386,7 +387,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
                   {cs.curves.map(c => (
                     <div key={c.id}>
                       {editingCurve === c.id ? (
-                        <CurveDataForm
+                        <CurveBuilder
                           curveSetId={cs.id}
                           initial={c}
                           existingTypes={[]}
@@ -500,136 +501,6 @@ function formatCoefficient(v: number): string {
   const abs = Math.abs(v);
   if (abs < 0.001 || abs >= 100000) return v.toExponential(2);
   return String(Number(v.toPrecision(4)));
-}
-
-function CurvePreview({ curveType, representation, coeffStr, validQMin, validQMax }: {
-  curveType: string;
-  representation: string;
-  coeffStr: string;
-  validQMin: string;
-  validQMax: string;
-}) {
-  const coefficients = useMemo(() => {
-    if (!coeffStr.trim()) return null;
-    const parsed = coeffStr.split(',').map(s => parseFloat(s.trim())).filter(n => !isNaN(n));
-    return parsed.length > 0 ? parsed : null;
-  }, [coeffStr]);
-
-  const qMin = parseFloat(validQMin) || 0;
-  const qMax = parseFloat(validQMax) || 0;
-  const canRender = coefficients && qMax > qMin && representation === 'polynomial';
-
-  const curves = useMemo(
-    () => (canRender ? [{ curveType, representation, coefficients, validQMin: qMin, validQMax: qMax }] : []),
-    [canRender, curveType, representation, coefficients, qMin, qMax],
-  );
-
-  if (!canRender) {
-    return (
-      <div className="h-32 flex items-center justify-center border border-zinc-700/30 rounded bg-zinc-800/20 px-3 text-center">
-        <span className="text-xs text-zinc-500">
-          {representation !== 'polynomial'
-            ? 'Preview available for polynomial curves only'
-            : !coefficients
-              ? 'Enter coefficients to see preview'
-              : 'Set valid Q range to see preview'}
-        </span>
-      </div>
-    );
-  }
-
-  return <CurveSetPreview curves={curves} />;
-}
-
-const CURVE_TYPES = ['HQ', 'EQ', 'PQ', 'NPSHR'] as const;
-const REPRESENTATIONS = ['polynomial', 'cubic_spline', 'linear'] as const;
-
-function CurveDataForm({ curveSetId, initial, existingTypes, onSave, onCancel }: {
-  curveSetId: string;
-  initial?: CurveDataRow;
-  existingTypes: string[];
-  onSave: (d: any) => Promise<void>;
-  onCancel: () => void;
-}) {
-  const availableTypes = initial ? CURVE_TYPES : CURVE_TYPES.filter(t => !existingTypes.includes(t));
-  const [curveType, setCurveType] = useState(initial?.curveType || availableTypes[0] || 'HQ');
-  const [representation, setRepresentation] = useState(initial?.representation || 'polynomial');
-  const [coeffStr, setCoeffStr] = useState(
-    initial?.coefficients ? initial.coefficients.join(', ') : ''
-  );
-  const [yUnit, setYUnit] = useState(initial?.yUnit || '');
-  const [validQMin, setValidQMin] = useState(initial?.validQMin?.toString() || '');
-  const [validQMax, setValidQMax] = useState(initial?.validQMax?.toString() || '');
-  const [saving, setSaving] = useState(false);
-
-  // Auto-suggest y-unit based on curve type
-  useEffect(() => {
-    if (!initial && !yUnit) {
-      const defaults: Record<string, string> = { HQ: 'm', EQ: '%', PQ: 'kW', NPSHR: 'm' };
-      setYUnit(defaults[curveType] || '');
-    }
-  }, [curveType]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const handleSubmit = async () => {
-    setSaving(true);
-    try {
-      const coefficients = coeffStr.trim()
-        ? coeffStr.split(',').map(s => parseFloat(s.trim())).filter(n => !isNaN(n))
-        : null;
-
-      const data: any = {
-        representation,
-        coefficients,
-        y_unit: yUnit || null,
-        valid_q_min: validQMin ? parseFloat(validQMin) : null,
-        valid_q_max: validQMax ? parseFloat(validQMax) : null,
-      };
-
-      if (!initial) {
-        data.curve_set_id = curveSetId;
-        data.curve_type = curveType;
-      }
-
-      await onSave(data);
-    } finally { setSaving(false); }
-  };
-
-  return (
-    <div className="p-3 border border-zinc-700 rounded bg-zinc-900/50 space-y-2">
-      <h5 className="text-xs font-medium text-zinc-400">{initial ? `Edit ${initial.curveType}` : 'Add Curve'}</h5>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        {!initial && (
-          <Select label="Curve Type" value={curveType} onChange={setCurveType} options={availableTypes as unknown as string[]} />
-        )}
-        <Select label="Representation" value={representation} onChange={setRepresentation} options={REPRESENTATIONS as unknown as string[]} />
-        <Input label="Y Unit" value={yUnit} onChange={setYUnit} placeholder="m, %, kW" />
-        <Input label="Valid Q Min (m³/h)" value={validQMin} onChange={setValidQMin} type="number" />
-        <Input label="Valid Q Max (m³/h)" value={validQMax} onChange={setValidQMax} type="number" />
-      </div>
-      <div>
-        <label className="text-xs text-zinc-400 mb-1 block">Coefficients (comma-separated: a0, a1, a2, constant term first; always metric, flow in m³/h)</label>
-        <input
-          value={coeffStr}
-          onChange={e => setCoeffStr(e.target.value)}
-          placeholder="e.g. -0.00012, 0.005, 80.0"
-          className="w-full px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
-        />
-      </div>
-      <CurvePreview
-        curveType={initial?.curveType || curveType}
-        representation={representation}
-        coeffStr={coeffStr}
-        validQMin={validQMin}
-        validQMax={validQMax}
-      />
-      <div className="flex gap-2">
-        <button onClick={handleSubmit} disabled={saving} className="px-3 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-500 disabled:opacity-50">
-          {saving ? 'Saving...' : 'Save'}
-        </button>
-        <button onClick={onCancel} className="px-3 py-1 bg-zinc-800 text-zinc-300 text-xs rounded hover:bg-zinc-700">Cancel</button>
-      </div>
-    </div>
-  );
 }
 
 // ============================================================================

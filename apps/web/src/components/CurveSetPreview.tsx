@@ -15,6 +15,9 @@ export interface PreviewCurve {
 
 type Pt = [number, number];
 
+/** A measured point drawn over a curve, in metric. */
+export interface PreviewMarker { q: number; v: number; kind?: 'off' | 'pin' }
+
 const COLORS: Record<string, string> = { HQ: '#3b82f6', EQ: '#4ade80', PQ: '#a78bfa', NPSHR: '#f472b6' };
 const LABELS: Record<string, string> = { HQ: 'Head', EQ: 'Efficiency', PQ: 'Power', NPSHR: 'NPSHr' };
 const UNITS: Record<string, string> = { HQ: 'm', EQ: '%', PQ: 'kW', NPSHR: 'm' };
@@ -37,7 +40,18 @@ interface Series {
  * and NPSHr each get a panel underneath on the same flow axis. Sized from its
  * container, so it stays readable from phone width up.
  */
-export function CurveSetPreview({ curves }: { curves: PreviewCurve[] }) {
+export function CurveSetPreview({ curves, markers, onMarkerDrag }: {
+  curves: PreviewCurve[];
+  /** Measured points to draw over a curve, by curve type. */
+  markers?: Record<string, PreviewMarker[]>;
+  /** When given, points can be dragged up and down; called with the new metric value while dragging. */
+  onMarkerDrag?: (curveType: string, index: number, value: number) => void;
+}) {
+  const dragCb = useRef(onMarkerDrag);
+  dragCb.current = onMarkerDrag;
+  const canDrag = !!onMarkerDrag;
+  // The axis of the curve being dragged is held still so the point stays under the pointer.
+  const dragAxis = useRef<{ type: string; domain: [number, number] } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -96,7 +110,8 @@ export function CurveSetPreview({ curves }: { curves: PreviewCurve[] }) {
     const gap = 22;
     const height = margin.top + panels.reduce((a, p) => a + p.h, 0) + gap * (panels.length - 1) + margin.bottom;
 
-    const qHi = d3.max(series, s => s.qMax) ?? 1;
+    const marks = (s: Series): Pt[] => (markers?.[s.type] ?? []).map(m => [m.q * kx, m.v * s.ky] as Pt);
+    const qHi = Math.max(d3.max(series, s => s.qMax) ?? 1, d3.max(series, s => d3.max(marks(s), m => m[0]) ?? 0) ?? 0);
     const x = d3.scaleLinear().domain([0, qHi * 1.04]).range([0, innerW]);
     // Roughly one flow label per 56 px, so labels never run together.
     const xTicks = Math.max(2, Math.min(8, Math.floor(innerW / 56)));
@@ -114,7 +129,8 @@ export function CurveSetPreview({ curves }: { curves: PreviewCurve[] }) {
     };
     const scaleFor = (s: Series, h: number) => {
       // Efficiency is always shown on 0-100 %; everything else from 0 to just above its peak.
-      const hi = s.type === 'EQ' ? 100 : (d3.max(s.points, p => p[1]) ?? 1) * 1.12;
+      const hi = s.type === 'EQ' ? 100 : Math.max(d3.max(s.points, p => p[1]) ?? 1, d3.max(marks(s), m => m[1]) ?? 0) * 1.12;
+      if (dragAxis.current?.type === s.type) return d3.scaleLinear().domain(dragAxis.current.domain).range([h, 0]);
       const sc = d3.scaleLinear().domain([0, hi > 0 ? hi : 1]).range([h, 0]);
       return s.type === 'EQ' ? sc : sc.nice();
     };
@@ -205,7 +221,56 @@ export function CurveSetPreview({ curves }: { curves: PreviewCurve[] }) {
         const tw = tipRef.current?.offsetWidth ?? 150;
         tip.style('left', `${cx + 12 + tw > width ? Math.max(cx - 12 - tw, 0) : cx + 12}px`).style('top', `${margin.top + 6}px`);
       });
-  }, [series, kx, flowUnit]);
+
+    // Measured points on top of everything, so they can be grabbed.
+    for (const d of drawn) {
+      const list = markers?.[d.s.type] ?? [];
+      if (list.length === 0) continue;
+      const layer = svg.append('g').attr('transform', `translate(${margin.left},${d.top})`);
+      list.forEach((m, i) => {
+        const cx = x(m.q * kx), cy = d.y(m.v * d.s.ky);
+        const off = m.kind === 'off', pin = m.kind === 'pin';
+        const dot = layer.append('g').attr('opacity', off ? 0.45 : 1);
+        if (pin) {
+          dot.append('rect').attr('x', cx - 4).attr('y', cy - 4).attr('width', 8).attr('height', 8)
+            .attr('transform', `rotate(45 ${cx} ${cy})`).attr('fill', '#f4f4f5').attr('stroke', '#09090b').attr('stroke-width', 1);
+        } else {
+          dot.append('circle').attr('cx', cx).attr('cy', cy).attr('r', 3.5)
+            .attr('fill', '#09090b').attr('stroke', '#f4f4f5').attr('stroke-width', 1.5)
+            .attr('stroke-dasharray', off ? '2,2' : null);
+        }
+        if (!canDrag) return;
+        // A larger invisible target, easy to grab with a finger.
+        dot.append('circle').attr('cx', cx).attr('cy', cy).attr('r', 13).attr('fill', 'transparent')
+          .style('cursor', 'ns-resize').style('touch-action', 'none')
+          .on('pointerdown', (event: PointerEvent) => {
+            event.preventDefault();
+            hide();
+            const yScale = d.y.copy();
+            dragAxis.current = { type: d.s.type, domain: yScale.domain() as [number, number] };
+            const move = (ev: PointerEvent) => {
+              const rect = svgRef.current?.getBoundingClientRect();
+              if (!rect) return;
+              const [lo, hi] = yScale.domain();
+              const v = Math.max(lo, Math.min(yScale.invert(ev.clientY - rect.top - d.top), hi));
+              dragCb.current?.(d.s.type, i, v / d.s.ky);
+            };
+            const up = () => {
+              window.removeEventListener('pointermove', move);
+              window.removeEventListener('pointerup', up);
+              window.removeEventListener('pointercancel', up);
+              dragAxis.current = null;
+              drawRef.current();
+            };
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', up);
+            window.addEventListener('pointercancel', up);
+          });
+      });
+    }
+  }, [series, kx, flowUnit, markers, canDrag]);
+  const drawRef = useRef(draw);
+  drawRef.current = draw;
 
   useEffect(() => { draw(); }, [draw]);
   useEffect(() => {
