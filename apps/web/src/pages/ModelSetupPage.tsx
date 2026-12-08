@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { humanize } from '../lib/labels';
 import { confirmDialog } from '../components/ConfirmDialog';
+import { HydraulicsSection } from '../components/HydraulicsSection';
 
 // Parts list of one pump model: which part types of its pump type the model uses,
 // how many, and which materials are allowed for each part.
@@ -76,6 +77,7 @@ export function ModelSetupPage() {
   const [busy, setBusy] = useState(false);
   const [openPart, setOpenPart] = useState<string | null>(null);
   const [openNumbers, setOpenNumbers] = useState<string | null>(null);
+  const [view, setView] = useState<'parts' | 'hydraulics'>('parts');
 
   useEffect(() => {
     setList(null);
@@ -125,17 +127,37 @@ export function ModelSetupPage() {
       <BackLink />
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mt-2 mb-1">
         <h2 className="text-xl font-semibold text-zinc-100 font-mono">{list.model.model_code}</h2>
-        <span className="text-sm text-zinc-400">Parts and materials</span>
+        <span className="text-sm text-zinc-400">Model setup</span>
         <span className="text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">{list.model.hi_type_code}</span>
       </div>
-      <p className="text-sm text-zinc-500 mb-4 max-w-3xl">
-        The parts this model uses, and the materials allowed for each one. A part offers the
-        materials of its pump type until you give it a list of its own.
-      </p>
+      <div className="flex overflow-x-auto border-b border-zinc-800 mb-4" role="tablist">
+        {([['parts', 'Parts and materials'], ['hydraulics', 'Impellers and volutes']] as const).map(([key, text]) => (
+          <button
+            key={key}
+            role="tab"
+            aria-selected={view === key}
+            onClick={() => setView(key)}
+            className={`px-3 sm:px-4 py-2 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
+              view === key ? 'border-blue-500 text-blue-400' : 'border-transparent text-zinc-500 hover:text-zinc-300'
+            }`}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
 
-      {error && <p className="text-sm text-red-400 mb-3" role="alert">{error}</p>}
+      {view === 'hydraulics' && modelId && <HydraulicsSection modelId={modelId} />}
 
-      {!list.built ? (
+      {view === 'parts' && (
+        <p className="text-sm text-zinc-500 mb-4 max-w-3xl">
+          The parts this model uses, and the materials allowed for each one. A part offers the
+          materials of its pump type until you give it a list of its own.
+        </p>
+      )}
+
+      {view === 'parts' && error && <p className="text-sm text-red-400 mb-3" role="alert">{error}</p>}
+
+      {view !== 'parts' ? null : !list.built ? (
         <div className="border border-zinc-800 rounded bg-zinc-900 p-4 sm:p-6 max-w-2xl">
           <p className="text-sm text-zinc-300 mb-1">This model has no parts list yet.</p>
           <p className="text-sm text-zinc-500 mb-4">

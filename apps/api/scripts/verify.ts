@@ -1262,6 +1262,97 @@ async function verifyModelParts(): Promise<boolean> {
   return allPassed;
 }
 
+async function verifyHydraulics(): Promise<boolean> {
+  console.log('=== Hydraulics Verification (impeller and volute pairings per model) ===\n');
+  let allPassed = true;
+  const pass = (m: string) => console.log(`PASS  ${m}`);
+  const fail = (m: string) => { console.log(`FAIL  ${m}`); allPassed = false; };
+  const json = { 'Content-Type': 'application/json' };
+  const send = (url: string, method: string, body?: unknown) =>
+    fetch(url, { method, headers: body ? json : undefined, body: body ? JSON.stringify(body) : undefined });
+
+  const family = await prisma.pumpFamily.findFirst({ where: { hiTypeCode: 'OH2' } });
+  if (!family) {
+    fail('no OH2 family seeded');
+    return false;
+  }
+  await prisma.pumpModel.deleteMany({ where: { familyId: family.id, modelCode: '__verify_hydraulics__' } });
+  const model = await prisma.pumpModel.create({
+    data: { familyId: family.id, modelCode: '__verify_hydraulics__', maxImpellerMm: 330, minImpellerMm: 250, ratedSpeedRpm: 1780 },
+  });
+  const base = `${API_BASE}/api/pumps/models/${model.id}/hydraulics`;
+  const created: { impellers: string[]; volutes: string[] } = { impellers: [], volutes: [] };
+
+  try {
+    // Impellers and a casing with pattern and part numbers, through the geometry endpoints
+    for (const [pattern, part, d2] of [['D-5727', 'IMP-1001', 330], ['D-5728', 'IMP-1002', 310]] as const) {
+      const r = await send(`${API_BASE}/api/geometry/impellers`, 'POST', { modelId: model.id, d2MaxMm: d2, patternNumber: pattern, partNumber: part });
+      created.impellers.push((await r.json() as any).id);
+    }
+    const vr = await send(`${API_BASE}/api/geometry/volutes`, 'POST', { modelId: model.id, patternNumber: 'C02-166782', partNumber: 'CSG-2001', componentKind: 'casing' });
+    created.volutes.push((await vr.json() as any).id);
+
+    let res = await fetch(base);
+    let body = await res.json() as any;
+    const imp = body.impellers?.find((i: any) => i.id === created.impellers[0]);
+    const vol = body.volutes?.[0];
+    if (res.ok && body.hydraulics.length === 0 && imp?.pattern_number === 'D-5727' && imp.part_number === 'IMP-1001'
+      && vol?.pattern_number === 'C02-166782' && vol.part_number === 'CSG-2001' && vol.kind === 'casing') {
+      pass('impellers and casing list with their pattern and part numbers');
+    } else fail(`unexpected hydraulics list before pairing (status ${res.status})`);
+
+    // First pairing becomes A and the default
+    res = await send(base, 'POST', { impeller_id: created.impellers[0], volute_id: created.volutes[0], min_trim_mm: 264 });
+    body = await res.json() as any;
+    const a = body.hydraulics?.[0];
+    if (res.status === 201 && a?.code === 'A' && a.is_default === true && a.max_trim_mm === 330 && a.min_trim_mm === 264 && a.status === 'development') {
+      pass('first pairing gets code A, the full diameter as maximum, and is the default');
+    } else fail(`first pairing failed (status ${res.status})`);
+
+    res = await send(base, 'POST', { impeller_id: created.impellers[0], volute_id: created.volutes[0] });
+    if (res.status === 409) pass('the same pair cannot be added twice');
+    else fail(`duplicate pair returned ${res.status}, expected 409`);
+
+    res = await send(base, 'POST', { impeller_id: created.impellers[1], volute_id: created.volutes[0], max_trim_mm: 320 });
+    if (res.status === 400) pass('a maximum above the impeller full diameter is rejected');
+    else fail(`oversized maximum returned ${res.status}, expected 400`);
+
+    // Second pairing with its own code, released and made default
+    res = await send(base, 'POST', { impeller_id: created.impellers[1], volute_id: created.volutes[0], code: 'lf', name: 'Low flow', status: 'released', is_default: true });
+    body = await res.json() as any;
+    const lf = body.hydraulics?.find((h: any) => h.code === 'LF');
+    const defaults = (body.hydraulics ?? []).filter((h: any) => h.is_default);
+    if (res.status === 201 && lf?.is_default === true && defaults.length === 1) pass('a second pairing can take over as the only default');
+    else fail(`second pairing failed (status ${res.status}, ${defaults.length} defaults)`);
+
+    res = await send(`${base}/${a.id}`, 'PUT', { code: 'LF' });
+    if (res.status === 409) pass('a code already used on the model is rejected');
+    else fail(`duplicate code returned ${res.status}, expected 409`);
+
+    // An obsolete hydraulic gives up the default
+    res = await send(`${base}/${lf.id}`, 'PUT', { status: 'obsolete' });
+    body = await res.json() as any;
+    const after = body.hydraulics ?? [];
+    if (res.ok && after.find((h: any) => h.id === lf.id)?.is_default === false && after.find((h: any) => h.id === a.id)?.is_default === true) {
+      pass('marking the default obsolete moves the default to a usable pairing');
+    } else fail(`obsolete default was not replaced (status ${res.status})`);
+
+    res = await send(`${base}/${lf.id}`, 'DELETE');
+    body = await res.json() as any;
+    if (res.ok && body.hydraulics.length === 1) pass('an unused pairing can be deleted');
+    else fail(`delete failed (status ${res.status})`);
+  } catch (err: any) {
+    fail(`could not reach API at ${API_BASE} (${err.message})`);
+  } finally {
+    await prisma.modelHydraulic.deleteMany({ where: { modelId: model.id } });
+    await prisma.impellerGeometry.deleteMany({ where: { modelId: model.id } });
+    await prisma.voluteGeometry.deleteMany({ where: { modelId: model.id } });
+    await prisma.pumpModel.delete({ where: { id: model.id } });
+  }
+
+  return allPassed;
+}
+
 async function main() {
   console.log('=== Magnum Opus Verification ===\n');
 
@@ -1280,6 +1371,8 @@ async function main() {
   const coveragePassed = await verifySeedCoverage();
   console.log();
   const modelPartsPassed = await verifyModelParts();
+  console.log();
+  const hydraulicsPassed = await verifyHydraulics();
 
   console.log('\n=== Results ===');
   console.log(`Phase 1: ${phase1Passed ? 'PASS' : 'FAIL'}`);
@@ -1290,8 +1383,9 @@ async function main() {
   console.log(`Phase 6: ${phase6Passed ? 'PASS' : 'FAIL'}`);
   console.log(`Seed coverage: ${coveragePassed ? 'PASS' : 'FAIL'}`);
   console.log(`Model parts: ${modelPartsPassed ? 'PASS' : 'FAIL'}`);
+  console.log(`Hydraulics: ${hydraulicsPassed ? 'PASS' : 'FAIL'}`);
 
-  if (phase1Passed && phase2Passed && phase3Passed && phase4Passed && phase5Passed && phase6Passed && coveragePassed && modelPartsPassed) {
+  if (phase1Passed && phase2Passed && phase3Passed && phase4Passed && phase5Passed && phase6Passed && coveragePassed && modelPartsPassed && hydraulicsPassed) {
     console.log('\nAll checks passed.');
     process.exit(0);
   } else {

@@ -54,6 +54,7 @@ model PumpModel {
   voluteGeometries   VoluteGeometry[]
   componentPartNumbers ComponentPartNumber[]
   parts                ModelPart[]
+  hydraulics           ModelHydraulic[]
 
   @@unique([familyId, modelCode])
   @@map("pump_model")
@@ -114,7 +115,11 @@ model PerformanceCurveSet {
   source             String   @default("catalog") @db.VarChar(20)
   isReference        Boolean  @default(false) @map("is_reference")
 
+  // The impeller and volute pairing these curves belong to (null = not assigned)
+  hydraulicId        String?  @map("hydraulic_id")
+
   size   PumpSize   @relation(fields: [sizeId], references: [id])
+  hydraulic ModelHydraulic? @relation(fields: [hydraulicId], references: [id], onDelete: SetNull)
   curves CurveData[]
   testResults GeometryTestResult[]
 
@@ -237,6 +242,37 @@ model ModelPartMaterial {
 
   @@unique([modelPartId, materialId])
   @@map("model_part_material")
+}
+
+// A valid impeller and volute (or casing, or diffuser) pairing of a pump model.
+// A configuration selects one; it decides the curves, trim range and hydraulic parts.
+model ModelHydraulic {
+  id         String   @id @default(uuid())
+  modelId    String   @map("model_id")
+  impellerId String   @map("impeller_id")
+  voluteId   String   @map("volute_id")
+  // Short code set by the engineer (A, B, LF ...), unique within the model
+  code       String   @db.VarChar(20)
+  name       String?  @db.VarChar(100)
+  // Trim range; max defaults to the impeller's full diameter
+  minTrimMm  Decimal? @map("min_trim_mm") @db.Decimal(8, 2)
+  maxTrimMm  Decimal? @map("max_trim_mm") @db.Decimal(8, 2)
+  // development | released | obsolete
+  status     String   @default("development") @db.VarChar(20)
+  isDefault  Boolean  @default(false) @map("is_default")
+  notes      String?  @db.Text
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  model          PumpModel       @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  impeller       ImpellerGeometry @relation(fields: [impellerId], references: [id], onDelete: Cascade)
+  volute         VoluteGeometry  @relation(fields: [voluteId], references: [id], onDelete: Cascade)
+  curveSets      PerformanceCurveSet[]
+  configurations PumpConfigurationRecord[]
+
+  @@unique([modelId, impellerId, voluteId])
+  @@unique([modelId, code])
+  @@map("model_hydraulic")
 }
 
 // One orderable part: a model part in one material. This is the line a BOM and a
@@ -607,7 +643,11 @@ model PumpConfigurationRecord {
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
+  // The impeller and volute pairing chosen for this pump (null = the model's default)
+  hydraulicId        String?  @map("hydraulic_id")
+
   project            Project         @relation(fields: [projectId], references: [id])
+  hydraulic          ModelHydraulic? @relation(fields: [hydraulicId], references: [id], onDelete: SetNull)
   pumpSize           PumpSize        @relation(fields: [pumpSizeId], references: [id])
   motor              MotorOption?    @relation("ConfigurationMotor", fields: [motorOptionId], references: [id])
   baseplate          BaseplateOption? @relation("ConfigurationBaseplate", fields: [baseplateId], references: [id])
@@ -707,9 +747,13 @@ model ImpellerGeometry {
   source                String?  @db.VarChar(30)
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz()
 
+  // Machined part number (free-form, user-assigned). patternNumber above is the casting pattern.
+  partNumber            String?  @map("part_number") @db.VarChar(100)
+
   model         PumpModel?           @relation(fields: [modelId], references: [id])
   modifications GeometryModification[] @relation("ImpellerModifications")
   testResults   GeometryTestResult[]
+  hydraulics    ModelHydraulic[]
 
   @@map("impeller_geometry")
 }
@@ -734,9 +778,15 @@ model VoluteGeometry {
   source                String?  @db.VarChar(30)
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz()
 
+  // Machined part number (free-form, user-assigned). patternNumber above is the casting pattern.
+  partNumber            String?  @map("part_number") @db.VarChar(100)
+  // volute | casing | diffuser
+  componentKind         String   @default("volute") @map("component_kind") @db.VarChar(20)
+
   model         PumpModel?           @relation(fields: [modelId], references: [id])
   modifications GeometryModification[] @relation("VoluteModifications")
   testResults   GeometryTestResult[]
+  hydraulics    ModelHydraulic[]
 
   @@map("volute_geometry")
 }
