@@ -18,11 +18,15 @@ import {
   type CellValue, type ColumnDef, type ParsedRow, type PlannedRow, type RowIssue,
   diffRow, markDuplicates, normalizeHeader, parseCsv, readRows, summarize, toCsv,
 } from './importTable.js';
+import { MODEL_KEYS, PUMP_COLUMNS, SIZE_KEYS, planPumps, type ExistingCatalog } from './importPumps.js';
+import {
+  PARTS_LIST_COLUMNS, PART_NUMBER_COLUMNS, planPartNumbers, planPartsList, type ExistingModelPart, type ExistingPart,
+} from './importParts.js';
 
 const prisma = new PrismaClient();
 type Tx = Prisma.TransactionClient;
 
-export const IMPORT_KINDS = ['materials', 'prices'] as const;
+export const IMPORT_KINDS = ['pumps', 'materials', 'parts_list', 'part_numbers', 'prices'] as const;
 export type ImportKind = (typeof IMPORT_KINDS)[number];
 
 export interface KindInfo {
@@ -200,12 +204,33 @@ export function planPrices(rows: ParsedRow[], items: PriceableItem[]): { plan: P
 // --- Kind registry -----------------------------------------------------------
 
 export const KINDS: Record<ImportKind, KindInfo> = {
+  pumps: {
+    key: 'pumps',
+    label: 'Pumps',
+    description: 'Families, models and sizes, one row per size, with rated values and the flow range selection uses. Values are metric.',
+    matching: 'Rows are matched on model and size. A new model or family name adds it. Curves are added afterwards under Catalog, Pumps.',
+    columns: PUMP_COLUMNS,
+  },
   materials: {
     key: 'materials',
     label: 'Materials',
     description: 'Material codes, names, groups, limits and lead content.',
     matching: 'Rows are matched on the material code. A code that is not in the catalog adds a material.',
     columns: MATERIAL_COLUMNS,
+  },
+  parts_list: {
+    key: 'parts_list',
+    label: 'Parts lists',
+    description: 'For each model: which parts it uses, the quantity per pump and the spare class.',
+    matching: 'Rows are matched on model and part name. The parts list of a model is first built in Model setup; the import then updates it.',
+    columns: PARTS_LIST_COLUMNS,
+  },
+  part_numbers: {
+    key: 'part_numbers',
+    label: 'Part numbers',
+    description: 'Your own part numbers, pattern numbers and revisions for the numbered parts of each model.',
+    matching: 'Rows are matched on model, part name and material. Part numbers are first generated in Model setup; the import then fills in your numbers. A part shared between models is updated once, for all of them.',
+    columns: PART_NUMBER_COLUMNS,
   },
   prices: {
     key: 'prices',
@@ -294,21 +319,241 @@ async function loadImportBook(bookId: unknown) {
   return detail;
 }
 
-async function currentRows(kind: ImportKind, opts: ImportOptions): Promise<Record<string, CellValue>[]> {
-  if (kind === 'materials') return currentMaterials();
-  const { items } = await loadImportBook(opts.book_id);
-  const order = new Map(PRICE_KINDS.map((k, i) => [k, i]));
-  return (items as PriceableItem[])
-    .slice()
-    .sort((a, b) => order.get(a.kind)! - order.get(b.kind)! || a.group.localeCompare(b.group) || a.label.localeCompare(b.label))
-    .map(it => ({ kind: KIND_NAMES[it.kind], group: it.group, item: it.label, price: it.price, cost: it.cost, lead_time_weeks: it.lead_time_weeks, ref_id: it.ref_id }));
+const MODEL_FIELDS: Record<(typeof MODEL_KEYS)[number], string> = {
+  max_impeller_mm: 'maxImpellerMm', min_impeller_mm: 'minImpellerMm', rated_speed_rpm: 'ratedSpeedRpm', frame_size: 'frameSize',
+  suction_size_mm: 'suctionSizeMm', discharge_size_mm: 'dischargeSizeMm', max_stages: 'maxStages', max_power_kw: 'maxPowerKw',
+  max_temperature_c: 'maxTemperatureC', max_pressure_bar: 'maxPressureBar', weight_kg: 'weightKg',
+};
+const SIZE_FIELDS: Record<(typeof SIZE_KEYS)[number], string> = {
+  impeller_diameter_mm: 'impellerDiameterMm', speed_rpm: 'speedRpm', num_stages: 'numStages', rated_flow_m3h: 'ratedFlowM3h',
+  rated_head_m: 'ratedHeadM', rated_efficiency: 'ratedEfficiency', rated_power_kw: 'ratedPowerKw', rated_npshr_m: 'ratedNpshrM',
+  min_flow_m3h: 'minFlowM3h', max_flow_m3h: 'maxFlowM3h',
+};
+const toFields = (set: Record<string, CellValue>, map: Record<string, string>) =>
+  Object.fromEntries(Object.entries(set).filter(([k]) => map[k]).map(([k, v]) => [map[k], v]));
+const fromRecord = (rec: Record<string, unknown>, map: Record<string, string>): Record<string, CellValue> =>
+  Object.fromEntries(Object.entries(map).map(([k, f]) => {
+    const v = rec[f];
+    return [k, v === null || v === undefined ? null : typeof v === 'object' ? Number(v) : (v as CellValue)];
+  }));
+
+async function currentCatalog(): Promise<{ catalog: ExistingCatalog; rows: Record<string, CellValue>[] }> {
+  const families = await prisma.pumpFamily.findMany({
+    orderBy: [{ hiTypeCode: 'asc' }, { name: 'asc' }],
+    include: { models: { orderBy: { modelCode: 'asc' }, include: { sizes: { orderBy: { impellerDiameterMm: 'asc' } } } } },
+  });
+  const catalog: ExistingCatalog = { families: [], models: [], sizes: [] };
+  const rows: Record<string, CellValue>[] = [];
+  for (const f of families) {
+    catalog.families.push({ id: f.id, name: f.name, hi_type_code: f.hiTypeCode });
+    for (const m of f.models) {
+      const modelValues = fromRecord(m, MODEL_FIELDS);
+      catalog.models.push({ id: m.id, family_id: f.id, model_code: m.modelCode, values: modelValues });
+      for (const z of m.sizes) {
+        const sizeValues = fromRecord(z, SIZE_FIELDS);
+        catalog.sizes.push({ id: z.id, model_id: m.id, size_designation: z.sizeDesignation, values: sizeValues });
+        rows.push({
+          family: f.name, hi_type_code: f.hiTypeCode, model_code: m.modelCode, size_designation: z.sizeDesignation,
+          ...sizeValues, ...modelValues, flow_regime: f.flowRegime, orientation: f.orientation, staging: f.staging,
+        });
+      }
+    }
+  }
+  return { catalog, rows };
 }
 
-// --- Templates ---------------------------------------------------------------
+async function currentModelParts(): Promise<ExistingModelPart[]> {
+  const parts = await prisma.modelPart.findMany({
+    include: { model: true, componentDef: true },
+    orderBy: [{ model: { modelCode: 'asc' } }, { componentDef: { displayOrder: 'asc' } }],
+  });
+  return parts.map(p => ({
+    id: p.id, model_code: p.model.modelCode, component_key: p.componentDef.componentKey, component_name: p.componentDef.displayName,
+    values: { usage: p.usage, quantity: p.quantity, spare_class: p.spareClass, notes: p.notes },
+  }));
+}
+
+async function currentParts(): Promise<ExistingPart[]> {
+  const parts = await prisma.part.findMany({
+    where: { variant: '' },
+    include: { material: true, sharedPart: true, modelPart: { include: { model: true, componentDef: true } } },
+    orderBy: [{ modelPart: { model: { modelCode: 'asc' } } }, { modelPart: { componentDef: { displayOrder: 'asc' } } }, { material: { materialCode: 'asc' } }],
+  });
+  return parts.map(p => {
+    // A part that uses another model's part shows, and edits, that part's numbers
+    const src = p.sharedPart ?? p;
+    return {
+      id: p.id, target_id: src.id, model_code: p.modelPart.model.modelCode, material_code: p.material.materialCode,
+      component_key: p.modelPart.componentDef.componentKey, component_name: p.modelPart.componentDef.displayName,
+      values: { generated_number: src.generatedNumber, external_number: src.externalNumber, pattern_number: src.patternNumber, revision: src.revision, notes: src.notes },
+    };
+  });
+}
+
+// --- Kind handlers: current data, planning and saving ------------------------
 
 export interface ImportOptions {
   book_id?: unknown;
 }
+
+interface Planned {
+  plan: PlannedRow[];
+  /** Save the rows whose line numbers are given (the new and changed rows). */
+  save: (tx: Tx, lines: number[]) => Promise<void>;
+}
+
+interface KindHandler {
+  current: (opts: ImportOptions) => Promise<Record<string, CellValue>[]>;
+  plan: (rows: ParsedRow[], opts: ImportOptions) => Promise<Planned>;
+}
+
+const PART_NUMBER_FIELDS: Record<string, string> = { external_number: 'externalNumber', pattern_number: 'patternNumber', revision: 'revision', notes: 'notes' };
+
+const HANDLERS: Record<ImportKind, KindHandler> = {
+  materials: {
+    current: () => currentMaterials(),
+    async plan(rows) {
+      const plan = planMaterials(rows, await currentMaterials());
+      const byLine = new Map(rows.map(r => [r.line, r]));
+      const actionOf = new Map(plan.map(p => [p.line, p.action]));
+      return {
+        plan,
+        async save(tx, lines) {
+          for (const line of lines) {
+            const values = byLine.get(line)!.values;
+            const data: Record<string, unknown> = {};
+            for (const [key, field] of Object.entries(MATERIAL_FIELDS)) {
+              if (values[key] !== null && values[key] !== undefined) data[field] = values[key];
+            }
+            if (actionOf.get(line) === 'create') await tx.material.create({ data: data as Prisma.MaterialCreateInput });
+            else {
+              delete data.materialCode;
+              const current = await tx.material.findFirst({ where: { materialCode: { equals: values.material_code as string, mode: 'insensitive' } } });
+              if (current) await tx.material.update({ where: { id: current.id }, data });
+            }
+          }
+        },
+      };
+    },
+  },
+
+  prices: {
+    async current(opts) {
+      const { items } = await loadImportBook(opts.book_id);
+      const order = new Map(PRICE_KINDS.map((k, i) => [k, i]));
+      return (items as PriceableItem[])
+        .slice()
+        .sort((a, b) => order.get(a.kind)! - order.get(b.kind)! || a.group.localeCompare(b.group) || a.label.localeCompare(b.label))
+        .map(it => ({ kind: KIND_NAMES[it.kind], group: it.group, item: it.label, price: it.price, cost: it.cost, lead_time_weeks: it.lead_time_weeks, ref_id: it.ref_id }));
+    },
+    async plan(rows, opts) {
+      const { book, items } = await loadImportBook(opts.book_id);
+      if (book.is_sample) throw new ModelPartError(409, 'The sample book is generated by formula. Create a price book for your own prices and import into that.');
+      const { plan, targets } = planPrices(rows, items as PriceableItem[]);
+      return {
+        plan,
+        async save(tx, lines) {
+          for (const line of lines) {
+            const t = targets.get(line)!;
+            await tx.priceEntry.upsert({
+              where: { priceBookId_kind_refId: { priceBookId: book.id, kind: t.kind, refId: t.ref_id } },
+              update: { price: t.price, cost: t.cost, leadTimeWeeks: t.lead_time_weeks },
+              create: { priceBookId: book.id, kind: t.kind, refId: t.ref_id, price: t.price, cost: t.cost, leadTimeWeeks: t.lead_time_weeks },
+            });
+          }
+        },
+      };
+    },
+  },
+
+  pumps: {
+    current: async () => (await currentCatalog()).rows,
+    async plan(rows) {
+      const { plan, ops } = planPumps(rows, (await currentCatalog()).catalog);
+      return {
+        plan,
+        async save(tx, lines) {
+          // Families and models created by an earlier row are reused by later rows
+          const familyIds = new Map<string, string>();
+          const modelIds = new Map<string, string>();
+          for (const line of lines) {
+            const op = ops.get(line)!;
+            const familyKey = `${op.family.hi_type_code}|${op.family.name.toLowerCase()}`;
+            let familyId = op.family.id ?? familyIds.get(familyKey);
+            if (!familyId) {
+              const f = await tx.pumpFamily.create({
+                data: { name: op.family.name, hiTypeCode: op.family.hi_type_code, flowRegime: op.family.flow_regime, orientation: op.family.orientation, staging: op.family.staging },
+              });
+              familyId = f.id;
+              familyIds.set(familyKey, familyId);
+            }
+            const modelKey = op.model.model_code.toLowerCase();
+            let modelId = op.model.id ?? modelIds.get(modelKey);
+            if (!modelId) {
+              const m = await tx.pumpModel.create({
+                data: { familyId, modelCode: op.model.model_code, ...toFields(op.model.set, MODEL_FIELDS) } as Prisma.PumpModelUncheckedCreateInput,
+              });
+              modelId = m.id;
+              modelIds.set(modelKey, modelId);
+            } else if (op.model.id && Object.keys(op.model.set).length > 0) {
+              await tx.pumpModel.update({ where: { id: modelId }, data: toFields(op.model.set, MODEL_FIELDS) });
+            }
+            if (!op.size.id) {
+              await tx.pumpSize.create({
+                data: { modelId, sizeDesignation: op.size.size_designation, ...toFields(op.size.set, SIZE_FIELDS) } as Prisma.PumpSizeUncheckedCreateInput,
+              });
+            } else if (Object.keys(op.size.set).length > 0) {
+              await tx.pumpSize.update({ where: { id: op.size.id }, data: toFields(op.size.set, SIZE_FIELDS) });
+            }
+          }
+        },
+      };
+    },
+  },
+
+  parts_list: {
+    async current() {
+      return (await currentModelParts()).map(p => ({ model_code: p.model_code, component: p.component_name, ...p.values, spare_class: p.values.spare_class ?? 'none' }));
+    },
+    async plan(rows) {
+      const { plan, ops } = planPartsList(rows, await currentModelParts());
+      return {
+        plan,
+        async save(tx, lines) {
+          for (const line of lines) {
+            const { id, set } = ops.get(line)!;
+            const data: Record<string, unknown> = {};
+            if ('usage' in set) data.usage = set.usage;
+            if ('quantity' in set) data.quantity = set.quantity;
+            if ('spare_class' in set) data.spareClass = set.spare_class === 'none' ? null : set.spare_class;
+            if ('notes' in set) data.notes = set.notes;
+            await tx.modelPart.update({ where: { id }, data });
+          }
+        },
+      };
+    },
+  },
+
+  part_numbers: {
+    async current() {
+      return (await currentParts()).map(p => ({ model_code: p.model_code, component: p.component_name, material_code: p.material_code, ...p.values }));
+    },
+    async plan(rows) {
+      const { plan, ops } = planPartNumbers(rows, await currentParts());
+      return {
+        plan,
+        async save(tx, lines) {
+          for (const line of lines) {
+            const { id, set } = ops.get(line)!;
+            await tx.part.update({ where: { id }, data: toFields(set, PART_NUMBER_FIELDS) });
+          }
+        },
+      };
+    },
+  },
+};
+
+// --- Templates ---------------------------------------------------------------
 
 /**
  * The file a user fills in: headings only, or with the current data so it can be
@@ -316,7 +561,8 @@ export interface ImportOptions {
  */
 export async function buildTemplate(kind: ImportKind, format: 'xlsx' | 'csv', filled: boolean, opts: ImportOptions = {}) {
   const info = KINDS[kind];
-  const data = filled || info.needs_book ? await currentRows(kind, opts) : [];
+  // A blank price template still checks that the book exists
+  const data = filled || info.needs_book ? await HANDLERS[kind].current(opts) : [];
   const rows = filled ? data : [];
   const name = `${kind}-${filled ? 'current' : 'template'}`;
   const table = [info.columns.map(c => c.header), ...rows.map(r => info.columns.map(c => r[c.key] ?? null))];
@@ -378,25 +624,16 @@ export interface ImportResult {
 }
 
 async function planFile(kind: ImportKind, data: Buffer, opts: ImportOptions) {
-  const info = KINDS[kind];
   const table = await readFileTable(data, kind);
-  const read = readRows(table, info.columns);
-  if (read.fileProblems.length > 0) {
-    return { read, plan: [] as PlannedRow[], targets: new Map<number, PriceTarget>(), bookId: null as string | null };
-  }
-  if (kind === 'materials') {
-    return { read, plan: planMaterials(read.rows, await currentMaterials()), targets: new Map<number, PriceTarget>(), bookId: null };
-  }
-  const { book, items } = await loadImportBook(opts.book_id);
-  if (book.is_sample) throw new ModelPartError(409, 'The sample book is generated by formula. Create a price book for your own prices and import into that.');
-  const { plan, targets } = planPrices(read.rows, items as PriceableItem[]);
-  return { read, plan, targets, bookId: book.id };
+  const read = readRows(table, KINDS[kind].columns);
+  if (read.fileProblems.length > 0) return { read, planned: { plan: [], save: async () => undefined } as Planned };
+  return { read, planned: await HANDLERS[kind].plan(read.rows, opts) };
 }
 
 /** Read the file and report what an import would do. Changes nothing. */
 export async function previewImport(kind: ImportKind, data: Buffer, opts: ImportOptions = {}): Promise<ImportResult> {
-  const { read, plan } = await planFile(kind, data, opts);
-  return { kind, applied: false, file_problems: read.fileProblems, ignored_columns: read.header.unknown, summary: summarize(plan), rows: plan };
+  const { read, planned } = await planFile(kind, data, opts);
+  return { kind, applied: false, file_problems: read.fileProblems, ignored_columns: read.header.unknown, summary: summarize(planned.plan), rows: planned.plan };
 }
 
 /**
@@ -404,39 +641,13 @@ export async function previewImport(kind: ImportKind, data: Buffer, opts: Import
  * the import unless skipErrors is set, in which case the good rows are saved.
  */
 export async function applyImport(kind: ImportKind, data: Buffer, opts: ImportOptions & { skipErrors?: boolean } = {}): Promise<ImportResult> {
-  const { read, plan, targets, bookId } = await planFile(kind, data, opts);
-  const summary = summarize(plan);
-  const result: ImportResult = { kind, applied: false, file_problems: read.fileProblems, ignored_columns: read.header.unknown, summary, rows: plan };
+  const { read, planned } = await planFile(kind, data, opts);
+  const summary = summarize(planned.plan);
+  const result: ImportResult = { kind, applied: false, file_problems: read.fileProblems, ignored_columns: read.header.unknown, summary, rows: planned.plan };
   if (read.fileProblems.length > 0) return result;
   if (summary.error > 0 && !opts.skipErrors) return result;
 
-  const todo = plan.filter(r => r.action === 'create' || r.action === 'update');
-  const rowByLine = new Map(read.rows.map(r => [r.line, r]));
-  await prisma.$transaction(async tx => {
-    if (kind === 'materials') {
-      for (const p of todo) {
-        const values = rowByLine.get(p.line)!.values;
-        const data: Record<string, unknown> = {};
-        for (const [key, field] of Object.entries(MATERIAL_FIELDS)) {
-          if (values[key] !== null && values[key] !== undefined) data[field] = values[key];
-        }
-        if (p.action === 'create') await tx.material.create({ data: data as Prisma.MaterialCreateInput });
-        else {
-          delete data.materialCode;
-          const current = await tx.material.findFirst({ where: { materialCode: { equals: values.material_code as string, mode: 'insensitive' } } });
-          if (current) await tx.material.update({ where: { id: current.id }, data });
-        }
-      }
-    } else {
-      for (const p of todo) {
-        const t = targets.get(p.line)!;
-        await tx.priceEntry.upsert({
-          where: { priceBookId_kind_refId: { priceBookId: bookId!, kind: t.kind, refId: t.ref_id } },
-          update: { price: t.price, cost: t.cost, leadTimeWeeks: t.lead_time_weeks },
-          create: { priceBookId: bookId!, kind: t.kind, refId: t.ref_id, price: t.price, cost: t.cost, leadTimeWeeks: t.lead_time_weeks },
-        });
-      }
-    }
-  }, { timeout: 60_000 });
+  const lines = planned.plan.filter(r => r.action === 'create' || r.action === 'update').map(r => r.line);
+  await prisma.$transaction(tx => planned.save(tx, lines), { timeout: 120_000, maxWait: 10_000 });
   return { ...result, applied: true };
 }

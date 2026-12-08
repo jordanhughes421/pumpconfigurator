@@ -53,7 +53,10 @@ const ACTION_STYLES: Record<PlannedRow['action'], string> = {
 };
 // Where the imported data shows up afterwards
 const SEE_IN: Record<string, { tab: string; text: string }> = {
+  pumps: { tab: 'Pumps', text: 'See the pumps' },
   materials: { tab: 'Materials', text: 'See the materials' },
+  parts_list: { tab: 'Pumps', text: 'Open a model under Pumps to see its parts' },
+  part_numbers: { tab: 'Pumps', text: 'Open a model under Pumps to see its part numbers' },
   prices: { tab: 'Prices', text: 'Open the price books' },
 };
 const MAX_SHOWN = 300;
