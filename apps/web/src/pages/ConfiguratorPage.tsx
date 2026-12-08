@@ -49,6 +49,24 @@ export function ConfiguratorPage() {
   const hiType = ps.model.family.hiTypeCode;
   const certs = activeProject?.certifications || [];
 
+  // Step status for the guided tab bar: what is finished and what still needs a choice.
+  const missingMaterials = validation ? validation.messages.filter(m => m.code === 'MISSING_MATERIAL').length : null;
+  const blocks = validation ? (validation.summary.hard_blocks ?? 0) + (validation.summary.cert_blocks ?? 0) : null;
+  const steps: Record<TabName, { done: boolean; hint: string }> = {
+    Hydraulic: { done: !!config.impellerTrimMm, hint: 'Check the duty point on the curve and set trim and speed' },
+    Materials: {
+      done: missingMaterials === 0 && !!config.sealType && !!config.couplingType,
+      hint: missingMaterials ? `${missingMaterials} components still need a material` : 'Choose seal, coupling, lubrication and materials',
+    },
+    Motor: { done: !!config.motorOptionId, hint: 'Select a motor' },
+    Baseplate: { done: !!(config.baseplateId || config.baseplateFrameType), hint: 'Choose a baseplate' },
+    Compliance: { done: blocks === 0, hint: blocks ? `${blocks} blocking issue${blocks === 1 ? '' : 's'} to resolve` : 'Review the validation result' },
+  };
+  const tabIndex = TABS.indexOf(activeTab);
+  const nextTab = tabIndex < TABS.length - 1 ? TABS[tabIndex + 1] : null;
+  const prevTab = tabIndex > 0 ? TABS[tabIndex - 1] : null;
+  const remaining = TABS.filter(t => !steps[t].done);
+
   return (
     <div>
       {/* Breadcrumb */}
@@ -90,17 +108,27 @@ export function ConfiguratorPage() {
 
       {/* Tab bar */}
       <div className="flex overflow-x-auto border-b border-zinc-800 mt-4">
-        {TABS.map(tab => (
+        {TABS.map((tab, i) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`px-3 sm:px-4 py-2 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
+            title={steps[tab].done ? `${tab}: done` : `${tab}: ${steps[tab].hint}`}
+            className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
               activeTab === tab
                 ? 'border-blue-500 text-blue-400'
                 : 'border-transparent text-zinc-500 hover:text-zinc-300'
             }`}
           >
+            <span
+              aria-hidden="true"
+              className={`inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] leading-none ${
+                steps[tab].done ? 'bg-green-700 text-green-100' : 'border border-zinc-600 text-zinc-400'
+              }`}
+            >
+              {steps[tab].done ? '\u2713' : i + 1}
+            </span>
             {tab}
+            <span className="sr-only">{steps[tab].done ? ' (done)' : ' (to do)'}</span>
           </button>
         ))}
       </div>
@@ -112,6 +140,37 @@ export function ConfiguratorPage() {
         {activeTab === 'Motor' && <MotorTab config={config} certs={certs} />}
         {activeTab === 'Baseplate' && <BaseplateTab config={config} certs={certs} />}
         {activeTab === 'Compliance' && <ComplianceTab config={config} onFixInMaterials={() => setActiveTab('Materials')} />}
+      </div>
+
+      {/* Step footer: what this step still needs, and where to go next */}
+      <div className="mt-6 pt-4 border-t border-zinc-800 flex flex-wrap items-center gap-3">
+        {prevTab && (
+          <button
+            type="button"
+            onClick={() => { setActiveTab(prevTab); window.scrollTo({ top: 0 }); }}
+            className="px-3 py-2 text-sm rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+          >
+            {'\u2190'} {prevTab}
+          </button>
+        )}
+        <p className="text-xs text-zinc-500 min-w-0 flex-1">
+          {activeTab === 'Compliance'
+            ? remaining.length === 0
+              ? 'Every step is complete.'
+              : `Still to do: ${remaining.join(', ')}.`
+            : steps[activeTab].done
+              ? `${activeTab} is complete.`
+              : `${steps[activeTab].hint}.`}
+        </p>
+        {nextTab && (
+          <button
+            type="button"
+            onClick={() => { setActiveTab(nextTab); window.scrollTo({ top: 0 }); }}
+            className="ml-auto px-3 py-2 text-sm rounded bg-blue-600 text-white hover:bg-blue-500"
+          >
+            Next: {nextTab} {'\u2192'}
+          </button>
+        )}
       </div>
     </div>
   );
