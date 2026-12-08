@@ -339,7 +339,7 @@ export function MaterialsTab({ config, certs }: Props) {
     await Promise.all(components.map(async (comp) => {
       try {
         const data = await apiGet<MaterialOptionsResponse>(
-          `/api/materials/options?componentDefId=${comp.id}${certParam}${tempParam}${lubeParam}`
+          `/api/materials/options?componentDefId=${comp.id}&modelId=${modelId}${certParam}${tempParam}${lubeParam}`
         );
         map[comp.componentKey] = data.materials;
 
@@ -355,7 +355,7 @@ export function MaterialsTab({ config, certs }: Props) {
 
     setOptionsMap(map);
     setInvalidKeys(newInvalid);
-  }, [components, certs, config.fluidTempC, activeLubeType]);
+  }, [components, certs, config.fluidTempC, activeLubeType, modelId]);
 
   useEffect(() => { fetchAllOptions(); }, [fetchAllOptions]);
 
