@@ -60,6 +60,7 @@ export function SelectionPage() {
       npsha_m: Number(searchedDuty.npsha_m),
       fluid_sg: Number(searchedDuty.fluid_sg ?? 1.0),
       fluid_temp_c: Number(searchedDuty.fluid_temperature_c ?? 20),
+      ...(Number(searchedDuty.fluid_viscosity_cst) > 0 ? { fluid_viscosity_cst: Number(searchedDuty.fluid_viscosity_cst) } : {}),
       impeller_trim_mm: candidate.at_duty?.trim_mm ?? candidate.impeller_diameter_mm,
       speed_rpm: candidate.speed_rpm,
     });

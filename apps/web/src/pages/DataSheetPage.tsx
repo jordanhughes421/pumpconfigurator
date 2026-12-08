@@ -3,6 +3,7 @@ import { DATA_SHEET_FORMATS, availableFormats, chooseFormat, firePumpPoints, typ
 import { apiGet } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import type { DataSheetSetupData } from '../components/DataSheetSetup';
+import { LiquidDetails } from '../components/LiquidDetails';
 import { trimLimits, hydraulicLabel } from '../lib/trimLimits';
 import { constructionState } from '../lib/construction';
 import { useParams, Link } from 'react-router-dom';
@@ -120,17 +121,18 @@ export function DataSheetPage() {
       <Row label="NPSH available" value={npsha > 0 ? u.fmt(npsha, 'head') : notGiven} />
       {(format === 'house' || format === 'nfpa20') && <Row label="Specific gravity" value={String(Number(config.fluidSg))} />}
       {(format === 'house' || format === 'nfpa20') && <Row label="Fluid temperature" value={config.fluidTempC != null ? u.fmt(Number(config.fluidTempC), 'temp') : notGiven} />}
-      {format === 'api610' && <Row label="Suction pressure" value={notGiven} />}
+      {(format === 'api610' || config.suctionPressureBar != null) && <Row label="Suction pressure, gauge" value={config.suctionPressureBar != null ? u.fmt(Number(config.suctionPressureBar), 'pressure', u.system === 'us' ? 1 : 2) : notGiven} />}
+      {format === 'house' && config.fluidName && <Row label="Liquid" value={config.fluidName} />}
       {format === 'api610' && <Row label="Service" value={config.service || notGiven} />}
     </Section>
   );
   const liquidSection = (
     <Section title="Liquid">
-      <Row label="Liquid" value={notGiven} />
+      <Row label="Liquid" value={config.fluidName || notGiven} />
       <Row label="Pumping temperature" value={config.fluidTempC != null ? u.fmt(Number(config.fluidTempC), 'temp') : notGiven} />
       <Row label="Specific gravity" value={String(Number(config.fluidSg))} />
-      <Row label="Viscosity" value={notGiven} />
-      {format === 'api610' && <Row label="Vapor pressure" value={notGiven} />}
+      <Row label="Viscosity" value={config.fluidViscosityCst != null ? u.fmt(Number(config.fluidViscosityCst), 'viscosity') : notGiven} />
+      {format === 'api610' && <Row label="Vapor pressure, absolute" value={config.vaporPressureBar != null ? u.fmt(Number(config.vaporPressureBar), 'pressure', u.system === 'us' ? 1 : 3) : notGiven} />}
     </Section>
   );
   const pumpSection = (
@@ -270,6 +272,7 @@ export function DataSheetPage() {
           Print or save as PDF
         </button>
       </PumpPageTabs>
+      <LiquidDetails config={config} />
       {setup && lengths.length === 0 && (
         <p className="print:hidden text-xs text-zinc-500 mb-3 max-w-[820px] mx-auto">
           No outline dimensions are entered for {ps.model.modelCode} yet.{' '}

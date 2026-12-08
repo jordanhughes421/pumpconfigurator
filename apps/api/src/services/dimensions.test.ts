@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  availableFormats, chooseFormat, defaultFormats, dimensionTemplate, firePumpPoints, formatsForType, parseFormats, type CurveSet,
+  availableFormats, chooseFormat, defaultFormats, dimensionTemplate, firePumpPoints, formatsForType, parseFormats, parseLiquidDetails, type CurveSet,
 } from '@magnum-opus/shared';
 import { customKey, filledDimensions, mergeDimensions, parseCustomDimension, parseDimensionValue } from './dimensions.js';
 
@@ -111,5 +111,26 @@ describe('firePumpPoints', () => {
     expect(p.churn_head_m).toBeNull();
     expect(p.overload_head_m).toBeNull();
     expect(p.checks.map(c => c.ok)).toEqual([null, null]);
+  });
+});
+
+describe('parseLiquidDetails', () => {
+  it('returns only the fields given', () => {
+    expect(parseLiquidDetails({ tag_number: 'P-1' })).toEqual({ data: {} });
+    expect(parseLiquidDetails({ fluid_name: ' Sea water ', fluid_viscosity_cst: '1.2', suction_pressure_bar: -0.4 }))
+      .toEqual({ data: { fluidName: 'Sea water', fluidViscosityCst: 1.2, suctionPressureBar: -0.4 } });
+  });
+  it('clears with null or empty', () => {
+    expect(parseLiquidDetails({ fluid_name: '', vapor_pressure_bar: null, fluid_temp_c: '' }))
+      .toEqual({ data: { fluidName: null, vaporPressureBar: null, fluidTempC: null } });
+  });
+  it('refuses values that cannot be', () => {
+    expect(parseLiquidDetails({ fluid_sg: 0 })).toHaveProperty('error');
+    expect(parseLiquidDetails({ fluid_sg: null })).toHaveProperty('error');
+    expect(parseLiquidDetails({ fluid_viscosity_cst: 0 })).toHaveProperty('error');
+    expect(parseLiquidDetails({ vapor_pressure_bar: -1 })).toHaveProperty('error');
+    expect(parseLiquidDetails({ suction_pressure_bar: -2 })).toHaveProperty('error');
+    expect(parseLiquidDetails({ fluid_temp_c: 'hot' })).toHaveProperty('error');
+    expect(parseLiquidDetails({ fluid_name: 5 })).toHaveProperty('error');
   });
 });

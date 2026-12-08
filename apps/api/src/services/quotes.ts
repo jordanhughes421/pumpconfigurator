@@ -360,6 +360,7 @@ export async function getQuote(id: string) {
     revisions: quote.revisions.map(r => ({
       revision: r.revision,
       issued_at: r.issuedAt,
+      issued_by: r.issuedBy,
       note: r.note,
       total: (r.snapshot as unknown as QuoteSnapshot).totals.total,
       currency: (r.snapshot as unknown as QuoteSnapshot).price_book?.currency ?? null,
@@ -400,7 +401,7 @@ export async function removeQuoteLine(id: string, configurationId: string) {
 }
 
 /** Freeze the quote as it stands as the next revision. */
-export async function issueRevision(id: string, note: unknown) {
+export async function issueRevision(id: string, note: unknown, issuedBy: string | null = null) {
   const quote = await loadQuote(id);
   if (quote.lines.length === 0) throw new ModelPartError(409, 'Add at least one pump before issuing the quote');
   if (quote.status === 'won' || quote.status === 'lost') throw new ModelPartError(409, `A quote that is ${quote.status} cannot be issued again. Set it back to issued first.`);
@@ -419,7 +420,7 @@ export async function issueRevision(id: string, note: unknown) {
   }
   await prisma.$transaction([
     prisma.quoteRevision.create({
-      data: { quoteId: quote.id, revision, note: text(note ?? null, 300, 'Note'), snapshot: live as unknown as object },
+      data: { quoteId: quote.id, revision, note: text(note ?? null, 300, 'Note'), issuedBy, snapshot: live as unknown as object },
     }),
     prisma.quote.update({ where: { id: quote.id }, data: { status: 'issued' } }),
   ]);

@@ -5,7 +5,7 @@ import { create } from 'zustand';
  * (m³/h, m, kW, mm, °C, bar, kg/m³, mm², kg); this module only converts for display and input.
  */
 export type UnitSystem = 'metric' | 'us';
-export type Quantity = 'flow' | 'head' | 'power' | 'length' | 'temp' | 'pressure' | 'density' | 'area' | 'mass' | 'energy';
+export type Quantity = 'flow' | 'head' | 'power' | 'length' | 'temp' | 'pressure' | 'density' | 'area' | 'mass' | 'energy' | 'viscosity';
 
 interface UnitDef { label: string; k: number; offset: number; digits: number }
 
@@ -20,6 +20,8 @@ const UNITS: Record<Quantity, Record<UnitSystem, UnitDef>> = {
   area: { metric: { label: 'mm²', k: 1, offset: 0, digits: 0 }, us: { label: 'in²', k: 1 / 645.16, offset: 0, digits: 2 } },
   // Electrical energy is billed in kWh in both systems
   energy: { metric: { label: 'kWh', k: 1, offset: 0, digits: 0 }, us: { label: 'kWh', k: 1, offset: 0, digits: 0 } },
+  // Kinematic viscosity is given in centistokes in both systems
+  viscosity: { metric: { label: 'cSt', k: 1, offset: 0, digits: 1 }, us: { label: 'cSt', k: 1, offset: 0, digits: 1 } },
   mass: { metric: { label: 'kg', k: 1, offset: 0, digits: 0 }, us: { label: 'lb', k: 2.204623, offset: 0, digits: 0 } },
 };
 

@@ -8,7 +8,7 @@ import { createMiscItem, deleteMiscItem, getPumpMiscItems, setExcludedMiscItems,
 import { assertConstructionChoice } from '../services/constructions.js';
 import { assertHydraulicChoice, defaultHydraulicId, hydraulicMessages } from '../services/hydraulics.js';
 import { ModelPartError } from '../services/modelParts.js';
-import { DATA_SHEET_FORMATS, parseLccInputs } from '@magnum-opus/shared';
+import { DATA_SHEET_FORMATS, parseLccInputs, parseLiquidDetails } from '@magnum-opus/shared';
 import type { CertificationCode } from '@magnum-opus/shared';
 
 const router: Router = Router();
@@ -41,6 +41,9 @@ router.post('/', async (req, res, next) => {
       duty_flow_m3h, duty_head_m, npsha_m, fluid_sg, fluid_temp_c,
       impeller_trim_mm, speed_rpm, num_stages, hydraulic_id,
     } = req.body;
+    // Optional liquid details carried over from the duty point
+    const liquid = parseLiquidDetails({ fluid_name: req.body.fluid_name, fluid_viscosity_cst: req.body.fluid_viscosity_cst });
+    if ('error' in liquid) { res.status(400).json({ error: liquid.error }); return; }
 
     if (!project_id || !UUID_RE.test(project_id)) {
       res.status(400).json({ error: 'project_id must be a valid UUID' });
@@ -80,6 +83,7 @@ router.post('/', async (req, res, next) => {
         npshaM: npsha_m ?? 0,
         fluidSg: fluid_sg ?? 1.0,
         fluidTempC: fluid_temp_c ?? null,
+        ...liquid.data,
         impellerTrimMm: impeller_trim_mm ?? null,
         speedRpm: speed_rpm ?? null,
         numStages: num_stages ?? 1,
@@ -174,7 +178,9 @@ router.put('/:id', async (req, res, next) => {
       material_selections, lcc_inputs, data_sheet_format,
     } = req.body;
 
-    const data: any = {};
+    const liquid = parseLiquidDetails(req.body ?? {});
+    if ('error' in liquid) { res.status(400).json({ error: liquid.error }); return; }
+    const data: any = { ...liquid.data };
     if (tag_number !== undefined) data.tagNumber = tag_number;
     if (service !== undefined) data.service = service;
     if (impeller_trim_mm !== undefined) data.impellerTrimMm = impeller_trim_mm;
