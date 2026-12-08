@@ -486,7 +486,7 @@ export function MaterialsTab({ config, certs }: Props) {
   return (
     <div>
       {/* Seal & Coupling Configuration */}
-      <div className="grid grid-cols-2 gap-4 mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
         <div className="p-3 border border-zinc-800 rounded-lg bg-zinc-900 space-y-3">
           <h3 className="text-xs font-medium text-zinc-400 uppercase tracking-wide">Seal</h3>
           <SmallSelect
@@ -544,7 +544,7 @@ export function MaterialsTab({ config, certs }: Props) {
       <div className="p-3 border border-zinc-800 rounded-lg bg-zinc-900 space-y-3 mb-4">
         <h3 className="text-xs font-medium text-zinc-400 uppercase tracking-wide">Lubrication</h3>
         {isVS ? (
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {VS_BEARING_GROUPS.map(group => (
               <SmallSelect
                 key={group}
@@ -619,7 +619,7 @@ export function MaterialsTab({ config, certs }: Props) {
                 isInvalid ? 'bg-red-900/20 border border-red-800' : 'bg-zinc-900 border border-zinc-800'
               }`}
             >
-              <div className="w-48 flex-shrink-0">
+              <div className="w-full sm:w-48 sm:flex-shrink-0">
                 <div className="flex items-center gap-1.5">
                   <span className="text-sm text-zinc-100">
                     {display.displayName}
@@ -665,7 +665,7 @@ export function MaterialsTab({ config, certs }: Props) {
               <select
                 value={selected && opts.some(m => m.id === selected) ? selected : ''}
                 onChange={e => handleSelect(comp.componentKey, e.target.value)}
-                className="flex-1 px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+                className="basis-full sm:basis-0 flex-1 min-w-0 px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
               >
                 <option value="">-- Select material --</option>
                 {opts.map(m => (
@@ -676,7 +676,7 @@ export function MaterialsTab({ config, certs }: Props) {
                 ))}
               </select>
 
-              <div className="w-32 flex-shrink-0 flex items-center gap-1">
+              <div className="sm:w-32 flex-shrink-0 flex items-center gap-1">
                 {opts.find(m => m.id === selected)?.requires_coating && (
                   <span className="text-[10px] text-amber-400">coating req.</span>
                 )}

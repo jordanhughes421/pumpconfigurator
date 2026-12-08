@@ -55,7 +55,7 @@ export function MotorTab({ config, certs }: Props) {
   return (
     <div>
       <div className="border border-zinc-800 rounded-lg overflow-hidden">
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
           <thead>
             <tr className="bg-zinc-900 border-b border-zinc-800">
               <th className="text-left px-3 py-2 text-zinc-400 font-medium">Model</th>
@@ -68,7 +68,7 @@ export function MotorTab({ config, certs }: Props) {
               <th className="text-right px-3 py-2 text-zinc-400 font-medium">SF</th>
               <th className="text-center px-3 py-2 text-zinc-400 font-medium">VFD</th>
               <th className="text-center px-3 py-2 text-zinc-400 font-medium">Domestic</th>
-              <th className="px-3 py-2"></th>
+              <th className="px-3 py-2 sticky right-0 bg-zinc-900"></th>
             </tr>
           </thead>
           <tbody>
@@ -91,7 +91,7 @@ export function MotorTab({ config, certs }: Props) {
                   <td className="px-3 py-2 font-mono text-right text-zinc-400">{Number(m.serviceFactor).toFixed(2)}</td>
                   <td className="px-3 py-2 text-center">{m.isInverterDuty ? '\u2713' : ''}</td>
                   <td className="px-3 py-2 text-center">{m.domesticManufactured ? '\u2713' : ''}</td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 sticky right-0 bg-zinc-950 max-lg:shadow-[-8px_0_8px_-6px_rgba(0,0,0,0.6)]">
                     <button
                       onClick={() => handleSelect(m.id)}
                       className={`px-2 py-1 text-xs rounded ${
@@ -107,7 +107,7 @@ export function MotorTab({ config, certs }: Props) {
               );
             })}
           </tbody>
-        </table>
+        </table></div>
       </div>
       {motors.length === 0 && (
         <p className="text-zinc-500 text-sm mt-4">No motors match the current filters.</p>

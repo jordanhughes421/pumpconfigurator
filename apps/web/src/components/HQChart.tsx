@@ -27,7 +27,10 @@ interface Props {
 
 type Pt = [number, number];
 
-const MARGIN = { top: 22, right: 60, bottom: 20, left: 60 };
+const MARGIN_WIDE = { top: 22, right: 60, bottom: 20, left: 60 };
+// Narrow screens: tighter side margins so the plot keeps most of the width.
+const MARGIN_NARROW = { top: 22, right: 40, bottom: 20, left: 44 };
+const NARROW_BELOW = 520;
 const MAIN_H = 380;
 const SMALL_H = 130;
 const PANEL_GAP = 26;
@@ -83,6 +86,10 @@ export function HQChart({
     if (!svgRef.current || !containerRef.current) return;
 
     const width = containerRef.current.clientWidth;
+    const narrow = width < NARROW_BELOW;
+    const MARGIN = narrow ? MARGIN_NARROW : MARGIN_WIDE;
+    const xTicks = narrow ? 5 : 8;
+    const titleOffset = narrow ? 32 : 44;
     if (width < MARGIN.left + MARGIN.right + 40) return;
     const innerW = width - MARGIN.left - MARGIN.right;
     const mainInnerH = MAIN_H - MARGIN.top - MARGIN.bottom;
@@ -141,7 +148,7 @@ export function HQChart({
         .attr('stroke', C.grid).attr('stroke-width', 1);
     };
     const gridX = (g: d3.Selection<SVGGElement, unknown, null, undefined>, h: number) => {
-      g.append('g').selectAll('line').data(x.ticks(8)).join('line')
+      g.append('g').selectAll('line').data(x.ticks(xTicks)).join('line')
         .attr('x1', d => x(d)).attr('x2', d => x(d))
         .attr('y1', 0).attr('y2', h)
         .attr('stroke', C.grid).attr('stroke-width', 1);
@@ -182,13 +189,13 @@ export function HQChart({
 
     // Axes
     g.append('g').attr('transform', `translate(0,${mainInnerH})`)
-      .call(d3.axisBottom(x).ticks(8).tickFormat(() => '')).call(styleAxis);
+      .call(d3.axisBottom(x).ticks(xTicks).tickFormat(() => '')).call(styleAxis);
     g.append('g').call(d3.axisLeft(yH).ticks(6)).call(s => styleAxis(s, C.headAxis));
     g.append('g').attr('transform', `translate(${innerW},0)`)
       .call(d3.axisRight(yE).ticks(5)).call(s => styleAxis(s, C.eff));
-    g.append('text').attr('transform', 'rotate(-90)').attr('x', -mainInnerH / 2).attr('y', -44)
+    g.append('text').attr('transform', 'rotate(-90)').attr('x', -mainInnerH / 2).attr('y', -titleOffset)
       .attr('text-anchor', 'middle').attr('fill', C.headAxis).style('font-size', '11px').text('Head (m)');
-    g.append('text').attr('transform', 'rotate(90)').attr('x', mainInnerH / 2).attr('y', -innerW - 44)
+    g.append('text').attr('transform', 'rotate(90)').attr('x', mainInnerH / 2).attr('y', -innerW - titleOffset)
       .attr('text-anchor', 'middle').attr('fill', C.eff).style('font-size', '11px').text('Efficiency (%)');
 
     // Trim envelope (min / max impeller) with end labels
@@ -234,7 +241,7 @@ export function HQChart({
         .attr('stroke', C.duty).attr('stroke-width', 2);
       g.append('line').attr('x1', dx).attr('x2', dx).attr('y1', dy - 8).attr('y2', dy + 8)
         .attr('stroke', C.duty).attr('stroke-width', 2);
-      const onRight = dx < innerW - 150;
+      const onRight = dx < innerW - 150 || dx < innerW / 2;
       g.append('text')
         .attr('x', dx + (onRight ? 12 : -12)).attr('y', dy - 10)
         .attr('text-anchor', onRight ? 'start' : 'end')
@@ -260,10 +267,10 @@ export function HQChart({
       gridY(pp, y, 4);
       gridX(pp, SMALL_H);
       pg.append('g').attr('transform', `translate(0,${SMALL_H})`)
-        .call(withXAxis ? d3.axisBottom(x).ticks(8) : d3.axisBottom(x).ticks(8).tickFormat(() => ''))
+        .call(withXAxis ? d3.axisBottom(x).ticks(xTicks) : d3.axisBottom(x).ticks(xTicks).tickFormat(() => ''))
         .call(s => styleAxis(s));
       pg.append('g').call(d3.axisLeft(y).ticks(4)).call(s => styleAxis(s, C.tick, '10px'));
-      pg.append('text').attr('transform', 'rotate(-90)').attr('x', -SMALL_H / 2).attr('y', -44)
+      pg.append('text').attr('transform', 'rotate(-90)').attr('x', -SMALL_H / 2).attr('y', -titleOffset)
         .attr('text-anchor', 'middle').attr('fill', color).style('font-size', '11px').text(yLabel);
       pp.append('path').datum(pts).attr('d', lineFor(y))
         .attr('fill', 'none').attr('stroke', color).attr('stroke-width', 2);
@@ -402,7 +409,7 @@ export function HQChart({
         ref={tipRef}
         className="absolute hidden pointer-events-none min-w-[170px] px-2.5 py-2 rounded border border-zinc-700 bg-zinc-900/95 text-[11px] font-mono text-zinc-300 shadow-lg"
       />
-      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 pl-[60px] text-[11px] text-zinc-400">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 pl-2 sm:pl-[60px] text-[11px] text-zinc-400">
         <LegendItem color={C.head} label="Head (selected trim)" />
         <LegendItem color={C.eff} label="Efficiency" dashed />
         <LegendItem color={C.envelope} label="Min / max impeller" dashed />

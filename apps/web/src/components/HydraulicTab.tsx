@@ -86,9 +86,9 @@ export function HydraulicTab({ config }: Props) {
   if (!scaledCurves) return <p className="text-zinc-500 text-sm">No curve data available.</p>;
 
   return (
-    <div className="grid grid-cols-[1fr_340px] gap-6">
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6">
       {/* Chart */}
-      <div className="space-y-4">
+      <div className="space-y-4 min-w-0">
         <HQChart
           curveSet={scaledCurves}
           referenceCurves={referenceCurves ?? scaledCurves}
@@ -106,10 +106,10 @@ export function HydraulicTab({ config }: Props) {
       </div>
 
       {/* Control Panel */}
-      <div className="space-y-4">
+      <div className="grid gap-4 content-start items-start sm:grid-cols-2 xl:grid-cols-1">
         {/* Impeller Trim */}
         <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <h4 className="text-xs text-zinc-400 font-medium">Impeller Trim</h4>
             <button
               onClick={() => loadCurves(true)}

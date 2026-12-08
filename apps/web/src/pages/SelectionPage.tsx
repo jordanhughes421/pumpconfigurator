@@ -60,7 +60,7 @@ export function SelectionPage() {
         <span className="text-zinc-100">Select Pump</span>
       </div>
 
-      <div className="grid grid-cols-[400px_1fr] gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)] gap-4 lg:gap-6">
         {/* Duty Point Form */}
         <div className="space-y-4">
           <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
@@ -125,7 +125,7 @@ export function SelectionPage() {
         <div>
           {candidates.length > 0 && (
             <div className="border border-zinc-800 rounded-lg overflow-hidden">
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
                 <thead>
                   <tr className="bg-zinc-900 border-b border-zinc-800">
                     <th className="text-left px-3 py-2 text-zinc-400 font-medium">#</th>
@@ -139,7 +139,7 @@ export function SelectionPage() {
                     <th className="text-right px-3 py-2 text-zinc-400 font-medium">BEP %</th>
                     <th className="text-center px-3 py-2 text-zinc-400 font-medium">Region</th>
                     <th className="text-right px-3 py-2 text-zinc-400 font-medium">Score</th>
-                    <th className="px-3 py-2"></th>
+                    <th className="px-3 py-2 sticky right-0 bg-zinc-900"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -163,7 +163,7 @@ export function SelectionPage() {
                         <RegionBadge region={c.operating_region} />
                       </td>
                       <td className="px-3 py-2 text-zinc-100 font-mono text-right font-medium">{c.score.toFixed(1)}</td>
-                      <td className="px-3 py-2">
+                      <td className="px-3 py-2 sticky right-0 bg-zinc-950 max-lg:shadow-[-8px_0_8px_-6px_rgba(0,0,0,0.6)]">
                         <button
                           onClick={() => handleSelect(c)}
                           className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500"
@@ -174,7 +174,7 @@ export function SelectionPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
           )}
           {!isSearching && candidates.length === 0 && (

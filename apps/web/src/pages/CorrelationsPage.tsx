@@ -154,7 +154,7 @@ export function CorrelationsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Link to="/geometry" className="text-zinc-500 hover:text-zinc-300 text-sm">&larr; Dashboard</Link>
         <h2 className="text-xl font-semibold text-zinc-100">Correlation Analysis</h2>
       </div>
@@ -202,8 +202,8 @@ export function CorrelationsPage() {
 
       {/* Regression stats */}
       {correlation && correlation.n >= 2 && (
-        <div className="grid grid-cols-4 gap-3">
-          <StatCard label="R\u00B2" value={correlation.regression.r_squared.toFixed(4)} />
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <StatCard label="R²" value={correlation.regression.r_squared.toFixed(4)} />
           <StatCard label="Slope" value={correlation.regression.slope.toFixed(4)} />
           <StatCard label="Intercept" value={correlation.regression.intercept.toFixed(4)} />
           <StatCard label="Data Points" value={String(correlation.n)} />
@@ -215,7 +215,7 @@ export function CorrelationsPage() {
         <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
           <h3 className="text-sm font-medium text-zinc-300 mb-3">Data Points</h3>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
               <thead>
                 <tr className="text-xs text-zinc-400 border-b border-zinc-800">
                   <th className="text-left py-2 pr-4">#</th>
@@ -232,7 +232,7 @@ export function CorrelationsPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         </div>
       )}

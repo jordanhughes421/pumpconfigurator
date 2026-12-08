@@ -84,7 +84,7 @@ export function ComplianceTab({ config }: Props) {
   return (
     <div className="max-w-4xl space-y-6">
       {/* Section 1: Overall Status */}
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         {validation && (
           <span className={`px-4 py-2 text-lg font-semibold rounded border ${statusColor(validation.status)}`}>
             {validation.status.toUpperCase()}
@@ -102,7 +102,7 @@ export function ComplianceTab({ config }: Props) {
       {validation && (
         <>
           {/* Section 2: Summary counts */}
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {tiers.map(t => (
               <div key={t.key} className="p-3 border border-zinc-800 rounded-lg bg-zinc-900 text-center">
                 <div className="text-2xl font-mono">{validation.summary[t.summaryKey as keyof typeof validation.summary] ?? 0}</div>
@@ -145,7 +145,7 @@ export function ComplianceTab({ config }: Props) {
           {/* Section 4: Configuration Summary */}
           <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
             <h4 className="text-sm font-medium text-zinc-300 mb-3">Configuration Summary</h4>
-            <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
               <SummaryRow label="Pump" value={`${config.pumpSize.model.modelCode} ${config.pumpSize.sizeDesignation}`} />
               <SummaryRow label="HI Type" value={config.pumpSize.model.family.hiTypeCode} />
               <SummaryRow label="Duty Flow" value={`${config.dutyFlowM3h} m\u00B3/h`} />
@@ -168,7 +168,7 @@ export function ComplianceTab({ config }: Props) {
             {config.materialSelections.length > 0 && (
               <div className="mt-4">
                 <h5 className="text-xs text-zinc-400 mb-2">Material Selections</h5>
-                <div className="grid grid-cols-2 gap-1 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs">
                   {config.materialSelections.map(ms => {
                     let label = ms.componentKey.replace(/_/g, ' ');
                     if (ms.componentKey === 'mechanical_seal') {

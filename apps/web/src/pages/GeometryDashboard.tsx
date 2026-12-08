@@ -16,7 +16,7 @@ export function GeometryDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-xl font-semibold text-zinc-100">Geometry Dashboard</h2>
           <p className="text-sm text-zinc-400 mt-1">Impeller & volute geometry data, modifications, and correlations</p>
@@ -44,7 +44,7 @@ export function GeometryDashboard() {
                     to={`/geometry/models/${m.id}`}
                     className="block p-5 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-600 transition-colors"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <h3 className="text-base font-medium text-zinc-100">{m.modelCode}</h3>
                         <p className="text-sm text-zinc-400 mt-0.5">
@@ -73,7 +73,7 @@ export function GeometryDashboard() {
                   <Link
                     key={m.id}
                     to={`/geometry/models/${m.id}`}
-                    className="flex items-center justify-between p-4 border border-zinc-800/50 rounded-lg bg-zinc-900/50 hover:border-zinc-600 transition-colors"
+                    className="flex flex-wrap items-center justify-between gap-2 p-4 border border-zinc-800/50 rounded-lg bg-zinc-900/50 hover:border-zinc-600 transition-colors"
                   >
                     <div>
                       <span className="text-sm font-medium text-zinc-300">{m.modelCode}</span>

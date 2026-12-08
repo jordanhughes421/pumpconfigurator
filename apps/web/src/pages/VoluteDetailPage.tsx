@@ -46,7 +46,7 @@ export function VoluteDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         {modelId && (
           <Link to={`/geometry/models/${modelId}`} className="text-zinc-500 hover:text-zinc-300 text-sm">&larr; Model</Link>
         )}
@@ -70,14 +70,14 @@ export function VoluteDetailPage() {
       ) : (
         <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
           <h3 className="text-sm font-medium text-zinc-300 mb-3">Volute Parameters</h3>
-          <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
             <Row label="Pattern #" value={volute.patternNumber} />
             <Row label="Volute type" value={volute.voluteType} />
-            <Row label="A3" value={volute.a3Mm2} unit="mm\u00B2" />
+            <Row label="A3" value={volute.a3Mm2} unit="mm²" />
             <Row label="b3" value={volute.b3Mm} unit="mm" />
             <Row label="D3" value={volute.d3Mm} unit="mm" />
             <Row label={'\u03B4 cutwater'} value={volute.deltaCwMm} unit="mm" />
-            <Row label={'\u03B8 cutwater'} value={volute.thetaCwDeg} unit="\u00B0" />
+            <Row label={'\u03B8 cutwater'} value={volute.thetaCwDeg} unit="°" />
             <Row label="CW lip profile" value={volute.cwLipProfile} />
             <Row label="Splitter" value={volute.hasSplitter ? 'Yes' : 'No'} />
             <Row label="Diffuser vanes" value={volute.hasDiffuserVanes ? 'Yes' : 'No'} />
@@ -87,7 +87,7 @@ export function VoluteDetailPage() {
 
       {/* Modification History */}
       <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 className="text-sm font-medium text-zinc-300">Modification History ({modifications.length})</h3>
           <button onClick={() => setShowModForm(!showModForm)}
             className="text-xs px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500">
@@ -109,7 +109,7 @@ export function VoluteDetailPage() {
           <div className="space-y-3">
             {modifications.map(mod => (
               <div key={mod.id} className="p-3 border border-zinc-800 rounded bg-zinc-950">
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-sm text-zinc-100">{mod.modificationCode}</span>
                     <span className="text-xs px-1.5 py-0.5 bg-zinc-800 text-zinc-400 rounded">{mod.modificationCategory}</span>
@@ -128,7 +128,7 @@ export function VoluteDetailPage() {
                     }} className="text-xs text-red-400 hover:text-red-300">Delete</button>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-4 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   <div>
                     <span className="text-red-400 font-medium">Before:</span>
                     <div className="font-mono text-zinc-400 mt-1">
@@ -155,7 +155,7 @@ export function VoluteDetailPage() {
 
       {/* Test Results */}
       <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 className="text-sm font-medium text-zinc-300">Test Results ({testResults.length})</h3>
           <button onClick={() => setShowTestForm(!showTestForm)}
             className="text-xs px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500">
@@ -176,7 +176,7 @@ export function VoluteDetailPage() {
         ) : (
           <div className="space-y-4">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
                 <thead>
                   <tr className="text-xs text-zinc-400 border-b border-zinc-800">
                     <th className="text-left py-2 pr-3">D2</th>
@@ -221,7 +221,7 @@ export function VoluteDetailPage() {
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
             </div>
             {expandedResult && (() => {
               const tr = testResults.find(r => r.id === expandedResult);
@@ -278,7 +278,7 @@ function EditVoluteForm({ volute, onSave, onCancel }: {
   return (
     <form onSubmit={submit} className="p-4 border border-blue-800 rounded-lg bg-zinc-900 space-y-3">
       <h3 className="text-sm font-medium text-zinc-300">Edit Volute Parameters</h3>
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Pattern #" name="patternNumber" value={f.patternNumber} onChange={set} />
         <Inp label="Volute type" name="voluteType" value={f.voluteType} onChange={set} />
         <Inp label="A3 (mm&sup2;)" name="a3Mm2" value={f.a3Mm2} onChange={set} type="number" />
@@ -288,7 +288,7 @@ function EditVoluteForm({ volute, onSave, onCancel }: {
         <Inp label="&theta; cutwater (&deg;)" name="thetaCwDeg" value={f.thetaCwDeg} onChange={set} type="number" />
         <Inp label="CW lip profile" name="cwLipProfile" value={f.cwLipProfile} onChange={set} />
       </div>
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <label className="flex items-center gap-2 text-xs text-zinc-400">
           <input type="checkbox" checked={f.hasSplitter} onChange={e => set('hasSplitter', e.target.checked)} />
           Splitter
@@ -355,7 +355,7 @@ function ModificationForm({ targetType, targetId, nextSeq, onSave }: {
   return (
     <form onSubmit={submit} className="p-4 border border-zinc-700 rounded-lg bg-zinc-950 mb-4 space-y-3">
       <h4 className="text-xs font-medium text-zinc-300">New Modification</h4>
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Code *" name="modificationCode" value={f.modificationCode} onChange={set} required />
         <Inp label="Category" name="modificationCategory" value={f.modificationCategory} onChange={set} />
         <Inp label="Seq #" name="sequenceOrder" value={f.sequenceOrder} onChange={set} type="number" />
@@ -367,7 +367,7 @@ function ModificationForm({ targetType, targetId, nextSeq, onSave }: {
       </div>
 
       {/* Before/After key-value pairs */}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <span className="text-xs text-red-400 font-medium">Before values:</span>
           <div className="flex gap-1 mt-1">
@@ -462,7 +462,7 @@ function TestResultForm({ voluteId, impellers, onSave }: {
   return (
     <form onSubmit={submit} className="p-4 border border-zinc-700 rounded-lg bg-zinc-950 mb-4 space-y-3">
       <h4 className="text-xs font-medium text-zinc-300">New Test Result</h4>
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <label className="block text-xs">
           <span className="text-zinc-400">Impeller *</span>
           <select value={f.impellerGeometryId} onChange={e => set('impellerGeometryId', e.target.value)} required
@@ -485,7 +485,7 @@ function TestResultForm({ voluteId, impellers, onSave }: {
       <Inp label="Mods applied (comma-separated)" name="modsApplied" value={f.modsApplied} onChange={set} />
 
       {/* Data points entry */}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <DataPointEntry label="Before Modification" points={beforePts} setPoints={setBeforePts}
           newPt={newBefore} setNewPt={setNewBefore} onAdd={() => addPt('before')} />
         <DataPointEntry label="After Modification" points={afterPts} setPoints={setAfterPts}
@@ -528,7 +528,7 @@ function DataPointEntry({ label, points, setPoints, newPt, setNewPt, onAdd }: {
       </div>
       {points.length > 0 && (
         <div className="mt-1 max-h-32 overflow-y-auto">
-          <table className="w-full text-xs font-mono text-zinc-400">
+          <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-xs font-mono text-zinc-400">
             <tbody>
               {points.map((pt, i) => (
                 <tr key={i}>
@@ -541,7 +541,7 @@ function DataPointEntry({ label, points, setPoints, newPt, setNewPt, onAdd }: {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
     </div>
@@ -567,8 +567,8 @@ function TestResultDetail({ result }: { result: GeometryTestResult }) {
 
   return (
     <div className="border border-zinc-700 rounded-lg bg-zinc-950 p-4 space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-3">
           <h4 className="text-sm font-medium text-zinc-200">
             Test Data — {result.d2ActualMm}mm
             {result.modificationsApplied && result.modificationsApplied.length > 0
@@ -586,13 +586,13 @@ function TestResultDetail({ result }: { result: GeometryTestResult }) {
         </div>
       </div>
       {activeTab === 'charts' ? (
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {(Object.keys(CURVE_LABELS) as CurveKey[]).map(key => (
             <BeforeAfterChart key={key} curveKey={key} before={before} after={after} />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {hasBefore && <div><h5 className="text-xs font-medium text-red-400 mb-2">Before ({before!.length} pts)</h5><DataPointTable points={before!} /></div>}
           {hasAfter && <div><h5 className="text-xs font-medium text-green-400 mb-2">After ({after!.length} pts)</h5><DataPointTable points={after!} /></div>}
         </div>
@@ -728,7 +728,7 @@ function BeforeAfterChart({ curveKey, before, after }: {
 function DataPointTable({ points }: { points: TestDataPoint[] }) {
   return (
     <div className="overflow-x-auto max-h-[360px] overflow-y-auto">
-      <table className="w-full text-xs">
+      <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-xs">
         <thead className="sticky top-0 bg-zinc-950">
           <tr className="text-zinc-400 border-b border-zinc-800">
             <th className="text-left py-1.5 pr-2">#</th>
@@ -751,7 +751,7 @@ function DataPointTable({ points }: { points: TestDataPoint[] }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </div>
   );
 }
