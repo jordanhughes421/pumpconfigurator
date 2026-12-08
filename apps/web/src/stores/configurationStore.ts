@@ -111,6 +111,8 @@ interface ConfigurationState {
   fetchConfiguration: (id: string) => Promise<void>;
   updateConfiguration: (id: string, data: Record<string, any>) => Promise<void>;
   deleteConfiguration: (id: string) => Promise<void>;
+  /** Copy a configuration within its project; resolves to the new id. */
+  duplicateConfiguration: (id: string) => Promise<string>;
   validate: (id: string) => Promise<ValidationResult>;
   touch: () => void;
 }
@@ -158,6 +160,11 @@ export const useConfigurationStore = create<ConfigurationState>((set, get) => ({
   deleteConfiguration: async (id) => {
     await apiDelete(`/api/configurations/${id}`);
     set({ config: null });
+  },
+
+  duplicateConfiguration: async (id) => {
+    const copy = await apiPost<{ id: string }>(`/api/configurations/${id}/duplicate`, {});
+    return copy.id;
   },
 
   validate: async (id) => {

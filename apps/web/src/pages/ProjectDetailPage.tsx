@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useProjectStore } from '../stores/projectStore';
 import { useConfigurationStore } from '../stores/configurationStore';
@@ -9,7 +9,22 @@ import { useUnits } from '../lib/units';
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const { activeProject, loading, fetchProject } = useProjectStore();
-  const { deleteConfiguration } = useConfigurationStore();
+  const { deleteConfiguration, duplicateConfiguration } = useConfigurationStore();
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const handleDuplicate = async (configId: string) => {
+    setBusyId(configId);
+    setActionError(null);
+    try {
+      await duplicateConfiguration(configId);
+      if (projectId) await fetchProject(projectId);
+    } catch {
+      setActionError('Could not duplicate the pump. Try again.');
+    } finally {
+      setBusyId(null);
+    }
+  };
   const navigate = useNavigate();
   const u = useUnits();
 
@@ -24,7 +39,7 @@ export function ProjectDetailPage() {
     if (projectId) fetchProject(projectId);
   }, [projectId, fetchProject]);
 
-  if (loading || !activeProject) {
+  if (!activeProject || activeProject.id !== projectId) {
     return <p className="text-zinc-500 text-sm">Loading project...</p>;
   }
 
@@ -81,6 +96,8 @@ export function ProjectDetailPage() {
           </button>
         </div>
       ) : (
+        <>
+        {actionError && <p className="mb-2 text-sm text-red-400" role="alert">{actionError}</p>}
         <div className="grid gap-3 lg:grid-cols-2">
           {configs.map(c => {
             const open = `/projects/${projectId}/configure/${c.id}`;
@@ -111,6 +128,15 @@ export function ProjectDetailPage() {
                   <Link to={`${open}/datasheet`} className="px-3 py-1.5 text-xs font-medium rounded border border-zinc-700 text-zinc-300 hover:bg-zinc-800">
                     Data sheet
                   </Link>
+                  <button
+                    type="button"
+                    onClick={() => handleDuplicate(c.id)}
+                    disabled={busyId === c.id}
+                    title="Copy this pump with its duty, materials, motor and baseplate"
+                    className="px-3 py-1.5 text-xs font-medium rounded border border-zinc-700 text-zinc-300 hover:bg-zinc-800 disabled:opacity-50"
+                  >
+                    {busyId === c.id ? 'Duplicating\u2026' : 'Duplicate'}
+                  </button>
                   {c.updatedAt && (
                     <span className="text-[11px] text-zinc-500">Updated {new Date(c.updatedAt).toLocaleDateString()}</span>
                   )}
@@ -125,6 +151,7 @@ export function ProjectDetailPage() {
             );
           })}
         </div>
+        </>
       )}
     </div>
   );
