@@ -57,6 +57,7 @@ model PumpModel {
   hydraulics           ModelHydraulic[]
   constructions        ModelConstruction[]
   miscItems            MiscItem[]
+  revisions            ModelRevision[]
 
   @@unique([familyId, modelCode])
   @@map("pump_model")
@@ -1035,4 +1036,23 @@ model QuoteRevision {
 
   @@unique([quoteId, revision])
   @@map("quote_revision")
+}
+
+// One recorded state of a model's engineering data (parts, materials, part numbers,
+// constructions, combinations, miscellaneous items, curves, sizes), with who recorded
+// it and why. The snapshot is complete, so any revision can be compared or restored.
+model ModelRevision {
+  id        String   @id @default(uuid())
+  modelId   String   @map("model_id")
+  // 0 for the first record, then 1, 2, ...
+  revision  Int
+  author    String   @db.VarChar(100)
+  reason    String   @db.VarChar(500)
+  snapshot  Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  model PumpModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+
+  @@unique([modelId, revision])
+  @@map("model_revision")
 }

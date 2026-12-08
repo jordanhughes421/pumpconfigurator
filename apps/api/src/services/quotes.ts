@@ -9,6 +9,7 @@
 import { PrismaClient } from '@prisma/client';
 import { ModelPartError } from './modelParts.js';
 import { priceConfiguration } from './pricing.js';
+import { pinRevision } from './modelRevisions.js';
 
 const prisma = new PrismaClient();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -108,6 +109,9 @@ export interface SnapshotLine {
   complete: boolean;
   unpriced: number;
   price_lines: { layer: string; description: string; quantity: number; unit_price: number | null; extended: number | null }[];
+  model_id?: string;
+  /** On an issued revision: the revision of the model's engineering data it was built on */
+  model_revision?: number;
 }
 
 export interface QuoteSnapshot {
@@ -246,6 +250,7 @@ async function liveSnapshot(quote: Awaited<ReturnType<typeof loadQuote>>): Promi
     const m = c.motor;
     lines.push({
       configuration_id: c.id,
+      model_id: c.pumpSize.modelId,
       tag: c.tagNumber,
       service: c.service,
       model_code: c.pumpSize.model.modelCode,
@@ -405,6 +410,13 @@ export async function issueRevision(id: string, note: unknown) {
     throw new ModelPartError(409, `Nothing has changed since revision ${last.revision}`);
   }
   const revision = last ? last.revision + 1 : 0;
+  // Pin the model data each pump was built on, recording it first if it has unrecorded changes
+  const pinned = new Map<string, number>();
+  for (const line of live.lines) {
+    if (!line.model_id) continue;
+    if (!pinned.has(line.model_id)) pinned.set(line.model_id, await pinRevision(line.model_id, `Issued on quote ${quote.number} revision ${revision}`));
+    line.model_revision = pinned.get(line.model_id);
+  }
   await prisma.$transaction([
     prisma.quoteRevision.create({
       data: { quoteId: quote.id, revision, note: text(note ?? null, 300, 'Note'), snapshot: live as unknown as object },
