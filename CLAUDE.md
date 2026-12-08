@@ -84,6 +84,8 @@ pumpconfigurator/
 
 14. **Version control of model data** ✅ — A model revision is a complete JSON snapshot of the model's engineering data (model fields and sizes, parts and allowed materials, part numbers, constructions, combinations, miscellaneous items, curve sets) with author and reason (`services/modelRevisions.ts`, `ModelRevision`). Revisions are recorded explicitly (0, 1, 2, ...), compared with `compareModelSnapshots`, and restored section by section; restore records unrecorded changes first and never deletes items that configured pumps use. Issuing a quote pins each line's `model_revision` (`pinRevision`). Screen: Model setup, History (`components/ModelHistory.tsx`). When model engineering data gains a table, add it to `takeSnapshot`, the comparison and the restore. There is no sign-in yet, so the author is a typed name.
 
+**Tests.** Rules live in pure functions with a `*.test.ts` next to the service; add cases when a rule changes. The main flows (duty point, selection, configurator, data sheet, BOM, quote) are covered in `apps/e2e/tests` and run in CI on every PR, and every e2e test fails on a page error or a 5xx from the API. When a screen in those flows changes its labels or roles, update the matching test in the same PR.
+
 **Keep features connected.** Every new screen links into the existing flow (model setup, configurator, data sheet, BOM, prices, later quotes) in both directions, and reuses the shared patterns: `confirmDialog`, save-on-blur fields, `useUnits`, `humanize`, the white printable sheet of the data sheet and BOM. `ModelSetupPage` and `CatalogPage` open a tab named in the link state (`state={{ view }}`, `state={{ tab }}`).
 
 ## Critical Domain Rules
@@ -106,7 +108,8 @@ pnpm --filter @magnum-opus/web dev         # Start frontend dev server (port 517
 pnpm --filter @magnum-opus/web build       # Production build of frontend
 pnpm --filter @magnum-opus/api seed        # Seed database
 pnpm --filter @magnum-opus/api verify      # Run all phase smoke tests (1-6)
-pnpm --filter @magnum-opus/api test        # Unit tests for the compliance rules (vitest, no database needed)
+pnpm --filter @magnum-opus/api test        # Unit tests: curve math, selection, compliance, pricing, quotes (vitest, no database needed)
+pnpm --filter @magnum-opus/e2e test        # End-to-end browser tests (Playwright); needs a seeded database, reuses running dev servers
 docker compose up -d                        # Start PostgreSQL
 ```
 
