@@ -280,6 +280,60 @@ router.post('/:id/validate', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// POST /api/configurations/:id/duplicate — Copy a configuration within its project
+router.post('/:id/duplicate', async (req, res, next) => {
+  try {
+    if (!UUID_RE.test(req.params.id)) {
+      res.status(400).json({ error: 'Invalid configuration ID' });
+      return;
+    }
+    const source = await prisma.pumpConfigurationRecord.findUnique({
+      where: { id: req.params.id },
+      include: { materialSelections: true, propertyValues: true, bearingLubrication: true },
+    });
+    if (!source) {
+      res.status(404).json({ error: 'Configuration not found' });
+      return;
+    }
+
+    const {
+      id: _id, createdAt: _createdAt, updatedAt: _updatedAt,
+      materialSelections, propertyValues, bearingLubrication, ...fields
+    } = source;
+    // Mark the copy so two pumps do not silently share a tag (column is 50 characters).
+    const tagNumber = source.tagNumber ? `${source.tagNumber.slice(0, 43)} (copy)` : null;
+
+    const copy = await prisma.$transaction(async (tx) => {
+      const created = await tx.pumpConfigurationRecord.create({
+        data: { ...fields, tagNumber, validationMessages: fields.validationMessages ?? [] },
+      });
+      if (materialSelections.length > 0) {
+        await tx.componentMaterialSelectionRecord.createMany({
+          data: materialSelections.map(({ id: _msId, configurationId: _cfg, validationMessages, ...ms }) => ({
+            ...ms, validationMessages: validationMessages ?? [], configurationId: created.id,
+          })),
+        });
+      }
+      if (propertyValues.length > 0) {
+        await tx.componentPropertyValue.createMany({
+          data: propertyValues.map(({ id: _pvId, configurationId: _cfg, createdAt: _c, ...pv }) => ({
+            ...pv, configurationId: created.id,
+          })),
+        });
+      }
+      if (bearingLubrication.length > 0) {
+        await tx.configurationBearingLubrication.createMany({
+          data: bearingLubrication.map(({ id: _blId, configurationId: _cfg, ...bl }) => ({
+            ...bl, configurationId: created.id,
+          })),
+        });
+      }
+      return created;
+    });
+    res.status(201).json({ id: copy.id });
+  } catch (err) { next(err); }
+});
+
 // DELETE /api/configurations/:id — Delete configuration
 router.delete('/:id', async (req, res, next) => {
   try {
