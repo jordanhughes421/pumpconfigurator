@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { CurveSetPreview } from '../components/CurveSetPreview';
 import { CurveBuilder } from '../components/CurveBuilder';
 import { CurveGenerate } from '../components/CurveGenerate';
+import { TestCompare } from '../components/TestCompare';
 import { useCatalogStore } from '../stores/catalogStore';
 import type { PumpFamily, PumpModel, PumpSize, CatalogMaterial, CatalogMotor, ComponentDef, ComponentDrawing, ComponentPropertyDef, CurveDataRow } from '../stores/catalogStore';
 import { CERTIFICATION_CODES, MATERIAL_GROUPS, OH_BB_LUBRICATION_TYPES, type MaterialGroup } from '@magnum-opus/shared';
@@ -324,6 +325,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
   const [editingCurve, setEditingCurve] = useState<string | null>(null);
   const [showAddCurve, setShowAddCurve] = useState<string | null>(null);
   const [generateFrom, setGenerateFrom] = useState<string | null>(null);
+  const [testAgainst, setTestAgainst] = useState<string | null>(null);
 
   useEffect(() => { fetchCurveSets(sizeId); }, [sizeId, fetchCurveSets]);
 
@@ -376,9 +378,20 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
                   {cs.curves.length > 0 && (
                     <button onClick={() => setGenerateFrom(cs.id)} className="px-2 py-1 text-[11px] text-zinc-300 border border-zinc-700 rounded hover:border-zinc-500">Generate trim or speed</button>
                   )}
+                  {cs.curves.length > 0 && (
+                    <button onClick={() => setTestAgainst(cs.id)} className="px-2 py-1 text-[11px] text-zinc-300 border border-zinc-700 rounded hover:border-zinc-500">Check a factory test</button>
+                  )}
                   <button onClick={() => setShowAddCurve(cs.id)} className="px-2 py-1 text-[11px] bg-blue-600 text-white rounded hover:bg-blue-500">Add Curve</button>
                 </div>
               </div>
+
+              {testAgainst === cs.id && (
+                <TestCompare
+                  source={cs}
+                  onSaveSet={async (data) => { await createCurveSet({ ...data, size_id: sizeId }); }}
+                  onCancel={() => setTestAgainst(null)}
+                />
+              )}
 
               {generateFrom === cs.id && (
                 <CurveGenerate
