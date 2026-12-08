@@ -23,7 +23,8 @@ export function tokenOf(req: Request): string | null {
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   try {
     const path = req.originalUrl.split('?')[0];
-    if (req.method === 'OPTIONS' || path === '/api/health' || !(await anyUsers())) { next(); return; }
+    // A customer link is opened by people without an account; its token is the key
+    if (req.method === 'OPTIONS' || path === '/api/health' || path.startsWith('/api/public/') || !(await anyUsers())) { next(); return; }
     const user = await userForToken(tokenOf(req));
     if (user) req.user = user;
     // Signing in, and asking whether sign-in is needed, work without a session

@@ -20,6 +20,7 @@ import authRouter from './routes/auth.js';
 import { requireAuth } from './middleware/auth.js';
 import importRouter from './routes/import.js';
 import errorsRouter from './routes/errors.js';
+import publicRouter from './routes/public.js';
 import { recordError, routePattern } from './services/errorMonitor.js';
 
 const app: Express = express();
@@ -75,6 +76,7 @@ app.use('/api/documents', documentsRouter);
 // Uploads arrive as application/octet-stream, which the JSON parser leaves alone
 app.use('/api/import', importRouter);
 app.use('/api/errors', errorsRouter);
+app.use('/api/public', publicRouter);
 
 // --- Error handling middleware ---
 app.use((err: Error & { status?: number; statusCode?: number; type?: string }, req: express.Request, res: express.Response, _next: express.NextFunction) => {

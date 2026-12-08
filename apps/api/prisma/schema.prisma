@@ -1054,12 +1054,20 @@ model Quote {
   validityDays Int      @default(30) @map("validity_days")
   leadTime     String?  @map("lead_time") @db.VarChar(100)
   notes        String?  @db.Text
+  // The customer's acceptance through the customer link: who, when, which revision, their order number
+  acceptedAt       DateTime? @map("accepted_at") @db.Timestamptz()
+  acceptedBy       String?   @map("accepted_by") @db.VarChar(100)
+  acceptedEmail    String?   @map("accepted_email") @db.VarChar(200)
+  acceptedPo       String?   @map("accepted_po") @db.VarChar(50)
+  acceptedNote     String?   @map("accepted_note") @db.VarChar(1000)
+  acceptedRevision Int?      @map("accepted_revision")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
   project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
   lines     QuoteLine[]
   revisions QuoteRevision[]
+  share     QuoteShare?
 
   @@index([projectId])
   @@map("quote")
@@ -1098,6 +1106,25 @@ model QuoteRevision {
 
   @@unique([quoteId, revision])
   @@map("quote_revision")
+}
+
+// The customer link of a quote: whoever has the address can read the latest issued
+// revision and accept it, without an account. One per quote; turning it off deletes it.
+model QuoteShare {
+  id           String    @id @default(uuid())
+  quoteId      String    @unique @map("quote_id")
+  // The secret part of the address
+  token        String    @unique @db.VarChar(64)
+  // Off gives the customer the technical offer: no prices, and nothing to accept
+  showPrices   Boolean   @default(true) @map("show_prices")
+  createdBy    String?   @map("created_by") @db.VarChar(100)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  viewCount    Int       @default(0) @map("view_count")
+  lastViewedAt DateTime? @map("last_viewed_at") @db.Timestamptz()
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@map("quote_share")
 }
 
 // One recorded state of a model's engineering data (parts, materials, part numbers,

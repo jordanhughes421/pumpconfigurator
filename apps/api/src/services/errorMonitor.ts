@@ -204,6 +204,20 @@ async function postAlert(url: string, payload: unknown): Promise<{ ok: boolean; 
   }
 }
 
+/** Tell the alert webhook about something that is not a problem, e.g. an accepted quote. Never throws. */
+export async function sendNotice(text: string, path = ''): Promise<void> {
+  try {
+    const url = await webhookUrl();
+    if (!url) return;
+    const base = appUrl();
+    const body = base ? `${text}\n${base.replace(/\/+$/, '')}${path}` : text;
+    const r = await postAlert(url, { text: body, content: body.slice(0, 1900) });
+    if (!r.ok) console.error('Notice was not delivered:', r.detail);
+  } catch (e) {
+    console.error('Could not send a notice:', (e as Error).message);
+  }
+}
+
 /**
  * Record one occurrence. Never throws. Returns the group id, or null when the report
  * could not be stored.
