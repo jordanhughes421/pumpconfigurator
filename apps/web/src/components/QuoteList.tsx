@@ -1,3 +1,4 @@
+import { EmptyState, emptyPrimary } from './EmptyState';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiGet, apiPost } from '../lib/api';
@@ -47,9 +48,16 @@ export function QuoteList({ projectId, canCreate }: { projectId?: string; canCre
         )}
       </div>
       {!quotes ? <p className="text-sm text-zinc-500">Loading quotes...</p> : quotes.length === 0 ? (
-        <p className="text-sm text-zinc-500">
-          {projectId ? 'No quotes yet. A quote gathers the pumps of this project with prices and terms, and keeps each issued revision.' : 'No quotes yet. Create one from a project.'}
-        </p>
+        projectId ? (
+          <p className="text-sm text-zinc-500">
+            No quotes yet. A quote gathers the pumps of this project with prices and terms, and keeps each issued revision.
+          </p>
+        ) : (
+          <EmptyState title="No quotes yet." action={<Link to="/" className={emptyPrimary}>Go to projects</Link>}>
+            <p>A quote gathers the pumps of one project with prices and terms, and keeps each issued revision.</p>
+            <p>Open a project, add its pumps, then choose New quote on the project page.</p>
+          </EmptyState>
+        )
       ) : (
         <ul className="border border-zinc-800 rounded-lg bg-zinc-900 divide-y divide-zinc-800">
           {quotes.map(q => (
