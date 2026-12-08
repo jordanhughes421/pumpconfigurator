@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { humanize } from '../lib/labels';
+import { Link } from 'react-router-dom';
 import { confirmDialog } from './ConfirmDialog';
 
 // Catalog: price books. A book holds a base price per pump size plus prices for
@@ -147,6 +148,10 @@ export function PricesPanel() {
           }}>
           {sample ? 'Refresh sample prices' : 'Create sample prices'}
         </button>
+        <Link to="/catalog" state={{ tab: 'Import', importKind: 'prices', bookId: book && !book.is_sample ? book.id : undefined }} className={smallButton}
+          title="Load prices, costs and lead times for a whole book from a spreadsheet.">
+          Import from Excel
+        </Link>
       </div>
 
       {book && detail && (
