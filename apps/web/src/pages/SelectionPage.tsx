@@ -6,6 +6,9 @@ import { useConfigurationStore } from '../stores/configurationStore';
 import type { PumpCandidate, DutyPoint } from '@magnum-opus/shared';
 import { useUnits } from '../lib/units';
 import type { Quantity, UnitFormat } from '../lib/units';
+import { CompareChart, COMPARE_COLORS } from '../components/CompareChart';
+
+const MAX_COMPARE = 3;
 
 export function SelectionPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -18,6 +21,12 @@ export function SelectionPage() {
   // What the person typed, in display units, so converting to metric and back does not fight their typing.
   const [typed, setTyped] = useState<Partial<Record<keyof DutyPoint, string>>>({});
   useEffect(() => { setTyped({}); }, [u.system]);
+  // Pumps ticked for side-by-side comparison (by size id), cleared by a new search.
+  const [compare, setCompare] = useState<string[]>([]);
+  useEffect(() => { setCompare([]); }, [candidates]);
+  const toggleCompare = (id: string) => setCompare(prev =>
+    prev.includes(id) ? prev.filter(x => x !== id) : prev.length >= MAX_COMPARE ? prev : [...prev, id]);
+  const compared = compare.map(id => candidates.find(c => c.pump_size_id === id)).filter((c): c is PumpCandidate => !!c);
 
   useEffect(() => {
     if (projectId && !activeProject) fetchProject(projectId);
@@ -169,9 +178,21 @@ export function SelectionPage() {
                 <span className="font-mono text-zinc-200">{u.fmt(Number(searchedDuty.flow_m3h), 'flow')}</span> at{' '}
                 <span className="font-mono text-zinc-200">{u.fmt(Number(searchedDuty.head_m), 'head')}</span>.
                 Values are at the duty flow with the impeller trimmed for the duty head.
+                {candidates.length > 1 && compared.length === 0 && ' Tick Compare on up to three pumps to see them side by side.'}
               </p>
+              {compared.length > 0 && (
+                <ComparePanel
+                  candidates={compared}
+                  npsha={npsha}
+                  dutyFlow={Number(searchedDuty.flow_m3h)}
+                  dutyHead={Number(searchedDuty.head_m)}
+                  onSelect={handleSelect}
+                  onRemove={toggleCompare}
+                  onClear={() => setCompare([])}
+                />
+              )}
               {good.length > 0 && (
-                <ResultGroup title="Recommended" candidates={good} startRank={1} npsha={npsha} onSelect={handleSelect} />
+                <ResultGroup title="Recommended" candidates={good} startRank={1} npsha={npsha} onSelect={handleSelect} compare={compare} onToggleCompare={toggleCompare} />
               )}
               {marginal.length > 0 && (
                 <ResultGroup
@@ -181,6 +202,8 @@ export function SelectionPage() {
                   startRank={good.length + 1}
                   npsha={npsha}
                   onSelect={handleSelect}
+                  compare={compare}
+                  onToggleCompare={toggleCompare}
                 />
               )}
             </>
@@ -244,9 +267,105 @@ function rowValues(c: PumpCandidate, npsha: number, u: UnitFormat): Row {
   };
 }
 
-function ResultGroup({ title, note, candidates, startRank, npsha, onSelect }: {
+function CompareToggle({ c, compare, onToggle }: { c: PumpCandidate; compare: string[]; onToggle: (id: string) => void }) {
+  const checked = compare.includes(c.pump_size_id);
+  const full = !checked && compare.length >= MAX_COMPARE;
+  return (
+    <label
+      className={`inline-flex items-center gap-1.5 text-[11px] font-sans ${full ? 'text-zinc-600' : 'text-zinc-400 cursor-pointer'}`}
+      title={full ? `Compare up to ${MAX_COMPARE} pumps at a time` : undefined}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={full}
+        onChange={() => onToggle(c.pump_size_id)}
+        className="rounded border-zinc-600 bg-zinc-800"
+      />
+      Compare
+    </label>
+  );
+}
+
+function ComparePanel({ candidates, npsha, dutyFlow, dutyHead, onSelect, onRemove, onClear }: {
+  candidates: PumpCandidate[]; npsha: number; dutyFlow: number; dutyHead: number;
+  onSelect: (c: PumpCandidate) => void; onRemove: (id: string) => void; onClear: () => void;
+}) {
+  const u = useUnits();
+  const rows = candidates.map(c => rowValues(c, npsha, u));
+  // Highlight the best value in a row when there is something to compare.
+  const best = (vals: number[], higher: boolean) => {
+    if (vals.length < 2 || vals.some(v => isNaN(v))) return -1;
+    const target = higher ? Math.max(...vals) : Math.min(...vals);
+    return vals.filter(v => v === target).length === 1 ? vals.indexOf(target) : -1;
+  };
+  const lines: { label: string; cells: string[]; best: number }[] = [
+    { label: `Head (${u.label('head')})`, cells: rows.map(r => r.head), best: -1 },
+    { label: 'Efficiency (%)', cells: rows.map(r => r.eff), best: best(rows.map(r => Number(r.eff)), true) },
+    { label: `Power (${u.label('power')})`, cells: rows.map(r => r.power), best: best(rows.map(r => Number(r.power)), false) },
+    { label: `NPSH required (${u.label('head')})`, cells: rows.map(r => r.npshr), best: best(rows.map(r => Number(r.npshr)), false) },
+    { label: `NPSH margin (${u.label('head')})`, cells: rows.map(r => u.num(r.margin, 'head')), best: best(rows.map(r => r.margin), true) },
+    { label: '% of BEP flow', cells: rows.map(r => `${r.pct}%`), best: best(rows.map(r => Math.abs(100 - Number(r.pct))), false) },
+    { label: `Impeller (${u.label('length')})`, cells: rows.map(r => r.trim), best: -1 },
+    { label: 'Speed (rpm)', cells: candidates.map(c => String(c.speed_rpm)), best: -1 },
+    { label: 'Score', cells: candidates.map(c => c.score.toFixed(0)), best: best(candidates.map(c => c.score), true) },
+  ];
+  return (
+    <section className="p-3 sm:p-4 border border-zinc-700 rounded-lg bg-zinc-900">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <h3 className="text-sm font-medium text-zinc-200">Comparison</h3>
+        <button type="button" onClick={onClear} className="text-xs text-zinc-400 hover:text-zinc-200">Clear</button>
+      </div>
+      <CompareChart candidates={candidates} dutyFlow={dutyFlow} dutyHead={dutyHead} />
+      <div className="overflow-x-auto mt-3">
+        <table className="w-full text-xs">
+          <thead>
+            <tr>
+              <th className="text-left font-normal text-zinc-500 pr-3 pb-2"></th>
+              {candidates.map((c, i) => (
+                <th key={c.pump_size_id} className="text-right align-bottom px-1 sm:px-2 pb-2 min-w-[4.5rem] sm:min-w-[7.5rem]">
+                  <span className="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style={{ background: COMPARE_COLORS[i % COMPARE_COLORS.length] }} />
+                  <span className="font-mono text-zinc-100 break-all">{c.model_code}</span>
+                  <div className="font-mono font-normal text-[10px] text-zinc-500 break-all">{c.size_designation}</div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="border-t border-zinc-800">
+              <td className="py-1.5 pr-2 text-zinc-400 sm:whitespace-nowrap">Operating region</td>
+              {rows.map((r, i) => <td key={i} className="py-1.5 px-1 sm:px-2 text-right"><RegionBadge region={r.region} /></td>)}
+            </tr>
+            {lines.map(l => (
+              <tr key={l.label} className="border-t border-zinc-800">
+                <td className="py-1.5 pr-2 text-zinc-400 sm:whitespace-nowrap">{l.label}</td>
+                {l.cells.map((v, i) => (
+                  <td key={i} className={`py-1.5 px-1 sm:px-2 text-right font-mono ${l.best === i ? 'text-green-400' : 'text-zinc-200'}`}>{v}</td>
+                ))}
+              </tr>
+            ))}
+            <tr className="border-t border-zinc-800">
+              <td></td>
+              {candidates.map(c => (
+                <td key={c.pump_size_id} className="pt-2 px-1 sm:px-2">
+                  <div className="flex flex-col-reverse items-end gap-1.5 sm:flex-row sm:justify-end sm:items-center sm:gap-2">
+                    <button type="button" onClick={() => onRemove(c.pump_size_id)} className="text-[11px] text-zinc-500 hover:text-zinc-300">Remove</button>
+                    <button type="button" onClick={() => onSelect(c)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500">Select</button>
+                  </div>
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-[11px] text-zinc-500">Green marks the best value in a row.</p>
+    </section>
+  );
+}
+
+function ResultGroup({ title, note, candidates, startRank, npsha, onSelect, compare, onToggleCompare }: {
   title: string; note?: string; candidates: PumpCandidate[]; startRank: number; npsha: number;
-  onSelect: (c: PumpCandidate) => void;
+  onSelect: (c: PumpCandidate) => void; compare: string[]; onToggleCompare: (id: string) => void;
 }) {
   const u = useUnits();
   const th = 'px-3 py-2 text-zinc-400 font-medium';
@@ -290,6 +409,7 @@ function ResultGroup({ title, note, candidates, startRank, npsha, onSelect }: {
                   <ScoreBreakdown c={c} />
                 </details>
               )}
+              <div className="mt-2"><CompareToggle c={c} compare={compare} onToggle={onToggleCompare} /></div>
               <button
                 onClick={() => onSelect(c)}
                 className="mt-3 w-full px-3 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-500"
@@ -345,6 +465,7 @@ function ResultGroup({ title, note, candidates, startRank, npsha, onSelect }: {
                       <div className="text-zinc-400 font-mono text-[11px]">{c.size_designation} {'\u00B7'} {c.hi_type_code} {'\u00B7'} {c.speed_rpm} rpm</div>
                       {v.rated && <div className="text-[11px] text-zinc-500">Catalog rated values; no curve on file.</div>}
                       <Issues issues={issues} />
+                      <div className="mt-1"><CompareToggle c={c} compare={compare} onToggle={onToggleCompare} /></div>
                     </td>
                     <td className={td}>{v.trim}</td>
                     <td className={td}>{v.head}</td>
