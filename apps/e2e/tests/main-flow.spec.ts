@@ -117,6 +117,48 @@ test('bill of materials lists the parts and downloads as CSV', async ({ page }) 
   expect((await download).suggestedFilename()).toMatch(/\.csv$/);
 });
 
+test('system page runs the pump in parallel at variable speed and the data sheet shows it', async ({ page }) => {
+  await page.goto(configUrl);
+  const pumpPages = page.getByRole('navigation', { name: 'Pages for this pump' });
+  await pumpPages.getByRole('link', { name: 'System' }).click();
+  const sheet = page.getByRole('article');
+  await expect(sheet.getByText('System analysis').first()).toBeVisible();
+  // Before anything is typed: one pump on an assumed system through the duty point
+  await expect(page.getByText(/Nothing is saved yet/)).toBeVisible();
+  await expect(sheet.getByRole('img', { name: /System curve and pump curves/ })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: /^operating point, at full speed$/i })).toBeVisible();
+
+  // Two pumps in parallel: the design flow doubles and each number of pumps running gets a row
+  await page.getByRole('group', { name: 'Arrangement' }).getByRole('button', { name: 'In parallel' }).click();
+  await expect(page.getByText(/Saved with this pump/)).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: /^pumps running, at full speed$/i })).toBeVisible();
+  await expect(sheet.getByRole('cell', { name: '1 of 2' })).toBeVisible();
+  await expect(sheet.getByRole('cell', { name: '2 of 2' })).toBeVisible();
+  await expect(sheet).toContainText('2 pumps in parallel');
+  await expect(page.getByLabel(/^Friction loss at 200 m³\/h/)).toBeVisible();
+
+  // A typed static head is saved on leaving the field
+  const staticHead = page.getByLabel(/^Static head \(m\)/);
+  await staticHead.fill('30');
+  await staticHead.blur();
+  await expect(sheet.getByText('30.0 m').first()).toBeVisible();
+
+  await page.getByRole('checkbox', { name: 'Variable speed' }).check();
+  await expect(sheet.getByRole('heading', { name: /^variable speed, 2 pumps running$/i })).toBeVisible();
+  await expect(sheet.getByRole('cell', { name: /^90 %, \d+ rpm$/ })).toBeVisible();
+
+  // Kept after a reload, shown on the Hydraulic step and printed on the data sheet
+  await page.reload();
+  await expect(sheet).toContainText('2 pumps in parallel');
+  await pumpPages.getByRole('link', { name: 'Configure' }).click();
+  await expect(page.getByRole('checkbox', { name: 'System curve' })).toBeChecked();
+  await expect(page.getByText(/2 pumps in parallel: the chart shows one pump/)).toBeVisible();
+  await pumpPages.getByRole('link', { name: 'Data sheet' }).click();
+  const dataSheet = page.getByRole('article');
+  await expect(dataSheet.getByRole('heading', { name: /^system$/i })).toBeVisible();
+  await expect(dataSheet).toContainText('2 pumps in parallel, variable speed');
+});
+
 test('quote gathers the pump, takes a quantity and is issued as revision 0', async ({ page }) => {
   await page.goto(projectUrl);
   await page.getByRole('button', { name: /^new quote$/i }).click();

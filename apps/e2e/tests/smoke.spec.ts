@@ -42,6 +42,7 @@ test('a pump opens on every page of the flow', async ({ page }) => {
   await expect(page.getByRole('img', { name: /Pump performance curves/ })).toBeVisible();
 
   for (const [path, text] of [
+    ['/system', 'System analysis'],
     ['/datasheet', 'Pump data sheet'],
     ['/bom', 'Bill of materials'],
     ['/life-cycle', /life cycle cost/i],

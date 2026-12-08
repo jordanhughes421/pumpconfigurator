@@ -24,6 +24,8 @@ export interface ConfigurationData {
   motorOptionId: string | null;
   /** Life cycle cost inputs; null = the defaults */
   lccInputs?: Partial<import('@magnum-opus/shared').LccInputs> | null;
+  /** The system this pump runs against (SystemInputs); null = none entered */
+  systemCurve?: unknown;
   /** The data sheet format last chosen for this pump */
   dataSheetFormat?: string | null;
   baseplateId: string | null;
