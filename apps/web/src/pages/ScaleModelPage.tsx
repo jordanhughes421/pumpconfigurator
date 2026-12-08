@@ -350,15 +350,8 @@ export function ScaleModelPage() {
 }
 
 function fetchPreview(modelId: string, body: unknown): Promise<Plan> {
-  // A preview saves nothing, so a rejected input must not raise the "not saved" banner
-  const base = import.meta.env.VITE_API_URL || 'http://localhost:3001';
-  return fetch(`${base}/api/geometry/models/${modelId}/scale/preview`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  }).then(async res => {
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'The preview could not be worked out');
-    return data as Plan;
-  });
+  // A preview saves nothing; the API client raises no "not saved" banner for it
+  return apiPost<Plan>(`/api/geometry/models/${modelId}/scale/preview`, body);
 }
 
 function pct(v: number | null): string {

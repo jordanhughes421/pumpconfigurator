@@ -56,7 +56,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     }
     // Failed writes are otherwise easy to miss: many callers save in the background.
     // Validation runs are POSTs but report their own state in the status chip.
-    if (method !== 'GET' && !path.endsWith('/validate')) {
+    if (method !== 'GET' && !path.endsWith('/validate') && !path.endsWith('/preview')) {
       notifyError(res.status >= 500 ? 'The server had a problem and your change was not saved. Try again.' : `Not saved: ${message}`);
     }
     throw new ApiError(res.status, message);

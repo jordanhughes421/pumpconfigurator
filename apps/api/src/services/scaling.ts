@@ -458,6 +458,7 @@ export async function createScaledModel(modelId: string, body: Record<string, un
         maxTemperatureC: model.maxTemperatureC,
         maxPressureBar: model.maxPressureBar,
         weightKg: plan.model.weight_kg,
+        dataSheetFormats: json(model.dataSheetFormats),
         scaledFromModelId: model.id,
         scaleFactor: plan.size_factor,
         scaleSpeedRatio: plan.speed_ratio,

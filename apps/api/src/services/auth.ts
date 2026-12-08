@@ -44,7 +44,8 @@ export function areaOf(method: string, path: string): Area | null {
   const m = method.toUpperCase();
   if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS') return null;
   const p = path.replace(/\/+$/, '');
-  if (READ_ONLY_POSTS.includes(p)) return null;
+  // A preview works something out and saves nothing (e.g. /api/geometry/models/:id/scale/preview)
+  if (READ_ONLY_POSTS.includes(p) || p.endsWith('/preview')) return null;
   if (p.startsWith('/api/auth/users')) return 'users';
   if (p.startsWith('/api/auth')) return null;
   if (p.startsWith('/api/price-books')) return 'prices';
