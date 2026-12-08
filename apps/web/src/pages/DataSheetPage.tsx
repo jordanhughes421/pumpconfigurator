@@ -8,6 +8,7 @@ import { useCurveStore } from '../stores/curveStore';
 import { useUnits } from '../lib/units';
 import { HQChart } from '../components/HQChart';
 import { humanize, humanizeText } from '../lib/labels';
+import { SheetBrand } from '../components/SheetBrand';
 import {
   SEAL_TYPE_LABELS, FACE_MATERIAL_LABELS, ELASTOMER_LABELS, COUPLING_LABELS,
 } from '../components/ComplianceTab';
@@ -81,6 +82,7 @@ export function DataSheetPage() {
       </div>
 
       <article className="datasheet mx-auto max-w-[820px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
+        <SheetBrand />
         <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-zinc-900 pb-3">
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-wider text-zinc-500">Pump data sheet</p>

@@ -5,6 +5,7 @@ import { AddMiscItemForm, type MiscItem } from '../components/MiscItems';
 import { useUnits } from '../lib/units';
 import { humanize, humanizeText } from '../lib/labels';
 import { money } from '../lib/money';
+import { SheetBrand } from '../components/SheetBrand';
 
 // Bill of materials of a configured pump: a printable sheet generated from the
 // configuration, with a spare parts view and a CSV download.
@@ -151,6 +152,7 @@ export function BomPage() {
       </div>
 
       <article className="datasheet mx-auto max-w-[980px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
+        <SheetBrand />
         <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-zinc-900 pb-3">
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-wider text-zinc-500">{sparesOnly ? 'Recommended spare parts' : 'Bill of materials'}</p>

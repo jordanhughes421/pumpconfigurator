@@ -1056,3 +1056,16 @@ model ModelRevision {
   @@unique([modelId, revision])
   @@map("model_revision")
 }
+
+// Company details and logo shown on printed documents (data sheet, BOM,
+// pump schedule, quotes). A single row with id "company".
+model CompanySettings {
+  id          String   @id @db.VarChar(20)
+  name        String?  @db.VarChar(200)
+  contactLine String?  @map("contact_line") @db.VarChar(300)
+  // A small PNG, JPEG or SVG as a data URL; the web app shrinks uploads first.
+  logoDataUrl String?  @map("logo_data_url") @db.Text
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("company_settings")
+}

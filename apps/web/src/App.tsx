@@ -20,6 +20,7 @@ import { useUnitStore } from './lib/units';
 import { ConfirmHost } from './components/ConfirmDialog';
 import { NetStatus } from './components/NetStatus';
 import { GlobalSearch } from './components/GlobalSearch';
+import { SettingsPage } from './pages/SettingsPage';
 
 function navClass(active: boolean) {
   return `px-2 py-1 rounded ${active ? 'text-zinc-100 bg-zinc-800' : 'text-zinc-400 hover:text-zinc-200'}`;
@@ -31,7 +32,8 @@ export default function App() {
   const isGeometry = path.startsWith('/geometry');
   const isCatalog = path.startsWith('/catalog');
   const isQuotes = path.startsWith('/quotes');
-  const isProjects = !isGeometry && !isCatalog && !isQuotes;
+  const isSettings = path.startsWith('/settings');
+  const isProjects = !isGeometry && !isCatalog && !isQuotes && !isSettings;
   const { system, setSystem } = useUnitStore();
 
   return (
@@ -52,6 +54,7 @@ export default function App() {
           <Link to="/quotes" className={navClass(isQuotes)}>Quotes</Link>
           <Link to="/catalog" className={navClass(isCatalog)}>Catalog</Link>
           <Link to="/geometry" className={navClass(isGeometry)}>Geometry</Link>
+          <Link to="/settings" className={navClass(isSettings)}>Settings</Link>
         </nav>
         <span className="max-sm:ml-auto flex"><GlobalSearch /></span>
         <div role="group" aria-label="Display units" className="flex shrink-0 rounded border border-zinc-700 overflow-hidden text-xs">
@@ -81,6 +84,7 @@ export default function App() {
           <Route path="/projects/:projectId/configure/:configId/life-cycle" element={<LifeCyclePage />} />
           <Route path="/quotes" element={<QuoteListPage />} />
           <Route path="/quotes/:quoteId" element={<QuotePage />} />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/catalog/models/:modelId" element={<ModelSetupPage />} />
           <Route path="/geometry" element={<GeometryDashboard />} />
