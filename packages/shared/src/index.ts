@@ -5,3 +5,4 @@ export * from './affinityLaws.js';
 export * from './operatingPoint.js';
 export * from './trim.js';
 export * from './lifeCycleCost.js';
+export * from './dataSheets.js';

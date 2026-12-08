@@ -51,6 +51,10 @@ export interface ModelSnapshot {
     id: string; part_number: string | null; description: string; material: string | null; quantity: number;
     unit: string; unit_price: number | null; notes: string | null; sort_order: number;
   }>;
+  /** Outline dimensions with a value; absent in revisions recorded before they existed */
+  dimensions?: Array<{ key: string; label: string; kind: string; value_mm: number | null; value_text: string | null; sort_order: number }>;
+  /** Data sheet formats chosen for the model; null = the defaults of the pump type. Absent in older revisions. */
+  data_sheet_formats?: string[] | null;
   curves: Array<{
     id: string; size_id: string; size: string; speed_rpm: number; impeller_diameter_mm: number; source: string;
     is_reference: boolean; hydraulic_id: string | null; hydraulic_code: string | null;
@@ -58,7 +62,7 @@ export interface ModelSnapshot {
   }>;
 }
 
-export const SECTIONS = ['model', 'parts', 'numbers', 'constructions', 'hydraulics', 'misc', 'curves'] as const;
+export const SECTIONS = ['model', 'parts', 'numbers', 'constructions', 'hydraulics', 'misc', 'dimensions', 'curves'] as const;
 export type Section = (typeof SECTIONS)[number];
 
 export const SECTION_LABELS: Record<Section, string> = {
@@ -68,6 +72,7 @@ export const SECTION_LABELS: Record<Section, string> = {
   constructions: 'Constructions',
   hydraulics: 'Impeller and volute combinations',
   misc: 'Miscellaneous items',
+  dimensions: 'Dimensions and data sheet formats',
   curves: 'Performance curves',
 };
 
@@ -221,6 +226,26 @@ export function compareModelSnapshots(before: ModelSnapshot, after: ModelSnapsho
     },
   });
 
+  // Revisions recorded before dimensions existed say nothing about them, so there is nothing to compare
+  if (before.dimensions && after.dimensions) {
+    const shown = (x: NonNullable<ModelSnapshot['dimensions']>[number]) => (x.kind === 'text' ? x.value_text : x.value_mm);
+    const q = (x: { kind: string }) => (x.kind === 'text' ? undefined : 'length' as Quantity);
+    eachPair(before.dimensions, after.dimensions, x => x.key, {
+      added: x => add('dimensions', x.label, 'Dimension entered', null, shown(x), q(x)),
+      removed: x => add('dimensions', x.label, 'Dimension removed', shown(x), null, q(x)),
+      both: (a, b) => {
+        if (a.label !== b.label) add('dimensions', b.label, 'Name', a.label, b.label);
+        if (shown(a) !== shown(b)) add('dimensions', b.label, 'Value', shown(a), shown(b), q(b));
+      },
+    });
+  }
+  if (before.data_sheet_formats !== undefined && after.data_sheet_formats !== undefined) {
+    const list = (f: string[] | null) => (f === null ? 'Defaults of the pump type' : f.join(', ') || 'house');
+    if (list(before.data_sheet_formats) !== list(after.data_sheet_formats)) {
+      add('dimensions', 'Data sheet formats', 'Formats offered', list(before.data_sheet_formats), list(after.data_sheet_formats));
+    }
+  }
+
   const curveName = (c: ModelSnapshot['curves'][number]) => `Curves ${c.size}, ${c.speed_rpm} rpm, ${c.impeller_diameter_mm} mm`;
   const CURVE_LABELS: Record<string, string> = { H: 'Head curve', eta: 'Efficiency curve', P: 'Power curve', NPSHr: 'NPSH required curve' };
   const describe = (c: { representation: string; data: unknown } | undefined): Value => {
@@ -288,6 +313,7 @@ export async function takeSnapshot(modelId: string, db: Tx = prisma): Promise<Mo
       constructions: { orderBy: { code: 'asc' }, include: { materials: { include: { material: true, modelPart: { include: { componentDef: true } } } } } },
       hydraulics: { orderBy: { code: 'asc' }, include: { impeller: true, volute: true } },
       miscItems: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
+      dimensions: { orderBy: [{ sortOrder: 'asc' }, { key: 'asc' }] },
     },
   });
   if (!model) throw new ModelPartError(404, `Pump model not found: ${modelId}`);
@@ -342,6 +368,10 @@ export async function takeSnapshot(modelId: string, db: Tx = prisma): Promise<Mo
       id: i.id, part_number: i.partNumber, description: i.description, material: i.material, quantity: Number(i.quantity),
       unit: i.unit, unit_price: num(i.unitPrice), notes: i.notes, sort_order: i.sortOrder,
     })),
+    dimensions: model.dimensions.map(x => ({
+      key: x.key, label: x.label, kind: x.kind, value_mm: num(x.valueMm), value_text: x.valueText, sort_order: x.sortOrder,
+    })),
+    data_sheet_formats: Array.isArray(model.dataSheetFormats) ? (model.dataSheetFormats as string[]) : null,
     curves: model.sizes.flatMap(s => s.curveSets.map(c => ({
       id: c.id, size_id: s.id, size: s.sizeDesignation, speed_rpm: c.speedRpm, impeller_diameter_mm: Number(c.impellerDiameterMm),
       source: c.source, is_reference: c.isReference, hydraulic_id: c.hydraulicId, hydraulic_code: c.hydraulic?.code ?? null,
@@ -579,6 +609,21 @@ export async function restoreRevision(modelId: string, revision: string, author:
           unitPrice: m.unit_price, notes: m.notes, sortOrder: m.sort_order,
         };
         await tx.miscItem.upsert({ where: { id: m.id }, update: data, create: { id: m.id, modelId, ...data } });
+      }
+    }
+
+    if (sections.includes('dimensions')) {
+      if (target.dimensions) {
+        await tx.modelDimension.deleteMany({ where: { modelId, key: { notIn: target.dimensions.map(x => x.key) } } });
+        for (const x of target.dimensions) {
+          const data = { label: x.label, kind: x.kind, valueMm: x.value_mm, valueText: x.value_text, sortOrder: x.sort_order };
+          await tx.modelDimension.upsert({ where: { modelId_key: { modelId, key: x.key } }, update: data, create: { modelId, key: x.key, ...data } });
+        }
+      } else {
+        kept.push('This revision was recorded before dimensions existed, so the dimensions are kept as they are');
+      }
+      if (target.data_sheet_formats !== undefined) {
+        await tx.pumpModel.update({ where: { id: modelId }, data: { dataSheetFormats: target.data_sheet_formats === null ? Prisma.DbNull : target.data_sheet_formats } });
       }
     }
 

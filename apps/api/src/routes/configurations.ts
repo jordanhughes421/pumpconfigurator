@@ -8,7 +8,7 @@ import { createMiscItem, deleteMiscItem, getPumpMiscItems, setExcludedMiscItems,
 import { assertConstructionChoice } from '../services/constructions.js';
 import { assertHydraulicChoice, defaultHydraulicId, hydraulicMessages } from '../services/hydraulics.js';
 import { ModelPartError } from '../services/modelParts.js';
-import { parseLccInputs } from '@magnum-opus/shared';
+import { DATA_SHEET_FORMATS, parseLccInputs } from '@magnum-opus/shared';
 import type { CertificationCode } from '@magnum-opus/shared';
 
 const router: Router = Router();
@@ -171,7 +171,7 @@ router.put('/:id', async (req, res, next) => {
       baseplate_frame_type, baseplate_material, baseplate_has_drip_rim,
       baseplate_has_drain, baseplate_grout_type, baseplate_domestic,
       lubrication_type, manufactured_in_us, hydraulic_id, construction_id,
-      material_selections, lcc_inputs,
+      material_selections, lcc_inputs, data_sheet_format,
     } = req.body;
 
     const data: any = {};
@@ -232,6 +232,14 @@ router.put('/:id', async (req, res, next) => {
         }
       }
       data.constructionId = construction_id;
+    }
+
+    if (data_sheet_format !== undefined) {
+      if (data_sheet_format !== null && !DATA_SHEET_FORMATS.some(f => f.code === data_sheet_format)) {
+        res.status(400).json({ error: 'Unknown data sheet format' });
+        return;
+      }
+      data.dataSheetFormat = data_sheet_format;
     }
 
     if (lcc_inputs !== undefined) {
