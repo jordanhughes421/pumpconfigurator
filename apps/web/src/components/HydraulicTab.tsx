@@ -47,6 +47,7 @@ export function HydraulicTab({ config }: Props) {
     referenceCurves, scaledCurves, operatingPoint, dutyPerformance, bepFlow, trimMm, speedRpm,
     loading,
     fetchCurves, setTrim, setSpeed, setSystemCurve,
+    curveSource,
   } = useCurveStore();
   const { updateConfiguration } = useConfigurationStore();
   const u = useUnits();
@@ -124,14 +125,14 @@ export function HydraulicTab({ config }: Props) {
       Number(config.dutyHeadM),
       minD,
       maxD,
-      { trimMm: savedTrim, speedRpm: config.speedRpm, forceAuto },
+      { trimMm: savedTrim, speedRpm: config.speedRpm, forceAuto, hydraulicId: config.hydraulicId },
     );
     if (result && (result.trimMm !== savedTrim || result.speedRpm !== config.speedRpm)) {
       updateConfiguration(config.id, { impeller_trim_mm: result.trimMm, speed_rpm: result.speedRpm });
     }
     // Saved trim/speed are read once per load on purpose; they are outputs of this effect too.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config.id, config.pumpSizeId, config.dutyFlowM3h, config.dutyHeadM, minD, maxD, fetchCurves, updateConfiguration]);
+  }, [config.id, config.pumpSizeId, config.hydraulicId, config.dutyFlowM3h, config.dutyHeadM, minD, maxD, fetchCurves, updateConfiguration]);
 
   useEffect(() => { loadCurves(false); }, [loadCurves]);
 
@@ -249,6 +250,14 @@ export function HydraulicTab({ config }: Props) {
                 <span className="text-amber-400"> This combination is obsolete.</span>
               )}
             </p>
+            {curveSource && config.hydraulicId && (
+              <p className={`text-xs mt-1 ${curveSource.match === 'pairing' ? 'text-zinc-500' : 'text-amber-400'}`}>
+                {curveSource.note}.{' '}
+                {curveSource.match !== 'pairing' && (
+                  <Link to={`/catalog/models/${modelId}`} state={{ view: 'hydraulics' }} className="underline">Assign curves</Link>
+                )}
+              </p>
+            )}
           </div>
         )}
 

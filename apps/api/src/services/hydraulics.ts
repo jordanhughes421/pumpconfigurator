@@ -5,6 +5,7 @@
 // The pure functions at the top hold the rules; the functions below load and save.
 
 import { PrismaClient } from '@prisma/client';
+import { listModelCurveSets } from './curveSets.js';
 import { ModelPartError } from './modelParts.js';
 
 const prisma = new PrismaClient();
@@ -237,6 +238,8 @@ export async function getHydraulics(modelId: string) {
       curve_sets: h._count.curveSets,
       configurations: h._count.configurations,
     })),
+    // Every curve set of the model's sizes, to tie to a combination
+    curve_sets: await listModelCurveSets(modelId),
   };
 }
 

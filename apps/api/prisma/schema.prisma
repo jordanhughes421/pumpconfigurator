@@ -136,7 +136,8 @@ model PerformanceCurveSet {
   curves CurveData[]
   testResults GeometryTestResult[]
 
-  @@unique([sizeId, speedRpm, impellerDiameterMm])
+  // One set per size, speed, diameter and combination; the index treats "no combination" as a value (NULLS NOT DISTINCT, set in the migration)
+  @@unique([sizeId, speedRpm, impellerDiameterMm, hydraulicId])
   @@index([sizeId, isReference], map: "idx_curve_set_lookup")
   @@map("performance_curve_set")
 }

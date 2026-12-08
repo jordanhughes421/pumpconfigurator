@@ -2,6 +2,9 @@
 // It does NOT duplicate the math — it imports from shared.
 
 import { PrismaClient } from '@prisma/client';
+import { findCurveSet } from './curveSets.js';
+
+export type CurveSource = NonNullable<Awaited<ReturnType<typeof findCurveSet>>>['source'];
 import type { CurveCoefficients, CurveSet, OperatingPoint } from '@magnum-opus/shared';
 import { scaleCurveBySpeed, scaleCurveByTrim, computeFullOperatingPoint } from '@magnum-opus/shared';
 
@@ -33,13 +36,12 @@ function mapCurveData(row: {
 }
 
 /** Fetch the reference curve set for a pump size, mapped to the shared CurveSet interface */
-export async function getReferenceCurveSet(sizeId: string): Promise<CurveSet | null> {
-  const curveSet = await prisma.performanceCurveSet.findFirst({
-    where: { sizeId, isReference: true },
-    include: { curves: true },
-  });
-
-  if (!curveSet || curveSet.curves.length === 0) return null;
+export async function getReferenceCurveSet(sizeId: string, hydraulicId?: string | null): Promise<(CurveSet & { source: CurveSource }) | null> {
+  // The curves of the pump's impeller and volute combination when it has its own,
+  // otherwise the size's catalog curves. Without a pump, the model's default combination.
+  const found = await findCurveSet(sizeId, hydraulicId);
+  if (!found) return null;
+  const curveSet = found.row;
 
   const curveMap = new Map<string, CurveCoefficients>();
   for (const row of curveSet.curves) {
@@ -60,6 +62,7 @@ export async function getReferenceCurveSet(sizeId: string): Promise<CurveSet | n
     EQ,
     PQ,
     NPSHR,
+    source: found.source,
   };
 }
 
@@ -67,9 +70,10 @@ export async function getReferenceCurveSet(sizeId: string): Promise<CurveSet | n
 export async function getScaledCurveSet(
   sizeId: string,
   speed?: number,
-  diameter?: number
+  diameter?: number,
+  hydraulicId?: string | null,
 ): Promise<CurveSet | null> {
-  let curveSet = await getReferenceCurveSet(sizeId);
+  let curveSet: CurveSet | null = await getReferenceCurveSet(sizeId, hydraulicId);
   if (!curveSet) return null;
 
   if (speed !== undefined) {

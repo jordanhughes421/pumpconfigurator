@@ -1,6 +1,18 @@
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
+import { assignCurveSet, checkCurveAssignment } from '../services/curveSets.js';
+import { ModelPartError } from '../services/modelParts.js';
 import { getReferenceCurveSet, getScaledCurveSet, solveOperatingPoint } from '../services/curveEngine.js';
+
+/** ?hydraulic_id= : a combination's id, "none" for a pump without one, absent for the model's default. */
+const hydraulicOf = (q: unknown): string | null | undefined => (typeof q === 'string' && q ? (q === 'none' ? null : q) : undefined);
+
+/** A refused assignment or a duplicate set is the caller's mistake, not a fault. */
+function curveError(err: unknown, res: import('express').Response, next: import('express').NextFunction) {
+  if (err instanceof ModelPartError) { res.status(err.status).json({ error: err.message }); return; }
+  if ((err as { code?: string })?.code === 'P2002') { res.status(409).json({ error: 'Curves for this size, speed, diameter and combination already exist' }); return; }
+  next(err);
+}
 
 const router: Router = Router();
 const prisma = new PrismaClient();
@@ -22,7 +34,7 @@ router.get('/sets/by-size/:sizeId', async (req, res, next) => {
     }
     const sets = await prisma.performanceCurveSet.findMany({
       where: { sizeId },
-      include: { curves: true },
+      include: { curves: true, hydraulic: { select: { code: true, modelId: true } } },
       orderBy: { impellerDiameterMm: 'desc' },
     });
     res.json(sets);
@@ -38,8 +50,13 @@ router.post('/sets', async (req, res, next) => {
       return;
     }
 
+    // Refused before anything is saved: another model's combination, too large an impeller, or a second set at the same point
+    const hydraulicId = await checkCurveAssignment(
+      { sizeId: String(b.size_id), speedRpm: Number(b.speed_rpm), impellerDiameterMm: Number(b.impeller_diameter_mm) }, b.hydraulic_id ?? null,
+    );
     const curveSet = await prisma.performanceCurveSet.create({
       data: {
+        hydraulicId,
         sizeId: b.size_id,
         speedRpm: b.speed_rpm,
         impellerDiameterMm: b.impeller_diameter_mm,
@@ -74,10 +91,10 @@ router.post('/sets', async (req, res, next) => {
 
     const result = await prisma.performanceCurveSet.findUnique({
       where: { id: curveSet.id },
-      include: { curves: true },
+      include: { curves: true, hydraulic: { select: { code: true, modelId: true } } },
     });
     res.status(201).json(result);
-  } catch (err) { next(err); }
+  } catch (err) { curveError(err, res, next); }
 });
 
 // PUT /api/curves/sets/:id — Update a curve set's metadata
@@ -96,13 +113,14 @@ router.put('/sets/:id', async (req, res, next) => {
       where: { id: req.params.id },
       data,
     });
+    if (b.hydraulic_id !== undefined) await assignCurveSet(req.params.id, b.hydraulic_id);
 
     const result = await prisma.performanceCurveSet.findUnique({
       where: { id: req.params.id },
-      include: { curves: true },
+      include: { curves: true, hydraulic: { select: { code: true, modelId: true } } },
     });
     res.json(result);
-  } catch (err) { next(err); }
+  } catch (err) { curveError(err, res, next); }
 });
 
 // DELETE /api/curves/sets/:id — Delete a curve set and its curves
@@ -276,9 +294,11 @@ router.get('/:sizeId', async (req, res, next) => {
       return;
     }
 
-    const curveSet = await getReferenceCurveSet(sizeId);
+    const curveSet = await getReferenceCurveSet(sizeId, hydraulicOf(req.query.hydraulic_id));
 
     res.json({
+      // Which curve set this is: the combination's own, or the size's catalog curves
+      curve_source: curveSet?.source ?? null,
       size_id: sizeId,
       size_designation: pumpSize.sizeDesignation,
       speed_rpm: curveSet?.speed_rpm ?? pumpSize.speedRpm,
@@ -312,7 +332,8 @@ router.get('/:sizeId/scaled', async (req, res, next) => {
       return;
     }
 
-    const refCurveSet = await getReferenceCurveSet(sizeId);
+    const hydraulicId = hydraulicOf(req.query.hydraulic_id);
+    const refCurveSet = await getReferenceCurveSet(sizeId, hydraulicId);
     if (!refCurveSet) {
       res.status(404).json({ error: 'No reference curves available for this pump size' });
       return;
@@ -346,7 +367,7 @@ router.get('/:sizeId/scaled', async (req, res, next) => {
       }
     }
 
-    const scaled = await getScaledCurveSet(sizeId, speed, diameter);
+    const scaled = await getScaledCurveSet(sizeId, speed, diameter, hydraulicId);
     if (!scaled) {
       res.status(500).json({ error: 'Failed to scale curves' });
       return;
@@ -358,6 +379,7 @@ router.get('/:sizeId/scaled', async (req, res, next) => {
     res.json({
       size_id: sizeId,
       size_designation: pumpSize.sizeDesignation,
+      curve_source: refCurveSet.source,
       scaling: {
         reference_speed_rpm: refCurveSet.speed_rpm,
         reference_diameter_mm: refCurveSet.impeller_diameter_mm,
