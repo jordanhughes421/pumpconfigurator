@@ -157,6 +157,7 @@ export function ModelSetupPage() {
         <nav aria-label="More for this model" className="sm:ml-auto flex flex-wrap gap-x-4 gap-y-1 text-xs">
           <Link to="/catalog" state={{ tab: 'Pumps', model: modelId }} className="text-blue-400 hover:text-blue-300">Sizes and curves</Link>
           <Link to={`/geometry/models/${modelId}`} className="text-blue-400 hover:text-blue-300">Geometry</Link>
+          <Link to={`/geometry/models/${modelId}/scale`} className="text-blue-400 hover:text-blue-300">Scale to a new size</Link>
           <Link to="/catalog" state={{ tab: 'Prices' }} className="text-blue-400 hover:text-blue-300">Prices</Link>
         </nav>
       </div>

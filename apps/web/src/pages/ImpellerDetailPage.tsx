@@ -10,6 +10,8 @@ import { apiGet } from '../lib/api';
 import * as d3 from 'd3';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { humanize } from '../lib/labels';
+import { DocumentLinks } from '../components/DocumentLinks';
+import { ScalingLineage } from '../components/ScalingLineage';
 
 export function ImpellerDetailPage() {
   const u = useUnits();
@@ -65,6 +67,8 @@ export function ImpellerDetailPage() {
         </button>
       </div>
 
+      <ScalingLineage kind="impellers" record={impeller} />
+
       {/* Geometry Parameters (view or edit) */}
       {editing ? (
         <EditImpellerForm impeller={impeller} onSave={async (data) => {
@@ -101,6 +105,13 @@ export function ImpellerDetailPage() {
           </div>
         </div>
       )}
+
+      {/* Drawings, CAD models and other documents for this pattern */}
+      <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
+        <h3 className="text-sm font-medium text-zinc-300 mb-1">Drawings and CAD</h3>
+        <p className="text-xs text-zinc-500 mb-3">Shown on the BOM line of every pump built with this impeller.</p>
+        <DocumentLinks ownerKind="impeller" ownerId={impeller.id} />
+      </div>
 
       {/* Modification History */}
       <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">

@@ -10,6 +10,8 @@ describe('areaOf', () => {
     expect(areaOf('POST', '/api/import/prices/preview')).toBeNull();
     expect(areaOf('POST', '/api/import/materials/apply')).toBe('catalog');
     expect(areaOf('POST', '/api/import/prices/apply')).toBe('prices');
+    expect(areaOf('POST', '/api/geometry/models/abc/scale/preview')).toBeNull();
+    expect(areaOf('POST', '/api/geometry/models/abc/scale')).toBe('catalog');
     expect(areaOf('POST', '/api/auth/login')).toBeNull();
   });
   it('sorts writes into areas', () => {

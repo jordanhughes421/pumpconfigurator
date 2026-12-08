@@ -10,9 +10,22 @@ export interface ModelSummary {
   voluteCount: number;
   testResultCount: number;
   modificationCount: number;
+  scaledFromModelId?: string | null;
+  scaleFactor?: number | null;
+}
+
+/** A casting this one was scaled from, or one scaled from it. */
+export interface ScaledRelative {
+  id: string;
+  patternNumber: string | null;
+  scaleFactor?: string | number | null;
+  model: { modelCode: string } | null;
 }
 
 export interface ImpellerGeometry {
+  scaleFactor?: string | number | null;
+  scaledFrom?: ScaledRelative | null;
+  scaledVersions?: ScaledRelative[];
   id: string;
   modelId: string;
   patternNumber: string;
@@ -42,6 +55,9 @@ export interface ImpellerGeometry {
 }
 
 export interface VoluteGeometry {
+  scaleFactor?: string | number | null;
+  scaledFrom?: ScaledRelative | null;
+  scaledVersions?: ScaledRelative[];
   id: string;
   modelId: string;
   patternNumber: string;
