@@ -6,6 +6,10 @@ describe('areaOf', () => {
     expect(areaOf('GET', '/api/price-books')).toBeNull();
     expect(areaOf('POST', '/api/pumps/search')).toBeNull();
     expect(areaOf('POST', '/api/numbering/preview')).toBeNull();
+    expect(areaOf('POST', '/api/import/materials/preview')).toBeNull();
+    expect(areaOf('POST', '/api/import/prices/preview')).toBeNull();
+    expect(areaOf('POST', '/api/import/materials/apply')).toBe('catalog');
+    expect(areaOf('POST', '/api/import/prices/apply')).toBe('prices');
     expect(areaOf('POST', '/api/auth/login')).toBeNull();
   });
   it('sorts writes into areas', () => {

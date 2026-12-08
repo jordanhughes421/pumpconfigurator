@@ -48,6 +48,9 @@ export function areaOf(method: string, path: string): Area | null {
   if (p.startsWith('/api/auth/users')) return 'users';
   if (p.startsWith('/api/auth')) return null;
   if (p.startsWith('/api/price-books')) return 'prices';
+  // Bulk import: checking a file changes nothing; loading prices needs the prices role
+  if (/^\/api\/import\/[^/]+\/preview$/.test(p)) return null;
+  if (p.startsWith('/api/import/prices')) return 'prices';
   if (p.startsWith('/api/settings')) return 'settings';
   if (p.startsWith('/api/projects') || p.startsWith('/api/configurations') || p.startsWith('/api/quotes')) return 'projects';
   // Everything else is catalog or engineering data: models, materials, curves, geometry, numbering, documents

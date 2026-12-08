@@ -69,3 +69,64 @@ export function apiGet<T>(path: string): Promise<T> { return request<T>('GET', p
 export function apiPost<T>(path: string, body: unknown): Promise<T> { return request<T>('POST', path, body); }
 export function apiPut<T>(path: string, body: unknown): Promise<T> { return request<T>('PUT', path, body); }
 export function apiDelete(path: string): Promise<void> { return request<void>('DELETE', path); }
+
+/** Fetch a file from the API with the session and save it under the name the server gives. */
+export async function apiDownload(path: string): Promise<void> {
+  const done = trackRequest();
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : undefined });
+  } catch (err) {
+    notifyError('Cannot reach the server. Check your connection and try again.');
+    throw err;
+  } finally {
+    done();
+  }
+  if (!res.ok) {
+    const text = await res.text();
+    let message = text;
+    let code = '';
+    try { const parsed = JSON.parse(text); message = parsed.error || text; code = parsed.code || ''; } catch { /* plain text */ }
+    if (res.status === 401 && code === 'SIGN_IN') onSignedOut();
+    throw new ApiError(res.status, message);
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'download';
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Send a file as the raw request body. Answers with the status too, because an
+ * import that finds problems replies 422 with the same report a preview gives.
+ */
+export async function apiUpload<T>(path: string, file: Blob): Promise<{ ok: boolean; status: number; body: T }> {
+  const done = trackRequest();
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: file,
+    });
+  } catch (err) {
+    notifyError('The file was not sent because the server could not be reached.');
+    throw err;
+  } finally {
+    done();
+  }
+  const text = await res.text();
+  let body: unknown;
+  try { body = JSON.parse(text); } catch { body = { error: text }; }
+  if (!res.ok && res.status !== 422) {
+    const b = body as { error?: string; code?: string };
+    if (res.status === 401 && b.code === 'SIGN_IN') onSignedOut();
+    throw new ApiError(res.status, b.error || 'The file could not be read.');
+  }
+  return { ok: res.ok, status: res.status, body: body as T };
+}

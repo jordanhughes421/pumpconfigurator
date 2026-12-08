@@ -11,13 +11,14 @@ import { CERTIFICATION_CODES, MATERIAL_GROUPS, OH_BB_LUBRICATION_TYPES, type Mat
 import { confirmDialog } from '../components/ConfirmDialog';
 import { NumberingPanel } from '../components/NumberingPanel';
 import { PricesPanel } from '../components/PricesPanel';
+import { ImportPanel } from '../components/ImportPanel';
 import { useUnits, type UnitFormat } from '../lib/units';
 import { UnitInput } from '../components/UnitInput';
 import { humanize, count } from '../lib/labels';
 
 const CURVE_NAMES: Record<string, string> = { HQ: 'Head', EQ: 'Efficiency', PQ: 'Power', NPSHR: 'NPSH required' };
 
-const SUB_TABS = ['Pumps', 'Materials', 'Motors', 'Components', 'Part numbers', 'Prices'] as const;
+const SUB_TABS = ['Pumps', 'Materials', 'Motors', 'Components', 'Part numbers', 'Prices', 'Import'] as const;
 type SubTab = typeof SUB_TABS[number];
 
 export function CatalogPage() {
@@ -53,6 +54,7 @@ export function CatalogPage() {
       {activeTab === 'Components' && <ComponentsPanel />}
       {activeTab === 'Part numbers' && <NumberingPanel />}
       {activeTab === 'Prices' && <PricesPanel />}
+      {activeTab === 'Import' && <ImportPanel />}
     </div>
   );
 }
@@ -630,6 +632,9 @@ function MaterialsPanel() {
             className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 w-full sm:w-64"
           />
         </div>
+        <Link to="/catalog" state={{ tab: 'Import', importKind: 'materials' }} className="ml-auto px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:text-white">
+          Import from Excel
+        </Link>
         <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">
           New material
         </button>

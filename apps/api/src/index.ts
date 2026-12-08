@@ -18,6 +18,7 @@ import settingsRouter from './routes/settings.js';
 import documentsRouter from './routes/documents.js';
 import authRouter from './routes/auth.js';
 import { requireAuth } from './middleware/auth.js';
+import importRouter from './routes/import.js';
 
 const app: Express = express();
 const PORT = parseInt(process.env.PORT || process.env.API_PORT || '3001', 10);
@@ -37,6 +38,8 @@ app.use(cors({
 
     callback(null, false);
   },
+  // Lets the web app read the file name of a download
+  exposedHeaders: ['Content-Disposition'],
 }));
 // Room for a company logo sent as a data URL.
 app.use(express.json({ limit: '1mb' }));
@@ -67,6 +70,8 @@ app.use('/api/search', searchRouter);
 app.use('/api/quotes', quotesRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/documents', documentsRouter);
+// Uploads arrive as application/octet-stream, which the JSON parser leaves alone
+app.use('/api/import', importRouter);
 
 // --- Error handling middleware ---
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
