@@ -5,7 +5,7 @@ import { create } from 'zustand';
  * (m³/h, m, kW, mm, °C, bar, kg/m³, mm², kg); this module only converts for display and input.
  */
 export type UnitSystem = 'metric' | 'us';
-export type Quantity = 'flow' | 'head' | 'power' | 'length' | 'temp' | 'pressure' | 'density' | 'area' | 'mass';
+export type Quantity = 'flow' | 'head' | 'power' | 'length' | 'temp' | 'pressure' | 'density' | 'area' | 'mass' | 'energy';
 
 interface UnitDef { label: string; k: number; offset: number; digits: number }
 
@@ -18,6 +18,8 @@ const UNITS: Record<Quantity, Record<UnitSystem, UnitDef>> = {
   pressure: { metric: { label: 'bar', k: 1, offset: 0, digits: 1 }, us: { label: 'psi', k: 14.50377, offset: 0, digits: 0 } },
   density: { metric: { label: 'kg/m³', k: 1, offset: 0, digits: 0 }, us: { label: 'lb/ft³', k: 0.0624280, offset: 0, digits: 1 } },
   area: { metric: { label: 'mm²', k: 1, offset: 0, digits: 0 }, us: { label: 'in²', k: 1 / 645.16, offset: 0, digits: 2 } },
+  // Electrical energy is billed in kWh in both systems
+  energy: { metric: { label: 'kWh', k: 1, offset: 0, digits: 0 }, us: { label: 'kWh', k: 1, offset: 0, digits: 0 } },
   mass: { metric: { label: 'kg', k: 1, offset: 0, digits: 0 }, us: { label: 'lb', k: 2.204623, offset: 0, digits: 0 } },
 };
 

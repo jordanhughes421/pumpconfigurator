@@ -135,6 +135,7 @@ export function BomPage() {
           {'←'} Back to configuration
         </Link>
         <Link to={`/projects/${projectId}/configure/${configId}/datasheet`} className="text-sm text-zinc-400 hover:text-zinc-200">Data sheet</Link>
+        <Link to={`/projects/${projectId}/configure/${configId}/life-cycle`} className="text-sm text-zinc-400 hover:text-zinc-200">Life cycle cost</Link>
         <Link to={`/catalog/models/${c.model_id}`} className="text-sm text-zinc-400 hover:text-zinc-200">Model setup</Link>
         <label className="sm:ml-auto flex items-center gap-2 text-sm text-zinc-300" title={hasSpares ? undefined : 'No part of this model has a spare class yet'}>
           <input type="checkbox" checked={sparesOnly} disabled={!hasSpares} onChange={e => setSparesOnly(e.target.checked)}

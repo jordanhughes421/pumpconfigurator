@@ -70,6 +70,7 @@ export function DataSheetPage() {
           {'←'} Back to configuration
         </Link>
         <Link to={`/projects/${projectId}/configure/${configId}/bom`} className="text-sm text-zinc-400 hover:text-zinc-200">Bill of materials</Link>
+        <Link to={`/projects/${projectId}/configure/${configId}/life-cycle`} className="text-sm text-zinc-400 hover:text-zinc-200">Life cycle cost</Link>
         <button
           type="button"
           onClick={() => window.print()}
