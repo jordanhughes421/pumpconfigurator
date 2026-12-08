@@ -179,6 +179,7 @@ export function HydraulicTab({ config }: Props) {
           systemK={showSystem ? kFor(frictionM) : null}
           minImpellerMm={minD}
           maxImpellerMm={maxD}
+          motorPowerKw={config.motor?.powerKw != null ? Number(config.motor.powerKw) : null}
         />
       </div>
 

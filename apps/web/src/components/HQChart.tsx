@@ -24,6 +24,8 @@ interface Props {
   systemK: number | null;
   minImpellerMm: number;
   maxImpellerMm: number;
+  /** Rated power of the selected motor; drawn on the power panel with a non-overloading check. */
+  motorPowerKw?: number | null;
   /** Light colors and no hover readout, for the printable data sheet. */
   light?: boolean;
 }
@@ -103,7 +105,7 @@ function trimEnvelope(ref: CurveSet, diameter: number, speed: number): CurveSet 
 
 export function HQChart({
   curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
-  systemHStatic, systemK, minImpellerMm, maxImpellerMm, light = false,
+  systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw = null, light = false,
 }: Props) {
   const C = light ? LIGHT : DARK;
   const containerRef = useRef<HTMLDivElement>(null);
@@ -157,7 +159,12 @@ export function HQChart({
     );
     const { metric: yH, disp: yHD } = dual(headMax * 1.12, kH, [mainInnerH, 0], true);
     const yE = d3.scaleLinear().domain([0, 100]).range([mainInnerH, 0]);
-    const { metric: yP, disp: yPD } = dual((d3.max(pqPoints, d => d[1]) ?? 1) * 1.15, kP, [SMALL_H, 0], true);
+// Motor rating on the power panel. A motor far larger than the pump needs is
+    // noted in text instead of squashing the power curve flat.
+    const curvePMax = d3.max(pqPoints, d => d[1]) ?? 1;
+    const motorKw = motorPowerKw != null && motorPowerKw > 0 ? motorPowerKw : null;
+    const motorOnScale = motorKw != null && motorKw <= curvePMax * 2.5;
+        const { metric: yP, disp: yPD } = dual(Math.max(curvePMax, motorOnScale ? motorKw! : 0) * 1.15, kP, [SMALL_H, 0], true);
     const { metric: yN, disp: yND } = dual(
       Math.max(d3.max(npshPoints, d => d[1]) ?? 1, npshaM || 0) * 1.2, kH, [SMALL_H, 0], true,
     );
@@ -364,6 +371,25 @@ export function HQChart({
       }
     }
 
+    if (motorKw != null) {
+      // Non-overloading: the motor covers the power drawn anywhere on the curve.
+      const overload = pqPoints.find(d => d[1] > motorKw);
+      const color = overload ? C.duty : C.label;
+      const rating = `Motor ${u.fmt(motorKw, 'power', u.system === 'us' ? 0 : 1)}`;
+      const text = overload
+        ? `${rating}: overloads above ${u.fmt(overload[0], 'flow', 0)}`
+        : motorOnScale ? `${rating}: non-overloading` : `${rating}: non-overloading (above this scale)`;
+      const yLine = motorOnScale ? yP(motorKw) : 0;
+      if (motorOnScale) {
+        power.pp.append('line').attr('x1', 0).attr('x2', innerW).attr('y1', yLine).attr('y2', yLine)
+          .attr('stroke', color).attr('stroke-width', 1).attr('stroke-dasharray', '6,4');
+      }
+      power.pg.append('text').attr('x', innerW - 4).attr('y', motorOnScale ? Math.max(yLine - 4, 9) : 10)
+        .attr('text-anchor', 'end').attr('fill', overload ? C.dutyText : C.label).style('font-size', '10px')
+        .attr('paint-order', 'stroke').attr('stroke', C.halo).attr('stroke-width', 3)
+        .text(text);
+    }
+
     if (dutyPerformance) {
       marker(power.pg, dutyPerformance.flow_m3h, dutyPerformance.power_kw, yP, C.duty);
       marker(npsh.pg, dutyPerformance.flow_m3h, dutyPerformance.npshr_m, yN, C.duty);
@@ -427,7 +453,7 @@ export function HQChart({
       .on('pointermove', onMove).on('pointerleave', onLeave);
   }, [
     curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
-    systemHStatic, systemK, minImpellerMm, maxImpellerMm, u.system, C,
+    systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw, u.system, C,
   ]);
 
   // Redraw on data change and resize
