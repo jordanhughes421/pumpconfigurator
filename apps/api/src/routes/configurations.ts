@@ -9,7 +9,7 @@ import { createMiscItem, deleteMiscItem, getPumpMiscItems, setExcludedMiscItems,
 import { assertConstructionChoice } from '../services/constructions.js';
 import { assertHydraulicChoice, defaultHydraulicId, hydraulicMessages } from '../services/hydraulics.js';
 import { ModelPartError } from '../services/modelParts.js';
-import { DATA_SHEET_FORMATS, parseLccInputs, parseLiquidDetails } from '@magnum-opus/shared';
+import { DATA_SHEET_FORMATS, parseLccInputs, parseLiquidDetails, parseSystemInputs } from '@magnum-opus/shared';
 import type { CertificationCode } from '@magnum-opus/shared';
 
 const router: Router = Router();
@@ -176,7 +176,7 @@ router.put('/:id', async (req, res, next) => {
       baseplate_frame_type, baseplate_material, baseplate_has_drip_rim,
       baseplate_has_drain, baseplate_grout_type, baseplate_domestic,
       lubrication_type, manufactured_in_us, hydraulic_id, construction_id,
-      material_selections, lcc_inputs, data_sheet_format,
+      material_selections, lcc_inputs, data_sheet_format, system_curve,
     } = req.body;
 
     const liquid = parseLiquidDetails(req.body ?? {});
@@ -247,6 +247,16 @@ router.put('/:id', async (req, res, next) => {
         return;
       }
       data.dataSheetFormat = data_sheet_format;
+    }
+
+    if (system_curve !== undefined) {
+      if (system_curve === null) {
+        data.systemCurve = Prisma.DbNull;
+      } else {
+        const parsed = parseSystemInputs(system_curve);
+        if ('error' in parsed) { res.status(400).json({ error: parsed.error }); return; }
+        data.systemCurve = parsed.inputs;
+      }
     }
 
     if (lcc_inputs !== undefined) {
@@ -498,7 +508,7 @@ router.post('/:id/duplicate', async (req, res, next) => {
 
     const copy = await prisma.$transaction(async (tx) => {
       const created = await tx.pumpConfigurationRecord.create({
-        data: { ...fields, tagNumber, validationMessages: fields.validationMessages ?? [], excludedMiscItemIds: fields.excludedMiscItemIds ?? [], lccInputs: fields.lccInputs ?? Prisma.DbNull },
+        data: { ...fields, tagNumber, validationMessages: fields.validationMessages ?? [], excludedMiscItemIds: fields.excludedMiscItemIds ?? [], lccInputs: fields.lccInputs ?? Prisma.DbNull, systemCurve: fields.systemCurve ?? Prisma.DbNull },
       });
       if (materialSelections.length > 0) {
         await tx.componentMaterialSelectionRecord.createMany({
