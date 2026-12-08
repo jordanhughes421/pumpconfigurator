@@ -1045,6 +1045,10 @@ model Quote {
   // draft, issued, won, lost
   status       String   @default("draft") @db.VarChar(20)
   discountPct  Decimal  @default(0) @map("discount_pct") @db.Decimal(5, 2)
+  // The largest discount an admin has approved for this quote, by whom and when
+  discountApprovedPct Decimal?  @map("discount_approved_pct") @db.Decimal(5, 2)
+  discountApprovedBy  String?   @map("discount_approved_by") @db.VarChar(100)
+  discountApprovedAt  DateTime? @map("discount_approved_at") @db.Timestamptz()
   validityDays Int      @default(30) @map("validity_days")
   leadTime     String?  @map("lead_time") @db.VarChar(100)
   notes        String?  @db.Text
@@ -1119,6 +1123,9 @@ model CompanySettings {
   contactLine String?  @map("contact_line") @db.VarChar(300)
   // A small PNG, JPEG or SVG as a data URL; the web app shrinks uploads first.
   logoDataUrl String?  @map("logo_data_url") @db.Text
+  // Largest quote discount each role may issue without an admin's approval; null = no limit
+  maxDiscountSalesPct       Decimal? @map("max_discount_sales_pct") @db.Decimal(5, 2)
+  maxDiscountEngineeringPct Decimal? @map("max_discount_engineering_pct") @db.Decimal(5, 2)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
   @@map("company_settings")

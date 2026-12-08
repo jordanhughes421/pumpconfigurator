@@ -68,3 +68,32 @@ describe('compareSnapshots', () => {
     expect(priced).toEqual(['Unit price', 'Price of Pump', 'Price item added: Motor', 'Total']);
   });
 });
+
+describe('discount limits', () => {
+  const limits = { sales: 10, engineering: 20 };
+  it('lets a role issue up to its limit', async () => {
+    const { discountCheck } = await import('./quotes.js');
+    expect(discountCheck(10, 'sales', limits, null)).toMatchObject({ limit: 10, over: false, blocked: false, approvable: false });
+    expect(discountCheck(10.5, 'sales', limits, null)).toMatchObject({ over: true, blocked: true, approvable: true });
+    expect(discountCheck(15, 'engineering', limits, null)).toMatchObject({ limit: 20, blocked: false, approvable: true });
+  });
+  it('has no limit for an admin or while sign-in is off', async () => {
+    const { discountCheck } = await import('./quotes.js');
+    expect(discountCheck(60, 'admin', limits, null)).toMatchObject({ limit: null, blocked: false, approvable: true });
+    expect(discountCheck(60, null, limits, null).blocked).toBe(false);
+    expect(discountCheck(60, 'sales', { sales: null, engineering: null }, null)).toMatchObject({ blocked: false, approvable: false });
+  });
+  it('unblocks up to the approved discount and no further', async () => {
+    const { discountCheck } = await import('./quotes.js');
+    expect(discountCheck(15, 'sales', limits, 15)).toMatchObject({ over: true, approved: true, blocked: false, approvable: false });
+    expect(discountCheck(16, 'sales', limits, 15)).toMatchObject({ approved: false, blocked: true });
+    expect(discountCheck(12, 'sales', limits, 15).blocked).toBe(false);
+  });
+  it('checks the limits typed in settings', async () => {
+    const { parseDiscountLimits } = await import('./quotes.js');
+    expect(parseDiscountLimits({ sales: '12.345', engineering: '' })).toEqual({ sales: 12.35, engineering: null });
+    expect(parseDiscountLimits({})).toEqual({});
+    expect(() => parseDiscountLimits({ sales: 101 })).toThrow();
+    expect(() => parseDiscountLimits({ engineering: 'lots' })).toThrow();
+  });
+});

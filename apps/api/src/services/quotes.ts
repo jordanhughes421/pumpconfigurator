@@ -75,6 +75,37 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
  * Totals of a quote. Only priced lines count; `complete` is false while any pump has
  * an item with no price, so an incomplete total is never mistaken for the offer.
  */
+/** Largest discount a role may issue without approval, in percent; null = no limit. */
+export interface DiscountLimits { sales: number | null; engineering: number | null }
+
+/** Check the limits typed in Settings. Only roles present in the input are returned. */
+export function parseDiscountLimits(input: Record<string, unknown> | null | undefined): Partial<DiscountLimits> {
+  const out: Partial<DiscountLimits> = {};
+  for (const role of ['sales', 'engineering'] as const) {
+    const v = input?.[role];
+    if (v === undefined) continue;
+    if (v === null || v === '') { out[role] = null; continue; }
+    const n = Number(v);
+    if (typeof v === 'boolean' || !Number.isFinite(n) || n < 0 || n > 100) throw new ModelPartError(400, 'A discount limit must be a number from 0 to 100, or empty for no limit');
+    out[role] = Math.round(n * 100) / 100;
+  }
+  return out;
+}
+
+/**
+ * Whether a quote's discount may be issued by a person of this role.
+ * An admin, and anyone while sign-in is off (role null), has no limit. A discount
+ * over the role's limit is blocked until an admin has approved at least that much.
+ */
+export function discountCheck(discountPct: number, role: string | null, limits: DiscountLimits, approvedPct: number | null) {
+  const limit = role === 'sales' ? limits.sales : role === 'engineering' ? limits.engineering : null;
+  const over = limit !== null && discountPct > limit;
+  const approved = approvedPct !== null && discountPct <= approvedPct;
+  // The lowest limit anyone has: above it, an admin's approval is useful to somebody
+  const lowest = [limits.sales, limits.engineering].filter((l): l is number => l !== null).sort((a, b) => a - b)[0] ?? null;
+  return { limit, over, approved, blocked: over && !approved, approvable: lowest !== null && discountPct > lowest && !approved };
+}
+
 export function quoteTotals(lines: { extended: number; complete: boolean }[], discountPct: number) {
   const subtotal = round2(lines.reduce((s, l) => s + l.extended, 0));
   const discount = round2(subtotal * (discountPct / 100));
@@ -342,8 +373,33 @@ export async function createQuote(projectId: unknown, input?: Record<string, unk
   }
 }
 
-export async function getQuote(id: string) {
+export async function getDiscountLimits(): Promise<DiscountLimits> {
+  const row = await prisma.companySettings.findUnique({ where: { id: 'company' } });
+  const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  return { sales: n(row?.maxDiscountSalesPct), engineering: n(row?.maxDiscountEngineeringPct) };
+}
+
+export async function setDiscountLimits(input: Record<string, unknown> | null | undefined): Promise<DiscountLimits> {
+  const parsed = parseDiscountLimits(input);
+  const data = {
+    ...(parsed.sales !== undefined ? { maxDiscountSalesPct: parsed.sales } : {}),
+    ...(parsed.engineering !== undefined ? { maxDiscountEngineeringPct: parsed.engineering } : {}),
+  };
+  await prisma.companySettings.upsert({ where: { id: 'company' }, create: { id: 'company', ...data }, update: data });
+  return getDiscountLimits();
+}
+
+/** An admin approves the quote's discount as it stands. A later, larger discount needs approval again. */
+export async function approveDiscount(id: string, approver: string) {
   const quote = await loadQuote(id);
+  await prisma.quote.update({ where: { id: quote.id }, data: { discountApprovedPct: quote.discountPct, discountApprovedBy: approver, discountApprovedAt: new Date() } });
+}
+
+/** `role` is the role of the person looking, null while sign-in is off. */
+export async function getQuote(id: string, role: string | null = null) {
+  const quote = await loadQuote(id);
+  const limits = await getDiscountLimits();
+  const approvedPct = quote.discountApprovedPct === null ? null : Number(quote.discountApprovedPct);
   const live = await liveSnapshot(quote);
   const last = quote.revisions[quote.revisions.length - 1];
   const changes = last ? compareSnapshots(last.snapshot as unknown as QuoteSnapshot, live) : [];
@@ -355,6 +411,11 @@ export async function getQuote(id: string) {
   });
   return {
     quote: { ...summary(quote), customer_ref: quote.customerRef, discount_pct: Number(quote.discountPct), validity_days: quote.validityDays, lead_time: quote.leadTime, notes: quote.notes },
+    /** Where the discount stands against the limit of the person looking */
+    discount: {
+      ...discountCheck(Number(quote.discountPct), role, limits, approvedPct),
+      approved_pct: approvedPct, approved_by: quote.discountApprovedBy, approved_at: quote.discountApprovedAt,
+    },
     live,
     line_ids: Object.fromEntries(quote.lines.map(l => [l.configurationId, l.id])),
     revisions: quote.revisions.map(r => ({
@@ -401,8 +462,10 @@ export async function removeQuoteLine(id: string, configurationId: string) {
 }
 
 /** Freeze the quote as it stands as the next revision. */
-export async function issueRevision(id: string, note: unknown, issuedBy: string | null = null) {
+export async function issueRevision(id: string, note: unknown, issuedBy: string | null = null, role: string | null = null) {
   const quote = await loadQuote(id);
+  const check = discountCheck(Number(quote.discountPct), role, await getDiscountLimits(), quote.discountApprovedPct === null ? null : Number(quote.discountApprovedPct));
+  if (check.blocked) throw new ModelPartError(403, `A discount of ${Number(quote.discountPct)} % is over your limit of ${check.limit} %. Ask an admin to approve it, then issue the quote.`);
   if (quote.lines.length === 0) throw new ModelPartError(409, 'Add at least one pump before issuing the quote');
   if (quote.status === 'won' || quote.status === 'lost') throw new ModelPartError(409, `A quote that is ${quote.status} cannot be issued again. Set it back to issued first.`);
   const live = await liveSnapshot(quote);

@@ -127,6 +127,40 @@ function Row({ u, self, onChange }: { u: UserRow; self: boolean; onChange: (patc
   );
 }
 
+/** Largest quote discount sales and engineering may issue without an admin's approval. */
+function DiscountLimits() {
+  const labels = useAuthStore(s => s.roleLabels);
+  const [limits, setLimits] = useState<{ sales: number | null; engineering: number | null } | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => { apiGet<typeof limits>('/api/settings/discount-limits').then(setLimits).catch(err => setError(message(err))); }, []);
+  if (!limits) return error ? <p className="text-xs text-amber-400 mt-4" role="alert">{error}</p> : null;
+
+  const save = async (role: 'sales' | 'engineering', text: string) => {
+    const next = text.trim() === '' ? null : Number(text);
+    if (next === limits[role]) return;
+    setError('');
+    try { setLimits(await apiPut('/api/settings/discount-limits', { [role]: next })); } catch (err) { setError(message(err)); }
+  };
+
+  return (
+    <div className="mt-6">
+      <h4 className="text-sm font-medium text-zinc-200">Discount limits on quotes</h4>
+      <p className="text-xs text-zinc-500 mt-0.5 mb-3">
+        The largest discount a role can issue on its own. A quote above it needs an admin's approval on the quote before it can be issued. Leave empty for no limit.
+      </p>
+      <div className="grid grid-cols-2 gap-3 max-w-md">
+        {(['sales', 'engineering'] as const).map(role => (
+          <label key={role} className={label}>{labels[role]}, largest discount (%)
+            <input key={`${role}-${limits[role]}`} type="number" min={0} max={100} step={0.5} defaultValue={limits[role] ?? ''} placeholder="No limit"
+              onBlur={e => save(role, e.target.value)} className={`${field} mt-1`} />
+          </label>
+        ))}
+      </div>
+      {error && <p className="text-xs text-amber-400 mt-2" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 function Manage() {
   const me = useAuthStore(s => s.user);
   const labels = useAuthStore(s => s.roleLabels);
@@ -182,6 +216,7 @@ function Manage() {
         <button type="submit" disabled={busy} className="px-3 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 disabled:opacity-50">Add person</button>
       </form>
       {error && <p className="text-xs text-amber-400 mt-2" role="alert">{error}</p>}
+      <DiscountLimits />
     </>
   );
 }

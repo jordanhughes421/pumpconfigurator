@@ -1,7 +1,7 @@
 import { Router, type NextFunction, type Response } from 'express';
 import { ModelPartError } from '../services/modelParts.js';
 import {
-  compareRevisions, createQuote, deleteQuote, getQuote, getRevision, issueRevision, listQuotes,
+  approveDiscount, compareRevisions, createQuote, deleteQuote, getQuote, getRevision, issueRevision, listQuotes,
   removeQuoteLine, setQuoteLine, updateQuote,
 } from '../services/quotes.js';
 
@@ -24,20 +24,20 @@ router.get('/', async (req, res, next) => {
 router.post('/', async (req, res, next) => {
   try {
     const id = await createQuote(req.body?.project_id, req.body);
-    res.status(201).json(await getQuote(id));
+    res.status(201).json(await getQuote(id, req.user?.role ?? null));
   } catch (err) { fail(err, res, next); }
 });
 
 // GET /api/quotes/:id — The quote as it stands, its revisions and what changed since the last one
 router.get('/:id', async (req, res, next) => {
-  try { res.json(await getQuote(req.params.id)); } catch (err) { fail(err, res, next); }
+  try { res.json(await getQuote(req.params.id, req.user?.role ?? null)); } catch (err) { fail(err, res, next); }
 });
 
 // PUT /api/quotes/:id — Customer, terms, discount, status
 router.put('/:id', async (req, res, next) => {
   try {
     await updateQuote(req.params.id, req.body ?? {});
-    res.json(await getQuote(req.params.id));
+    res.json(await getQuote(req.params.id, req.user?.role ?? null));
   } catch (err) { fail(err, res, next); }
 });
 
@@ -50,7 +50,7 @@ router.delete('/:id', async (req, res, next) => {
 router.put('/:id/lines', async (req, res, next) => {
   try {
     await setQuoteLine(req.params.id, req.body?.configuration_id, req.body?.quantity);
-    res.json(await getQuote(req.params.id));
+    res.json(await getQuote(req.params.id, req.user?.role ?? null));
   } catch (err) { fail(err, res, next); }
 });
 
@@ -58,15 +58,25 @@ router.put('/:id/lines', async (req, res, next) => {
 router.delete('/:id/lines/:configurationId', async (req, res, next) => {
   try {
     await removeQuoteLine(req.params.id, req.params.configurationId);
-    res.json(await getQuote(req.params.id));
+    res.json(await getQuote(req.params.id, req.user?.role ?? null));
   } catch (err) { fail(err, res, next); }
 });
 
 // POST /api/quotes/:id/issue — { note } freeze the quote as the next revision
 router.post('/:id/issue', async (req, res, next) => {
   try {
-    const revision = await issueRevision(req.params.id, req.body?.note, req.user?.name ?? null);
-    res.status(201).json({ issued: revision, ...(await getQuote(req.params.id)) });
+    const revision = await issueRevision(req.params.id, req.body?.note, req.user?.name ?? null, req.user?.role ?? null);
+    res.status(201).json({ issued: revision, ...(await getQuote(req.params.id, req.user?.role ?? null)) });
+  } catch (err) { fail(err, res, next); }
+});
+
+// POST /api/quotes/:id/approve-discount — An admin approves the discount as it stands
+router.post('/:id/approve-discount', async (req, res, next) => {
+  try {
+    if (!req.user) { res.status(409).json({ error: 'Turn on sign-in under Settings first: an approval needs a named admin' }); return; }
+    if (req.user.role !== 'admin') { res.status(403).json({ error: 'Only an admin can approve a discount' }); return; }
+    await approveDiscount(req.params.id, req.user.name);
+    res.json(await getQuote(req.params.id, req.user.role));
   } catch (err) { fail(err, res, next); }
 });
 
