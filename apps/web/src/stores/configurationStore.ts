@@ -46,6 +46,14 @@ export interface ConfigurationData {
     impeller: { id: string; patternNumber: string | null; partNumber: string | null; d2MaxMm: string | null } | null;
     volute: { id: string; patternNumber: string | null; partNumber: string | null; componentKind: string } | null;
   } | null;
+  constructionId: string | null;
+  /** The construction (named material set) last applied, with what it set per part. */
+  construction: {
+    id: string;
+    code: string;
+    name: string;
+    materials: Array<{ materialId: string; modelPart: { componentDef: { componentKey: string } } }>;
+  } | null;
   validationStatus: string;
   validationMessages: any[];
   pumpSize: {
