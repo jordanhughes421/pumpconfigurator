@@ -10,6 +10,7 @@ import {
   isApi610MaterialClass,
   type BabaOriginStatus,
 } from './complianceRules.js';
+import { getModelMaterialOverride } from './modelParts.js';
 
 const prisma = new PrismaClient();
 
@@ -25,6 +26,8 @@ export interface MaterialOption {
   is_ferrous: boolean;
   domestic_source_available: boolean;
   is_default: boolean;
+  /** false = non-standard for this part (engineering review when quoted). */
+  is_standard: boolean;
   cost_tier: number;
   // Certification annotations
   nsf61_compliant?: boolean;
@@ -56,6 +59,11 @@ export interface MaterialContext {
   lubrication_type?: string;
   /** Selected API 610 material class (I-1 … D-2). Without it API 610 does not filter. */
   api610_material_class?: string | null;
+  /**
+   * Pump model. When the model has its own allowed-material list for this part,
+   * that list replaces the HI type list as the starting point of the pipeline.
+   */
+  model_id?: string | null;
 }
 
 // Simplified galvanic compatibility groups (ordered by nobility)
@@ -103,11 +111,44 @@ export async function getFilteredMaterials(
     isRequired: compDef.isRequired,
   };
 
-  // Step 1 — Get base materials from component_material_option
-  const options = await prisma.componentMaterialOption.findMany({
+  // Step 1 — Base materials: the HI type list (component_material_option), or the
+  // model's own list for this part when an engineer has customized it.
+  const typeOptions = await prisma.componentMaterialOption.findMany({
     where: { componentDefId },
     include: { material: true },
   });
+
+  let options: {
+    material: (typeof typeOptions)[number]['material'];
+    isDefault: boolean;
+    isStandard: boolean;
+    costTier: number;
+    lubricationTypes: unknown;
+  }[] = typeOptions;
+
+  const override = context.model_id
+    ? await getModelMaterialOverride(context.model_id, componentDefId)
+    : null;
+  if (override) {
+    const typeByMaterial = new Map(typeOptions.map(o => [o.materialId, o]));
+    const overrideMaterials = await prisma.material.findMany({
+      where: { id: { in: override.map(o => o.materialId) } },
+    });
+    const materialById = new Map(overrideMaterials.map(m => [m.id, m]));
+    options = override
+      .filter(o => materialById.has(o.materialId))
+      .map(o => {
+        // Cost tier and lubrication limits still come from the HI type row when there is one
+        const typeOption = typeByMaterial.get(o.materialId);
+        return {
+          material: materialById.get(o.materialId)!,
+          isDefault: o.isDefault,
+          isStandard: o.isStandard,
+          costTier: typeOption?.costTier ?? 1,
+          lubricationTypes: typeOption?.lubricationTypes ?? null,
+        };
+      });
+  }
 
   let materials: MaterialOption[] = options.map(opt => ({
     id: opt.material.id,
@@ -121,6 +162,7 @@ export async function getFilteredMaterials(
     is_ferrous: opt.material.isFerrous ?? false,
     domestic_source_available: opt.material.domesticSourceAvailable,
     is_default: opt.isDefault,
+    is_standard: opt.isStandard,
     cost_tier: opt.costTier,
   }));
 

@@ -68,6 +68,13 @@ router.get('/options', async (req, res, next) => {
       return;
     }
 
+    // Optional pump model: use the model's own allowed-material list where it has one
+    const modelId = req.query.modelId as string | undefined;
+    if (modelId !== undefined && !UUID_RE.test(modelId)) {
+      res.status(400).json({ error: 'modelId must be a UUID' });
+      return;
+    }
+
     // Expand mutual requirements (NSF61 → also NSF372)
     const expandedCerts = await getMutualRequirements(certs);
 
@@ -85,6 +92,7 @@ router.get('/options', async (req, res, next) => {
       certifications: expandedCerts,
       lubrication_type: lubricationType,
       api610_material_class: api610Class,
+      model_id: modelId,
     });
 
     res.json({

@@ -1,7 +1,15 @@
-import { Router } from 'express';
+import { Router, type NextFunction, type Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { validateSearchRequest } from '../middleware/validateRequest.js';
 import { findCandidates } from '../services/selectionEngine.js';
+import {
+  buildPartsList,
+  getPartsList,
+  ModelPartError,
+  resetPartMaterials,
+  setPartMaterials,
+  updatePart,
+} from '../services/modelParts.js';
 
 const router: Router = Router();
 const prisma = new PrismaClient();
@@ -213,6 +221,56 @@ router.delete('/models/:id', async (req, res, next) => {
     await prisma.pumpModel.delete({ where: { id: req.params.id } });
     res.status(204).end();
   } catch (err) { next(err); }
+});
+
+// --- Model parts: the parts list of a model and the allowed materials per part ---
+
+/** Send a ModelPartError as its HTTP status; pass anything else to the error handler. */
+function sendPartError(err: unknown, res: Response, next: NextFunction) {
+  if (err instanceof ModelPartError) {
+    res.status(err.status).json({ error: err.message });
+    return;
+  }
+  next(err);
+}
+
+// GET /api/pumps/models/:id/parts — Parts list with effective allowed materials
+router.get('/models/:id/parts', async (req, res, next) => {
+  try {
+    res.json(await getPartsList(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// POST /api/pumps/models/:id/parts/build — Create missing parts from the HI type's part types
+router.post('/models/:id/parts/build', async (req, res, next) => {
+  try {
+    const { created } = await buildPartsList(req.params.id);
+    res.json({ created, ...(await getPartsList(req.params.id)) });
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// PUT /api/pumps/models/:id/parts/:partId — Usage, quantity, spare class, notes, reviewed
+router.put('/models/:id/parts/:partId', async (req, res, next) => {
+  try {
+    await updatePart(req.params.id, req.params.partId, req.body ?? {});
+    res.json(await getPartsList(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// PUT /api/pumps/models/:id/parts/:partId/materials — Set the model's own allowed materials
+router.put('/models/:id/parts/:partId/materials', async (req, res, next) => {
+  try {
+    await setPartMaterials(req.params.id, req.params.partId, req.body?.materials);
+    res.json(await getPartsList(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// DELETE /api/pumps/models/:id/parts/:partId/materials — Back to the HI type list
+router.delete('/models/:id/parts/:partId/materials', async (req, res, next) => {
+  try {
+    await resetPartMaterials(req.params.id, req.params.partId);
+    res.json(await getPartsList(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
 });
 
 export default router;
