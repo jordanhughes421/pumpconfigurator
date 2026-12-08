@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useProjectStore } from '../stores/projectStore';
 import { useConfigurationStore } from '../stores/configurationStore';
+import { QuoteList } from '../components/QuoteList';
 import { CertificationBar } from '../components/CertificationBar';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { useUnits } from '../lib/units';
@@ -150,6 +151,8 @@ export function ProjectDetailPage() {
         </div>
         </>
       )}
+
+      <QuoteList projectId={projectId!} canCreate={configs.length > 0} />
     </div>
   );
 }

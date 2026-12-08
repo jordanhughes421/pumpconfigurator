@@ -1,0 +1,83 @@
+import { Router, type NextFunction, type Response } from 'express';
+import { ModelPartError } from '../services/modelParts.js';
+import {
+  compareRevisions, createQuote, deleteQuote, getQuote, getRevision, issueRevision, listQuotes,
+  removeQuoteLine, setQuoteLine, updateQuote,
+} from '../services/quotes.js';
+
+const router: Router = Router();
+
+function fail(err: unknown, res: Response, next: NextFunction) {
+  if (err instanceof ModelPartError) {
+    res.status(err.status).json({ error: err.message });
+    return;
+  }
+  next(err);
+}
+
+// GET /api/quotes?projectId= — Quotes, newest number first
+router.get('/', async (req, res, next) => {
+  try { res.json(await listQuotes(req.query.projectId)); } catch (err) { fail(err, res, next); }
+});
+
+// POST /api/quotes — { project_id, ...fields } a draft with every pump of the project
+router.post('/', async (req, res, next) => {
+  try {
+    const id = await createQuote(req.body?.project_id, req.body);
+    res.status(201).json(await getQuote(id));
+  } catch (err) { fail(err, res, next); }
+});
+
+// GET /api/quotes/:id — The quote as it stands, its revisions and what changed since the last one
+router.get('/:id', async (req, res, next) => {
+  try { res.json(await getQuote(req.params.id)); } catch (err) { fail(err, res, next); }
+});
+
+// PUT /api/quotes/:id — Customer, terms, discount, status
+router.put('/:id', async (req, res, next) => {
+  try {
+    await updateQuote(req.params.id, req.body ?? {});
+    res.json(await getQuote(req.params.id));
+  } catch (err) { fail(err, res, next); }
+});
+
+// DELETE /api/quotes/:id — Only before the first issue
+router.delete('/:id', async (req, res, next) => {
+  try { res.json({ project_id: await deleteQuote(req.params.id) }); } catch (err) { fail(err, res, next); }
+});
+
+// PUT /api/quotes/:id/lines — { configuration_id, quantity } add a pump or change its quantity
+router.put('/:id/lines', async (req, res, next) => {
+  try {
+    await setQuoteLine(req.params.id, req.body?.configuration_id, req.body?.quantity);
+    res.json(await getQuote(req.params.id));
+  } catch (err) { fail(err, res, next); }
+});
+
+// DELETE /api/quotes/:id/lines/:configurationId — Take a pump off the quote
+router.delete('/:id/lines/:configurationId', async (req, res, next) => {
+  try {
+    await removeQuoteLine(req.params.id, req.params.configurationId);
+    res.json(await getQuote(req.params.id));
+  } catch (err) { fail(err, res, next); }
+});
+
+// POST /api/quotes/:id/issue — { note } freeze the quote as the next revision
+router.post('/:id/issue', async (req, res, next) => {
+  try {
+    const revision = await issueRevision(req.params.id, req.body?.note);
+    res.status(201).json({ issued: revision, ...(await getQuote(req.params.id)) });
+  } catch (err) { fail(err, res, next); }
+});
+
+// GET /api/quotes/:id/compare?from=0&to=live — What changed between two states
+router.get('/:id/compare', async (req, res, next) => {
+  try { res.json(await compareRevisions(req.params.id, req.query.from, req.query.to)); } catch (err) { fail(err, res, next); }
+});
+
+// GET /api/quotes/:id/revisions/:revision — One revision as issued
+router.get('/:id/revisions/:revision', async (req, res, next) => {
+  try { res.json(await getRevision(req.params.id, req.params.revision)); } catch (err) { fail(err, res, next); }
+});
+
+export default router;

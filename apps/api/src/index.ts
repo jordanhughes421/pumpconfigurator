@@ -13,6 +13,7 @@ import geometryRouter from './routes/geometry.js';
 import numberingRouter from './routes/numbering.js';
 import priceBooksRouter from './routes/priceBooks.js';
 import searchRouter from './routes/search.js';
+import quotesRouter from './routes/quotes.js';
 
 const app: Express = express();
 const PORT = parseInt(process.env.PORT || process.env.API_PORT || '3001', 10);
@@ -54,6 +55,7 @@ app.use('/api/geometry', geometryRouter);
 app.use('/api/numbering', numberingRouter);
 app.use('/api/price-books', priceBooksRouter);
 app.use('/api/search', searchRouter);
+app.use('/api/quotes', quotesRouter);
 
 // --- Error handling middleware ---
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

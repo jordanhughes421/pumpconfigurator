@@ -679,6 +679,7 @@ model Project {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz()
 
   configurations PumpConfigurationRecord[]
+  quotes         Quote[]
 
   @@map("project")
 }
@@ -729,6 +730,7 @@ model PumpConfigurationRecord {
   lccInputs          Json?    @map("lcc_inputs")
 
   project            Project         @relation(fields: [projectId], references: [id])
+  quoteLines         QuoteLine[]
   construction       ModelConstruction? @relation(fields: [constructionId], references: [id], onDelete: SetNull)
   hydraulic          ModelHydraulic? @relation(fields: [hydraulicId], references: [id], onDelete: SetNull)
   pumpSize           PumpSize        @relation(fields: [pumpSizeId], references: [id])
@@ -976,4 +978,61 @@ model PriceEntry {
 
   @@unique([priceBookId, kind, refId])
   @@map("price_entry")
+}
+
+// A quote for pumps of one project. While it is a draft its lines are priced live;
+// issuing freezes what was offered as a numbered revision.
+model Quote {
+  id           String   @id @default(uuid())
+  projectId    String   @map("project_id")
+  // Q-0001, Q-0002, ...; unique across the system
+  number       String   @unique @db.VarChar(20)
+  customerName String?  @map("customer_name") @db.VarChar(200)
+  customerRef  String?  @map("customer_ref") @db.VarChar(100)
+  // draft, issued, won, lost
+  status       String   @default("draft") @db.VarChar(20)
+  discountPct  Decimal  @default(0) @map("discount_pct") @db.Decimal(5, 2)
+  validityDays Int      @default(30) @map("validity_days")
+  leadTime     String?  @map("lead_time") @db.VarChar(100)
+  notes        String?  @db.Text
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  lines     QuoteLine[]
+  revisions QuoteRevision[]
+
+  @@index([projectId])
+  @@map("quote")
+}
+
+model QuoteLine {
+  id              String  @id @default(uuid())
+  quoteId         String  @map("quote_id")
+  configurationId String  @map("configuration_id")
+  quantity        Int     @default(1)
+  sortOrder       Int     @default(0) @map("sort_order")
+
+  quote         Quote                   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  configuration PumpConfigurationRecord @relation(fields: [configurationId], references: [id], onDelete: Cascade)
+
+  @@unique([quoteId, configurationId])
+  @@map("quote_line")
+}
+
+// What a quote said when it was issued: lines, prices and terms, frozen as JSON so
+// later changes to pumps or price books never alter an issued revision.
+model QuoteRevision {
+  id       String   @id @default(uuid())
+  quoteId  String   @map("quote_id")
+  // 0 for the first issue, then 1, 2, ...
+  revision Int
+  note     String?  @db.VarChar(300)
+  snapshot Json
+  issuedAt DateTime @default(now()) @map("issued_at") @db.Timestamptz()
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@unique([quoteId, revision])
+  @@map("quote_revision")
 }

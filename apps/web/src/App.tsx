@@ -5,6 +5,8 @@ import { SelectionPage } from './pages/SelectionPage';
 import { ConfiguratorPage } from './pages/ConfiguratorPage';
 import { DataSheetPage } from './pages/DataSheetPage';
 import { LifeCyclePage } from './pages/LifeCyclePage';
+import { QuotePage } from './pages/QuotePage';
+import { QuoteListPage } from './components/QuoteList';
 import { BomPage } from './pages/BomPage';
 import { ProjectSummaryPage } from './pages/ProjectSummaryPage';
 import { GeometryDashboard } from './pages/GeometryDashboard';
@@ -28,7 +30,8 @@ export default function App() {
   const path = location.pathname;
   const isGeometry = path.startsWith('/geometry');
   const isCatalog = path.startsWith('/catalog');
-  const isProjects = !isGeometry && !isCatalog;
+  const isQuotes = path.startsWith('/quotes');
+  const isProjects = !isGeometry && !isCatalog && !isQuotes;
   const { system, setSystem } = useUnitStore();
 
   return (
@@ -46,6 +49,7 @@ export default function App() {
         <span className="hidden md:inline text-xs text-zinc-500 font-mono">Pump Configurator</span>
         <nav aria-label="Main" className="max-sm:order-last max-sm:w-full sm:ml-auto flex gap-1 sm:gap-3 text-sm">
           <Link to="/" className={navClass(isProjects)}>Projects</Link>
+          <Link to="/quotes" className={navClass(isQuotes)}>Quotes</Link>
           <Link to="/catalog" className={navClass(isCatalog)}>Catalog</Link>
           <Link to="/geometry" className={navClass(isGeometry)}>Geometry</Link>
         </nav>
@@ -75,6 +79,8 @@ export default function App() {
           <Route path="/projects/:projectId/configure/:configId/datasheet" element={<DataSheetPage />} />
           <Route path="/projects/:projectId/configure/:configId/bom" element={<BomPage />} />
           <Route path="/projects/:projectId/configure/:configId/life-cycle" element={<LifeCyclePage />} />
+          <Route path="/quotes" element={<QuoteListPage />} />
+          <Route path="/quotes/:quoteId" element={<QuotePage />} />
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/catalog/models/:modelId" element={<ModelSetupPage />} />
           <Route path="/geometry" element={<GeometryDashboard />} />

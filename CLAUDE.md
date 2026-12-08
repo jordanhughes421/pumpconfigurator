@@ -80,6 +80,8 @@ pumpconfigurator/
 
 12. **Life cycle cost** ✅ — Purchase, installation, energy and maintenance over the pump's life in today's money (`packages/shared/src/lifeCycleCost.ts`, pure and unit tested from the API). Inputs are saved per pump in `pump_configuration.lcc_inputs` through the configuration PUT (`lcc_inputs`). Printable sheet at `/projects/:projectId/configure/:configId/life-cycle` (`pages/LifeCyclePage.tsx`), linked from the configurator, data sheet and BOM. The purchase price comes from the price build-up and carries the sample banner.
 
+13. **Quotes with revisions** ✅ — A quote gathers pumps of one project with quantities, discount and terms (`services/quotes.ts`, `Quote`, `QuoteLine`, `QuoteRevision`, `routes/quotes.ts`). The current state is priced live; `POST /api/quotes/:id/issue` freezes it as a JSON snapshot, revision 0, 1, 2, ... An issued revision never changes. `compareSnapshots` lists exactly what differs between two revisions or a revision and the current state (`GET /api/quotes/:id/compare?from=0&to=live`). Screens: `pages/QuotePage.tsx` (`/quotes/:quoteId`, `?rev=N`, `?compare=a..b`, "Show prices" off gives a technical offer), `components/QuoteList.tsx` on the project page and at `/quotes`; quotes are in the global search.
+
 **Keep features connected.** Every new screen links into the existing flow (model setup, configurator, data sheet, BOM, prices, later quotes) in both directions, and reuses the shared patterns: `confirmDialog`, save-on-blur fields, `useUnits`, `humanize`, the white printable sheet of the data sheet and BOM. `ModelSetupPage` and `CatalogPage` open a tab named in the link state (`state={{ view }}`, `state={{ tab }}`).
 
 ## Critical Domain Rules
