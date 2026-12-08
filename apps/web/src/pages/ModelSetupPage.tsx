@@ -6,6 +6,7 @@ import { confirmDialog } from '../components/ConfirmDialog';
 import { HydraulicsSection } from '../components/HydraulicsSection';
 import { ConstructionsSection } from '../components/ConstructionsSection';
 import { MiscItemsSection } from '../components/MiscItems';
+import { ModelHistory } from '../components/ModelHistory';
 
 // Parts list of one pump model: which part types of its pump type the model uses,
 // how many, and which materials are allowed for each part.
@@ -92,8 +93,8 @@ export function ModelSetupPage() {
   // Links from the configurator and the BOM open the tab they are about
   const requested = (useLocation().state as { view?: string } | null)?.view;
   const [clash, setClash] = useState<NumbersResult['needs_choice'] | null>(null);
-  const [view, setView] = useState<'parts' | 'constructions' | 'hydraulics' | 'misc'>(
-    requested === 'constructions' || requested === 'hydraulics' || requested === 'misc' ? requested : 'parts',
+  const [view, setView] = useState<'parts' | 'constructions' | 'hydraulics' | 'misc' | 'history'>(
+    requested === 'constructions' || requested === 'hydraulics' || requested === 'misc' || requested === 'history' ? requested : 'parts',
   );
 
   useEffect(() => {
@@ -152,7 +153,7 @@ export function ModelSetupPage() {
         <span className="text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">{list.model.hi_type_code}</span>
       </div>
       <div className="flex overflow-x-auto border-b border-zinc-800 mb-4" role="tablist">
-        {([['parts', 'Parts and materials'], ['constructions', 'Constructions'], ['hydraulics', 'Impellers and volutes'], ['misc', 'Miscellaneous']] as const).map(([key, text]) => (
+        {([['parts', 'Parts and materials'], ['constructions', 'Constructions'], ['hydraulics', 'Impellers and volutes'], ['misc', 'Miscellaneous'], ['history', 'History']] as const).map(([key, text]) => (
           <button
             key={key}
             role="tab"
@@ -169,6 +170,7 @@ export function ModelSetupPage() {
 
       {view === 'hydraulics' && modelId && <HydraulicsSection modelId={modelId} />}
       {view === 'misc' && modelId && <MiscItemsSection modelId={modelId} />}
+      {view === 'history' && modelId && <ModelHistory modelId={modelId} onRestored={() => apiGet<PartsList>(base).then(setList).catch(() => {})} />}
       {view === 'constructions' && modelId && <ConstructionsSection modelId={modelId} onGoToParts={() => setView('parts')} />}
 
       {view === 'parts' && (

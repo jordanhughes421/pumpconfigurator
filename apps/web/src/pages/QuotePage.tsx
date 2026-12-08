@@ -30,6 +30,8 @@ interface SnapshotLine {
   extended: number;
   complete: boolean;
   unpriced: number;
+  model_id?: string;
+  model_revision?: number;
 }
 
 interface Snapshot {
@@ -40,7 +42,7 @@ interface Snapshot {
   totals: { subtotal: number; discount_pct: number; discount: number; total: number; complete: boolean };
 }
 
-interface Change { where: string; what: string; before: string | number | null; after: string | number | null; quantity?: 'flow' | 'head' | 'length' | 'power' | 'money' }
+export interface Change { where: string; what: string; before: string | number | null; after: string | number | null; quantity?: 'flow' | 'head' | 'length' | 'power' | 'money' | 'temp' | 'pressure' | 'mass' }
 
 export interface QuoteSummary {
   id: string;
@@ -369,6 +371,12 @@ export function QuotePage() {
                           l.seal_type && `Seal: ${humanize(l.seal_type)}`,
                         ].filter(Boolean).join(' · ') || 'Motor and seal not chosen yet'}
                       </div>
+                      {viewingIssued && l.model_revision !== undefined && (
+                        <div className="text-zinc-500 text-[12px]">
+                          Model data revision {l.model_revision}
+                          {l.model_id && <Link to={`/catalog/models/${l.model_id}`} state={{ view: 'history' }} className="print:hidden underline ml-2">History</Link>}
+                        </div>
+                      )}
                       {withPrices && !l.complete && <div className="text-amber-700">{l.unpriced > 0 ? `${l.unpriced} item${l.unpriced === 1 ? '' : 's'} not priced` : 'Not priced'}</div>}
                       {!viewingIssued && (
                         <div className="print:hidden mt-1 flex flex-wrap gap-x-3 text-[12px] text-blue-700">

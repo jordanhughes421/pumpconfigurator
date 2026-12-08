@@ -1612,6 +1612,42 @@ async function verifyConstructions(): Promise<boolean> {
       pass('life cycle cost inputs are saved with defaults filled in, and out of range values are refused');
     } else fail(`life cycle cost inputs failed (status ${res.status}, bad ${bad.status})`);
 
+    // Version control of the model's engineering data
+    const revBase = `${API_BASE}/api/pumps/models/${model.id}/revisions`;
+    const noReason = await send(revBase, 'POST', { author: 'Verify' });
+    res = await send(revBase, 'POST', { author: 'Verify', reason: 'Baseline' });
+    body = await res.json() as any;
+    const twice = await send(revBase, 'POST', { author: 'Verify', reason: 'Again' });
+    if (noReason.status === 400 && res.status === 201 && body.recorded === 0 && body.revisions.length === 1 && body.unrecorded.length === 0 && twice.status === 409) {
+      pass('a model revision needs who and why, records the data as it stands, and is not repeated when nothing changed');
+    } else fail(`recording a model revision failed (status ${res.status}, no reason ${noReason.status}, twice ${twice.status})`);
+
+    const qtyBefore = (await (await fetch(`${API_BASE}/api/pumps/models/${model.id}/parts`)).json() as any).parts.find((p: any) => p.id === p1.id).quantity;
+    await send(`${API_BASE}/api/pumps/models/${model.id}/parts/${p1.id}`, 'PUT', { quantity: qtyBefore + 3 });
+    await send(`${API_BASE}/api/pumps/models/${model.id}/misc-items`, 'POST', { description: 'Verify drain plug', quantity: 2 });
+    body = await (await fetch(revBase)).json() as any;
+    const unrecorded = (body.unrecorded ?? []).map((c: any) => `${c.section}:${c.what}`);
+    if (unrecorded.includes('parts:Quantity per pump') && unrecorded.includes('misc:Item added')) {
+      pass('changes since the last revision are listed until they are recorded');
+    } else fail(`unrecorded changes were ${unrecorded.join(', ')}`);
+
+    await send(revBase, 'POST', { author: 'Verify', reason: 'More impellers' });
+    res = await fetch(`${revBase}/compare?from=0&to=1`);
+    body = await res.json() as any;
+    if (res.ok && body.from === 'Revision 0' && body.changes.some((c: any) => c.what === 'Quantity per pump' && c.before === qtyBefore && c.after === qtyBefore + 3)) {
+      pass('two model revisions can be compared');
+    } else fail(`comparing model revisions failed (status ${res.status})`);
+
+    res = await send(`${revBase}/0/restore`, 'POST', { author: 'Verify', sections: ['parts'] });
+    body = await res.json() as any;
+    const qtyAfter = (await (await fetch(`${API_BASE}/api/pumps/models/${model.id}/parts`)).json() as any).parts.find((p: any) => p.id === p1.id).quantity;
+    const miscAfter = await (await fetch(`${API_BASE}/api/pumps/models/${model.id}/misc-items`)).json() as any;
+    const miscRows = Array.isArray(miscAfter) ? miscAfter : (miscAfter.items ?? miscAfter.misc ?? []);
+    if (res.ok && body.restored === 0 && body.recorded === 2 && qtyAfter === qtyBefore && miscRows.some((m: any) => m.description === 'Verify drain plug')
+      && body.revisions[2].reason.includes('Restored') && body.unrecorded.length === 0) {
+      pass('restoring one section of a revision puts it back, leaves the rest, and is itself recorded');
+    } else fail(`restoring a model revision failed (status ${res.status}, quantity ${qtyAfter}, recorded ${body.recorded})`);
+
     // Quotes: a draft, an issued revision, a change, and the comparison
     res = await send(`${API_BASE}/api/quotes`, 'POST', { project_id: project.id, customer_name: 'Verify customer' });
     body = await res.json() as any;
@@ -1623,7 +1659,8 @@ async function verifyConstructions(): Promise<boolean> {
     res = await send(`${API_BASE}/api/quotes/${quoteId}/issue`, 'POST', { note: 'First offer' });
     body = await res.json() as any;
     const again = await send(`${API_BASE}/api/quotes/${quoteId}/issue`, 'POST', {});
-    if (res.status === 201 && body.issued === 0 && body.quote.status === 'issued' && body.changes_since_issue.length === 0 && again.status === 409) {
+    const pinnedRev = (await (await fetch(`${API_BASE}/api/quotes/${quoteId}/revisions/0`)).json() as any).snapshot?.lines?.[0]?.model_revision;
+    if (res.status === 201 && body.issued === 0 && body.quote.status === 'issued' && body.changes_since_issue.length === 0 && again.status === 409 && Number.isInteger(pinnedRev)) {
       pass('issuing freezes revision 0, and an unchanged quote cannot be issued again');
     } else fail(`issuing a quote failed (status ${res.status}, second ${again.status})`);
 

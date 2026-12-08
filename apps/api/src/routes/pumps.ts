@@ -13,6 +13,7 @@ import {
 import { CLASH_CHOICES, NumberClashError, generatePartNumbers, updatePartNumber } from '../services/partNumbering.js';
 import { createConstruction, deleteConstruction, getConstructions, updateConstruction } from '../services/constructions.js';
 import { createMiscItem, deleteMiscItem, listMiscItems, updateMiscItem } from '../services/miscItems.js';
+import { compareModelRevisions, getModelHistory, recordRevision, restoreRevision } from '../services/modelRevisions.js';
 import { searchParts, sharePart, unsharePart, whereUsed } from '../services/sharedParts.js';
 import { createHydraulic, deleteHydraulic, getHydraulics, searchHydraulicParts, updateHydraulic } from '../services/hydraulics.js';
 
@@ -310,6 +311,34 @@ router.put('/parts/:partId', async (req, res, next) => {
 router.get('/hydraulic-parts/search', async (req, res, next) => {
   try {
     res.json(await searchHydraulicParts(req.query.kind, req.query.q, req.query.excludeModelId));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// --- Version control of a model's engineering data ---
+
+// GET /api/pumps/models/:id/revisions — History, and changes not yet recorded
+router.get('/models/:id/revisions', async (req, res, next) => {
+  try { res.json(await getModelHistory(req.params.id)); } catch (err) { sendPartError(err, res, next); }
+});
+
+// POST /api/pumps/models/:id/revisions — { author, reason } record the data as it stands
+router.post('/models/:id/revisions', async (req, res, next) => {
+  try {
+    const revision = await recordRevision(req.params.id, req.body?.author, req.body?.reason);
+    res.status(201).json({ recorded: revision, ...(await getModelHistory(req.params.id)) });
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// GET /api/pumps/models/:id/revisions/compare?from=0&to=live — What changed between two states
+router.get('/models/:id/revisions/compare', async (req, res, next) => {
+  try { res.json(await compareModelRevisions(req.params.id, req.query.from, req.query.to)); } catch (err) { sendPartError(err, res, next); }
+});
+
+// POST /api/pumps/models/:id/revisions/:revision/restore — { author, sections } put sections back
+router.post('/models/:id/revisions/:revision/restore', async (req, res, next) => {
+  try {
+    const result = await restoreRevision(req.params.id, req.params.revision, req.body?.author, req.body?.sections);
+    res.json({ ...result, ...(await getModelHistory(req.params.id)) });
   } catch (err) { sendPartError(err, res, next); }
 });
 
