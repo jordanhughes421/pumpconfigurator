@@ -4,6 +4,7 @@ import { useProjectStore } from '../stores/projectStore';
 import { useSelectionStore } from '../stores/selectionStore';
 import { useConfigurationStore } from '../stores/configurationStore';
 import type { PumpCandidate, DutyPoint } from '@magnum-opus/shared';
+import { CurveThumb } from '../components/CurveThumb';
 import { useUnits } from '../lib/units';
 import type { Quantity, UnitFormat } from '../lib/units';
 import { CompareChart, COMPARE_COLORS } from '../components/CompareChart';
@@ -251,7 +252,7 @@ export function SelectionPage() {
                 />
               )}
               {good.length > 0 && (
-                <ResultGroup title="Recommended" candidates={good} rankOf={rankOf} npsha={npsha} onSelect={handleSelect} compare={compare} onToggleCompare={toggleCompare} />
+                <ResultGroup title="Recommended" candidates={good} rankOf={rankOf} npsha={npsha} dutyFlow={Number(searchedDuty.flow_m3h)} dutyHead={Number(searchedDuty.head_m)} onSelect={handleSelect} compare={compare} onToggleCompare={toggleCompare} />
               )}
               {marginal.length > 0 && (
                 <ResultGroup
@@ -260,6 +261,8 @@ export function SelectionPage() {
                   candidates={marginal}
                   rankOf={rankOf}
                   npsha={npsha}
+                  dutyFlow={Number(searchedDuty.flow_m3h)}
+                  dutyHead={Number(searchedDuty.head_m)}
                   onSelect={handleSelect}
                   compare={compare}
                   onToggleCompare={toggleCompare}
@@ -424,8 +427,9 @@ function ComparePanel({ candidates, npsha, dutyFlow, dutyHead, onSelect, onRemov
   );
 }
 
-function ResultGroup({ title, note, candidates, rankOf, npsha, onSelect, compare, onToggleCompare }: {
+function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHead, onSelect, compare, onToggleCompare }: {
   title: string; note?: string; candidates: PumpCandidate[]; rankOf: Map<string, number>; npsha: number;
+  dutyFlow: number; dutyHead: number;
   onSelect: (c: PumpCandidate) => void; compare: string[]; onToggleCompare: (id: string) => void;
 }) {
   const u = useUnits();
@@ -452,6 +456,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, onSelect, compare
                 <RegionBadge region={v.region} />
               </div>
               {v.rated && <p className="text-[11px] text-zinc-500 mt-1">Catalog rated values; no curve on file.</p>}
+              {!v.rated && <div className="mt-2"><CurveThumb candidate={c} dutyFlow={dutyFlow} dutyHead={dutyHead} /></div>}
               <div className="grid grid-cols-3 gap-x-3 gap-y-2 mt-3">
                 <Stat label="Head" value={`${v.head} ${u.label('head')}`} />
                 <Stat label="Efficiency" value={`${v.eff}%`} />
@@ -525,6 +530,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, onSelect, compare
                       <div className="text-zinc-100 font-mono text-xs">{c.model_code}</div>
                       <div className="text-zinc-400 font-mono text-[11px]">{c.size_designation} {'\u00B7'} {c.hi_type_code} {'\u00B7'} {c.speed_rpm} rpm</div>
                       {v.rated && <div className="text-[11px] text-zinc-500">Catalog rated values; no curve on file.</div>}
+                      {!v.rated && <div className="mt-1.5"><CurveThumb candidate={c} dutyFlow={dutyFlow} dutyHead={dutyHead} /></div>}
                       <Issues issues={issues} />
                       <div className="mt-1"><CompareToggle c={c} compare={compare} onToggle={onToggleCompare} /></div>
                     </td>
