@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { CurveSet } from '@magnum-opus/shared';
 import type { ConfigurationData } from '../stores/configurationStore';
 import { useUnits } from '../lib/units';
@@ -16,11 +16,14 @@ interface Row { label: string; status: CheckStatus; value: string; detail: strin
  * energy and NPSH margin, shutoff rise, and the temperature, pressure and
  * power ratings of the model. Recalculated on every trim or speed change.
  */
-export function EngineeringChecks({ config, curves, bepFlow }: {
+export function EngineeringChecks({ config, curves, bepFlow, compact = false }: {
   config: ConfigurationData;
   curves: CurveSet;
   bepFlow: number | null;
+  /** Sales view: the headline and anything that needs attention, the rest folded away. */
+  compact?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
   const u = useUnits();
   const size = config.pumpSize as any;
   const model = size.model as any;
@@ -104,6 +107,8 @@ export function EngineeringChecks({ config, curves, bepFlow }: {
   const headline = counts.bad > 0 ? `${counts.bad} problem${counts.bad > 1 ? 's' : ''}`
     : counts.warn > 0 ? `${counts.warn} to check` : 'No problems found';
 
+  const shown = compact && !open ? rows.filter(x => x.status === 'bad' || x.status === 'warn') : rows;
+
   return (
     <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
       <div className="flex items-baseline justify-between gap-2 mb-2">
@@ -111,7 +116,7 @@ export function EngineeringChecks({ config, curves, bepFlow }: {
         <span className={`text-xs ${counts.bad > 0 ? 'text-red-400' : counts.warn > 0 ? 'text-amber-400' : 'text-green-400'}`}>{headline}</span>
       </div>
       <ul className="divide-y divide-zinc-800">
-        {rows.map(row => (
+        {shown.map(row => (
           <li key={row.label} className="py-2 first:pt-1 last:pb-0">
             <div className="flex items-center gap-2">
               <span className={`shrink-0 w-2 h-2 rounded-full ${DOT[row.status]}`} aria-hidden="true" />
@@ -125,6 +130,15 @@ export function EngineeringChecks({ config, curves, bepFlow }: {
           </li>
         ))}
       </ul>
+      {compact && shown.length === 0 && (
+        <p className="text-xs text-zinc-500">Flow, suction, pressure, temperature and power are within the limits of this pump.</p>
+      )}
+      {compact && (
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
+          className="mt-2 text-xs text-blue-400 hover:text-blue-300">
+          {open ? 'Show less' : `Show all ${rows.length} checks`}
+        </button>
+      )}
     </div>
   );
 }

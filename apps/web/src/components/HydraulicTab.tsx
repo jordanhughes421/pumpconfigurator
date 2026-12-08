@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useCurveStore } from '../stores/curveStore';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 import { HQChart } from './HQChart';
+import { useViewMode } from '../stores/viewModeStore';
 import { EngineeringChecks } from './EngineeringChecks';
 import { useUnits } from '../lib/units';
 import type { UnitFormat } from '../lib/units';
@@ -32,6 +33,8 @@ interface Props {
 }
 
 export function HydraulicTab({ config }: Props) {
+  const { mode, setMode } = useViewMode();
+  const sales = mode === 'sales';
   const ps = config.pumpSize;
   // The chosen impeller and volute combination narrows the model's trim range.
   const { minD, maxD } = trimLimits(config);
@@ -317,7 +320,7 @@ export function HydraulicTab({ config }: Props) {
           )}
         </div>
 
-        {scaledCurves && <EngineeringChecks config={config} curves={scaledCurves} bepFlow={bepFlow} />}
+        {scaledCurves && <EngineeringChecks config={config} curves={scaledCurves} bepFlow={bepFlow} compact={sales} />}
 
         {/* Operating Point Readout */}
         {operatingPoint && (
@@ -338,7 +341,7 @@ export function HydraulicTab({ config }: Props) {
         )}
 
         {/* System Curve */}
-        <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
+        {(!sales || showSystem) && <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
           <label className="flex items-center gap-2 text-sm text-zinc-300 mb-2">
             <input
               type="checkbox"
@@ -422,14 +425,20 @@ export function HydraulicTab({ config }: Props) {
               </p>
             </>
           )}
-        </div>
-        <p className="text-xs text-zinc-500 sm:col-span-2 xl:col-span-1 px-1">
+        </div>}
+        {sales && !showSystem && (
+          <p className="text-xs text-zinc-500 sm:col-span-2 xl:col-span-1 px-1">
+            System curve, catalog curve tools and the full list of checks are in the Engineering view.{' '}
+            <button type="button" onClick={() => setMode('engineering')} className="text-blue-400 hover:text-blue-300">Switch to Engineering</button>
+          </p>
+        )}
+        {!sales && <p className="text-xs text-zinc-500 sm:col-span-2 xl:col-span-1 px-1">
           These curves come from the catalog.{' '}
           <Link to="/catalog" state={{ tab: 'Pumps', size: config.pumpSizeId }} className="text-blue-400 hover:text-blue-300">
             Open the curves for {config.pumpSize.sizeDesignation}
           </Link>{' '}
           to reshape them, add trims or check a factory test.
-        </p>
+        </p>}
       </div>
     </div>
   );

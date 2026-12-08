@@ -220,6 +220,23 @@ export function ConfiguratorPage() {
             Next: {nextTab} {'\u2192'}
           </button>
         )}
+        {!nextTab && (
+          <div className="ml-auto flex flex-wrap gap-2">
+            <Link
+              to={`/projects/${projectId}`}
+              className="px-3 py-2 text-sm rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+              title="Quotes for this project are on the project page"
+            >
+              Project and quotes
+            </Link>
+            <Link
+              to={`/projects/${projectId}/configure/${configId}/datasheet`}
+              className="px-3 py-2 text-sm rounded bg-blue-600 text-white hover:bg-blue-500"
+            >
+              Next: Data sheet {'\u2192'}
+            </Link>
+          </div>
+        )}
       </div>
     </div>
   );
