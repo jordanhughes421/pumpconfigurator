@@ -199,16 +199,22 @@ export function HQChart({
       .attr('text-anchor', 'middle').attr('fill', C.eff).style('font-size', '11px').text('Efficiency (%)');
 
     // Trim envelope (min / max impeller) with end labels
-    const envelope = (pts: Pt[], label: string) => {
+    const envelope = (pts: Pt[], label: string, dy: number) => {
       if (pts.length === 0) return;
       plot.append('path').datum(pts).attr('d', lineFor(yH))
         .attr('fill', 'none').attr('stroke', C.envelope).attr('stroke-width', 1).attr('stroke-dasharray', '4,4');
       const end = pts[pts.length - 1];
-      g.append('text').attr('x', Math.min(x(end[0]) + 4, innerW - 2)).attr('y', yH(end[1]) + 3)
+      // Keep the label inside the plot: beside the curve end when there is
+      // room, otherwise tucked above (max) or below (min) the end of the line.
+      const fits = x(end[0]) + 4 + label.length * 5 <= innerW;
+      g.append('text')
+        .attr('x', fits ? x(end[0]) + 4 : Math.min(x(end[0]), innerW - 2))
+        .attr('y', fits ? yH(end[1]) + 3 : yH(end[1]) + dy)
+        .attr('text-anchor', fits ? 'start' : 'end')
         .attr('fill', C.tick).style('font-size', '9px').text(label);
     };
-    envelope(maxTrimPoints, `Ø${maxImpellerMm} max`);
-    envelope(minTrimPoints, `Ø${minImpellerMm} min`);
+    envelope(maxTrimPoints, `Ø${maxImpellerMm} max`, -5);
+    envelope(minTrimPoints, `Ø${minImpellerMm} min`, 12);
 
     // System curve
     if (systemHStatic !== null && systemK !== null) {

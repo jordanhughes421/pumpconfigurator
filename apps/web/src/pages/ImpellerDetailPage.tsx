@@ -380,7 +380,7 @@ function ModificationForm({ targetType, targetId, nextSeq, onSave }: {
         <Inp label="Seq #" name="sequenceOrder" value={f.sequenceOrder} onChange={set} type="number" />
         <Inp label="Date" name="datePerformed" value={f.datePerformed} onChange={set} type="date" />
         <Inp label="Performed by" name="performedBy" value={f.performedBy} onChange={set} />
-        <div className="col-span-3">
+        <div className="col-span-2 md:col-span-3">
           <Inp label="Notes" name="notes" value={f.notes} onChange={set} />
         </div>
       </div>
@@ -391,7 +391,7 @@ function ModificationForm({ targetType, targetId, nextSeq, onSave }: {
           <span className="text-xs text-red-400 font-medium">Before values:</span>
           <div className="flex gap-1 mt-1">
             <input placeholder="key" value={f.beforeKey} onChange={e => set('beforeKey', e.target.value)}
-              className="flex-1 bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-100" />
+              className="flex-1 min-w-0 bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-100" />
             <input placeholder="value" value={f.beforeVal} onChange={e => set('beforeVal', e.target.value)} type="number"
               className="w-20 bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-100" />
             <button type="button" onClick={addBefore} className="text-xs px-2 py-1 bg-zinc-700 rounded text-zinc-300">+</button>
@@ -407,7 +407,7 @@ function ModificationForm({ targetType, targetId, nextSeq, onSave }: {
           <span className="text-xs text-green-400 font-medium">After values:</span>
           <div className="flex gap-1 mt-1">
             <input placeholder="key" value={f.afterKey} onChange={e => set('afterKey', e.target.value)}
-              className="flex-1 bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-100" />
+              className="flex-1 min-w-0 bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-100" />
             <input placeholder="value" value={f.afterVal} onChange={e => set('afterVal', e.target.value)} type="number"
               className="w-20 bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-100" />
             <button type="button" onClick={addAfter} className="text-xs px-2 py-1 bg-zinc-700 rounded text-zinc-300">+</button>
@@ -533,15 +533,15 @@ function DataPointEntry({ label, points, setPoints, newPt, setNewPt, onAdd }: {
       <span className="text-xs text-zinc-400 font-medium">{label} ({points.length}/20 pts)</span>
       <div className="flex gap-1 mt-1">
         <input placeholder="Q" value={newPt.q} onChange={e => setNewPt({ ...newPt, q: e.target.value })} type="number"
-          className="w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
+          className="flex-1 min-w-0 sm:flex-none sm:w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
         <input placeholder="H" value={newPt.h} onChange={e => setNewPt({ ...newPt, h: e.target.value })} type="number"
-          className="w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
+          className="flex-1 min-w-0 sm:flex-none sm:w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
         <input placeholder="P" value={newPt.p} onChange={e => setNewPt({ ...newPt, p: e.target.value })} type="number"
-          className="w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
+          className="flex-1 min-w-0 sm:flex-none sm:w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
         <input placeholder="&eta;" value={newPt.eta} onChange={e => setNewPt({ ...newPt, eta: e.target.value })} type="number"
-          className="w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
+          className="flex-1 min-w-0 sm:flex-none sm:w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
         <input placeholder="NPSHr" value={newPt.npshr} onChange={e => setNewPt({ ...newPt, npshr: e.target.value })} type="number"
-          className="w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
+          className="flex-1 min-w-0 sm:flex-none sm:w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
         <button type="button" onClick={onAdd} disabled={!canAdd}
           className="text-xs px-2 py-1 bg-zinc-700 rounded text-zinc-300 disabled:opacity-30">+</button>
       </div>
@@ -679,21 +679,20 @@ function BeforeAfterChart({ curveKey, before, after }: {
         .attr('r', 3).attr('fill', info.color).attr('opacity', 0.8);
     }
 
-    svg.append('text').attr('x', margin.left + w / 2).attr('y', 14).attr('text-anchor', 'middle')
+    svg.append('text').attr('x', margin.left).attr('y', 14).attr('text-anchor', 'start')
       .attr('fill', '#a1a1aa').attr('font-size', '11px').attr('font-weight', '500').text(`${info.label} vs Flow`);
     svg.append('text').attr('x', margin.left + w / 2).attr('y', H - 4).attr('text-anchor', 'middle')
       .attr('fill', '#71717a').attr('font-size', '10px').text('Q (m\u00B3/h)');
 
     // Legend
-    const legendY = margin.top + 4;
+    const legendY = 11; // on the title line, clear of the data
     if (hasBefore) {
-      const lg = svg.append('g').attr('transform', `translate(${margin.left + 8},${legendY})`);
+      const lg = svg.append('g').attr('transform', `translate(${margin.left + w - (hasAfter ? 108 : 50)},${legendY})`);
       lg.append('line').attr('x1', 0).attr('x2', 16).attr('y1', 0).attr('y2', 0).attr('stroke', info.color).attr('stroke-width', 1.5).attr('stroke-dasharray', '4,2').attr('opacity', 0.5);
       lg.append('text').attr('x', 20).attr('y', 3).attr('fill', '#a1a1aa').attr('font-size', '9px').text('Before');
     }
     if (hasAfter) {
-      const off = hasBefore ? 64 : 0;
-      const lg = svg.append('g').attr('transform', `translate(${margin.left + 8 + off},${legendY})`);
+            const lg = svg.append('g').attr('transform', `translate(${margin.left + w - 44},${legendY})`);
       lg.append('line').attr('x1', 0).attr('x2', 16).attr('y1', 0).attr('y2', 0).attr('stroke', info.color).attr('stroke-width', 2);
       lg.append('text').attr('x', 20).attr('y', 3).attr('fill', '#a1a1aa').attr('font-size', '9px').text('After');
     }

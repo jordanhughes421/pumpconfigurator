@@ -194,9 +194,9 @@ export function ComplianceTab({ config }: Props) {
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between">
-      <span className="text-zinc-500">{label}</span>
-      <span className="text-zinc-100 font-mono">{value}</span>
+    <div className="flex justify-between gap-4">
+      <span className="text-zinc-500 shrink-0">{label}</span>
+      <span className="text-zinc-100 font-mono text-right min-w-0 break-words">{value}</span>
     </div>
   );
 }
