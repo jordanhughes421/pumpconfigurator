@@ -1612,6 +1612,27 @@ async function verifyConstructions(): Promise<boolean> {
       pass('life cycle cost inputs are saved with defaults filled in, and out of range values are refused');
     } else fail(`life cycle cost inputs failed (status ${res.status}, bad ${bad.status})`);
 
+    // Drawings and documents on a part number
+    {
+      const list = await (await fetch(`${API_BASE}/api/pumps/models/${model.id}/parts`)).json() as any;
+      const row = list.parts.flatMap((p: any) => p.materials).find((m: any) => m.part_id);
+      const docUrl = `${API_BASE}/api/documents?ownerKind=part&ownerId=${row.part_id}`;
+      const badLink = await send(docUrl, 'POST', { number: 'DWG-1', url: 'javascript:alert(1)' });
+      res = await send(docUrl, 'POST', { kind: 'drawing', number: 'DWG-10234', title: 'Machining drawing', revision: 'B', url: 'https://example.com/dwg/10234.pdf' });
+      body = await res.json() as any;
+      const used = await (await fetch(`${API_BASE}/api/pumps/parts/${row.part_id}/where-used`)).json() as any;
+      if (badLink.status === 400 && res.status === 201 && body.documents?.length === 1 && body.documents[0].number === 'DWG-10234'
+        && used.documents?.length === 1) {
+        pass('a drawing with number, revision and link is stored on a part and shown where the part is used');
+      } else fail(`document link failed (status ${res.status}, bad link ${badLink.status})`);
+      res = await send(`${API_BASE}/api/documents/${body.documents[0].id}`, 'PUT', { revision: 'C' });
+      body = await res.json() as any;
+      const gone = await send(`${API_BASE}/api/documents/${body.documents?.[0]?.id}`, 'DELETE');
+      const after = await gone.json() as any;
+      if (res.ok && body.documents[0].revision === 'C' && gone.ok && after.documents.length === 0) pass('a document link can be changed and removed');
+      else fail(`changing a document link failed (status ${res.status}, delete ${gone.status})`);
+    }
+
     // Version control of the model's engineering data
     const revBase = `${API_BASE}/api/pumps/models/${model.id}/revisions`;
     const noReason = await send(revBase, 'POST', { author: 'Verify' });

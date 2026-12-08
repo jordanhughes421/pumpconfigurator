@@ -5,6 +5,7 @@
 //
 // The pure functions at the top hold the rules; the function below loads the data.
 
+import { documentsFor, type DocumentRow } from './documentLinks.js';
 import { PrismaClient } from '@prisma/client';
 import { ModelPartError } from './modelParts.js';
 import { getPumpMiscItems } from './miscItems.js';
@@ -26,7 +27,7 @@ export interface BomPartInput {
   lubrication_types: string[] | null;
   lubrication_added: boolean;
   /** The numbered part of each material: material id → numbers. */
-  numbered: Record<string, { part_number: string | null; pattern_number: string | null; revision: string | null }>;
+  numbered: Record<string, { part_number: string | null; pattern_number: string | null; revision: string | null; owner_part_id?: string }>;
 }
 
 export interface BomSelection {
@@ -37,8 +38,8 @@ export interface BomSelection {
 
 export interface BomHydraulicInput {
   code: string;
-  impeller: { part_number: string | null; pattern_number: string | null };
-  volute: { part_number: string | null; pattern_number: string | null; kind: string };
+  impeller: { id?: string; part_number: string | null; pattern_number: string | null };
+  volute: { id?: string; part_number: string | null; pattern_number: string | null; kind: string };
 }
 
 export interface BomLine {
@@ -56,6 +57,9 @@ export interface BomLine {
   spare_class: string | null;
   /** Where the part and pattern numbers came from. */
   number_source: 'hydraulic' | 'model_part' | null;
+  /** The records whose drawings and documents belong to this line: the part, and the chosen impeller or volute */
+  document_owners: { kind: 'part' | 'impeller' | 'volute'; id: string }[];
+  documents?: DocumentRow[];
 }
 
 /** Whether a part belongs on a pump with this lubrication (same rule as the Materials tab). */
@@ -125,6 +129,10 @@ export function buildBom(input: {
       revision: own?.revision ?? null,
       spare_class: p.spare_class,
       number_source: usedHydraulic ? 'hydraulic' : (own?.part_number || own?.pattern_number) ? 'model_part' : null,
+      document_owners: [
+        ...(own?.owner_part_id ? [{ kind: 'part' as const, id: own.owner_part_id }] : []),
+        ...(fromHydraulic?.id ? [{ kind: p.component_key === hyd.impeller ? 'impeller' as const : 'volute' as const, id: fromHydraulic.id }] : []),
+      ],
     };
   });
 
@@ -188,6 +196,7 @@ export async function getBom(configurationId: string) {
           part_number: (p.sharedPart ?? p).externalNumber ?? (p.sharedPart ?? p).generatedNumber,
           pattern_number: (p.sharedPart ?? p).patternNumber,
           revision: (p.sharedPart ?? p).revision,
+          owner_part_id: (p.sharedPart ?? p).id,
         }])),
       };
     });
@@ -206,10 +215,16 @@ export async function getBom(configurationId: string) {
     selections,
     hydraulic: h && {
       code: h.code,
-      impeller: { part_number: h.impeller.partNumber, pattern_number: h.impeller.patternNumber },
-      volute: { part_number: h.volute.partNumber, pattern_number: h.volute.patternNumber, kind: h.volute.componentKind },
+      impeller: { id: h.impeller.id, part_number: h.impeller.partNumber, pattern_number: h.impeller.patternNumber },
+      volute: { id: h.volute.id, part_number: h.volute.partNumber, pattern_number: h.volute.patternNumber, kind: h.volute.componentKind },
     },
   });
+  // Drawings and documents of the part, impeller or volute behind each line
+  for (const l of lines) l.documents = [];
+  for (const kind of ['part', 'impeller', 'volute'] as const) {
+    const docs = await documentsFor(kind, lines.flatMap(l => l.document_owners.filter(o => o.kind === kind).map(o => o.id)));
+    for (const l of lines) for (const o of l.document_owners) if (o.kind === kind) l.documents!.push(...(docs.get(o.id) ?? []));
+  }
   if (!built) open_items.unshift('This model has no parts list yet, so quantities, spares and part numbers are not set');
 
   // Bought-out items chosen on the pump

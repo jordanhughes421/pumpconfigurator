@@ -15,6 +15,7 @@ import priceBooksRouter from './routes/priceBooks.js';
 import searchRouter from './routes/search.js';
 import quotesRouter from './routes/quotes.js';
 import settingsRouter from './routes/settings.js';
+import documentsRouter from './routes/documents.js';
 
 const app: Express = express();
 const PORT = parseInt(process.env.PORT || process.env.API_PORT || '3001', 10);
@@ -59,6 +60,7 @@ app.use('/api/price-books', priceBooksRouter);
 app.use('/api/search', searchRouter);
 app.use('/api/quotes', quotesRouter);
 app.use('/api/settings', settingsRouter);
+app.use('/api/documents', documentsRouter);
 
 // --- Error handling middleware ---
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
