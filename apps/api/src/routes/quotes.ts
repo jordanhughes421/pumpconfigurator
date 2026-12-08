@@ -4,6 +4,7 @@ import {
   approveDiscount, compareRevisions, createQuote, deleteQuote, getQuote, getRevision, issueRevision, listQuotes,
   removeQuoteLine, setQuoteLine, updateQuote,
 } from '../services/quotes.js';
+import { removeShare, setShare } from '../services/quoteShare.js';
 
 const router: Router = Router();
 
@@ -77,6 +78,22 @@ router.post('/:id/approve-discount', async (req, res, next) => {
     if (req.user.role !== 'admin') { res.status(403).json({ error: 'Only an admin can approve a discount' }); return; }
     await approveDiscount(req.params.id, req.user.name);
     res.json(await getQuote(req.params.id, req.user.role));
+  } catch (err) { fail(err, res, next); }
+});
+
+// PUT /api/quotes/:id/share — { show_prices? } turn the customer link on, or change what it shows
+router.put('/:id/share', async (req, res, next) => {
+  try {
+    await setShare(req.params.id, req.body, req.user?.name ?? null);
+    res.json(await getQuote(req.params.id, req.user?.role ?? null));
+  } catch (err) { fail(err, res, next); }
+});
+
+// DELETE /api/quotes/:id/share — Turn the customer link off
+router.delete('/:id/share', async (req, res, next) => {
+  try {
+    await removeShare(req.params.id);
+    res.json(await getQuote(req.params.id, req.user?.role ?? null));
   } catch (err) { fail(err, res, next); }
 });
 

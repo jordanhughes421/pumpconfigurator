@@ -55,6 +55,8 @@ export function areaOf(method: string, path: string): Area | null {
   if (p.startsWith('/api/settings')) return 'settings';
   // Error monitoring: anyone's browser may report a problem; managing the list is for admins
   if (p === '/api/errors/report') return null;
+  // Customer links are used without an account; the token in the address is checked instead
+  if (p.startsWith('/api/public/')) return null;
   if (p.startsWith('/api/errors')) return 'settings';
   if (p.startsWith('/api/projects') || p.startsWith('/api/configurations') || p.startsWith('/api/quotes')) return 'projects';
   // Everything else is catalog or engineering data: models, materials, curves, geometry, numbering, documents
