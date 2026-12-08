@@ -372,11 +372,15 @@ export function HQChart({
     g.append('g').attr('transform', `translate(0,${mainInnerH})`)
       .call(d3.axisBottom(xD).ticks(xTicks).tickFormat(() => '')).call(styleAxis);
     g.append('g').call(d3.axisLeft(yHD).ticks(6)).call(s => styleAxis(s, C.headAxis));
-    g.append('g').attr('transform', `translate(${innerW},0)`)
-      .call(d3.axisRight(yE).ticks(5)).call(s => styleAxis(s, C.eff));
+    // With iso-efficiency lines on, they carry efficiency; the single curve and its axis step aside.
+    const showEffCurve = isoLines.length === 0;
+    if (showEffCurve) {
+      g.append('g').attr('transform', `translate(${innerW},0)`)
+        .call(d3.axisRight(yE).ticks(5)).call(s => styleAxis(s, C.eff));
+    }
     g.append('text').attr('transform', 'rotate(-90)').attr('x', -mainInnerH / 2).attr('y', -titleOffset)
       .attr('text-anchor', 'middle').attr('fill', C.headAxis).style('font-size', '11px').text(`Head (${u.label('head')})`);
-    g.append('text').attr('transform', 'rotate(90)').attr('x', mainInnerH / 2).attr('y', -innerW - titleOffset)
+    if (showEffCurve) g.append('text').attr('transform', 'rotate(90)').attr('x', mainInnerH / 2).attr('y', -innerW - titleOffset)
       .attr('text-anchor', 'middle').attr('fill', C.eff).style('font-size', '11px').text('Efficiency (%)');
 
     const dia = (mm: number) => (u.system === 'us' ? `${u.num(mm, 'length')}"` : `${Math.round(mm)}`);
@@ -455,7 +459,7 @@ export function HQChart({
     }
 
     // Efficiency, then head on top
-    plot.append('path').datum(eqPoints).attr('d', lineFor(yE))
+    if (showEffCurve) plot.append('path').datum(eqPoints).attr('d', lineFor(yE))
       .attr('fill', 'none').attr('stroke', C.eff).attr('stroke-width', 1.5).attr('stroke-dasharray', '6,3');
     plot.append('path').datum(hqPoints).attr('d', lineFor(yH))
       .attr('fill', 'none').attr('stroke', C.head).attr('stroke-width', 2.5);
@@ -652,6 +656,7 @@ export function HQChart({
       + `drawing ${u.fmt(dutyPerformance.power_kw, 'power')}, with ${u.fmt(dutyPerformance.npshr_m, 'head')} NPSH required.`
     : 'Pump performance curves: head, efficiency, power and NPSH required against flow.';
 
+  const isoShown = layers.iso && maxImpellerMm > minImpellerMm && referenceCurves.HQ.representation === 'polynomial';
   const showSystem = systemHStatic !== null && systemK !== null;
 
   const save = (blob: Blob, name: string) => {
@@ -733,7 +738,7 @@ export function HQChart({
       />
       <div className={`flex flex-wrap gap-x-4 gap-y-1 mt-2 pl-2 sm:pl-[60px] text-[11px] ${light ? 'text-zinc-600' : 'text-zinc-400'}`}>
         <LegendItem color={C.head} label="Head (selected trim)" />
-        <LegendItem color={C.eff} label="Efficiency" dashed />
+        {!isoShown && <LegendItem color={C.eff} label="Efficiency" dashed />}
         {layers.trim && <LegendItem color={C.envelope} label="Min / max impeller" dashed />}
         {layers.iso && <LegendItem color={C.eff} label="Iso-efficiency" thin />}
         {layers.power && <LegendItem color={C.power} label="Constant power (motor sizes)" dotted />}
