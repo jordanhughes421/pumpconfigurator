@@ -90,6 +90,7 @@ pnpm --filter @magnum-opus/web dev         # Start frontend dev server (port 517
 pnpm --filter @magnum-opus/web build       # Production build of frontend
 pnpm --filter @magnum-opus/api seed        # Seed database
 pnpm --filter @magnum-opus/api verify      # Run all phase smoke tests (1-6)
+pnpm --filter @magnum-opus/api test        # Unit tests for the compliance rules (vitest, no database needed)
 docker compose up -d                        # Start PostgreSQL
 ```
 

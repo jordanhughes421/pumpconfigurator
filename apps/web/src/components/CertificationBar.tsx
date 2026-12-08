@@ -11,10 +11,10 @@ const CERT_COLORS: Record<string, string> = {
 };
 
 const CERT_NAMES: Record<string, string> = {
-  NSF61: 'NSF/ANSI 61 — Drinking Water',
-  NSF372: 'NSF/ANSI 372 — Lead Free',
+  NSF61: 'NSF/ANSI/CAN 61 — Drinking Water',
+  NSF372: 'NSF/ANSI/CAN 372 — Lead Content',
   BABA: 'Build America, Buy America',
-  FM: 'FM 1319 — Fire Pump',
+  FM: 'FM Approved — Fire Pump',
   UL448: 'UL 448 — Fire Pump',
   API610: 'API 610 — Process Pump',
   ATEX: 'ATEX — Explosive Atmospheres',

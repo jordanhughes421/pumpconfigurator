@@ -4,6 +4,7 @@
 import { PrismaClient } from '@prisma/client';
 import type { CertificationCode } from '@magnum-opus/shared';
 import { CERTIFICATION_CODES } from '@magnum-opus/shared';
+import { expandMutualRequirements } from './complianceRules.js';
 
 const prisma = new PrismaClient();
 
@@ -85,29 +86,13 @@ export async function getCertificationConstraints(certCode: string): Promise<{
 }
 
 /**
- * Expand mutual requirements. E.g., NSF372 implies NSF61.
- * Returns a deduplicated list with all implied certs included.
+ * Expand mutual requirements. NSF/ANSI/CAN 61 requires compliance with 372 (v4.1 §1.8),
+ * so NSF61 implies NSF372. Returns a deduplicated list with all implied certs included.
  */
 export async function getMutualRequirements(certCodes: CertificationCode[]): Promise<CertificationCode[]> {
-  const expanded = new Set<CertificationCode>(certCodes);
-
-  // Fetch mutual_requirements from DB for all requested certs
+  // All rows, so that chains of requirements are followed
   const certs = await prisma.certification.findMany({
-    where: { code: { in: certCodes } },
     select: { code: true, mutualRequirements: true },
   });
-
-  for (const cert of certs) {
-    if (cert.mutualRequirements) {
-      // mutual_requirements is a comma-separated string of cert codes
-      const reqs = cert.mutualRequirements.split(',').map(s => s.trim());
-      for (const req of reqs) {
-        if ((CERTIFICATION_CODES as readonly string[]).includes(req)) {
-          expanded.add(req as CertificationCode);
-        }
-      }
-    }
-  }
-
-  return Array.from(expanded);
+  return expandMutualRequirements(certCodes, certs, CERTIFICATION_CODES);
 }

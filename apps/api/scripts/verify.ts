@@ -506,34 +506,35 @@ async function verifyPhase4(): Promise<boolean> {
       }
     }
 
-    // Test 3: NSF61 + NSF372 — leaded bronze should be excluded
-    console.log('\nTesting NSF61+NSF372 filter (should exclude leaded bronze)...');
-    const nsf372Res = await fetch(`${API_BASE}/api/materials/options?componentDefId=${impellerDef!.id}&certs=NSF61,NSF372`);
+    // Test 3: NSF61 — NSF372 is implied; leaded bronze is flagged, not removed (v4.1 §6.3)
+    console.log('\nTesting NSF372 advisory (leaded bronze flagged, not removed)...');
+    const nsf372Res = await fetch(`${API_BASE}/api/materials/options?componentDefId=${impellerDef!.id}&certs=NSF372`);
     const nsf372Data = await nsf372Res.json() as any;
     if (nsf372Res.ok) {
       const mats = nsf372Data.materials || [];
       const leadedBronze = mats.find((m: any) => m.material_code === 'BRZ_C83600');
-      if (!leadedBronze) {
-        console.log(`PASS  Leaded bronze (C83600) excluded by NSF372 — ${mats.length} materials remain`);
+      if (leadedBronze && leadedBronze.lead_advisory === true && leadedBronze.nsf372_compliant === false) {
+        console.log('PASS  Leaded bronze (C83600) kept and flagged with lead_advisory under NSF372');
       } else {
-        console.log('FAIL  Leaded bronze (C83600) should be excluded by NSF372');
-        allPassed = false;
-      }
-
-      // Check mutual requirement expansion (NSF372 should auto-include NSF61)
-      const certsApplied = nsf372Data.certifications_applied || [];
-      if (certsApplied.includes('NSF61') && certsApplied.includes('NSF372')) {
-        console.log('PASS  Mutual requirement expansion: NSF372 auto-included NSF61');
-      } else {
-        console.log(`FAIL  Expected both NSF61 and NSF372 in certifications_applied, got: ${certsApplied}`);
+        console.log(`FAIL  Leaded bronze (C83600) should be kept and flagged, got: ${JSON.stringify(leadedBronze)}`);
         allPassed = false;
       }
     }
 
+    // Mutual requirement expansion: NSF/ANSI/CAN 61 requires 372
+    const nsf61OnlyRes = await fetch(`${API_BASE}/api/materials/options?componentDefId=${impellerDef!.id}&certs=NSF61`);
+    const nsf61OnlyData = await nsf61OnlyRes.json() as any;
+    const certsApplied = nsf61OnlyData.certifications_applied || [];
+    if (certsApplied.includes('NSF61') && certsApplied.includes('NSF372')) {
+      console.log('PASS  Mutual requirement expansion: NSF61 auto-included NSF372');
+    } else {
+      console.log(`FAIL  Expected both NSF61 and NSF372 in certifications_applied, got: ${certsApplied}`);
+      allPassed = false;
+    }
+
     // Test 4: BABA — should annotate but not remove any
-    // Use impeller (has both ferrous and non-ferrous/bronze options) for diverse BABA statuses
     console.log('\nTesting BABA annotation...');
-    const babaCompId = impellerDef!.id; // impeller has bronze (non-ferrous) + iron (ferrous)
+    const babaCompId = impellerDef!.id;
     const babaBaseRes = await fetch(`${API_BASE}/api/materials/options?componentDefId=${babaCompId}`);
     const babaBaseData = await babaBaseRes.json() as any;
     const babaRes = await fetch(`${API_BASE}/api/materials/options?componentDefId=${babaCompId}&certs=BABA`);
@@ -548,27 +549,35 @@ async function verifyPhase4(): Promise<boolean> {
         allPassed = false;
       }
 
-      const hasCompliant = mats.some((m: any) => m.baba_status === 'compliant');
-      const hasExempt = mats.some((m: any) => m.baba_status === 'exempt');
-      if (hasCompliant && hasExempt) {
-        console.log('PASS  BABA annotates: at least one compliant and one exempt');
+      // Every material carries an origin status; nothing is "exempt" (v4.1 §1.8)
+      const allAnnotated = mats.length > 0 && mats.every((m: any) =>
+        m.baba_status === 'domestic_available' || m.baba_status === 'no_domestic_source');
+      if (allAnnotated) {
+        console.log('PASS  BABA annotates origin on every material, none exempt');
       } else {
-        console.log(`FAIL  BABA annotation incomplete: compliant=${hasCompliant}, exempt=${hasExempt}`);
+        console.log(`FAIL  BABA annotation incomplete: ${JSON.stringify(mats.map((m: any) => m.baba_status))}`);
         allPassed = false;
       }
     }
 
-    // Test 5: API610 on pressure-boundary component — cast iron excluded
-    console.log('\nTesting API610 on pressure-boundary component...');
-    const api610Res = await fetch(`${API_BASE}/api/materials/options?componentDefId=${casingDef.id}&certs=API610`);
-    const api610Data = await api610Res.json() as any;
-    if (api610Res.ok) {
-      const mats = api610Data.materials || [];
-      const hasCastIron = mats.some((m: any) => m.material_group === 'cast_iron');
-      if (!hasCastIron) {
-        console.log(`PASS  API610 excluded cast iron from pressure boundary — ${mats.length} materials remain`);
+    // Test 5: API610 material class on a pressure-boundary component
+    console.log('\nTesting API610 material class on pressure-boundary component...');
+    const api610NoClassRes = await fetch(`${API_BASE}/api/materials/options?componentDefId=${casingDef.id}&certs=API610`);
+    const api610NoClassData = await api610NoClassRes.json() as any;
+    if (api610NoClassRes.ok && api610NoClassData.total_after_filtering === api610NoClassData.total_before_filtering) {
+      console.log('PASS  API610 without a material class does not filter');
+    } else {
+      console.log('FAIL  API610 without a material class should not filter');
+      allPassed = false;
+    }
+    for (const [cls, group] of [['S-6', 'carbon_steel'], ['I-1', 'cast_iron']] as const) {
+      const res = await fetch(`${API_BASE}/api/materials/options?componentDefId=${casingDef.id}&certs=API610&api610Class=${cls}`);
+      const data = await res.json() as any;
+      const mats = data.materials || [];
+      if (res.ok && mats.every((m: any) => m.material_group === group)) {
+        console.log(`PASS  API610 class ${cls} casing limited to ${group} — ${mats.length} materials remain`);
       } else {
-        console.log('FAIL  API610 should exclude cast iron from pressure boundary');
+        console.log(`FAIL  API610 class ${cls} casing should be ${group} only, got: ${mats.map((m: any) => m.material_group)}`);
         allPassed = false;
       }
     }
