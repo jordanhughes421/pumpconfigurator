@@ -13,3 +13,7 @@ packages/shared/src/*.d.ts
 
 # Prisma
 apps/api/prisma/migrations/**/migration_lock.toml
+
+# Playwright
+apps/e2e/test-results/
+apps/e2e/playwright-report/

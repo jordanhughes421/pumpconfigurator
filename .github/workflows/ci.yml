@@ -16,7 +16,7 @@ jobs:
   build-and-smoke:
     name: Build and smoke checks
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     services:
       postgres:
@@ -89,6 +89,22 @@ jobs:
 
       - name: Run smoke checks
         run: pnpm --filter @magnum-opus/api verify
+
+      - name: Install browser for end-to-end tests
+        run: pnpm --filter @magnum-opus/e2e exec playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: pnpm --filter @magnum-opus/e2e test
+
+      - name: Upload end-to-end report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/e2e/playwright-report
+            apps/e2e/test-results
+          retention-days: 7
 
       - name: Show API log
         if: failure()
