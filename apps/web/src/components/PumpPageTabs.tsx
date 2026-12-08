@@ -1,0 +1,42 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+
+export type PumpPage = 'configure' | 'datasheet' | 'bom' | 'life-cycle';
+
+const PAGES: { key: PumpPage; label: string; short: string; path: string }[] = [
+  { key: 'configure', label: 'Configure', short: 'Configure', path: '' },
+  { key: 'datasheet', label: 'Data sheet', short: 'Data sheet', path: '/datasheet' },
+  { key: 'bom', label: 'Bill of materials', short: 'BOM', path: '/bom' },
+  { key: 'life-cycle', label: 'Life cycle cost', short: 'Life cycle', path: '/life-cycle' },
+];
+
+/**
+ * The one way to move between a pump's pages: the configurator and its three
+ * printable sheets. Page actions (print, CSV, toggles) go in as children and
+ * sit on the right. Hidden when printing.
+ */
+export function PumpPageTabs({ projectId, configId, active, children }: {
+  projectId: string; configId: string; active: PumpPage; children?: ReactNode;
+}) {
+  const base = `/projects/${projectId}/configure/${configId}`;
+  return (
+    <div className="print:hidden flex flex-wrap items-center gap-x-3 gap-y-2 mb-4">
+      <nav aria-label="Pages for this pump" className="inline-flex max-w-full overflow-x-auto rounded-md border border-zinc-700 bg-zinc-900 p-0.5 text-sm">
+        {PAGES.map(p => (
+          <Link
+            key={p.key}
+            to={`${base}${p.path}`}
+            aria-current={p.key === active ? 'page' : undefined}
+            className={`whitespace-nowrap rounded px-2.5 sm:px-3 py-1.5 font-medium transition-colors ${
+              p.key === active ? 'bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800'
+            }`}
+          >
+            <span className="sm:hidden">{p.short}</span>
+            <span className="max-sm:hidden">{p.label}</span>
+          </Link>
+        ))}
+      </nav>
+      {children && <div className="flex flex-wrap items-center gap-3 sm:ml-auto">{children}</div>}
+    </div>
+  );
+}
