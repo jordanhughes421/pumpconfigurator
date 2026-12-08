@@ -11,16 +11,14 @@ export function ProjectDetailPage() {
   const { activeProject, loading, fetchProject } = useProjectStore();
   const { deleteConfiguration, duplicateConfiguration } = useConfigurationStore();
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   const handleDuplicate = async (configId: string) => {
     setBusyId(configId);
-    setActionError(null);
     try {
       await duplicateConfiguration(configId);
       if (projectId) await fetchProject(projectId);
     } catch {
-      setActionError('Could not duplicate the pump. Try again.');
+      // The app-wide notice reports the failure.
     } finally {
       setBusyId(null);
     }
@@ -97,7 +95,6 @@ export function ProjectDetailPage() {
         </div>
       ) : (
         <>
-        {actionError && <p className="mb-2 text-sm text-red-400" role="alert">{actionError}</p>}
         <div className="grid gap-3 lg:grid-cols-2">
           {configs.map(c => {
             const open = `/projects/${projectId}/configure/${c.id}`;

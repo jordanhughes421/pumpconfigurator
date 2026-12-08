@@ -13,6 +13,7 @@ import { CorrelationsPage } from './pages/CorrelationsPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { useUnitStore } from './lib/units';
 import { ConfirmHost } from './components/ConfirmDialog';
+import { NetStatus } from './components/NetStatus';
 
 function navClass(active: boolean) {
   return `px-2 py-1 rounded ${active ? 'text-zinc-100 bg-zinc-800' : 'text-zinc-400 hover:text-zinc-200'}`;
@@ -71,6 +72,7 @@ export default function App() {
         </Routes>
       </main>
       <ConfirmHost />
+      <NetStatus />
     </div>
   );
 }
