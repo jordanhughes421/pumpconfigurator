@@ -37,8 +37,32 @@ export interface PumpCandidate {
   max_impeller_mm: number;
   speed_rpm: number;
   score: number;
+  /** Percent of BEP flow at the duty flow. Measured on the trimmed curve when at_duty is present, otherwise against rated flow. */
   pct_of_bep: number;
   operating_region: 'POR' | 'AOR' | 'outside';
+  /** Performance at the duty flow with the impeller trimmed for the duty head. Null when the size has no usable curves. */
+  at_duty?: CandidateDutyPerformance | null;
+  /** How the score was built, in the order applied. */
+  score_breakdown?: ScoreComponent[];
+}
+
+export interface CandidateDutyPerformance {
+  trim_mm: number;
+  head_m: number;
+  efficiency_pct: number;
+  power_kw: number;
+  npshr_m: number;
+  npsh_margin_m: number;
+  pct_of_bep: number;
+  bep_flow_m3h: number | null;
+  operating_region: 'POR' | 'AOR' | 'outside';
+  /** False when the pump cannot reach the duty head (within the -3% tolerance) even at full diameter. */
+  meets_head: boolean;
+}
+
+export interface ScoreComponent {
+  label: string;
+  points: number;
 }
 
 export interface CurveCoefficients {
