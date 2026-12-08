@@ -11,7 +11,22 @@ import * as d3 from 'd3';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { humanize } from '../lib/labels';
 import { DocumentLinks } from '../components/DocumentLinks';
+import { ImpellerPlanSketch, ImpellerSectionSketch, type ImpellerSketchDims } from '../components/geometry/Sketches';
+import { GeometryEngineering } from '../components/geometry/GeometryEngineering';
 import { ScalingLineage } from '../components/ScalingLineage';
+
+const numOrNull = (v: unknown) => (v == null || v === '' || !isFinite(Number(v)) ? null : Number(v));
+
+/** The dimensions the sketches use, from an impeller record. */
+export function sketchDims(i: ImpellerGeometry, d2Marked?: number | null): ImpellerSketchDims {
+  const b1h = numOrNull(i.beta1HubDeg), b1s = numOrNull(i.beta1ShroudDeg);
+  return {
+    d2: numOrNull(i.d2MaxMm), b2: numOrNull(i.b2Mm), d1: numOrNull(i.d1Mm), dHub: numOrNull(i.dHubMm),
+    beta1: b1h != null && b1s != null ? (b1h + b1s) / 2 : b1h ?? b1s,
+    beta2: numOrNull(i.beta2Deg), z: numOrNull(i.z), wrap: numOrNull(i.thetaWrapDeg), t2: numOrNull(i.t2Mm),
+    d2Marked,
+  };
+}
 
 export function ImpellerDetailPage() {
   const u = useUnits();
@@ -104,6 +119,25 @@ export function ImpellerDetailPage() {
             </GSection>
           </div>
         </div>
+      )}
+
+      {!editing && (
+        <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
+          <h3 className="text-sm font-medium text-zinc-300 mb-1">Sketch</h3>
+          <p className="text-xs text-zinc-500 mb-3">Drawn from the dimensions above, to scale. A value in the wrong field shows up here.</p>
+          <div className="grid gap-4 sm:grid-cols-2 items-center">
+            <ImpellerSectionSketch g={sketchDims(impeller)} />
+            <ImpellerPlanSketch g={sketchDims(impeller)} />
+          </div>
+        </div>
+      )}
+
+      {!editing && (
+        <GeometryEngineering
+          focus="impeller" impeller={impeller} modelId={impeller.modelId || null}
+          nextSeq={(modifications.length > 0 ? Math.max(...modifications.map(m => m.sequenceOrder)) : 0) + 1}
+          onRecorded={reload}
+        />
       )}
 
       {/* Drawings, CAD models and other documents for this pattern */}

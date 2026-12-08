@@ -228,12 +228,14 @@ router.delete('/modifications/:id', async (req, res, next) => {
 
 // ─── Test Results ───────────────────────────────────────────────────
 
-// GET /api/geometry/test-results?impellerGeometryId=...
+// GET /api/geometry/test-results?impellerGeometryId=...&voluteGeometryId=...&modelId=...
 router.get('/test-results', async (req, res, next) => {
   try {
     const where: Prisma.GeometryTestResultWhereInput = {};
     if (req.query.impellerGeometryId) where.impellerGeometryId = req.query.impellerGeometryId as string;
     if (req.query.voluteGeometryId) where.voluteGeometryId = req.query.voluteGeometryId as string;
+    // Every test on a model's impellers, for calibrating predictions
+    if (req.query.modelId) where.impellerGeometry = { modelId: req.query.modelId as string };
 
     const results = await prisma.geometryTestResult.findMany({
       where,
