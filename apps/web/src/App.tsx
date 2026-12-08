@@ -16,6 +16,7 @@ import { ModelSetupPage } from './pages/ModelSetupPage';
 import { useUnitStore } from './lib/units';
 import { ConfirmHost } from './components/ConfirmDialog';
 import { NetStatus } from './components/NetStatus';
+import { GlobalSearch } from './components/GlobalSearch';
 
 function navClass(active: boolean) {
   return `px-2 py-1 rounded ${active ? 'text-zinc-100 bg-zinc-800' : 'text-zinc-400 hover:text-zinc-200'}`;
@@ -47,7 +48,8 @@ export default function App() {
           <Link to="/catalog" className={navClass(isCatalog)}>Catalog</Link>
           <Link to="/geometry" className={navClass(isGeometry)}>Geometry</Link>
         </nav>
-        <div role="group" aria-label="Display units" className="max-sm:ml-auto flex shrink-0 rounded border border-zinc-700 overflow-hidden text-xs">
+        <span className="max-sm:ml-auto flex"><GlobalSearch /></span>
+        <div role="group" aria-label="Display units" className="flex shrink-0 rounded border border-zinc-700 overflow-hidden text-xs">
           {(['metric', 'us'] as const).map(u => (
             <button
               key={u}
