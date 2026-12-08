@@ -8,6 +8,7 @@ import { useUnits, type UnitFormat } from '../lib/units';
 import { SheetFooter } from '../components/SheetFooter';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { SheetBrand } from '../components/SheetBrand';
+import { useAuth } from '../lib/auth';
 
 // One quote: the pumps offered, prices and terms. The current state is edited here;
 // "Issue" freezes it as a numbered revision that can be opened, printed and compared.
@@ -65,6 +66,8 @@ interface QuoteData {
   live: Snapshot;
   revisions: { revision: number; issued_at: string; issued_by?: string | null; note: string | null; total: number; currency: string | null }[];
   changes_since_issue: Change[];
+  /** Where the discount stands against the limit of the person looking */
+  discount?: { limit: number | null; over: boolean; approved: boolean; blocked: boolean; approvable: boolean; approved_pct: number | null; approved_by: string | null; approved_at: string | null };
   available: { configuration_id: string; tag: string | null; model_code: string; size: string }[];
 }
 
@@ -124,6 +127,7 @@ export function QuotePage() {
   const navigate = useNavigate();
   const u = useUnits();
   const [data, setData] = useState<QuoteData | null>(null);
+  const isAdmin = useAuth().role === 'admin';
   const [issued, setIssued] = useState<{ revision: number; issued_at: string; note: string | null; snapshot: Snapshot } | null>(null);
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -178,7 +182,8 @@ export function QuotePage() {
   const last = data.revisions[data.revisions.length - 1];
   const nextRevision = last ? last.revision + 1 : 0;
   const changed = data.changes_since_issue.length;
-  const canIssue = snap.lines.length > 0 && (!last || changed > 0) && q.status !== 'won' && q.status !== 'lost';
+  const disc = data.discount;
+  const canIssue = snap.lines.length > 0 && (!last || changed > 0) && q.status !== 'won' && q.status !== 'lost' && !disc?.blocked;
   const sheetDate = viewingIssued ? issued!.issued_at : new Date();
   const validUntil = new Date(new Date(sheetDate).getTime() + snap.quote.validity_days * 86400000);
   const revisionLabel = viewingIssued ? `Revision ${issued!.revision}` : last ? (changed > 0 ? `Draft of revision ${nextRevision}` : `Revision ${last.revision}`) : 'Draft';
@@ -239,7 +244,7 @@ export function QuotePage() {
         </label>
         {!viewingIssued && (
           <button type="button" onClick={issue} disabled={busy || !canIssue}
-            title={canIssue ? undefined : snap.lines.length === 0 ? 'Add a pump first' : last ? `Nothing has changed since revision ${last.revision}` : undefined}
+            title={canIssue ? undefined : disc?.blocked ? 'The discount needs an admin\'s approval first' : snap.lines.length === 0 ? 'Add a pump first' : last ? `Nothing has changed since revision ${last.revision}` : undefined}
             className="px-4 py-2 text-sm font-medium rounded border border-blue-500 text-blue-300 hover:bg-blue-950 disabled:opacity-40">
             Issue revision {nextRevision}
           </button>
@@ -289,6 +294,29 @@ export function QuotePage() {
               <textarea key={`n-${q.notes}`} defaultValue={q.notes ?? ''} rows={2} maxLength={4000} onBlur={saveText('notes', q.notes)} className={field} />
             </label>
           </div>
+          {disc?.blocked && (
+            <p className="mt-3 rounded border border-amber-900/60 bg-amber-950/30 px-3 py-2 text-sm text-amber-200" role="status">
+              A discount of {q.discount_pct} % is over your limit of {disc.limit} %. An admin has to approve it before this quote can be issued
+              {disc.approved_pct !== null ? ` (approved so far: ${disc.approved_pct} %)` : ''}. Lower the discount, or ask an admin to open this quote and approve it.
+            </p>
+          )}
+          {disc && !disc.blocked && disc.over && disc.approved && (
+            <p className="mt-3 text-xs text-zinc-400" role="status">
+              Discount over your limit of {disc.limit} %, approved up to {disc.approved_pct} % by {disc.approved_by}{disc.approved_at ? ` on ${day(disc.approved_at)}` : ''}.
+            </p>
+          )}
+          {disc && isAdmin && disc.approvable && q.discount_pct > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-3 rounded border border-zinc-700 px-3 py-2 text-sm text-zinc-300">
+              <span>This discount of {q.discount_pct} % is over the limit some roles have, so they cannot issue the quote until you approve it.</span>
+              <button type="button" disabled={busy} onClick={() => run(() => apiPost<QuoteData>(`${base}/approve-discount`, {}))}
+                className="px-3 py-1.5 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40">
+                Approve {q.discount_pct} % discount
+              </button>
+            </div>
+          )}
+          {disc && isAdmin && !disc.approvable && disc.approved_pct !== null && q.discount_pct > 0 && disc.approved_by && (
+            <p className="mt-3 text-xs text-zinc-500">Discount approved up to {disc.approved_pct} % by {disc.approved_by}{disc.approved_at ? ` on ${day(disc.approved_at)}` : ''}.</p>
+          )}
           {data.available.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
               Add a pump of this project:

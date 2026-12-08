@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 
+import { ModelPartError } from '../services/modelParts.js';
+import { getDiscountLimits, setDiscountLimits } from '../services/quotes.js';
+
 const router: Router = Router();
 const prisma = new PrismaClient();
 
@@ -43,6 +46,20 @@ router.put('/company', async (req, res, next) => {
     const row = await prisma.companySettings.upsert({ where: { id: ID }, create: { id: ID, ...data }, update: data });
     res.json({ name: row.name, contactLine: row.contactLine, logoDataUrl: row.logoDataUrl });
   } catch (err) { next(err); }
+});
+
+// GET /api/settings/discount-limits — Largest quote discount per role without approval; null = no limit
+router.get('/discount-limits', async (_req, res, next) => {
+  try { res.json(await getDiscountLimits()); } catch (err) { next(err); }
+});
+
+// PUT /api/settings/discount-limits — { sales?, engineering? } in percent, null for no limit
+router.put('/discount-limits', async (req, res, next) => {
+  try { res.json(await setDiscountLimits(req.body)); }
+  catch (err) {
+    if (err instanceof ModelPartError) { res.status(err.status).json({ error: err.message }); return; }
+    next(err);
+  }
 });
 
 export default router;
