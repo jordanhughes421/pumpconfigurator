@@ -93,7 +93,7 @@ router.get('/', async (req, res, next) => {
       ...sizes.map((s): Hit => ({
         kind: 'size', id: s.id, title: s.sizeDesignation,
         detail: join(s.model.modelCode, s.model.family.hiTypeCode, `${s.speedRpm} rpm`),
-        path: `/catalog/models/${s.modelId}`,
+        path: '/catalog', state: { tab: 'Pumps', size: s.id },
       })),
       ...parts.map((p): Hit => ({
         kind: 'part', id: p.id, title: p.externalNumber || p.generatedNumber,

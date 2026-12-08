@@ -423,6 +423,13 @@ export function HydraulicTab({ config }: Props) {
             </>
           )}
         </div>
+        <p className="text-xs text-zinc-500 sm:col-span-2 xl:col-span-1 px-1">
+          These curves come from the catalog.{' '}
+          <Link to="/catalog" state={{ tab: 'Pumps', size: config.pumpSizeId }} className="text-blue-400 hover:text-blue-300">
+            Open the curves for {config.pumpSize.sizeDesignation}
+          </Link>{' '}
+          to reshape them, add trims or check a factory test.
+        </p>
       </div>
     </div>
   );
