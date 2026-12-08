@@ -152,6 +152,12 @@ export function ModelSetupPage() {
         <h2 className="text-xl font-semibold text-zinc-100 font-mono">{list.model.model_code}</h2>
         <span className="text-sm text-zinc-400">Model setup</span>
         <span className="text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">{list.model.hi_type_code}</span>
+        {/* The other places this model's data lives. */}
+        <nav aria-label="More for this model" className="sm:ml-auto flex flex-wrap gap-x-4 gap-y-1 text-xs">
+          <Link to="/catalog" state={{ tab: 'Pumps', model: modelId }} className="text-blue-400 hover:text-blue-300">Sizes and curves</Link>
+          <Link to={`/geometry/models/${modelId}`} className="text-blue-400 hover:text-blue-300">Geometry</Link>
+          <Link to="/catalog" state={{ tab: 'Prices' }} className="text-blue-400 hover:text-blue-300">Prices</Link>
+        </nav>
       </div>
       <div className="flex overflow-x-auto border-b border-zinc-800 mb-4" role="tablist">
         {([['parts', 'Parts and materials'], ['constructions', 'Constructions'], ['hydraulics', 'Impellers and volutes'], ['misc', 'Miscellaneous'], ['history', 'History']] as const).map(([key, text]) => (

@@ -25,3 +25,8 @@ export const useViewMode = create<{ mode: ViewMode; setMode: (m: ViewMode) => vo
 export function useSalesView(): boolean {
   return useViewMode(s => s.mode) === 'sales';
 }
+
+/** False until the person has picked a view on this device; the role then sets the starting view. */
+export function hasChosenViewMode(): boolean {
+  try { return localStorage.getItem(KEY) !== null; } catch { return true; }
+}

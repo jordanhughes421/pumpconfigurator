@@ -66,6 +66,11 @@ function useLinkedSize(): string | null {
   return (useLocation().state as { size?: string } | null)?.size ?? null;
 }
 
+/** The model a link asked to open (from model setup: "Sizes and curves"). */
+function useLinkedModel(): string | null {
+  return (useLocation().state as { model?: string } | null)?.model ?? null;
+}
+
 function PumpsPanel() {
   const { families, familiesLoading, fetchFamilies, createFamily, updateFamily, deleteFamily, createModel, updateModel, deleteModel } = useCatalogStore();
   const [showCreate, setShowCreate] = useState(false);
@@ -82,6 +87,12 @@ function PumpsPanel() {
     const fam = families.find(f => (f.models || []).some(m => (m.sizes || []).some(sz => sz.id === linkedSize)));
     if (fam) setExpandedFamily(fam.id);
   }, [linkedSize, families]);
+  const linkedModel = useLinkedModel();
+  useEffect(() => {
+    if (!linkedModel) return;
+    const fam = families.find(f => (f.models || []).some(m => m.id === linkedModel));
+    if (fam) setExpandedFamily(fam.id);
+  }, [linkedModel, families]);
 
   return (
     <div>
@@ -277,7 +288,8 @@ function ModelForm({ familyId, initial, onSave, onCancel }: { familyId: string; 
 function ModelCard({ model, onEdit, onDelete }: { model: PumpModel; onEdit: () => void; onDelete: () => void }) {
   const u = useUnits();
   const linkedSize = useLinkedSize();
-  const holdsLinked = !!linkedSize && (model.sizes || []).some(sz => sz.id === linkedSize);
+  const linkedModel = useLinkedModel();
+  const holdsLinked = linkedModel === model.id || (!!linkedSize && (model.sizes || []).some(sz => sz.id === linkedSize));
   const [expanded, setExpanded] = useState(holdsLinked);
   useEffect(() => { if (holdsLinked) setExpanded(true); }, [holdsLinked]);
 
