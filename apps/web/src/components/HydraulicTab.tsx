@@ -23,9 +23,26 @@ export function HydraulicTab({ config }: Props) {
   const { updateConfiguration } = useConfigurationStore();
   const u = useUnits();
 
+  // System curve H = static + k·Q². People know the static lift and the friction
+  // loss at the duty flow, not k, so that is what they type; k is derived.
+  // By default the curve passes through the duty point with half the head static.
+  const dutyFlow = Number(config.dutyFlowM3h);
+  const dutyHead = Number(config.dutyHeadM);
+  const defaultStatic = Math.round(dutyHead * 5) / 10;
   const [showSystem, setShowSystem] = useState(systemHStatic !== null);
-  const [localHStatic, setLocalHStatic] = useState(systemHStatic ?? 30);
-  const [localK, setLocalK] = useState(systemKFriction ?? 0.002);
+  const [staticM, setStaticM] = useState(systemHStatic ?? defaultStatic);
+  const [frictionM, setFrictionM] = useState(
+    systemKFriction != null ? systemKFriction * dutyFlow * dutyFlow : dutyHead - defaultStatic,
+  );
+  const [staticText, setStaticText] = useState('');
+  const [frictionText, setFrictionText] = useState('');
+  useEffect(() => {
+    setStaticText(u.num(staticM, 'head'));
+    setFrictionText(u.num(frictionM, 'head'));
+    // Re-format only when the unit system changes; typing keeps its own text.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [u.system]);
+  const kFor = (frictionHeadM: number) => (dutyFlow > 0 ? Math.max(0, frictionHeadM) / (dutyFlow * dutyFlow) : 0);
 
   // Load curves, then persist the trim/speed in effect so every tab (and the
   // saved configuration) agrees with what this chart shows.
@@ -71,17 +88,31 @@ export function HydraulicTab({ config }: Props) {
   const handleSystemCurveToggle = (on: boolean) => {
     setShowSystem(on);
     if (on) {
-      setSystemCurve(localHStatic, localK);
+      setSystemCurve(staticM, kFor(frictionM));
     } else {
       setSystemCurve(null, null);
     }
   };
 
-  const handleSystemParamChange = (h: number, k: number) => {
-    setLocalHStatic(h);
-    setLocalK(k);
-    if (showSystem) setSystemCurve(h, k);
+  const handleStaticText = (text: string) => {
+    setStaticText(text);
+    const v = Number(text);
+    if (text.trim() === '' || !isFinite(v)) return;
+    const m = u.from(v, 'head');
+    setStaticM(m);
+    if (showSystem) setSystemCurve(m, kFor(frictionM));
   };
+
+  const handleFrictionText = (text: string) => {
+    setFrictionText(text);
+    const v = Number(text);
+    if (text.trim() === '' || !isFinite(v) || v < 0) return;
+    const m = u.from(v, 'head');
+    setFrictionM(m);
+    if (showSystem) setSystemCurve(staticM, kFor(m));
+  };
+
+  const systemAtDuty = staticM + frictionM;
 
   const trimRatio = maxD > 0 ? trimMm / maxD : 1;
 
@@ -101,8 +132,8 @@ export function HydraulicTab({ config }: Props) {
           dutyHead={Number(config.dutyHeadM)}
           npshaM={Number(config.npshaM)}
           operatingPoint={operatingPoint}
-          systemHStatic={showSystem ? localHStatic : null}
-          systemK={showSystem ? localK : null}
+          systemHStatic={showSystem ? staticM : null}
+          systemK={showSystem ? kFor(frictionM) : null}
           minImpellerMm={minD}
           maxImpellerMm={maxD}
         />
@@ -225,28 +256,50 @@ export function HydraulicTab({ config }: Props) {
             />
             System Curve
           </label>
+          {!showSystem && (
+            <p className="text-xs text-zinc-500">
+              Turn on to see where this pump will actually run against your piping.
+            </p>
+          )}
           {showSystem && (
-            <div className="grid grid-cols-2 gap-3 mt-2">
-              <div>
-                <label className="text-xs text-zinc-400 block mb-1">Static Head (m)</label>
-                <input
-                  type="number"
-                  value={localHStatic}
-                  onChange={e => handleSystemParamChange(Number(e.target.value), localK)}
-                  className="w-full px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
-                />
+            <>
+              <div className="grid grid-cols-2 gap-3 mt-2 items-end">
+                <div>
+                  <label htmlFor="sys-static" className="text-xs text-zinc-400 block mb-1">
+                    Static head ({u.label('head')})
+                  </label>
+                  <input
+                    id="sys-static"
+                    type="number"
+                    inputMode="decimal"
+                    value={staticText}
+                    onChange={e => handleStaticText(e.target.value)}
+                    className="w-full px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="sys-friction" className="text-xs text-zinc-400 block mb-1">
+                    Friction loss at duty flow ({u.label('head')})
+                  </label>
+                  <input
+                    id="sys-friction"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    value={frictionText}
+                    onChange={e => handleFrictionText(e.target.value)}
+                    className="w-full px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="text-xs text-zinc-400 block mb-1">Friction Coeff (k)</label>
-                <input
-                  type="number"
-                  step={0.001}
-                  value={localK}
-                  onChange={e => handleSystemParamChange(localHStatic, Number(e.target.value))}
-                  className="w-full px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-            </div>
+              <p className="text-xs text-zinc-500 mt-2">
+                System needs {u.fmt(systemAtDuty, 'head')} at {u.fmt(dutyFlow, 'flow')}
+                {Math.abs(systemAtDuty - dutyHead) < 0.05
+                  ? ', matching the duty head.'
+                  : `; the duty head is ${u.fmt(dutyHead, 'head')}.`}{' '}
+                Static head is the lift and pressure difference with no flow. Friction loss grows with the square of flow.
+              </p>
+            </>
           )}
         </div>
       </div>
