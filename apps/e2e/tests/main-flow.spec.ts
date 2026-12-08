@@ -62,8 +62,16 @@ test('materials, motor and baseplate are chosen and kept', async ({ page }) => {
   await expect(summary.getByRole('button', { name: /^Seal/ })).not.toContainText('not chosen');
 
   await page.getByRole('button', { name: /^Motor \(/ }).click();
-  await page.getByRole('button', { name: /^Use recommended/ }).click();
+  await page.getByRole('button', { name: /^Use recommended:/ }).click();
   await expect(summary.getByRole('button', { name: /^Motor/ })).not.toContainText('not chosen');
+
+  // A variable speed drive, sized on the motor's full load current
+  const drive = page.getByRole('region', { name: 'Variable speed drive' });
+  await expect(drive.getByText('Full load current', { exact: true })).toBeVisible();
+  await expect(drive.getByRole('button', { name: 'No drive, selected' })).toBeVisible();
+  await drive.getByRole('button', { name: /^Use recommended drive/ }).click();
+  await expect(summary.getByRole('button', { name: /^Motor/ })).toContainText('with drive');
+  await expect(drive.getByText('Recommended: smallest drive that carries the motor')).toBeVisible();
 
   await page.getByRole('button', { name: /^Baseplate \(/ }).click();
   await page.getByRole('button', { name: /^Fabricated steel/ }).click();
@@ -76,7 +84,7 @@ test('materials, motor and baseplate are chosen and kept', async ({ page }) => {
   // Everything was saved: a fresh load shows the same choices
   await page.reload();
   await expect(summary.getByRole('button', { name: /^Seal/ })).not.toContainText('not chosen');
-  await expect(summary.getByRole('button', { name: /^Motor/ })).not.toContainText('not chosen');
+  await expect(summary.getByRole('button', { name: /^Motor/ })).toContainText('with drive');
   await expect(summary.getByRole('button', { name: /^Baseplate/ })).not.toContainText('not chosen');
 });
 
@@ -92,6 +100,8 @@ test('data sheet shows the configured pump', async ({ page }) => {
   await expect(sheet).toContainText('50.0 m');
   await expect(sheet).toContainText('Single Mechanical');
   await expect(sheet.getByText('No motor selected.')).toHaveCount(0);
+  await expect(sheet).toContainText(/Variable speed drive .*SD-/);
+  await expect(sheet).toContainText('Full load current');
   await expect(sheet.getByRole('heading', { name: /^materials of construction$/i })).toBeVisible();
   await expect(sheet.getByRole('img', { name: /Pump performance curves/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /print or save as pdf/i })).toBeVisible();
@@ -111,6 +121,7 @@ test('bill of materials lists the parts and downloads as CSV', async ({ page }) 
   await expect(sheet.getByRole('columnheader', { name: 'Description' })).toBeVisible();
   await expect(sheet.getByRole('cell', { name: 'Impeller', exact: true })).toBeVisible();
   expect(await sheet.locator('tbody tr').count()).toBeGreaterThan(5);
+  await expect(sheet.getByText('Variable speed drive', { exact: true })).toBeVisible();
 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /download csv/i }).click();

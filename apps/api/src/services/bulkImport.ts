@@ -23,10 +23,12 @@ import {
   PARTS_LIST_COLUMNS, PART_NUMBER_COLUMNS, planPartNumbers, planPartsList, type ExistingModelPart, type ExistingPart,
 } from './importParts.js';
 
+import { DRIVE_COLUMNS, MOTOR_COLUMNS, planDrivers, type DriverRecord } from './importDrivers.js';
+
 const prisma = new PrismaClient();
 type Tx = Prisma.TransactionClient;
 
-export const IMPORT_KINDS = ['pumps', 'materials', 'parts_list', 'part_numbers', 'prices'] as const;
+export const IMPORT_KINDS = ['pumps', 'materials', 'motors', 'drives', 'parts_list', 'part_numbers', 'prices'] as const;
 export type ImportKind = (typeof IMPORT_KINDS)[number];
 
 export interface KindInfo {
@@ -102,7 +104,7 @@ export function planMaterials(rows: ParsedRow[], existing: MaterialRecord[]): Pl
 // --- Prices ------------------------------------------------------------------
 
 const KIND_NAMES: Record<PriceKind, string> = {
-  pump_size: 'Pump size', construction: 'Construction', part: 'Part', motor: 'Motor',
+  pump_size: 'Pump size', construction: 'Construction', part: 'Part', motor: 'Motor', drive: 'Drive',
   baseplate: 'Baseplate', seal_type: 'Seal', coupling_type: 'Coupling',
 };
 
@@ -218,6 +220,20 @@ export const KINDS: Record<ImportKind, KindInfo> = {
     matching: 'Rows are matched on the material code. A code that is not in the catalog adds a material.',
     columns: MATERIAL_COLUMNS,
   },
+  motors: {
+    key: 'motors',
+    label: 'Motors',
+    description: 'The motor catalog: power, speed, voltage, enclosure, frame, efficiency class and full load current.',
+    matching: 'Rows are matched on the model number. A number that is not in the catalog adds a motor, offered on every pump model. Power can be given in kW or hp.',
+    columns: MOTOR_COLUMNS,
+  },
+  drives: {
+    key: 'drives',
+    label: 'Drives',
+    description: 'Variable speed drives: output current, voltage, enclosure, bypass and harmonic mitigation.',
+    matching: 'Rows are matched on the model number. A number that is not in the catalog adds a drive.',
+    columns: DRIVE_COLUMNS,
+  },
   parts_list: {
     key: 'parts_list',
     label: 'Parts lists',
@@ -235,7 +251,7 @@ export const KINDS: Record<ImportKind, KindInfo> = {
   prices: {
     key: 'prices',
     label: 'Prices',
-    description: 'Prices, costs and lead times for pump sizes, constructions, parts, motors, baseplates, seals and couplings, loaded into one price book.',
+    description: 'Prices, costs and lead times for pump sizes, constructions, parts, motors, drives, baseplates, seals and couplings, loaded into one price book.',
     matching: 'Rows are matched on the Reference column when it is filled in, otherwise on type, model and item name. Rows with no price are skipped.',
     columns: PRICE_COLUMNS,
     needs_book: true,
@@ -311,6 +327,78 @@ async function currentMaterials(db: Tx | PrismaClient = prisma): Promise<Materia
     lead_content_pct: num(m.leadContentPct), is_ferrous: m.isFerrous, domestic_source_available: m.domesticSourceAvailable,
     density_kg_m3: num(m.densityKgM3), notes: m.notes,
   }));
+}
+
+const MOTOR_FIELDS: Record<string, string> = {
+  model_number: 'modelNumber', manufacturer: 'manufacturer', power_kw: 'powerKw', power_hp: 'powerHp', speed_rpm: 'speedRpm', poles: 'poles',
+  voltage: 'voltage', phase: 'phase', frequency_hz: 'frequencyHz', enclosure: 'enclosure', frame: 'frame', efficiency_class: 'efficiencyClass',
+  full_load_efficiency: 'fullLoadEfficiency', full_load_amps: 'fullLoadAmps', service_factor: 'serviceFactor', is_inverter_duty: 'isInverterDuty',
+  weight_kg: 'weightKg', hazardous_class: 'hazardousClass', ul_listed: 'ulListed', fm_approved: 'fmApproved', domestic_manufactured: 'domesticManufactured',
+};
+const DRIVE_FIELDS: Record<string, string> = {
+  model_number: 'modelNumber', manufacturer: 'manufacturer', power_kw: 'powerKw', output_current_a: 'outputCurrentA', voltage: 'voltage',
+  phase_in: 'phaseIn', enclosure: 'enclosure', has_bypass: 'hasBypass', harmonic_mitigation: 'harmonicMitigation', efficiency_pct: 'efficiencyPct',
+  weight_kg: 'weightKg', ul_listed: 'ulListed', domestic_manufactured: 'domesticManufactured', notes: 'notes',
+};
+
+/** A catalog row as import values: Decimal columns become numbers. */
+function driverRecord(row: Record<string, unknown>, map: Record<string, string>): DriverRecord {
+  const out: Record<string, CellValue> = {};
+  for (const [key, field] of Object.entries(map)) {
+    const v = row[field];
+    out[key] = v === null || v === undefined ? null : typeof v === 'object' ? Number(v) : (v as CellValue);
+  }
+  return out as DriverRecord;
+}
+
+// Motors without a model number cannot be matched, so the import leaves them alone
+async function currentMotors(db: Tx | PrismaClient = prisma): Promise<DriverRecord[]> {
+  const rows = await db.motorOption.findMany({ where: { modelNumber: { not: null } }, orderBy: [{ powerKw: 'asc' }, { modelNumber: 'asc' }] });
+  return rows.map(m => driverRecord(m, MOTOR_FIELDS));
+}
+
+async function currentDrives(db: Tx | PrismaClient = prisma): Promise<DriverRecord[]> {
+  const rows = await db.driveOption.findMany({ orderBy: [{ outputCurrentA: 'asc' }, { modelNumber: 'asc' }] });
+  return rows.map(d => driverRecord(d, DRIVE_FIELDS));
+}
+
+/** Motors and drives share one shape: match on the model number, create or update the filled-in cells. */
+function driverHandler(what: 'motor' | 'drive'): KindHandler {
+  const current = what === 'motor' ? currentMotors : currentDrives;
+  const fields = what === 'motor' ? MOTOR_FIELDS : DRIVE_FIELDS;
+  return {
+    current: () => current(),
+    async plan(rows) {
+      const { plan, values } = planDrivers(what, rows, await current());
+      const actionOf = new Map(plan.map(p => [p.line, p.action]));
+      return {
+        plan,
+        async save(tx, lines) {
+          for (const line of lines) {
+            const row = values.get(line)!;
+            const data: Record<string, unknown> = {};
+            for (const [key, field] of Object.entries(fields)) {
+              if (row[key] !== null && row[key] !== undefined) data[field] = row[key];
+            }
+            const number = row.model_number as string;
+            if (what === 'motor') {
+              if (actionOf.get(line) === 'create') await tx.motorOption.create({ data: data as Prisma.MotorOptionCreateInput });
+              else {
+                delete data.modelNumber;
+                const found = await tx.motorOption.findFirst({ where: { modelNumber: { equals: number, mode: 'insensitive' } } });
+                if (found) await tx.motorOption.update({ where: { id: found.id }, data });
+              }
+            } else if (actionOf.get(line) === 'create') await tx.driveOption.create({ data: data as Prisma.DriveOptionCreateInput });
+            else {
+              delete data.modelNumber;
+              const found = await tx.driveOption.findFirst({ where: { modelNumber: { equals: number, mode: 'insensitive' } } });
+              if (found) await tx.driveOption.update({ where: { id: found.id }, data });
+            }
+          }
+        },
+      };
+    },
+  };
 }
 
 async function loadImportBook(bookId: unknown) {
@@ -410,6 +498,9 @@ interface KindHandler {
 const PART_NUMBER_FIELDS: Record<string, string> = { external_number: 'externalNumber', pattern_number: 'patternNumber', revision: 'revision', notes: 'notes' };
 
 const HANDLERS: Record<ImportKind, KindHandler> = {
+  motors: driverHandler('motor'),
+  drives: driverHandler('drive'),
+
   materials: {
     current: () => currentMaterials(),
     async plan(rows) {

@@ -22,6 +22,8 @@ export interface ConfigurationData {
   speedRpm: number | null;
   numStages: number;
   motorOptionId: string | null;
+  /** The variable speed drive; null = fixed speed */
+  driveOptionId?: string | null;
   /** Life cycle cost inputs; null = the defaults */
   lccInputs?: Partial<import('@magnum-opus/shared').LccInputs> | null;
   /** The system this pump runs against (SystemInputs); null = none entered */
@@ -106,6 +108,10 @@ export interface ConfigurationData {
     propertyDef: { propertyKey: string; displayName: string; unit: string | null; dataType: string };
   }>;
   motor: any | null;
+  drive?: {
+    id: string; manufacturer: string | null; modelNumber: string; powerKw: string; outputCurrentA: string;
+    voltage: string; enclosure: string; hasBypass: boolean; harmonicMitigation: string | null;
+  } | null;
   baseplate: any | null;
   project: any;
 }

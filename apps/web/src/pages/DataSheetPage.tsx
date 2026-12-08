@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  DATA_SHEET_FORMATS, availableFormats, chooseFormat, firePumpPoints, computeFullOperatingPoint, frictionCoefficient, perPumpSystem,
+  DATA_SHEET_FORMATS, motorFullLoadAmps, availableFormats, chooseFormat, firePumpPoints, computeFullOperatingPoint, frictionCoefficient, perPumpSystem,
   readSystemInputs, solveSystem, speedForFlow, systemDesignFlow, systemDesignHead, type DataSheetFormat,
 } from '@magnum-opus/shared';
 import { arrangementText, REASON_TEXT } from '../lib/systemNotes';
@@ -88,6 +88,11 @@ export function DataSheetPage() {
   const warnings = validation ? validation.messages.filter(m => m.tier === 'warning') : [];
   const status = !validation ? 'Not checked' : blocks.length > 0 ? 'Not valid' : warnings.length > 0 ? 'Valid with warnings' : 'Valid';
   const motor = config.motor;
+  const motorAmps = motor ? motorFullLoadAmps({
+    powerKw: Number(motor.powerKw), voltage: motor.voltage, phase: motor.phase,
+    fullLoadEfficiency: motor.fullLoadEfficiency != null ? Number(motor.fullLoadEfficiency) : null,
+    fullLoadAmps: motor.fullLoadAmps != null ? Number(motor.fullLoadAmps) : null,
+  }) : null;
   const today = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
   // Format: the one picked here, else the one saved on the pump, else what the project's certifications point to
@@ -259,6 +264,22 @@ export function DataSheetPage() {
           <Row label="Enclosure" value={motor.enclosure || dash} />
           <Row label="Frame" value={motor.frame || dash} />
           <Row label="Voltage" value={motor.voltage ? String(motor.voltage) : dash} />
+          {(motor.efficiencyClass || motor.fullLoadEfficiency != null) && (
+            <Row label="Efficiency" value={[motor.efficiencyClass, motor.fullLoadEfficiency != null ? `${Number(motor.fullLoadEfficiency)} % at full load` : null].filter(Boolean).join(', ')} />
+          )}
+          {motorAmps?.amps != null && <Row label="Full load current" value={`${motorAmps.amps} A${motorAmps.estimated ? ' (estimated)' : ''}`} />}
+          <Row
+            label="Speed control"
+            value={config.drive
+              ? `Variable speed drive ${[config.drive.manufacturer, config.drive.modelNumber].filter(Boolean).join(' ')}`
+              : 'Fixed speed, no drive'}
+          />
+          {config.drive && (
+            <Row
+              label="Drive"
+              value={[`${Number(config.drive.outputCurrentA)} A`, config.drive.voltage, config.drive.enclosure, config.drive.hasBypass ? 'with bypass' : null, config.drive.harmonicMitigation].filter(Boolean).join(', ')}
+            />
+          )}
         </>
       ) : (
         <p className="py-1 text-zinc-500">No motor selected.</p>

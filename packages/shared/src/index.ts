@@ -10,3 +10,4 @@ export * from './scaleDesign.js';
 export * from './hydraulicDesign.js';
 export * from './geometrySketch.js';
 export * from './systemCurve.js';
+export * from './driveSizing.js';

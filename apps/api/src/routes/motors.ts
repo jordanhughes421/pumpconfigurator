@@ -30,13 +30,13 @@ router.get('/options', async (req, res, next) => {
 
     let motors;
     if (modelId) {
-      // Only motors linked to this model
-      const linked = await prisma.pumpModelMotor.findMany({
-        where: { modelId: modelId as string },
-        include: { motor: true },
-      });
-      motors = linked
-        .map(l => l.motor)
+      // Motors linked to this model, plus the general ones that are linked to no model at all
+      const [linked, general] = await Promise.all([
+        prisma.pumpModelMotor.findMany({ where: { modelId: modelId as string }, include: { motor: true } }),
+        prisma.motorOption.findMany({ where: { pumpModels: { none: {} } } }),
+      ]);
+      motors = [...linked.map(l => l.motor), ...general]
+        .sort((a, b) => Number(a.powerKw) - Number(b.powerKw))
         .filter(m => {
           if (where.powerKw?.gte && Number(m.powerKw) < where.powerKw.gte) return false;
           if (where.fmApproved && !m.fmApproved) return false;
@@ -85,6 +85,7 @@ router.post('/', async (req, res, next) => {
         frame: b.frame,
         efficiencyClass: b.efficiency_class ?? null,
         fullLoadEfficiency: b.full_load_efficiency ?? null,
+        fullLoadAmps: b.full_load_amps ?? null,
         serviceFactor: b.service_factor ?? 1.15,
         insulationClass: b.insulation_class ?? 'F',
         isInverterDuty: b.is_inverter_duty ?? false,
@@ -121,6 +122,7 @@ router.put('/:id', async (req, res, next) => {
     if (b.frame !== undefined) data.frame = b.frame;
     if (b.efficiency_class !== undefined) data.efficiencyClass = b.efficiency_class;
     if (b.full_load_efficiency !== undefined) data.fullLoadEfficiency = b.full_load_efficiency;
+    if (b.full_load_amps !== undefined) data.fullLoadAmps = b.full_load_amps;
     if (b.service_factor !== undefined) data.serviceFactor = b.service_factor;
     if (b.insulation_class !== undefined) data.insulationClass = b.insulation_class;
     if (b.is_inverter_duty !== undefined) data.isInverterDuty = b.is_inverter_duty;

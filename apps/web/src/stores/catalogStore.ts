@@ -76,6 +76,7 @@ export interface CatalogMotor {
   frame: string;
   efficiencyClass: string | null;
   fullLoadEfficiency: number | null;
+  fullLoadAmps?: number | null;
   serviceFactor: number;
   insulationClass: string;
   isInverterDuty: boolean;

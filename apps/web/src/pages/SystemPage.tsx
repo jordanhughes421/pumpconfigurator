@@ -192,6 +192,13 @@ export function SystemPage() {
             ? `, which is ${multi ? `the duty point of each pump (${u.fmt(dutyFlow, 'flow', 0)} at ${u.fmt(dutyHead, 'head')})` : 'the duty point'}.`
             : `. Each pump was selected for ${u.fmt(dutyFlow, 'flow', 0)} at ${u.fmt(dutyHead, 'head')}.`}{' '}
           Impeller trim and speed are set on the <Link to={base} className="text-blue-400 hover:text-blue-300">Hydraulic step</Link>.
+          {sys.variableSpeed && (
+            <>
+              {' '}
+              {config.drive ? `Drive: ${config.drive.modelNumber}, chosen on the ` : 'No drive is chosen yet. Choose one on the '}
+              <Link to={`${base}?tab=motor`} className="text-blue-400 hover:text-blue-300">Motor step</Link>.
+            </>
+          )}
           {saved && (
             <>
               {' '}

@@ -5,6 +5,7 @@
 //
 // The pure functions at the top hold the rules; the function below loads the data.
 
+import { driveLabel } from './drives.js';
 import { documentsFor, type DocumentRow } from './documentLinks.js';
 import { PrismaClient } from '@prisma/client';
 import { ModelPartError } from './modelParts.js';
@@ -160,6 +161,7 @@ export async function getBom(configurationId: string) {
       hydraulic: { include: { impeller: true, volute: true } },
       construction: { select: { code: true, name: true } },
       motor: true,
+      drive: true,
       baseplate: true,
     },
   });
@@ -240,6 +242,9 @@ export async function getBom(configurationId: string) {
       ].filter(Boolean).join(', '),
       power_kw: Number(m.powerKw),
     });
+  }
+  if (config.drive) {
+    accessories.push({ item: 'Variable speed drive', description: driveLabel(config.drive), power_kw: Number(config.drive.powerKw) });
   }
   if (config.baseplate || config.baseplateFrameType) {
     accessories.push({

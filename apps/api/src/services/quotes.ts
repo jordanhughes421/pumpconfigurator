@@ -6,6 +6,7 @@
 //
 // The pure functions at the top hold the rules; the functions below load and save.
 
+import { driveLabel } from './drives.js';
 import { PrismaClient } from '@prisma/client';
 import { ModelPartError } from './modelParts.js';
 import { priceConfiguration, quoteMargin } from './pricing.js';
@@ -134,6 +135,8 @@ export interface SnapshotLine {
   speed_rpm: number | null;
   motor: string | null;
   motor_power_kw: number | null;
+  /** The variable speed drive; absent on revisions issued before drives existed */
+  drive?: string | null;
   construction: string | null;
   hydraulic_code: string | null;
   seal_type: string | null;
@@ -187,6 +190,7 @@ const LINE_FIELDS: [keyof SnapshotLine, string, SnapshotChange['quantity']?][] =
   ['hydraulic_code', 'Impeller and volute'],
   ['construction', 'Construction'],
   ['motor', 'Motor'],
+  ['drive', 'Variable speed drive'],
   ['seal_type', 'Seal'],
   ['service', 'Service'],
   ['unit_price', 'Unit price', 'money'],
@@ -258,6 +262,7 @@ const LINE_INCLUDE = {
     include: {
       pumpSize: { include: { model: { include: { family: true } } } },
       motor: true,
+      drive: true,
       construction: true,
       hydraulic: true,
     },
@@ -305,6 +310,7 @@ async function liveSnapshot(quote: Awaited<ReturnType<typeof loadQuote>>, costs?
       speed_rpm: c.speedRpm ?? c.pumpSize.speedRpm ?? null,
       motor: m ? [[m.manufacturer, m.modelNumber].filter(Boolean).join(' '), m.enclosure, `frame ${m.frame}`].filter(Boolean).join(', ') : null,
       motor_power_kw: m ? Number(m.powerKw) : null,
+      drive: c.drive ? driveLabel(c.drive) : null,
       construction: c.construction ? `${c.construction.code} · ${c.construction.name}` : null,
       hydraulic_code: c.hydraulic?.code ?? null,
       seal_type: c.sealType,
