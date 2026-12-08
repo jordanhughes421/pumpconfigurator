@@ -12,6 +12,7 @@ import {
 } from '../services/modelParts.js';
 import { CLASH_CHOICES, NumberClashError, generatePartNumbers, updatePartNumber } from '../services/partNumbering.js';
 import { createConstruction, deleteConstruction, getConstructions, updateConstruction } from '../services/constructions.js';
+import { addDimension, getDataSheetSetup, removeDimension, setDataSheetFormats, setDimension } from '../services/dimensions.js';
 import { createMiscItem, deleteMiscItem, listMiscItems, updateMiscItem } from '../services/miscItems.js';
 import { compareModelRevisions, getModelHistory, recordRevision, restoreRevision } from '../services/modelRevisions.js';
 import { searchParts, sharePart, unsharePart, whereUsed } from '../services/sharedParts.js';
@@ -405,6 +406,45 @@ router.delete('/models/:id/constructions/:constructionId', async (req, res, next
   try {
     await deleteConstruction(req.params.id, req.params.constructionId);
     res.json(await getConstructions(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// --- Dimensions and data sheet formats of a model ---
+
+// GET /api/pumps/models/:id/data-sheet-setup — Dimensions by pump type with the model's values, and the formats it offers
+router.get('/models/:id/data-sheet-setup', async (req, res, next) => {
+  try { res.json(await getDataSheetSetup(req.params.id)); } catch (err) { sendPartError(err, res, next); }
+});
+
+// PUT /api/pumps/models/:id/data-sheet-formats — { formats: ["hi", "nfpa20"] } or { formats: null } for the defaults
+router.put('/models/:id/data-sheet-formats', async (req, res, next) => {
+  try {
+    await setDataSheetFormats(req.params.id, req.body?.formats);
+    res.json(await getDataSheetSetup(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// POST /api/pumps/models/:id/dimensions — { label, kind?: "length" | "text", value? } a row of the model's own
+router.post('/models/:id/dimensions', async (req, res, next) => {
+  try {
+    await addDimension(req.params.id, req.body);
+    res.status(201).json(await getDataSheetSetup(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// PUT /api/pumps/models/:id/dimensions/:key — { value?, label? } value in mm or text; null clears
+router.put('/models/:id/dimensions/:key', async (req, res, next) => {
+  try {
+    await setDimension(req.params.id, req.params.key, req.body ?? {});
+    res.json(await getDataSheetSetup(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// DELETE /api/pumps/models/:id/dimensions/:key
+router.delete('/models/:id/dimensions/:key', async (req, res, next) => {
+  try {
+    await removeDimension(req.params.id, req.params.key);
+    res.json(await getDataSheetSetup(req.params.id));
   } catch (err) { sendPartError(err, res, next); }
 });
 

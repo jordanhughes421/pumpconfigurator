@@ -45,6 +45,8 @@ model PumpModel {
   maxTemperatureC Decimal? @map("max_temperature_c") @db.Decimal(6, 1)
   maxPressureBar  Decimal? @map("max_pressure_bar") @db.Decimal(8, 2)
   weightKg        Decimal? @map("weight_kg") @db.Decimal(10, 2)
+  // Data sheet formats this model offers (house, hi, api610, nfpa20). Null = the defaults of the pump type.
+  dataSheetFormats Json?   @map("data_sheet_formats")
 
   family     PumpFamily          @relation(fields: [familyId], references: [id])
   sizes      PumpSize[]
@@ -58,6 +60,7 @@ model PumpModel {
   constructions        ModelConstruction[]
   miscItems            MiscItem[]
   revisions            ModelRevision[]
+  dimensions           ModelDimension[]
 
   @@unique([familyId, modelCode])
   @@map("pump_model")
@@ -287,6 +290,27 @@ model ModelConstructionMaterial {
 // A miscellaneous BOM item: hardware, gaskets, O-rings, plugs and the like that are
 // not one of the pump type's part types. It belongs either to a model (a default on
 // every pump of that model) or to one configured pump (an added line), never both.
+// One outline dimension or nozzle detail of a pump model, printed on its data sheets.
+// Keys of the pump type's starting list are fixed; a model's own rows have a key starting with "custom_".
+model ModelDimension {
+  id        String   @id @default(uuid())
+  modelId   String   @map("model_id")
+  key       String   @db.VarChar(60)
+  label     String   @db.VarChar(120)
+  // length (stored in mm) or text (a flange rating, a thread)
+  kind      String   @default("length") @db.VarChar(10)
+  valueMm   Decimal? @map("value_mm") @db.Decimal(10, 2)
+  valueText String?  @map("value_text") @db.VarChar(100)
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  model PumpModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+
+  @@unique([modelId, key])
+  @@map("model_dimension")
+}
+
 model MiscItem {
   id              String   @id @default(uuid())
   modelId         String?  @map("model_id")
@@ -729,6 +753,8 @@ model PumpConfigurationRecord {
   excludedMiscItemIds Json    @default("[]") @map("excluded_misc_item_ids")
   // Life cycle cost inputs (LccInputs in the shared package); null = the defaults
   lccInputs          Json?    @map("lcc_inputs")
+  // The data sheet format last chosen for this pump; null = chosen from the project's certifications
+  dataSheetFormat    String?  @map("data_sheet_format") @db.VarChar(20)
 
   project            Project         @relation(fields: [projectId], references: [id])
   quoteLines         QuoteLine[]

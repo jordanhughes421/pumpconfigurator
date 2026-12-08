@@ -18,6 +18,8 @@ export interface ConfigurationData {
   motorOptionId: string | null;
   /** Life cycle cost inputs; null = the defaults */
   lccInputs?: Partial<import('@magnum-opus/shared').LccInputs> | null;
+  /** The data sheet format last chosen for this pump */
+  dataSheetFormat?: string | null;
   baseplateId: string | null;
   baseplateFrameType: string | null;
   baseplateMaterial: string | null;
@@ -63,9 +65,17 @@ export interface ConfigurationData {
     impellerDiameterMm: string;
     speedRpm: number;
     ratedFlowM3h: string | null;
+    minFlowM3h?: string | null;
     model: {
       id: string;
       modelCode: string;
+      suctionSizeMm?: number | null;
+      dischargeSizeMm?: number | null;
+      weightKg?: string | null;
+      maxPressureBar?: string | null;
+      maxTemperatureC?: string | null;
+      /** Data sheet formats chosen for the model; null = the defaults of the pump type */
+      dataSheetFormats?: string[] | null;
       maxImpellerMm: string;
       minImpellerMm: string;
       family: { hiTypeCode: string; name: string };

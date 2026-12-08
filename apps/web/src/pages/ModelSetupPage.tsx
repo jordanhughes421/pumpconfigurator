@@ -7,6 +7,7 @@ import { HydraulicsSection } from '../components/HydraulicsSection';
 import { ConstructionsSection } from '../components/ConstructionsSection';
 import { MiscItemsSection } from '../components/MiscItems';
 import { ModelHistory } from '../components/ModelHistory';
+import { DataSheetSetup } from '../components/DataSheetSetup';
 import { DocumentLinks, DocumentRef, type DocumentRow } from '../components/DocumentLinks';
 
 // Parts list of one pump model: which part types of its pump type the model uses,
@@ -94,8 +95,8 @@ export function ModelSetupPage() {
   // Links from the configurator and the BOM open the tab they are about
   const requested = (useLocation().state as { view?: string } | null)?.view;
   const [clash, setClash] = useState<NumbersResult['needs_choice'] | null>(null);
-  const [view, setView] = useState<'parts' | 'constructions' | 'hydraulics' | 'misc' | 'history'>(
-    requested === 'constructions' || requested === 'hydraulics' || requested === 'misc' || requested === 'history' ? requested : 'parts',
+  const [view, setView] = useState<'parts' | 'constructions' | 'hydraulics' | 'misc' | 'datasheets' | 'history'>(
+    requested === 'constructions' || requested === 'hydraulics' || requested === 'misc' || requested === 'datasheets' || requested === 'history' ? requested : 'parts',
   );
 
   useEffect(() => {
@@ -160,7 +161,7 @@ export function ModelSetupPage() {
         </nav>
       </div>
       <div className="flex overflow-x-auto border-b border-zinc-800 mb-4" role="tablist">
-        {([['parts', 'Parts and materials'], ['constructions', 'Constructions'], ['hydraulics', 'Impellers and volutes'], ['misc', 'Miscellaneous'], ['history', 'History']] as const).map(([key, text]) => (
+        {([['parts', 'Parts and materials'], ['constructions', 'Constructions'], ['hydraulics', 'Impellers and volutes'], ['misc', 'Miscellaneous'], ['datasheets', 'Dimensions and data sheets'], ['history', 'History']] as const).map(([key, text]) => (
           <button
             key={key}
             role="tab"
@@ -177,6 +178,7 @@ export function ModelSetupPage() {
 
       {view === 'hydraulics' && modelId && <HydraulicsSection modelId={modelId} />}
       {view === 'misc' && modelId && <MiscItemsSection modelId={modelId} />}
+      {view === 'datasheets' && modelId && <DataSheetSetup modelId={modelId} />}
       {view === 'history' && modelId && <ModelHistory modelId={modelId} onRestored={() => apiGet<PartsList>(base).then(setList).catch(() => {})} />}
       {view === 'constructions' && modelId && <ConstructionsSection modelId={modelId} onGoToParts={() => setView('parts')} />}
 

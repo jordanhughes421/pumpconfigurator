@@ -1804,6 +1804,63 @@ async function verifyConstructions(): Promise<boolean> {
   return allPassed;
 }
 
+async function verifyDataSheets(): Promise<boolean> {
+  console.log('=== Dimensions and Data Sheet Formats Verification ===\n');
+  let allPassed = true;
+  const pass = (msg: string) => console.log(`PASS  ${msg}`);
+  const fail = (msg: string) => { console.log(`FAIL  ${msg}`); allPassed = false; };
+  const call = async (path: string, method = 'GET', body?: unknown) => {
+    const res = await fetch(`${API_BASE}${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: res.status, body: await res.json().catch(() => null) as any };
+  };
+
+  const model = await prisma.pumpModel.findFirst({ where: { family: { hiTypeCode: 'OH1' }, dimensions: { none: {} } }, orderBy: { modelCode: 'asc' } });
+  const other = await prisma.pumpModel.findFirst({ where: { family: { hiTypeCode: 'BB3' } } });
+  if (!model || !other) { fail('needs a seeded OH1 and BB3 model'); return false; }
+  const base = `/api/pumps/models/${model.id}`;
+  const formatsBefore = model.dataSheetFormats;
+  try {
+    let r = await call(`${base}/data-sheet-setup`);
+    const codes = (b: any) => b.formats.filter((f: any) => f.offered).map((f: any) => f.code).join(',');
+    if (r.status === 200 && r.body.dimensions[0].key === 'cp' && r.body.dimensions.every((d: any) => d.standard && d.value_mm === null && d.value_text === null)
+      && (Array.isArray(formatsBefore) || codes(r.body) === 'house,hi,nfpa20')) {
+      pass('a model starts with the dimension list and data sheet formats of its pump type');
+    } else fail(`data sheet setup was ${r.status}`);
+
+    const bad = await call(`${base}/dimensions/cp`, 'PUT', { value: -5 });
+    const unknown = await call(`${base}/dimensions/not_a_dimension`, 'PUT', { value: 5 });
+    r = await call(`${base}/dimensions/cp`, 'PUT', { value: 445.5 });
+    const text = await call(`${base}/dimensions/suction_flange`, 'PUT', { value: 'Class 150 RF' });
+    if (bad.status === 400 && unknown.status === 404 && r.status === 200 && r.body.dimensions[0].value_mm === 445.5
+      && text.body.dimensions.find((d: any) => d.key === 'suction_flange').value_text === 'Class 150 RF') {
+      pass('dimension values are saved by kind and bad values are refused');
+    } else fail(`saving dimensions gave ${bad.status}, ${unknown.status}, ${r.status}`);
+
+    r = await call(`${base}/dimensions`, 'POST', { label: 'Verify drain height', value: 40 });
+    const own = r.body?.dimensions?.at(-1);
+    const cleared = await call(`${base}/dimensions/cp`, 'PUT', { value: null });
+    const removed = own ? await call(`${base}/dimensions/${own.key}`, 'DELETE') : null;
+    if (r.status === 201 && own && own.standard === false && own.value_mm === 40 && cleared.body.dimensions[0].value_mm === null
+      && removed && !removed.body.dimensions.some((d: any) => d.key === own.key)) {
+      pass('a model can add, clear and remove its own dimensions');
+    } else fail(`own dimensions failed (status ${r.status})`);
+
+    const wrongType = await call(`/api/pumps/models/${other.id}/data-sheet-formats`, 'PUT', { formats: ['nfpa20'] });
+    r = await call(`${base}/data-sheet-formats`, 'PUT', { formats: ['api610'] });
+    const reset = await call(`${base}/data-sheet-formats`, 'PUT', { formats: null });
+    if (wrongType.status === 400 && r.status === 200 && codes(r.body) === 'house,api610' && r.body.formats_customized === true
+      && reset.status === 200 && codes(reset.body) === 'house,hi,nfpa20' && reset.body.formats_customized === false) {
+      pass('data sheet formats are chosen per model within what fits the pump type');
+    } else fail(`data sheet formats gave ${wrongType.status}, ${r.status}, ${reset.status}`);
+  } catch (err) {
+    fail(`data sheet checks threw: ${err instanceof Error ? err.message : err}`);
+  } finally {
+    await prisma.modelDimension.deleteMany({ where: { modelId: model.id } });
+    if (Array.isArray(formatsBefore)) await prisma.pumpModel.update({ where: { id: model.id }, data: { dataSheetFormats: formatsBefore } });
+  }
+  return allPassed;
+}
+
 async function verifyAuth(): Promise<boolean> {
   console.log('=== Sign-in and Roles Verification ===\n');
   let allPassed = true;
@@ -1910,6 +1967,8 @@ async function main() {
   console.log();
   const constructionsPassed = await verifyConstructions();
   console.log();
+  const dataSheetsPassed = await verifyDataSheets();
+  console.log();
   const authPassed = await verifyAuth();
 
   console.log('\n=== Results ===');
@@ -1923,9 +1982,10 @@ async function main() {
   console.log(`Model parts: ${modelPartsPassed ? 'PASS' : 'FAIL'}`);
   console.log(`Hydraulics: ${hydraulicsPassed ? 'PASS' : 'FAIL'}`);
   console.log(`Constructions: ${constructionsPassed ? 'PASS' : 'FAIL'}`);
+  console.log(`Dimensions and data sheets: ${dataSheetsPassed ? 'PASS' : 'FAIL'}`);
   console.log(`Sign-in and roles: ${authPassed ? 'PASS' : 'FAIL'}`);
 
-  if (phase1Passed && phase2Passed && phase3Passed && phase4Passed && phase5Passed && phase6Passed && coveragePassed && modelPartsPassed && hydraulicsPassed && constructionsPassed && authPassed) {
+  if (phase1Passed && phase2Passed && phase3Passed && phase4Passed && phase5Passed && phase6Passed && coveragePassed && modelPartsPassed && hydraulicsPassed && constructionsPassed && dataSheetsPassed && authPassed) {
     console.log('\nAll checks passed.');
     process.exit(0);
   } else {
