@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { useParams, Link, useLocation } from 'react-router-dom';
 import { apiGet } from '../lib/api';
 import { scalingText, type ScalingSource } from './ScaleModelPage';
-import { useUnits, type Quantity, type UnitFormat } from '../lib/units';
-import { UnitInput } from '../components/UnitInput';
+import { useUnits } from '../lib/units';
 import { useGeometryStore } from '../stores/geometryStore';
 import { confirmDialog } from '../components/ConfirmDialog';
+import { Inp } from '../components/geometry/GeometryRecords';
 
 export function ModelGeometryPage() {
   const u = useUnits();
@@ -185,28 +185,6 @@ export function ModelGeometryPage() {
 }
 
 // ─── Form helpers ──────────────────────────────────────────────────
-
-function Inp({ label, name, value, onChange, type = 'text', required = false, q }: {
-  label: string; name: string; value: string; onChange: (n: string, v: string) => void; type?: string; required?: boolean;
-  /** Physical quantity: the field is then shown and typed in the selected units, stored in metric. */
-  q?: Quantity;
-}) {
-  if (q) {
-    return (
-      <UnitInput label={label} q={q} value={value} required={required} onChange={v => onChange(name, v)}
-        wrapperClassName="block text-xs" labelClassName="text-zinc-400"
-        className="mt-0.5 w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-zinc-100 text-xs" />
-    );
-  }
-  return (
-    <label className="block text-xs">
-      <span className="text-zinc-400">{label}</span>
-      <input type={type} value={value} required={required}
-        onChange={e => onChange(name, e.target.value)}
-        className="mt-0.5 w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-zinc-100 text-xs" />
-    </label>
-  );
-}
 
 function Chk({ label, name, checked, onChange }: {
   label: string; name: string; checked: boolean; onChange: (n: string, v: boolean) => void;
