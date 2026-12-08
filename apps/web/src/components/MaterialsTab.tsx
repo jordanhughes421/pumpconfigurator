@@ -1,5 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { apiGet, apiPost, apiPut } from '../lib/api';
+import { useUnits, quantityForUnit, type Quantity } from '../lib/units';
+import { useUnitText } from './UnitInput';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 import type { CertificationCode } from '@magnum-opus/shared';
 import { SEAL_TYPES, SEAL_FACE_MATERIALS, SEAL_ELASTOMERS, OH_BB_LUBRICATION_TYPES, VS_LUBRICATION_TYPES, VS_BEARING_GROUPS } from '@magnum-opus/shared';
@@ -170,6 +172,7 @@ interface Props {
 }
 
 export function MaterialsTab({ config, certs }: Props) {
+  const u = useUnits();
   const hiType = config.pumpSize.model.family.hiTypeCode;
   const modelId = config.pumpSize.model.id;
   const [components, setComponents] = useState<ComponentDef[]>([]);
@@ -734,7 +737,7 @@ export function MaterialsTab({ config, certs }: Props) {
                         return (
                           <div key={pd.id} className="flex items-center gap-1">
                             <label className="text-[10px] text-zinc-500 whitespace-nowrap">
-                              {pd.displayName}{pd.unit ? ` (${pd.unit})` : ''}
+                              {pd.displayName}{pd.unit ? ` (${propQuantity(pd) ? u.label(propQuantity(pd)!) : pd.unit})` : ''}
                             </label>
                             {pd.dataType === 'select' && pd.selectOptions ? (
                               <select
@@ -746,6 +749,14 @@ export function MaterialsTab({ config, certs }: Props) {
                                 <option value="">—</option>
                                 {pd.selectOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                               </select>
+                            ) : propQuantity(pd) ? (
+                              <PropertyUnitInput
+                                q={propQuantity(pd)!}
+                                label={pd.displayName}
+                                value={val}
+                                onChange={v => handlePropertyChange(comp.componentKey, pd, v)}
+                                onBlur={() => handlePropertyBlur(comp.componentKey, pd)}
+                              />
                             ) : (
                               <input
                                 type={pd.dataType === 'number' ? 'number' : 'text'}
@@ -851,6 +862,29 @@ function SmallSelect({ label, value, onChange, options, placeholder }: {
         {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </label>
+  );
+}
+
+/** A number property is converted only when its admin-defined unit is a known metric unit. */
+function propQuantity(pd: { dataType: string; unit?: string | null }): Quantity | null {
+  return pd.dataType === 'number' ? quantityForUnit(pd.unit) : null;
+}
+
+/** Property value typed in the selected units, stored in the property's metric unit. */
+function PropertyUnitInput({ q, label, value, onChange, onBlur }: {
+  q: Quantity; label: string; value: string; onChange: (metric: string) => void; onBlur: () => void;
+}) {
+  const [text, setText] = useUnitText(value, q, onChange);
+  return (
+    <input
+      type="number"
+      step="any"
+      aria-label={label}
+      value={text}
+      onChange={e => setText(e.target.value)}
+      onBlur={onBlur}
+      className="w-20 px-1 py-0.5 bg-zinc-800 border border-zinc-700 rounded text-[10px] text-zinc-100 focus:outline-none focus:border-blue-500"
+    />
   );
 }
 

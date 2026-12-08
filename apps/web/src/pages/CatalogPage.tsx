@@ -6,6 +6,8 @@ import type { PumpFamily, PumpModel, PumpSize, CatalogMaterial, CatalogMotor, Co
 import { CERTIFICATION_CODES, MATERIAL_GROUPS, OH_BB_LUBRICATION_TYPES, type MaterialGroup } from '@magnum-opus/shared';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { NumberingPanel } from '../components/NumberingPanel';
+import { useUnits, type UnitFormat } from '../lib/units';
+import { UnitInput } from '../components/UnitInput';
 import { humanize } from '../lib/labels';
 
 const CURVE_NAMES: Record<string, string> = { HQ: 'Head', EQ: 'Efficiency', PQ: 'Power', NPSHR: 'NPSH required' };
@@ -226,10 +228,10 @@ function ModelForm({ familyId, initial, onSave, onCancel }: { familyId: string; 
         <Input label="Model Code" value={modelCode} onChange={setModelCode} autoFocus />
         <Input label="Rated Speed (RPM)" value={ratedSpeedRpm} onChange={setRatedSpeedRpm} type="number" />
         <Input label="Frame Size" value={frameSize} onChange={setFrameSize} />
-        <Input label="Max Impeller (mm)" value={maxImpeller} onChange={setMaxImpeller} type="number" />
-        <Input label="Min Impeller (mm)" value={minImpeller} onChange={setMinImpeller} type="number" />
-        <Input label="Suction Size (mm)" value={suctionSizeMm} onChange={setSuctionSizeMm} type="number" />
-        <Input label="Discharge Size (mm)" value={dischargeSizeMm} onChange={setDischargeSizeMm} type="number" />
+        <UnitInput label="Max Impeller" q="length" value={maxImpeller} onChange={setMaxImpeller} />
+        <UnitInput label="Min Impeller" q="length" value={minImpeller} onChange={setMinImpeller} />
+        <UnitInput label="Suction Size" q="length" value={suctionSizeMm} onChange={setSuctionSizeMm} />
+        <UnitInput label="Discharge Size" q="length" value={dischargeSizeMm} onChange={setDischargeSizeMm} />
       </div>
       <div className="flex gap-2">
         <button onClick={handleSubmit} disabled={saving} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 disabled:opacity-50">
@@ -246,6 +248,7 @@ function ModelForm({ familyId, initial, onSave, onCancel }: { familyId: string; 
 // ============================================================================
 
 function ModelCard({ model, onEdit, onDelete }: { model: PumpModel; onEdit: () => void; onDelete: () => void }) {
+  const u = useUnits();
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -255,7 +258,7 @@ function ModelCard({ model, onEdit, onDelete }: { model: PumpModel; onEdit: () =
           <span className="text-xs text-zinc-600">{expanded ? '\u25BC' : '\u25B6'}</span>
           <span className="text-sm font-mono text-zinc-100">{model.modelCode}</span>
           <span className="text-xs text-zinc-500">{Number(model.ratedSpeedRpm)} RPM</span>
-          <span className="text-xs text-zinc-500">Impeller: {Number(model.minImpellerMm)}-{Number(model.maxImpellerMm)} mm</span>
+          <span className="text-xs text-zinc-500">Impeller: {u.plain(model.minImpellerMm, 'length')}-{u.val(model.maxImpellerMm, 'length')}</span>
           {model.frameSize && <span className="text-xs text-zinc-600">Frame: {model.frameSize}</span>}
           <span className="text-xs text-zinc-600">{model.sizes?.length || 0} sizes</span>
         </button>
@@ -275,6 +278,7 @@ function ModelCard({ model, onEdit, onDelete }: { model: PumpModel; onEdit: () =
 }
 
 function SizesSection({ sizes }: { sizes: PumpSize[] }) {
+  const u = useUnits();
   const [expandedSize, setExpandedSize] = useState<string | null>(null);
 
   if (sizes.length === 0) {
@@ -292,10 +296,10 @@ function SizesSection({ sizes }: { sizes: PumpSize[] }) {
           >
             <span className="text-xs text-zinc-600">{expandedSize === s.id ? '\u25BC' : '\u25B6'}</span>
             <span className="text-sm font-mono text-zinc-200">{s.sizeDesignation}</span>
-            <span className="text-xs text-zinc-500">{Number(s.impellerDiameterMm)} mm</span>
+            <span className="text-xs text-zinc-500">{u.val(s.impellerDiameterMm, 'length')}</span>
             <span className="text-xs text-zinc-500">{s.speedRpm} RPM</span>
-            {s.ratedFlowM3h && <span className="text-xs text-zinc-500">{Number(s.ratedFlowM3h)} m3/h</span>}
-            {s.ratedHeadM && <span className="text-xs text-zinc-500">{Number(s.ratedHeadM)} m</span>}
+            {s.ratedFlowM3h && <span className="text-xs text-zinc-500">{u.val(s.ratedFlowM3h, 'flow')}</span>}
+            {s.ratedHeadM && <span className="text-xs text-zinc-500">{u.val(s.ratedHeadM, 'head')}</span>}
             {s.ratedEfficiency && <span className="text-xs text-zinc-500">{Number(s.ratedEfficiency)}%</span>}
           </button>
           {expandedSize === s.id && <CurveSection sizeId={s.id} speedRpm={s.speedRpm} impellerDiameterMm={Number(s.impellerDiameterMm)} />}
@@ -306,6 +310,7 @@ function SizesSection({ sizes }: { sizes: PumpSize[] }) {
 }
 
 function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string; speedRpm: number; impellerDiameterMm: number }) {
+  const u = useUnits();
   const { curveSets, curveSetsLoading, fetchCurveSets, createCurveSet, updateCurveSet, deleteCurveSet, updateCurveData, createCurveData, deleteCurveData } = useCatalogStore();
   const sets = curveSets[sizeId] || [];
   const [showCreate, setShowCreate] = useState(false);
@@ -337,7 +342,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
           <div className="flex flex-wrap items-center justify-between gap-2 p-2">
             <button onClick={() => setExpandedSet(expandedSet === cs.id ? null : cs.id)} className="text-left flex-1 flex flex-wrap items-center gap-3">
               <span className="text-xs text-zinc-600">{expandedSet === cs.id ? '\u25BC' : '\u25B6'}</span>
-              <span className="text-xs font-mono text-zinc-200">{cs.speedRpm} RPM @ {Number(cs.impellerDiameterMm)} mm</span>
+              <span className="text-xs font-mono text-zinc-200">{cs.speedRpm} RPM @ {u.val(cs.impellerDiameterMm, 'length')}</span>
               {cs.isReference && <span className="px-1 py-0.5 text-[10px] bg-blue-900/50 text-blue-400 rounded">REF</span>}
               <span className="text-xs text-zinc-600">{cs.source}</span>
               <span className="text-xs text-zinc-600">{cs.curves.length} curves</span>
@@ -463,7 +468,7 @@ function CurveSetForm({ defaults, onSave, onCancel }: {
       <h5 className="text-xs font-medium text-zinc-400">New Curve Set</h5>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         <Input label="Speed (RPM)" value={speedRpm} onChange={setSpeedRpm} type="number" autoFocus />
-        <Input label="Impeller Diameter (mm)" value={diameterMm} onChange={setDiameterMm} type="number" />
+        <UnitInput label="Impeller Diameter" q="length" value={diameterMm} onChange={setDiameterMm} />
         <Select label="Source" value={source} onChange={setSource} options={['catalog', 'test', 'cfd', 'field']} />
         <div>
           <label className="text-xs text-zinc-400 mb-1 block">Reference</label>
@@ -596,11 +601,11 @@ function CurveDataForm({ curveSetId, initial, existingTypes, onSave, onCancel }:
         )}
         <Select label="Representation" value={representation} onChange={setRepresentation} options={REPRESENTATIONS as unknown as string[]} />
         <Input label="Y Unit" value={yUnit} onChange={setYUnit} placeholder="m, %, kW" />
-        <Input label="Valid Q Min" value={validQMin} onChange={setValidQMin} type="number" />
-        <Input label="Valid Q Max" value={validQMax} onChange={setValidQMax} type="number" />
+        <Input label="Valid Q Min (m³/h)" value={validQMin} onChange={setValidQMin} type="number" />
+        <Input label="Valid Q Max (m³/h)" value={validQMax} onChange={setValidQMax} type="number" />
       </div>
       <div>
-        <label className="text-xs text-zinc-400 mb-1 block">Coefficients (comma-separated: a0, a1, a2, constant term first)</label>
+        <label className="text-xs text-zinc-400 mb-1 block">Coefficients (comma-separated: a0, a1, a2, constant term first; always metric, flow in m³/h)</label>
         <input
           value={coeffStr}
           onChange={e => setCoeffStr(e.target.value)}
@@ -630,6 +635,7 @@ function CurveDataForm({ curveSetId, initial, existingTypes, onSave, onCancel }:
 // ============================================================================
 
 function MaterialsPanel() {
+  const u = useUnits();
   const { materials, materialsLoading, fetchMaterials, activeMaterial, fetchMaterial, createMaterial, updateMaterial, deleteMaterial, setMaterialCertifications, setMaterialComponents, componentDefs, fetchComponentDefs, certifications, fetchCertifications } = useCatalogStore();
   const [showCreate, setShowCreate] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -708,7 +714,7 @@ function MaterialsPanel() {
                 </div>
                 {m.specification && <div className="mt-1.5 text-xs text-zinc-500">{m.specification}</div>}
                 <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
-                  {m.maxTemperatureC != null && <span><span className="text-zinc-600">Max temp</span> {m.maxTemperatureC} °C</span>}
+                  {m.maxTemperatureC != null && <span><span className="text-zinc-600">Max temp</span> {u.val(m.maxTemperatureC, 'temp')}</span>}
                   {m.hardnessMinBhn != null && <span><span className="text-zinc-600">BHN</span> {m.hardnessMinBhn}-{m.hardnessMaxBhn}</span>}
                   {m.isFerrous != null && <span>{m.isFerrous ? 'Ferrous' : 'Non-ferrous'}</span>}
                 </div>
@@ -757,7 +763,7 @@ function MaterialsPanel() {
                       <span className="px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded">{humanize(m.materialGroup)}</span>
                     </td>
                     <td className="py-2 pr-4 text-zinc-500 text-xs">{m.specification || '-'}</td>
-                    <td className="py-2 pr-4 text-zinc-400">{m.maxTemperatureC != null ? `${m.maxTemperatureC} C` : '-'}</td>
+                    <td className="py-2 pr-4 text-zinc-400">{m.maxTemperatureC != null ? u.val(m.maxTemperatureC, 'temp') : '-'}</td>
                     <td className="py-2 pr-4 text-zinc-400">
                       {m.hardnessMinBhn != null ? `${m.hardnessMinBhn}-${m.hardnessMaxBhn}` : '-'}
                     </td>
@@ -840,11 +846,11 @@ function MaterialForm({ initial, onSave, onCancel }: { initial?: CatalogMaterial
         <Select label="Material Group" value={materialGroup} onChange={setMaterialGroup} options={groupOptions} labels={groupOptions.map(humanize)} />
         <Input label="Specification" value={specification} onChange={setSpecification} placeholder="e.g. ASTM A351" />
         <Input label="UNS Number" value={unsNumber} onChange={setUnsNumber} placeholder="e.g. J92900" />
-        <Input label="Max Temp (C)" value={maxTempC} onChange={setMaxTempC} type="number" />
-        <Input label="Max Pressure (bar)" value={maxPressureBar} onChange={setMaxPressureBar} type="number" />
+        <UnitInput label="Max Temp" q="temp" value={maxTempC} onChange={setMaxTempC} />
+        <UnitInput label="Max Pressure" q="pressure" value={maxPressureBar} onChange={setMaxPressureBar} />
         <Input label="Lead Content (%)" value={leadContentPct} onChange={setLeadContentPct} type="number" />
         <Select label="Ferrous" value={isFerrous} onChange={setIsFerrous} options={['', 'true', 'false']} labels={['Unknown', 'Yes', 'No']} />
-        <Input label="Density (kg/m3)" value={densityKgM3} onChange={setDensityKgM3} type="number" />
+        <UnitInput label="Density" q="density" value={densityKgM3} onChange={setDensityKgM3} />
         <Input label="Hardness Min (BHN)" value={hardnessMinBhn} onChange={setHardnessMinBhn} type="number" />
         <Input label="Hardness Max (BHN)" value={hardnessMaxBhn} onChange={setHardnessMaxBhn} type="number" />
       </div>
@@ -880,6 +886,7 @@ function MaterialDetail({ material, componentDefs, certifications, onBack, onSav
   onSaveCerts: (certs: any[]) => Promise<void>;
   onSaveComponents: (comps: any[]) => Promise<void>;
 }) {
+  const u = useUnits();
   // Local state for cert editing
   const existingCertCodes = new Set((material.certifications || []).map((c: any) => c.certification?.code || ''));
   const [selectedCerts, setSelectedCerts] = useState<Set<string>>(existingCertCodes);
@@ -943,12 +950,12 @@ function MaterialDetail({ material, componentDefs, certifications, onBack, onSav
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 text-sm">
         <PropCard label="Specification" value={material.specification} />
         <PropCard label="UNS Number" value={material.unsNumber} />
-        <PropCard label="Max Temp" value={material.maxTemperatureC != null ? `${material.maxTemperatureC} C` : null} />
+        <PropCard label="Max Temp" value={material.maxTemperatureC != null ? u.val(material.maxTemperatureC, 'temp') : null} />
         <PropCard label="Hardness (BHN)" value={material.hardnessMinBhn != null ? `${material.hardnessMinBhn}-${material.hardnessMaxBhn}` : null} />
         <PropCard label="Lead Content" value={material.leadContentPct != null ? `${material.leadContentPct}%` : null} />
         <PropCard label="Ferrous" value={material.isFerrous == null ? null : material.isFerrous ? 'Yes' : 'No'} />
         <PropCard label="Domestic Source" value={material.domesticSourceAvailable ? 'Yes' : 'No'} />
-        <PropCard label="Density" value={material.densityKgM3 != null ? `${material.densityKgM3} kg/m3` : null} />
+        <PropCard label="Density" value={material.densityKgM3 != null ? u.val(material.densityKgM3, 'density') : null} />
       </div>
 
       {/* Certifications section */}
@@ -1024,7 +1031,16 @@ function PropCard({ label, value }: { label: string; value: string | null }) {
 // MOTORS PANEL
 // ============================================================================
 
+/** Nameplate power in the selected system first, the other in brackets when known. */
+function motorPower(m: CatalogMotor, u: UnitFormat): string {
+  const kw = `${Number(m.powerKw)} kW`;
+  const hp = m.powerHp ? `${Number(m.powerHp)} hp` : null;
+  if (u.system === 'us') return hp ? `${hp} (${kw})` : u.fmt(Number(m.powerKw), 'power', 0);
+  return hp ? `${kw} (${hp})` : kw;
+}
+
 function MotorsPanel() {
+  const u = useUnits();
   const { motors, motorsLoading, fetchMotors, createMotor, updateMotor, deleteMotor } = useCatalogStore();
   const [showCreate, setShowCreate] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -1088,7 +1104,7 @@ function MotorsPanel() {
                     <div className="text-xs text-zinc-500">{m.manufacturer || '-'}</div>
                   </div>
                   <div className="shrink-0 text-right text-sm text-zinc-200">
-                    {Number(m.powerKw)} kW
+                    {motorPower(m, u)}
                     {m.powerHp ? <div className="text-xs text-zinc-500">{Number(m.powerHp)} HP</div> : null}
                   </div>
                 </div>
@@ -1145,7 +1161,7 @@ function MotorsPanel() {
                   <tr key={m.id} className="border-b border-zinc-800/50 hover:bg-zinc-800/30">
                     <td className="py-2 pr-4 text-zinc-300">{m.manufacturer || '-'}</td>
                     <td className="py-2 pr-4 font-mono text-zinc-100">{m.modelNumber || '-'}</td>
-                    <td className="py-2 pr-4 text-zinc-300">{Number(m.powerKw)} kW{m.powerHp ? ` / ${Number(m.powerHp)} HP` : ''}</td>
+                    <td className="py-2 pr-4 text-zinc-300">{motorPower(m, u)}</td>
                     <td className="py-2 pr-4 text-zinc-400">{m.speedRpm} RPM</td>
                     <td className="py-2 pr-4 text-zinc-400">{m.voltage}</td>
                     <td className="py-2 pr-4 text-zinc-400">{m.frame}</td>

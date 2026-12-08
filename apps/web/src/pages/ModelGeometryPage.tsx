@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useUnits, type Quantity, type UnitFormat } from '../lib/units';
+import { UnitInput } from '../components/UnitInput';
 import { useGeometryStore } from '../stores/geometryStore';
 import { confirmDialog } from '../components/ConfirmDialog';
 
 export function ModelGeometryPage() {
+  const u = useUnits();
   const { modelId } = useParams<{ modelId: string }>();
   const {
     impellers, volutes, loading,
@@ -62,7 +65,7 @@ export function ModelGeometryPage() {
                     <span className="text-xs px-1.5 py-0.5 bg-zinc-800 text-zinc-400 rounded">Rev {imp.revision}</span>
                   </div>
                   <div className="flex gap-4 text-sm text-zinc-400 mt-1">
-                    <span>D2={imp.d2MaxMm}mm</span>
+                    <span>D2={u.val(imp.d2MaxMm, 'length')}</span>
                     {imp.z && <span>Z={imp.z}</span>}
                     {imp.beta2Deg && <span>&beta;2={imp.beta2Deg}&deg;</span>}
                     <span className="text-zinc-600">{imp.testResults.length} tests</span>
@@ -111,8 +114,8 @@ export function ModelGeometryPage() {
                     {vol.voluteType && <span className="text-xs px-1.5 py-0.5 bg-zinc-800 text-zinc-400 rounded">{vol.voluteType}</span>}
                   </div>
                   <div className="flex gap-4 text-sm text-zinc-400 mt-1">
-                    {vol.a3Mm2 && <span>A3={vol.a3Mm2}mm&sup2;</span>}
-                    {vol.deltaCwMm && <span>&delta;cw={vol.deltaCwMm}mm</span>}
+                    {vol.a3Mm2 && <span>A3={u.val(vol.a3Mm2, 'area')}</span>}
+                    {vol.deltaCwMm && <span>&delta;cw={u.val(vol.deltaCwMm, 'length')}</span>}
                     <span className="text-zinc-600">{vol.testResults.length} tests</span>
                     <span className="text-zinc-600">{vol.modifications.length} mods</span>
                   </div>
@@ -136,9 +139,18 @@ export function ModelGeometryPage() {
 
 // ─── Form helpers ──────────────────────────────────────────────────
 
-function Inp({ label, name, value, onChange, type = 'text', required = false }: {
+function Inp({ label, name, value, onChange, type = 'text', required = false, q }: {
   label: string; name: string; value: string; onChange: (n: string, v: string) => void; type?: string; required?: boolean;
+  /** Physical quantity: the field is then shown and typed in the selected units, stored in metric. */
+  q?: Quantity;
 }) {
+  if (q) {
+    return (
+      <UnitInput label={label} q={q} value={value} required={required} onChange={v => onChange(name, v)}
+        wrapperClassName="block text-xs" labelClassName="text-zinc-400"
+        className="mt-0.5 w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-zinc-100 text-xs" />
+    );
+  }
   return (
     <label className="block text-xs">
       <span className="text-zinc-400">{label}</span>
@@ -208,19 +220,19 @@ function ImpellerForm({ modelId, onCreate }: { modelId: string; onCreate: (data:
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Pattern Number *" name="patternNumber" value={f.patternNumber} onChange={set} required />
         <Inp label="Revision" name="revision" value={f.revision} onChange={set} />
-        <Inp label="D2 max (mm) *" name="d2MaxMm" value={f.d2MaxMm} onChange={set} type="number" required />
-        <Inp label="b2 (mm)" name="b2Mm" value={f.b2Mm} onChange={set} type="number" />
-        <Inp label="D1 (mm)" name="d1Mm" value={f.d1Mm} onChange={set} type="number" />
-        <Inp label="D hub (mm)" name="dHubMm" value={f.dHubMm} onChange={set} type="number" />
-        <Inp label="b1 (mm)" name="b1Mm" value={f.b1Mm} onChange={set} type="number" />
+        <Inp label="D2 max *" q="length" name="d2MaxMm" value={f.d2MaxMm} onChange={set} type="number" required />
+        <Inp label="b2" q="length" name="b2Mm" value={f.b2Mm} onChange={set} type="number" />
+        <Inp label="D1" q="length" name="d1Mm" value={f.d1Mm} onChange={set} type="number" />
+        <Inp label="D hub" q="length" name="dHubMm" value={f.dHubMm} onChange={set} type="number" />
+        <Inp label="b1" q="length" name="b1Mm" value={f.b1Mm} onChange={set} type="number" />
         <Inp label="Z (vanes)" name="z" value={f.z} onChange={set} type="number" />
         <Inp label="&beta;1 hub (&deg;)" name="beta1HubDeg" value={f.beta1HubDeg} onChange={set} type="number" />
         <Inp label="&beta;1 shroud (&deg;)" name="beta1ShroudDeg" value={f.beta1ShroudDeg} onChange={set} type="number" />
         <Inp label="&beta;2 (&deg;)" name="beta2Deg" value={f.beta2Deg} onChange={set} type="number" />
         <Inp label="&theta; wrap (&deg;)" name="thetaWrapDeg" value={f.thetaWrapDeg} onChange={set} type="number" />
-        <Inp label="t1 (mm)" name="t1Mm" value={f.t1Mm} onChange={set} type="number" />
-        <Inp label="t2 (mm)" name="t2Mm" value={f.t2Mm} onChange={set} type="number" />
-        <Inp label="A2 total (mm&sup2;)" name="a2TotalMm2" value={f.a2TotalMm2} onChange={set} type="number" />
+        <Inp label="t1" q="length" name="t1Mm" value={f.t1Mm} onChange={set} type="number" />
+        <Inp label="t2" q="length" name="t2Mm" value={f.t2Mm} onChange={set} type="number" />
+        <Inp label="A2 total" q="area" name="a2TotalMm2" value={f.a2TotalMm2} onChange={set} type="number" />
         <Inp label="Shroud type" name="shroudType" value={f.shroudType} onChange={set} />
       </div>
       <div className="flex flex-wrap items-center gap-4">
@@ -272,10 +284,10 @@ function VoluteForm({ modelId, onCreate }: { modelId: string; onCreate: (data: a
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Pattern Number *" name="patternNumber" value={f.patternNumber} onChange={set} required />
         <Inp label="Volute type" name="voluteType" value={f.voluteType} onChange={set} />
-        <Inp label="A3 (mm&sup2;)" name="a3Mm2" value={f.a3Mm2} onChange={set} type="number" />
-        <Inp label="b3 (mm)" name="b3Mm" value={f.b3Mm} onChange={set} type="number" />
-        <Inp label="D3 (mm)" name="d3Mm" value={f.d3Mm} onChange={set} type="number" />
-        <Inp label="&delta; cutwater (mm)" name="deltaCwMm" value={f.deltaCwMm} onChange={set} type="number" />
+        <Inp label="A3" q="area" name="a3Mm2" value={f.a3Mm2} onChange={set} type="number" />
+        <Inp label="b3" q="length" name="b3Mm" value={f.b3Mm} onChange={set} type="number" />
+        <Inp label="D3" q="length" name="d3Mm" value={f.d3Mm} onChange={set} type="number" />
+        <Inp label="&delta; cutwater" q="length" name="deltaCwMm" value={f.deltaCwMm} onChange={set} type="number" />
         <Inp label="&theta; cutwater (&deg;)" name="thetaCwDeg" value={f.thetaCwDeg} onChange={set} type="number" />
         <Inp label="CW lip profile" name="cwLipProfile" value={f.cwLipProfile} onChange={set} />
       </div>

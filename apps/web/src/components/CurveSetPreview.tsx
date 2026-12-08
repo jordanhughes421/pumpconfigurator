@@ -1,5 +1,6 @@
 import { useRef, useEffect, useCallback, useMemo } from 'react';
 import * as d3 from 'd3';
+import { useUnits, type Quantity } from '../lib/units';
 import { evaluatePolynomial } from '@magnum-opus/shared';
 
 /** The fields of a stored curve this preview needs. */
@@ -17,6 +18,7 @@ type Pt = [number, number];
 const COLORS: Record<string, string> = { HQ: '#3b82f6', EQ: '#4ade80', PQ: '#a78bfa', NPSHR: '#f472b6' };
 const LABELS: Record<string, string> = { HQ: 'Head', EQ: 'Efficiency', PQ: 'Power', NPSHR: 'NPSHr' };
 const UNITS: Record<string, string> = { HQ: 'm', EQ: '%', PQ: 'kW', NPSHR: 'm' };
+const QUANTITY: Record<string, Quantity> = { HQ: 'head', PQ: 'power', NPSHR: 'head' };
 
 const AXIS = '#3f3f46';
 const GRID = '#27272a';
@@ -24,6 +26,8 @@ const TICK = '#a1a1aa';
 
 interface Series {
   type: string; color: string; unit: string; points: Pt[];
+  /** Display value per stored (metric) value; the polynomial itself stays metric. */
+  ky: number;
   coefficients: number[]; qMin: number; qMax: number;
 }
 
@@ -38,28 +42,37 @@ export function CurveSetPreview({ curves }: { curves: PreviewCurve[] }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
 
+  const u = useUnits();
+  const kx = u.factor('flow');
+  const flowUnit = u.label('flow');
   const series = useMemo<Series[]>(() => {
     const out: Series[] = [];
     for (const c of curves) {
       if (c.representation !== 'polynomial' || !c.coefficients || c.validQMin == null || c.validQMax == null) continue;
-      const qMin = Number(c.validQMin), qMax = Number(c.validQMax);
-      if (!(qMax > qMin)) continue;
+      const qMinMetric = Number(c.validQMin), qMaxMetric = Number(c.validQMax);
+      if (!(qMaxMetric > qMinMetric)) continue;
+      // Stored curves are metric. Convert for display unless the curve carries its own non-default unit.
+      const quantity = QUANTITY[c.curveType];
+      const standard = !c.yUnit || c.yUnit === UNITS[c.curveType];
+      const ky = quantity && standard ? u.factor(quantity) : 1;
+      const qMin = qMinMetric * kx, qMax = qMaxMetric * kx;
       const points: Pt[] = [];
       const steps = 160;
       for (let i = 0; i <= steps; i++) {
-        const q = qMin + ((qMax - qMin) * i) / steps;
+        const q = qMinMetric + ((qMaxMetric - qMinMetric) * i) / steps;
         const v = evaluatePolynomial(c.coefficients, q);
-        if (isFinite(v)) points.push([q, v]);
+        if (isFinite(v)) points.push([q * kx, v * ky]);
       }
       if (points.length > 1) {
         out.push({
-          type: c.curveType, color: COLORS[c.curveType] || '#a1a1aa', unit: c.yUnit || UNITS[c.curveType] || '',
+          type: c.curveType, color: COLORS[c.curveType] || '#a1a1aa', unit: quantity && standard ? u.label(quantity) : c.yUnit || UNITS[c.curveType] || '', ky,
           points, coefficients: c.coefficients, qMin, qMax,
         });
       }
     }
     return out;
-  }, [curves]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [curves, u.system]);
 
   const draw = useCallback(() => {
     if (!svgRef.current || !containerRef.current || series.length === 0) return;
@@ -156,7 +169,7 @@ export function CurveSetPreview({ curves }: { curves: PreviewCurve[] }) {
 
     const plotBottom = top - gap;
     svg.append('text').attr('x', margin.left + innerW / 2).attr('y', plotBottom + 30)
-      .attr('text-anchor', 'middle').attr('fill', '#71717a').style('font-size', '10px').text('Flow (m³/h)');
+      .attr('text-anchor', 'middle').attr('fill', '#71717a').style('font-size', '10px').text(`Flow (${flowUnit})`);
 
     // Crosshair with a readout of every curve at the pointer's flow
     const hover = svg.append('g').style('display', 'none').style('pointer-events', 'none');
@@ -180,7 +193,7 @@ export function CurveSetPreview({ curves }: { curves: PreviewCurve[] }) {
         let rows = '';
         drawn.forEach((d, i) => {
           const inRange = q >= d.s.qMin && q <= d.s.qMax;
-          const v = inRange ? evaluatePolynomial(d.s.coefficients, q) : NaN;
+          const v = inRange ? evaluatePolynomial(d.s.coefficients, q / kx) * d.s.ky : NaN;
           const lo = d.y.domain()[0], hi = d.y.domain()[1];
           dots[i].attr('visibility', isFinite(v) && v >= lo && v <= hi ? 'visible' : 'hidden')
             .attr('cx', cx).attr('cy', d.top + d.y(isFinite(v) ? v : 0));
@@ -188,11 +201,11 @@ export function CurveSetPreview({ curves }: { curves: PreviewCurve[] }) {
             rows += `<div style="display:flex;justify-content:space-between;gap:14px"><span><span style="color:${d.s.color}">●</span> ${LABELS[d.s.type] || d.s.type}</span><span>${v.toFixed(v >= 100 ? 0 : 1)} ${d.s.unit}</span></div>`;
           }
         });
-        tip.style('display', 'block').html(`<div style="color:#f4f4f5;margin-bottom:2px">${q.toFixed(0)} m³/h</div>${rows}`);
+        tip.style('display', 'block').html(`<div style="color:#f4f4f5;margin-bottom:2px">${q.toFixed(0)} ${flowUnit}</div>${rows}`);
         const tw = tipRef.current?.offsetWidth ?? 150;
         tip.style('left', `${cx + 12 + tw > width ? Math.max(cx - 12 - tw, 0) : cx + 12}px`).style('top', `${margin.top + 6}px`);
       });
-  }, [series]);
+  }, [series, kx, flowUnit]);
 
   useEffect(() => { draw(); }, [draw]);
   useEffect(() => {
@@ -204,7 +217,7 @@ export function CurveSetPreview({ curves }: { curves: PreviewCurve[] }) {
 
   if (series.length === 0) return null;
 
-  const summary = `Curve preview: ${series.map(s => `${LABELS[s.type] || s.type} in ${s.unit}`).join(', ')} against flow in cubic metres per hour.`;
+  const summary = `Curve preview: ${series.map(s => `${LABELS[s.type] || s.type} in ${s.unit}`).join(', ')} against flow in ${flowUnit}.`;
 
   return (
     <div className="border border-zinc-700/30 rounded bg-zinc-800/20 mt-2 py-2">

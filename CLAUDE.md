@@ -79,7 +79,7 @@ pumpconfigurator/
 - **Per-stage components multiply.** A 10-stage BB2 has 10× impellers, wear rings, bushings, center sleeves — each needing material selection. UI should support "apply to all stages" with per-stage override.
 - **NSF 372 is a weighted average** across all wetted surface area, not per-component. A single high-lead component may be acceptable if the overall weighted average is ≤0.25%.
 - **Curve evaluation must be <16ms** for smooth slider interaction. Pre-compute curve arrays as Float64Arrays at page load.
-- **Store curves in metric internally** (m³/h, m, kW). Unit conversion is a display-only concern.
+- **Store curves in metric internally** (m³/h, m, kW). Unit conversion is a display-only concern. Every value shown or typed in the web app goes through `apps/web/src/lib/units.ts` (`useUnits()`: `fmt`, `val`, `label`) and number inputs for physical quantities use `components/UnitInput.tsx`, so the SI/US toggle in the header covers new screens. Never hard-code a unit label such as "mm" or "kW" in the UI.
 - **Affinity law accuracy degrades below 80% trim ratio.** Warn when trim ratio < 0.80.
 - **BB1 radial bearings are ball bearings** (not sleeve). BB2/BB3/BB5 use sleeve journal + tilting-pad thrust at larger sizes.
 
