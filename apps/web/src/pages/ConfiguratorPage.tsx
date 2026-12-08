@@ -143,6 +143,12 @@ export function ConfiguratorPage() {
       <div className="mt-4">
         {activeTab === 'Hydraulic' && <HydraulicTab config={config} />}
         {activeTab === 'Materials' && <MaterialsTab config={config} certs={certs} />}
+        {/* A new configuration has no saved materials until the Materials tab applies the
+            defaults. Mount it out of sight so the defaults are saved (and validation is
+            meaningful) whichever tab the person opens first. */}
+        {activeTab !== 'Materials' && config.materialSelections.length === 0 && (
+          <div className="hidden" aria-hidden="true"><MaterialsTab config={config} certs={certs} /></div>
+        )}
         {activeTab === 'Motor' && <MotorTab config={config} certs={certs} />}
         {activeTab === 'Baseplate' && <BaseplateTab config={config} certs={certs} />}
         {activeTab === 'Compliance' && <ComplianceTab config={config} onFixInMaterials={() => setActiveTab('Materials')} />}
