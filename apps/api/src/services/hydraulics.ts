@@ -8,6 +8,7 @@ import { PrismaClient } from '@prisma/client';
 import { ModelPartError } from './modelParts.js';
 
 const prisma = new PrismaClient();
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const HYDRAULIC_STATUSES = ['development', 'released', 'obsolete'] as const;
 export type HydraulicStatus = (typeof HYDRAULIC_STATUSES)[number];
@@ -80,6 +81,72 @@ export function chooseDefault(hydraulics: DefaultCandidate[]): string | null {
   if (current) return current.id;
   const byCode = [...usable].sort((a, b) => a.code.localeCompare(b.code));
   return (byCode.find(h => h.status === 'released') ?? byCode[0])?.id ?? null;
+}
+
+/** The trim range a configured pump may use: the hydraulic's range where it sets one, else the model's. */
+export function effectiveTrimLimits(
+  model: { minImpellerMm: number; maxImpellerMm: number },
+  hydraulic: { minTrimMm: number | null; maxTrimMm: number | null } | null | undefined
+): { min_mm: number; max_mm: number } {
+  const max = hydraulic?.maxTrimMm ?? model.maxImpellerMm;
+  const min = hydraulic?.minTrimMm ?? model.minImpellerMm;
+  // A model minimum above a small impeller's maximum would leave no range; fall back to 80 % of the maximum.
+  return { min_mm: min < max ? min : Math.round(max * 0.8), max_mm: max };
+}
+
+/** Why a hydraulic cannot be chosen for a pump of this model, or null when it can. */
+export function hydraulicChoiceProblem(
+  hydraulic: { modelId: string; status: string } | null | undefined,
+  modelId: string,
+  alreadyChosen = false
+): string | null {
+  if (!hydraulic) return 'Impeller and volute combination not found';
+  if (hydraulic.modelId !== modelId) return 'That impeller and volute combination belongs to a different pump model';
+  if (hydraulic.status === 'obsolete' && !alreadyChosen) {
+    return 'That impeller and volute combination is obsolete and cannot be chosen for a new selection';
+  }
+  return null;
+}
+
+export interface HydraulicCheckMessage {
+  tier: 'warning' | 'advisory';
+  code: string;
+  message: string;
+  suggestion?: string;
+}
+
+/** Validation messages about the chosen hydraulic of a configured pump. */
+export function hydraulicMessages(
+  hydraulic: { code: string; status: string; minTrimMm: number | null; maxTrimMm: number | null } | null | undefined,
+  model: { minImpellerMm: number; maxImpellerMm: number },
+  trimMm: number | null
+): HydraulicCheckMessage[] {
+  if (!hydraulic) return [];
+  const out: HydraulicCheckMessage[] = [];
+  if (hydraulic.status === 'obsolete') {
+    out.push({
+      tier: 'warning',
+      code: 'HYDRAULIC_OBSOLETE',
+      message: `Impeller and volute combination ${hydraulic.code} is obsolete.`,
+      suggestion: 'Choose a released combination on the Hydraulic tab.',
+    });
+  } else if (hydraulic.status === 'development') {
+    out.push({
+      tier: 'advisory',
+      code: 'HYDRAULIC_IN_DEVELOPMENT',
+      message: `Impeller and volute combination ${hydraulic.code} is still in development and has not been released.`,
+    });
+  }
+  const { min_mm, max_mm } = effectiveTrimLimits(model, hydraulic);
+  if (trimMm !== null && (trimMm < min_mm || trimMm > max_mm)) {
+    out.push({
+      tier: 'warning',
+      code: 'TRIM_OUTSIDE_HYDRAULIC_RANGE',
+      message: `Impeller diameter ${trimMm} mm is outside the ${min_mm} to ${max_mm} mm range of combination ${hydraulic.code}.`,
+      suggestion: 'Use Auto Trim on the Hydraulic tab or choose another combination.',
+    });
+  }
+  return out;
 }
 
 // --- Data access -------------------------------------------------------------
@@ -300,4 +367,23 @@ export async function deleteHydraulic(modelId: string, hydraulicId: string) {
   }
   await prisma.modelHydraulic.delete({ where: { id: hydraulicId } });
   await settleDefault(modelId);
+}
+
+/** The default hydraulic of a model, if it has a usable one. */
+export async function defaultHydraulicId(modelId: string): Promise<string | null> {
+  const h = await prisma.modelHydraulic.findFirst({
+    where: { modelId, isDefault: true, status: { not: 'obsolete' } },
+    select: { id: true },
+  });
+  return h?.id ?? null;
+}
+
+/** Throws unless the hydraulic can be chosen for a pump of this model. */
+export async function assertHydraulicChoice(hydraulicId: unknown, modelId: string, currentId?: string | null) {
+  if (typeof hydraulicId !== 'string' || !UUID.test(hydraulicId)) {
+    throw new ModelPartError(400, 'hydraulic_id must be a valid UUID or null');
+  }
+  const hydraulic = await prisma.modelHydraulic.findUnique({ where: { id: hydraulicId } });
+  const problem = hydraulicChoiceProblem(hydraulic, modelId, hydraulicId === currentId);
+  if (problem) throw new ModelPartError(hydraulic ? 400 : 404, problem);
 }

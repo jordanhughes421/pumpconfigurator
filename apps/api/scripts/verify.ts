@@ -1276,12 +1276,16 @@ async function verifyHydraulics(): Promise<boolean> {
     fail('no OH2 family seeded');
     return false;
   }
+  await prisma.pumpConfigurationRecord.deleteMany({ where: { pumpSize: { model: { modelCode: '__verify_hydraulics__' } } } });
+  await prisma.pumpSize.deleteMany({ where: { model: { modelCode: '__verify_hydraulics__' } } });
+  await prisma.project.deleteMany({ where: { name: '__verify_hydraulics__' } });
   await prisma.pumpModel.deleteMany({ where: { familyId: family.id, modelCode: '__verify_hydraulics__' } });
   const model = await prisma.pumpModel.create({
     data: { familyId: family.id, modelCode: '__verify_hydraulics__', maxImpellerMm: 330, minImpellerMm: 250, ratedSpeedRpm: 1780 },
   });
   const base = `${API_BASE}/api/pumps/models/${model.id}/hydraulics`;
   const created: { impellers: string[]; volutes: string[] } = { impellers: [], volutes: [] };
+  let projectId: string | null = null;
 
   try {
     // Impellers and a casing with pattern and part numbers, through the geometry endpoints
@@ -1329,6 +1333,38 @@ async function verifyHydraulics(): Promise<boolean> {
     if (res.status === 409) pass('a code already used on the model is rejected');
     else fail(`duplicate code returned ${res.status}, expected 409`);
 
+    // A configured pump starts on the default combination and can switch
+    const project = await prisma.project.create({ data: { name: '__verify_hydraulics__' } });
+    projectId = project.id;
+    const size = await prisma.pumpSize.create({
+      data: { modelId: model.id, sizeDesignation: 'V1', impellerDiameterMm: 330, speedRpm: 1780 },
+    });
+    res = await send(`${API_BASE}/api/configurations`, 'POST', { project_id: project.id, pump_size_id: size.id, duty_flow_m3h: 100, duty_head_m: 50, npsha_m: 5 });
+    const cfg = await res.json() as any;
+    if (res.status === 201 && cfg.hydraulicId === lf.id) pass('a new configuration starts on the default combination');
+    else fail(`new configuration did not take the default combination (status ${res.status})`);
+
+    res = await send(`${API_BASE}/api/configurations/${cfg.id}`, 'PUT', { hydraulic_id: a.id, impeller_trim_mm: 255 });
+    body = await res.json() as any;
+    if (res.ok && body.hydraulic?.code === 'A' && body.hydraulic.impeller?.patternNumber === 'D-5727' && body.hydraulic.volute?.patternNumber === 'C02-166782') {
+      pass('a configuration can switch combination and returns its pattern numbers');
+    } else fail(`switching combination failed (status ${res.status})`);
+
+    res = await send(`${API_BASE}/api/configurations/${cfg.id}/validate`, 'POST', {});
+    body = await res.json() as any;
+    const codes = (body.messages ?? []).map((m: any) => m.code);
+    if (res.ok && codes.includes('TRIM_OUTSIDE_HYDRAULIC_RANGE') && codes.includes('HYDRAULIC_IN_DEVELOPMENT')) {
+      pass('validation flags a trim outside the combination range and an unreleased combination');
+    } else fail(`validation did not flag the combination (status ${res.status}, codes ${codes.join(',')})`);
+
+    res = await send(`${API_BASE}/api/configurations/${cfg.id}`, 'PUT', { hydraulic_id: '00000000-0000-4000-8000-000000000000' });
+    if (res.status === 404) pass('an unknown combination is rejected');
+    else fail(`unknown combination returned ${res.status}, expected 404`);
+
+    res = await send(`${base}/${a.id}`, 'DELETE');
+    if (res.status === 409) pass('a combination used by a configuration cannot be deleted');
+    else fail(`deleting a used combination returned ${res.status}, expected 409`);
+
     // An obsolete hydraulic gives up the default
     res = await send(`${base}/${lf.id}`, 'PUT', { status: 'obsolete' });
     body = await res.json() as any;
@@ -1337,6 +1373,10 @@ async function verifyHydraulics(): Promise<boolean> {
       pass('marking the default obsolete moves the default to a usable pairing');
     } else fail(`obsolete default was not replaced (status ${res.status})`);
 
+    res = await send(`${API_BASE}/api/configurations/${cfg.id}`, 'PUT', { hydraulic_id: lf.id });
+    if (res.status === 400) pass('an obsolete combination cannot be newly chosen');
+    else fail(`choosing an obsolete combination returned ${res.status}, expected 400`);
+
     res = await send(`${base}/${lf.id}`, 'DELETE');
     body = await res.json() as any;
     if (res.ok && body.hydraulics.length === 1) pass('an unused pairing can be deleted');
@@ -1344,6 +1384,9 @@ async function verifyHydraulics(): Promise<boolean> {
   } catch (err: any) {
     fail(`could not reach API at ${API_BASE} (${err.message})`);
   } finally {
+    await prisma.pumpConfigurationRecord.deleteMany({ where: { pumpSize: { modelId: model.id } } });
+    await prisma.pumpSize.deleteMany({ where: { modelId: model.id } });
+    if (projectId) await prisma.project.delete({ where: { id: projectId } });
     await prisma.modelHydraulic.deleteMany({ where: { modelId: model.id } });
     await prisma.impellerGeometry.deleteMany({ where: { modelId: model.id } });
     await prisma.voluteGeometry.deleteMany({ where: { modelId: model.id } });

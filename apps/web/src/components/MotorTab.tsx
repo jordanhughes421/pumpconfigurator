@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { trimLimits } from '../lib/trimLimits';
 import { apiGet } from '../lib/api';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 import type { CertificationCode } from '@magnum-opus/shared';
@@ -49,7 +50,7 @@ export function MotorTab({ config, certs }: Props) {
     if (dutyPerformance) return;
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
-      Number(config.pumpSize.model.minImpellerMm), Number(config.pumpSize.model.maxImpellerMm),
+      trimLimits(config).minD, trimLimits(config).maxD,
       { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps

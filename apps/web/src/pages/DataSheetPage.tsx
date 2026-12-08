@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { trimLimits, hydraulicLabel } from '../lib/trimLimits';
 import { useParams, Link } from 'react-router-dom';
 import { useConfigurationStore } from '../stores/configurationStore';
 import { useProjectStore } from '../stores/projectStore';
@@ -39,7 +40,7 @@ export function DataSheetPage() {
     if (!ready || !config) return;
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
-      Number(config.pumpSize.model.minImpellerMm), Number(config.pumpSize.model.maxImpellerMm),
+      trimLimits(config).minD, trimLimits(config).maxD,
       { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm },
     );
     validate(config.id).catch(() => {});
@@ -102,7 +103,8 @@ export function DataSheetPage() {
 
           <Section title="Pump">
             <Row label="Impeller diameter" value={u.fmt(trimMm || Number(config.impellerTrimMm), 'length')} />
-            <Row label="Impeller range" value={`${u.num(Number(ps.model.minImpellerMm), 'length')} to ${u.fmt(Number(ps.model.maxImpellerMm), 'length')}`} />
+            <Row label="Impeller range" value={`${u.num(trimLimits(config).minD, 'length')} to ${u.fmt(trimLimits(config).maxD, 'length')}`} />
+            {config.hydraulic && <Row label="Impeller and volute" value={hydraulicLabel(config.hydraulic)} />}
             <Row label="Speed" value={`${speedRpm || config.speedRpm || ps.speedRpm} rpm`} />
             <Row label="Stages" value={String(config.numStages)} />
           </Section>
@@ -194,8 +196,8 @@ export function DataSheetPage() {
                 operatingPoint={null}
                 systemHStatic={null}
                 systemK={null}
-                minImpellerMm={Number(ps.model.minImpellerMm)}
-                maxImpellerMm={Number(ps.model.maxImpellerMm)}
+                minImpellerMm={trimLimits(config).minD}
+                maxImpellerMm={trimLimits(config).maxD}
               />
             </div>
           </Section>

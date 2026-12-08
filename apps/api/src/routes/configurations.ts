@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { validateMaterialSelection } from '../services/validationEngine.js';
 import { getMutualRequirements } from '../services/certificationEngine.js';
+import { assertHydraulicChoice, defaultHydraulicId, hydraulicMessages } from '../services/hydraulics.js';
+import { ModelPartError } from '../services/modelParts.js';
 import type { CertificationCode } from '@magnum-opus/shared';
 
 const router: Router = Router();
@@ -9,13 +11,21 @@ const prisma = new PrismaClient();
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// The chosen impeller and volute combination, with the numbers a data sheet shows.
+const HYDRAULIC_INCLUDE = {
+  include: {
+    impeller: { select: { id: true, patternNumber: true, partNumber: true, d2MaxMm: true } },
+    volute: { select: { id: true, patternNumber: true, partNumber: true, componentKind: true } },
+  },
+} as const;
+
 // POST /api/configurations — Create a configuration
 router.post('/', async (req, res, next) => {
   try {
     const {
       project_id, pump_size_id, tag_number, service,
       duty_flow_m3h, duty_head_m, npsha_m, fluid_sg, fluid_temp_c,
-      impeller_trim_mm, speed_rpm, num_stages,
+      impeller_trim_mm, speed_rpm, num_stages, hydraulic_id,
     } = req.body;
 
     if (!project_id || !UUID_RE.test(project_id)) {
@@ -27,10 +37,28 @@ router.post('/', async (req, res, next) => {
       return;
     }
 
+    // A new pump starts on the model's default impeller and volute combination.
+    const size = await prisma.pumpSize.findUnique({ where: { id: pump_size_id }, select: { modelId: true } });
+    let hydraulicId: string | null = null;
+    if (size) {
+      if (hydraulic_id != null) {
+        try {
+          await assertHydraulicChoice(hydraulic_id, size.modelId);
+        } catch (err) {
+          if (err instanceof ModelPartError) { res.status(err.status).json({ error: err.message }); return; }
+          throw err;
+        }
+        hydraulicId = hydraulic_id;
+      } else if (hydraulic_id === undefined) {
+        hydraulicId = await defaultHydraulicId(size.modelId);
+      }
+    }
+
     const config = await prisma.pumpConfigurationRecord.create({
       data: {
         projectId: project_id,
         pumpSizeId: pump_size_id,
+        hydraulicId,
         tagNumber: tag_number ?? null,
         service: service ?? null,
         dutyFlowM3h: duty_flow_m3h ?? 0,
@@ -97,6 +125,7 @@ router.get('/:id', async (req, res, next) => {
         pumpSize: {
           include: { model: { include: { family: true } } },
         },
+        hydraulic: HYDRAULIC_INCLUDE,
         materialSelections: { include: { material: true, partNumber: { select: { id: true, partNumber: true } } } },
         propertyValues: { include: { propertyDef: true } },
         bearingLubrication: true,
@@ -126,7 +155,7 @@ router.put('/:id', async (req, res, next) => {
       motor_option_id, baseplate_id, seal_type, seal_plan, coupling_type, seal_face_material, seal_elastomer,
       baseplate_frame_type, baseplate_material, baseplate_has_drip_rim,
       baseplate_has_drain, baseplate_grout_type, baseplate_domestic,
-      lubrication_type, manufactured_in_us,
+      lubrication_type, manufactured_in_us, hydraulic_id,
       material_selections,
     } = req.body;
 
@@ -151,12 +180,32 @@ router.put('/:id', async (req, res, next) => {
     if (baseplate_domestic !== undefined) data.baseplateDomestic = baseplate_domestic;
     if (lubrication_type !== undefined) data.lubricationType = lubrication_type;
     if (manufactured_in_us !== undefined) data.manufacturedInUs = manufactured_in_us;
+    if (hydraulic_id !== undefined) {
+      if (hydraulic_id !== null) {
+        const current = await prisma.pumpConfigurationRecord.findUnique({
+          where: { id: req.params.id },
+          select: { hydraulicId: true, pumpSize: { select: { modelId: true } } },
+        });
+        if (!current) {
+          res.status(404).json({ error: 'Configuration not found' });
+          return;
+        }
+        try {
+          await assertHydraulicChoice(hydraulic_id, current.pumpSize.modelId, current.hydraulicId);
+        } catch (err) {
+          if (err instanceof ModelPartError) { res.status(err.status).json({ error: err.message }); return; }
+          throw err;
+        }
+      }
+      data.hydraulicId = hydraulic_id;
+    }
 
     const config = await prisma.pumpConfigurationRecord.update({
       where: { id: req.params.id },
       data,
       include: {
         pumpSize: { include: { model: { include: { family: true } } } },
+        hydraulic: HYDRAULIC_INCLUDE,
         materialSelections: { include: { material: true, partNumber: { select: { id: true, partNumber: true } } } },
         bearingLubrication: true,
         motor: true,
@@ -201,7 +250,8 @@ router.put('/:id', async (req, res, next) => {
         where: { id: req.params.id },
         include: {
           pumpSize: { include: { model: { include: { family: true } } } },
-          materialSelections: { include: { material: true, partNumber: { select: { id: true, partNumber: true } } } },
+          hydraulic: HYDRAULIC_INCLUDE,
+        materialSelections: { include: { material: true, partNumber: { select: { id: true, partNumber: true } } } },
           bearingLubrication: true,
           motor: true,
           baseplate: true,
@@ -227,6 +277,7 @@ router.post('/:id/validate', async (req, res, next) => {
       where: { id: req.params.id },
       include: {
         pumpSize: { include: { model: { include: { family: true } } } },
+        hydraulic: true,
         materialSelections: true,
         project: true,
       },
@@ -254,6 +305,18 @@ router.post('/:id/validate', async (req, res, next) => {
       manufactured_in_us: config.manufacturedInUs,
       api610_material_class: config.project.api610MaterialClass,
     });
+
+    const model = config.pumpSize.model;
+    messages.push(...hydraulicMessages(
+      config.hydraulic && {
+        code: config.hydraulic.code,
+        status: config.hydraulic.status,
+        minTrimMm: config.hydraulic.minTrimMm === null ? null : Number(config.hydraulic.minTrimMm),
+        maxTrimMm: config.hydraulic.maxTrimMm === null ? null : Number(config.hydraulic.maxTrimMm),
+      },
+      { minImpellerMm: Number(model.minImpellerMm), maxImpellerMm: Number(model.maxImpellerMm) },
+      config.impellerTrimMm === null ? null : Number(config.impellerTrimMm),
+    ));
 
     const summary = {
       hard_blocks: messages.filter(m => m.tier === 'hard_block').length,
