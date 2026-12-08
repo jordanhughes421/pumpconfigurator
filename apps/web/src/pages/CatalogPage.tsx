@@ -406,6 +406,12 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
               <span className="text-xs text-zinc-600">{cs.source}</span>
               <span className="text-xs text-zinc-600">{count(cs.curves.length, 'curve')}</span>
             </button>
+            {cs.hydraulic && (
+              <Link to={`/catalog/models/${cs.hydraulic.modelId}`} state={{ view: 'hydraulics' }} title="These curves belong to this impeller and volute combination. Change it in Model setup."
+                className="px-1.5 py-0.5 text-[10px] bg-emerald-950 text-emerald-300 rounded hover:text-emerald-200">
+                Combination {cs.hydraulic.code}
+              </Link>
+            )}
             <div className="flex gap-2">
               <button
                 onClick={async () => { await updateCurveSet(cs.id, { is_reference: !cs.isReference }); }}
@@ -438,7 +444,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
               {testAgainst === cs.id && (
                 <TestCompare
                   source={cs}
-                  onSaveSet={async (data) => { await createCurveSet({ ...data, size_id: sizeId }); }}
+                  onSaveSet={async (data) => { await createCurveSet({ ...data, size_id: sizeId, hydraulic_id: cs.hydraulicId ?? undefined }); }}
                   onCancel={() => setTestAgainst(null)}
                 />
               )}
@@ -447,7 +453,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
                 <CurveGenerate
                   source={cs}
                   onCreate={async (data) => {
-                    const made = await createCurveSet({ ...data, size_id: sizeId });
+                    const made = await createCurveSet({ ...data, size_id: sizeId, hydraulic_id: cs.hydraulicId ?? undefined });
                     setGenerateFrom(null);
                     setExpandedSet(made.id);
                   }}

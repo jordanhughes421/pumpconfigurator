@@ -634,13 +634,14 @@ export async function restoreRevision(modelId: string, revision: string, author:
       for (const c of target.curves) {
         if (!sizeIds.has(c.size_id)) { kept.push(`Curves of size ${c.size}: the size no longer exists, so they were not restored`); continue; }
         const exists = live.curves.some(x => x.id === c.id);
+        const hydraulicId = c.hydraulic_id && hydraulicIds.has(c.hydraulic_id) ? c.hydraulic_id : null;
         const clash = await tx.performanceCurveSet.findFirst({
-          where: { sizeId: c.size_id, speedRpm: c.speed_rpm, impellerDiameterMm: c.impeller_diameter_mm, id: { not: c.id } },
+          where: { sizeId: c.size_id, speedRpm: c.speed_rpm, impellerDiameterMm: c.impeller_diameter_mm, hydraulicId, id: { not: c.id } },
         });
         if (clash) { kept.push(`${c.size}, ${c.speed_rpm} rpm, ${c.impeller_diameter_mm} mm curves exist as a newer set and were not replaced`); continue; }
         const data = {
           speedRpm: c.speed_rpm, impellerDiameterMm: c.impeller_diameter_mm, source: c.source, isReference: c.is_reference,
-          hydraulicId: c.hydraulic_id && hydraulicIds.has(c.hydraulic_id) ? c.hydraulic_id : null,
+          hydraulicId,
         };
         if (exists) await tx.performanceCurveSet.update({ where: { id: c.id }, data });
         else await tx.performanceCurveSet.create({ data: { id: c.id, sizeId: c.size_id, ...data } });

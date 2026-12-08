@@ -55,7 +55,7 @@ export function LifeCyclePage() {
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
       trimLimits(config).minD, trimLimits(config).maxD,
-      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm },
+      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId },
     );
     // Load once per configuration.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -130,6 +130,9 @@ export interface CurveSetWithData {
   viscosityCst: number;
   source: string;
   isReference: boolean;
+  /** The impeller and volute combination these curves belong to, when tied to one */
+  hydraulicId?: string | null;
+  hydraulic?: { code: string; modelId: string } | null;
   curves: CurveDataRow[];
 }
 

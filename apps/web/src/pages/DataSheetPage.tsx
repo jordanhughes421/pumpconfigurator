@@ -43,7 +43,7 @@ export function DataSheetPage() {
   const [picked, setPicked] = useState<DataSheetFormat | null>(null);
   const { activeProject, fetchProject } = useProjectStore();
   const {
-    dutyPerformance, bepFlow, trimMm, speedRpm, fetchCurves, loading: curvesLoading, scaledCurves, referenceCurves,
+    dutyPerformance, bepFlow, trimMm, speedRpm, fetchCurves, loading: curvesLoading, scaledCurves, referenceCurves, curveSource,
   } = useCurveStore();
   const u = useUnits();
 
@@ -58,7 +58,7 @@ export function DataSheetPage() {
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
       trimLimits(config).minD, trimLimits(config).maxD,
-      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm },
+      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId },
     );
     validate(config.id).catch(() => {});
     // Load once per configuration.
@@ -184,6 +184,9 @@ export function DataSheetPage() {
       <Row label="Impeller diameter" value={u.fmt(trimMm || Number(config.impellerTrimMm), 'length')} />
       <Row label={format === 'api610' ? 'Impeller, minimum to maximum' : 'Impeller range'} value={`${u.num(trimLimits(config).minD, 'length')} to ${u.fmt(trimLimits(config).maxD, 'length')}`} />
       {config.hydraulic && <Row label="Impeller and volute" value={hydraulicLabel(config.hydraulic)} />}
+      {config.hydraulic && curveSource && (
+        <Row label="Curve basis" wrap value={curveSource.match === 'pairing' ? `Curves of combination ${curveSource.hydraulic_code}` : curveSource.match === 'size' ? 'Catalog curves of the pump size' : `Curves of combination ${curveSource.hydraulic_code}, not of this combination`} />
+      )}
       <Row label="Speed" value={`${speedRpm || config.speedRpm || ps.speedRpm} rpm`} />
       <Row label="Stages" value={String(config.numStages)} />
       {format !== 'house' && <Row label="Suction nozzle" value={nozzle(ps.model.suctionSizeMm, flange('suction_flange'))} />}
