@@ -28,6 +28,8 @@ interface BookDetail {
   book: Book;
   items: Item[];
   coverage: Array<{ kind: string; total: number; priced: number }>;
+  /** True when the person looking may not see internal cost */
+  costs_hidden?: boolean;
 }
 
 const KIND_LABELS: Record<string, string> = {
@@ -89,6 +91,7 @@ export function PricesPanel() {
 
   const sample = books.find(b => b.is_sample);
   const book = detail?.book;
+  const showCost = !detail?.costs_hidden;
 
   const savePrice = (item: Item, key: 'price' | 'cost') => (e: React.FocusEvent<HTMLInputElement>) => {
     if (!book) return;
@@ -215,7 +218,7 @@ export function PricesPanel() {
                   <th scope="col" className="px-3 py-2 font-medium">Item</th>
                   <th scope="col" className="px-3 py-2 font-medium">Belongs to</th>
                   <th scope="col" className="px-3 py-2 font-medium w-32">Price ({book.currency})</th>
-                  <th scope="col" className="px-3 py-2 font-medium w-32">Cost ({book.currency})</th>
+                  {showCost && <th scope="col" className="px-3 py-2 font-medium w-32">Cost ({book.currency})</th>}
                 </tr>
               </thead>
               <tbody>
@@ -227,19 +230,19 @@ export function PricesPanel() {
                       <input key={`p-${i.price}`} type="number" min="0" step="any" defaultValue={i.price ?? ''} placeholder="not priced" disabled={busy}
                         aria-label={`Price of ${i.label}`} onBlur={savePrice(i, 'price')} className={field} />
                     </td>
-                    <td className="px-3 py-1.5">
+                    {showCost && <td className="px-3 py-1.5">
                       <input key={`c-${i.cost}-${i.price}`} type="number" min="0" step="any" defaultValue={i.cost ?? ''} placeholder="optional" disabled={busy || i.price === null}
                         aria-label={`Cost of ${i.label}`} onBlur={savePrice(i, 'cost')} className={field} />
-                    </td>
+                    </td>}
                   </tr>
                 ))}
                 {rows.length === 0 && (
-                  <tr><td colSpan={4} className="px-3 py-3 text-zinc-500">Nothing of this kind exists yet.</td></tr>
+                  <tr><td colSpan={showCost ? 4 : 3} className="px-3 py-3 text-zinc-500">Nothing of this kind exists yet.</td></tr>
                 )}
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-zinc-500">Prices save when you leave a field. Clear a price to mark the item as not priced. Cost is internal and never printed.</p>
+          <p className="text-xs text-zinc-500">Prices save when you leave a field. Clear a price to mark the item as not priced.{showCost ? ' Cost is internal: only admins see it, and it is never printed. It gives the margin on the BOM and on quotes.' : ''}</p>
         </>
       )}
     </div>

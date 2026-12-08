@@ -5,6 +5,8 @@ import { applyImport, buildTemplate, isImportKind, listKinds, previewImport, typ
 // Bulk import from Excel or CSV. The file is sent as the raw request body, first to
 // /preview (changes nothing) and then, unchanged, to /apply.
 
+import { seesCost } from '../services/auth.js';
+
 const router: Router = Router();
 const upload = express.raw({ type: () => true, limit: '10mb' });
 
@@ -32,6 +34,10 @@ router.get('/kinds', (_req, res) => {
 router.get('/:kind/template', async (req, res, next) => {
   try {
     const kind = kindOf(req.params.kind);
+    if (kind === 'prices' && req.query.filled === '1' && !seesCost(req.user?.role)) {
+      res.status(403).json({ error: 'The price download holds internal costs, so only an admin can take it' });
+      return;
+    }
     const format = req.query.format === 'csv' ? 'csv' : 'xlsx';
     const file = await buildTemplate(kind, format, req.query.filled === '1', { book_id: req.query.book_id });
     res.setHeader('Content-Type', file.contentType);
@@ -43,6 +49,11 @@ router.get('/:kind/template', async (req, res, next) => {
 // POST /api/import/:kind/preview?book_id= — Check a file and list what it would change
 router.post('/:kind/preview', upload, async (req, res, next) => {
   try {
+    // The check lists current costs next to the new ones
+    if (req.params.kind === 'prices' && !seesCost(req.user?.role)) {
+      res.status(403).json({ error: 'A price file is checked against internal costs, so only an admin can load one' });
+      return;
+    }
     res.json(await previewImport(kindOf(req.params.kind), fileOf(req.body), { book_id: req.query.book_id }));
   } catch (err) { sendError(err, res, next); }
 });

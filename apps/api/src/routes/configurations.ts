@@ -3,7 +3,8 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { validateMaterialSelection } from '../services/validationEngine.js';
 import { getMutualRequirements } from '../services/certificationEngine.js';
 import { getBom } from '../services/bom.js';
-import { priceConfiguration } from '../services/pricing.js';
+import { priceConfiguration, withoutCost } from '../services/pricing.js';
+import { seesCost } from '../services/auth.js';
 import { createMiscItem, deleteMiscItem, getPumpMiscItems, setExcludedMiscItems, updateMiscItem } from '../services/miscItems.js';
 import { assertConstructionChoice } from '../services/constructions.js';
 import { assertHydraulicChoice, defaultHydraulicId, hydraulicMessages } from '../services/hydraulics.js';
@@ -339,7 +340,8 @@ router.get('/:id/bom', async (req, res, next) => {
 router.get('/:id/price', async (req, res, next) => {
   try {
     const bookId = typeof req.query.bookId === 'string' ? req.query.bookId : undefined;
-    res.json(await priceConfiguration(req.params.id, bookId));
+    const price = await priceConfiguration(req.params.id, bookId);
+    res.json(seesCost(req.user?.role) ? price : withoutCost(price));
   } catch (err) {
     if (err instanceof ModelPartError) { res.status(err.status).json({ error: err.message }); return; }
     next(err);
@@ -364,7 +366,7 @@ router.get('/:id/misc-items', async (req, res, next) => {
 // POST /api/configurations/:id/misc-items — Add a line to this pump
 router.post('/:id/misc-items', async (req, res, next) => {
   try {
-    await createMiscItem({ configurationId: req.params.id }, req.body);
+    await createMiscItem({ configurationId: req.params.id }, req.body, seesCost(req.user?.role));
     res.status(201).json(await getBom(req.params.id));
   } catch (err) { sendBomError(err, res, next); }
 });
@@ -380,7 +382,7 @@ router.put('/:id/misc-items/excluded', async (req, res, next) => {
 // PUT /api/configurations/:id/misc-items/:itemId
 router.put('/:id/misc-items/:itemId', async (req, res, next) => {
   try {
-    await updateMiscItem({ configurationId: req.params.id }, req.params.itemId, req.body);
+    await updateMiscItem({ configurationId: req.params.id }, req.params.itemId, req.body, seesCost(req.user?.role));
     res.json(await getBom(req.params.id));
   } catch (err) { sendBomError(err, res, next); }
 });

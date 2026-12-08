@@ -5,6 +5,8 @@ import {
   listPriceBooks, updatePriceBook, upsertPriceEntries,
 } from '../services/pricing.js';
 
+import { seesCost } from '../services/auth.js';
+
 const router: Router = Router();
 
 const sendError = (err: unknown, res: Response, next: NextFunction) => {
@@ -35,14 +37,14 @@ router.post('/sample', async (_req, res, next) => {
 
 // GET /api/price-books/:id — The book, every priceable item (priced or not) and coverage
 router.get('/:id', async (req, res, next) => {
-  try { res.json(await getPriceBook(req.params.id)); } catch (err) { sendError(err, res, next); }
+  try { res.json(await getPriceBook(req.params.id, seesCost(req.user?.role))); } catch (err) { sendError(err, res, next); }
 });
 
 // PUT /api/price-books/:id — name, currency, effective_from, notes, status
 router.put('/:id', async (req, res, next) => {
   try {
     await updatePriceBook(req.params.id, req.body);
-    res.json(await getPriceBook(req.params.id));
+    res.json(await getPriceBook(req.params.id, seesCost(req.user?.role)));
   } catch (err) { sendError(err, res, next); }
 });
 
@@ -58,7 +60,7 @@ router.delete('/:id', async (req, res, next) => {
 router.put('/:id/entries', async (req, res, next) => {
   try {
     await upsertPriceEntries(req.params.id, req.body?.entries);
-    res.json(await getPriceBook(req.params.id));
+    res.json(await getPriceBook(req.params.id, seesCost(req.user?.role)));
   } catch (err) { sendError(err, res, next); }
 });
 
@@ -66,7 +68,7 @@ router.put('/:id/entries', async (req, res, next) => {
 router.delete('/:id/entries', async (req, res, next) => {
   try {
     await deletePriceEntry(req.params.id, req.query.kind, req.query.ref_id);
-    res.json(await getPriceBook(req.params.id));
+    res.json(await getPriceBook(req.params.id, seesCost(req.user?.role)));
   } catch (err) { sendError(err, res, next); }
 });
 

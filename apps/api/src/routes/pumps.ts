@@ -13,6 +13,7 @@ import {
 import { CLASH_CHOICES, NumberClashError, generatePartNumbers, updatePartNumber } from '../services/partNumbering.js';
 import { createConstruction, deleteConstruction, getConstructions, updateConstruction } from '../services/constructions.js';
 import { addDimension, getDataSheetSetup, removeDimension, setDataSheetFormats, setDimension } from '../services/dimensions.js';
+import { seesCost } from '../services/auth.js';
 import { createMiscItem, deleteMiscItem, listMiscItems, updateMiscItem } from '../services/miscItems.js';
 import { compareModelRevisions, getModelHistory, recordRevision, restoreRevision } from '../services/modelRevisions.js';
 import { searchParts, sharePart, unsharePart, whereUsed } from '../services/sharedParts.js';
@@ -459,23 +460,23 @@ router.delete('/models/:id/dimensions/:key', async (req, res, next) => {
 // GET /api/pumps/models/:id/misc-items
 router.get('/models/:id/misc-items', async (req, res, next) => {
   try {
-    res.json({ items: await listMiscItems({ modelId: req.params.id }) });
+    res.json({ items: await listMiscItems({ modelId: req.params.id }, seesCost(req.user?.role)) });
   } catch (err) { sendPartError(err, res, next); }
 });
 
 // POST /api/pumps/models/:id/misc-items — { description, part_number?, material?, quantity?, unit?, unit_price?, notes? }
 router.post('/models/:id/misc-items', async (req, res, next) => {
   try {
-    await createMiscItem({ modelId: req.params.id }, req.body);
-    res.status(201).json({ items: await listMiscItems({ modelId: req.params.id }) });
+    await createMiscItem({ modelId: req.params.id }, req.body, seesCost(req.user?.role));
+    res.status(201).json({ items: await listMiscItems({ modelId: req.params.id }, seesCost(req.user?.role)) });
   } catch (err) { sendPartError(err, res, next); }
 });
 
 // PUT /api/pumps/models/:id/misc-items/:itemId
 router.put('/models/:id/misc-items/:itemId', async (req, res, next) => {
   try {
-    await updateMiscItem({ modelId: req.params.id }, req.params.itemId, req.body);
-    res.json({ items: await listMiscItems({ modelId: req.params.id }) });
+    await updateMiscItem({ modelId: req.params.id }, req.params.itemId, req.body, seesCost(req.user?.role));
+    res.json({ items: await listMiscItems({ modelId: req.params.id }, seesCost(req.user?.role)) });
   } catch (err) { sendPartError(err, res, next); }
 });
 
@@ -483,7 +484,7 @@ router.put('/models/:id/misc-items/:itemId', async (req, res, next) => {
 router.delete('/models/:id/misc-items/:itemId', async (req, res, next) => {
   try {
     await deleteMiscItem({ modelId: req.params.id }, req.params.itemId);
-    res.json({ items: await listMiscItems({ modelId: req.params.id }) });
+    res.json({ items: await listMiscItems({ modelId: req.params.id }, seesCost(req.user?.role)) });
   } catch (err) { sendPartError(err, res, next); }
 });
 

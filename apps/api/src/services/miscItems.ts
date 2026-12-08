@@ -20,6 +20,7 @@ export interface MiscItemData {
   quantity?: number;
   unit?: string;
   unitPrice?: number | null;
+  unitCost?: number | null;
   notes?: string | null;
   sortOrder?: number;
 }
@@ -71,6 +72,14 @@ export function parseMiscItem(input: any, requireAll: boolean): { error: string 
       data.unitPrice = Math.round(p * 100) / 100;
     }
   }
+  if (input.unit_cost !== undefined) {
+    if (input.unit_cost === null || input.unit_cost === '') data.unitCost = null;
+    else {
+      const c = Number(input.unit_cost);
+      if (!Number.isFinite(c) || c < 0 || c > 9999999999) return { error: 'unit_cost must be zero or more' };
+      data.unitCost = Math.round(c * 100) / 100;
+    }
+  }
   if (input.sort_order !== undefined) {
     if (!Number.isInteger(input.sort_order)) return { error: 'sort_order must be a whole number' };
     data.sortOrder = input.sort_order;
@@ -86,6 +95,8 @@ export interface MiscRow {
   quantity: number;
   unit: string;
   unit_price: number | null;
+  /** Internal cost; only present for people who may see cost */
+  unit_cost?: number | null;
   notes: string | null;
 }
 
@@ -124,8 +135,8 @@ type Owner = { modelId: string } | { configurationId: string };
 
 function toRow(i: {
   id: string; partNumber: string | null; description: string; material: string | null;
-  quantity: unknown; unit: string; unitPrice: unknown; notes: string | null;
-}): MiscRow {
+  quantity: unknown; unit: string; unitPrice: unknown; unitCost?: unknown; notes: string | null;
+}, showCost = false): MiscRow {
   return {
     id: i.id,
     part_number: i.partNumber,
@@ -134,8 +145,16 @@ function toRow(i: {
     quantity: Number(i.quantity),
     unit: i.unit,
     unit_price: i.unitPrice === null || i.unitPrice === undefined ? null : Number(i.unitPrice),
+    ...(showCost ? { unit_cost: i.unitCost === null || i.unitCost === undefined ? null : Number(i.unitCost) } : {}),
     notes: i.notes,
   };
+}
+
+/** Only people who may see cost may set it; from anyone else the field is ignored. */
+function withoutCostInput(input: unknown, mayCost: boolean): unknown {
+  if (mayCost || !input || typeof input !== 'object') return input;
+  const { unit_cost: _cost, ...rest } = input as Record<string, unknown>;
+  return rest;
 }
 
 async function assertOwner(owner: Owner) {
@@ -148,14 +167,14 @@ async function assertOwner(owner: Owner) {
   if (!found) throw new ModelPartError(404, `${what} not found`);
 }
 
-export async function listMiscItems(owner: Owner): Promise<MiscRow[]> {
+export async function listMiscItems(owner: Owner, showCost = false): Promise<MiscRow[]> {
   const rows = await prisma.miscItem.findMany({ where: owner, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] });
-  return rows.map(toRow);
+  return rows.map(r => toRow(r, showCost));
 }
 
-export async function createMiscItem(owner: Owner, input: unknown) {
+export async function createMiscItem(owner: Owner, input: unknown, mayCost = false) {
   await assertOwner(owner);
-  const parsed = parseMiscItem(input, true);
+  const parsed = parseMiscItem(withoutCostInput(input, mayCost), true);
   if ('error' in parsed) throw new ModelPartError(400, parsed.error);
   const last = await prisma.miscItem.findFirst({ where: owner, orderBy: { sortOrder: 'desc' }, select: { sortOrder: true } });
   await prisma.miscItem.create({
@@ -174,9 +193,9 @@ async function loadOwned(owner: Owner, itemId: string) {
   if (!owned) throw new ModelPartError(404, 'Miscellaneous item not found');
 }
 
-export async function updateMiscItem(owner: Owner, itemId: string, input: unknown) {
+export async function updateMiscItem(owner: Owner, itemId: string, input: unknown, mayCost = false) {
   await loadOwned(owner, itemId);
-  const parsed = parseMiscItem(input, false);
+  const parsed = parseMiscItem(withoutCostInput(input, mayCost), false);
   if ('error' in parsed) throw new ModelPartError(400, parsed.error);
   await prisma.miscItem.update({ where: { id: itemId }, data: parsed.data });
 }
@@ -187,7 +206,7 @@ export async function deleteMiscItem(owner: Owner, itemId: string) {
 }
 
 /** The miscellaneous lines of a configured pump, and the model defaults it leaves off. */
-export async function getPumpMiscItems(configurationId: string) {
+export async function getPumpMiscItems(configurationId: string, showCost = false) {
   if (!UUID.test(configurationId)) throw new ModelPartError(400, 'Invalid configuration ID');
   const config = await prisma.pumpConfigurationRecord.findUnique({
     where: { id: configurationId },
@@ -195,8 +214,8 @@ export async function getPumpMiscItems(configurationId: string) {
   });
   if (!config) throw new ModelPartError(404, 'Configuration not found');
   const [modelItems, pumpItems] = await Promise.all([
-    listMiscItems({ modelId: config.pumpSize.modelId }),
-    listMiscItems({ configurationId }),
+    listMiscItems({ modelId: config.pumpSize.modelId }, showCost),
+    listMiscItems({ configurationId }, showCost),
   ]);
   const excluded = Array.isArray(config.excludedMiscItemIds) ? (config.excludedMiscItemIds as string[]) : [];
   return mergeMiscItems(modelItems, pumpItems, excluded);
