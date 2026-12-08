@@ -161,7 +161,7 @@ export function BaseplateTab({ config, certs }: Props) {
         </Field>
 
         {/* Toggles */}
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Toggle
             label="Drip Rim"
             checked={hasDripRim}
@@ -186,7 +186,7 @@ export function BaseplateTab({ config, certs }: Props) {
       {frameType && (
         <section className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
           <h3 className="text-sm font-medium text-zinc-300 mb-3">Baseplate Summary</h3>
-          <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
             <SummaryRow label="Frame" value={FRAME_TYPES.find(f => f.value === frameType)?.label || frameType} />
             <SummaryRow label="Material" value={material || '--'} />
             <SummaryRow label="Grout" value={GROUT_TYPES.find(g => g.value === groutType)?.label || groutType} />

@@ -35,7 +35,7 @@ export function ProjectDetailPage() {
         <span className="text-zinc-100">{activeProject.name}</span>
       </div>
 
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h2 className="text-xl font-semibold text-zinc-100">{activeProject.name}</h2>
         <button
           onClick={() => navigate(`/projects/${projectId}/select`)}
@@ -56,7 +56,7 @@ export function ProjectDetailPage() {
         <p className="text-zinc-500 text-sm">No configurations yet. Click "Add Pump" to search and select a pump.</p>
       ) : (
         <div className="border border-zinc-800 rounded-lg overflow-hidden">
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
             <thead>
               <tr className="bg-zinc-900 border-b border-zinc-800">
                 <th className="text-left px-4 py-2 text-zinc-400 font-medium">Tag</th>
@@ -93,7 +93,7 @@ export function ProjectDetailPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
     </div>

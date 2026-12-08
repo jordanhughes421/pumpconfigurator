@@ -13,12 +13,12 @@ export function CatalogPage() {
   return (
     <div>
       <h2 className="text-xl font-semibold text-zinc-100 mb-4">Catalog</h2>
-      <div className="flex border-b border-zinc-800 mb-6">
+      <div className="flex overflow-x-auto border-b border-zinc-800 mb-6">
         {SUB_TABS.map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+            className={`px-3 sm:px-4 py-2 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
               activeTab === tab
                 ? 'border-blue-500 text-blue-400'
                 : 'border-transparent text-zinc-500 hover:text-zinc-300'
@@ -52,7 +52,7 @@ function PumpsPanel() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <p className="text-sm text-zinc-400">{families.length} pump families</p>
         <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">
           New Family
@@ -80,9 +80,9 @@ function PumpsPanel() {
         <div className="space-y-3">
           {families.map(f => (
             <div key={f.id} className="border border-zinc-800 rounded-lg bg-zinc-900">
-              <div className="flex items-center justify-between p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 p-4">
                 <button onClick={() => setExpandedFamily(expandedFamily === f.id ? null : f.id)} className="text-left flex-1">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <span className="font-medium text-zinc-100">{f.name}</span>
                     <span className="px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded border border-zinc-700">{f.hiTypeCode}</span>
                     <span className="text-xs text-zinc-500">{f.flowRegime} / {f.orientation} / {f.staging}</span>
@@ -97,7 +97,7 @@ function PumpsPanel() {
 
               {expandedFamily === f.id && (
                 <div className="border-t border-zinc-800 p-4 space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs text-zinc-400 font-medium uppercase tracking-wider">Models</span>
                     <button onClick={() => setShowCreateModel(f.id)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500">Add Model</button>
                   </div>
@@ -163,7 +163,7 @@ function FamilyForm({ initial, onSave, onCancel }: { initial?: PumpFamily; onSav
   return (
     <div className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 space-y-3">
       <h4 className="text-sm font-medium text-zinc-300">{initial ? 'Edit' : 'New'} Pump Family</h4>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Input label="Name" value={name} onChange={setName} autoFocus />
         <Input label="HI Type Code" value={hiTypeCode} onChange={setHiTypeCode} placeholder="e.g. OH1" />
         <Select label="Flow Regime" value={flowRegime} onChange={setFlowRegime} options={['centrifugal', 'mixed_flow', 'axial_flow']} />
@@ -211,7 +211,7 @@ function ModelForm({ familyId, initial, onSave, onCancel }: { familyId: string; 
   return (
     <div className="p-3 border border-zinc-700 rounded bg-zinc-900/50 space-y-3">
       <h5 className="text-xs font-medium text-zinc-400">{initial ? 'Edit' : 'New'} Model</h5>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Input label="Model Code" value={modelCode} onChange={setModelCode} autoFocus />
         <Input label="Rated Speed (RPM)" value={ratedSpeedRpm} onChange={setRatedSpeedRpm} type="number" />
         <Input label="Frame Size" value={frameSize} onChange={setFrameSize} />
@@ -239,8 +239,8 @@ function ModelCard({ model, onEdit, onDelete }: { model: PumpModel; onEdit: () =
 
   return (
     <div className="bg-zinc-800/50 rounded border border-zinc-800">
-      <div className="flex items-center justify-between p-3">
-        <button onClick={() => setExpanded(!expanded)} className="text-left flex-1 flex items-center gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 p-3">
+        <button onClick={() => setExpanded(!expanded)} className="text-left flex-1 flex flex-wrap items-center gap-4">
           <span className="text-xs text-zinc-600">{expanded ? '\u25BC' : '\u25B6'}</span>
           <span className="text-sm font-mono text-zinc-100">{model.modelCode}</span>
           <span className="text-xs text-zinc-500">{Number(model.ratedSpeedRpm)} RPM</span>
@@ -276,7 +276,7 @@ function SizesSection({ sizes }: { sizes: PumpSize[] }) {
         <div key={s.id} className="border border-zinc-700/50 rounded bg-zinc-900/50">
           <button
             onClick={() => setExpandedSize(expandedSize === s.id ? null : s.id)}
-            className="w-full text-left p-2 flex items-center gap-4"
+            className="w-full text-left p-2 flex flex-wrap items-center gap-4"
           >
             <span className="text-xs text-zinc-600">{expandedSize === s.id ? '\u25BC' : '\u25B6'}</span>
             <span className="text-sm font-mono text-zinc-200">{s.sizeDesignation}</span>
@@ -305,7 +305,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
 
   return (
     <div className="border-t border-zinc-700/50 p-3 space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-zinc-400 font-medium">Curve Sets ({sets.length})</span>
         <button onClick={() => setShowCreate(true)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500">Add Curve Set</button>
       </div>
@@ -322,8 +322,8 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
 
       {sets.map(cs => (
         <div key={cs.id} className="border border-zinc-700/30 rounded bg-zinc-800/30">
-          <div className="flex items-center justify-between p-2">
-            <button onClick={() => setExpandedSet(expandedSet === cs.id ? null : cs.id)} className="text-left flex-1 flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-2">
+            <button onClick={() => setExpandedSet(expandedSet === cs.id ? null : cs.id)} className="text-left flex-1 flex flex-wrap items-center gap-3">
               <span className="text-xs text-zinc-600">{expandedSet === cs.id ? '\u25BC' : '\u25B6'}</span>
               <span className="text-xs font-mono text-zinc-200">{cs.speedRpm} RPM @ {Number(cs.impellerDiameterMm)} mm</span>
               {cs.isReference && <span className="px-1 py-0.5 text-[10px] bg-blue-900/50 text-blue-400 rounded">REF</span>}
@@ -346,7 +346,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
 
           {expandedSet === cs.id && (
             <div className="border-t border-zinc-700/30 p-3 space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-zinc-500">Curves</span>
                 <button onClick={() => setShowAddCurve(cs.id)} className="px-2 py-0.5 text-[10px] bg-blue-600 text-white rounded hover:bg-blue-500">Add Curve</button>
               </div>
@@ -377,7 +377,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
                       ) : (
                         <div className="flex items-start justify-between p-2 bg-zinc-800/50 rounded border border-zinc-700/30">
                           <div className="flex-1">
-                            <div className="flex items-center gap-3 mb-1">
+                            <div className="flex flex-wrap items-center gap-3 mb-1">
                               <span className="text-xs font-mono font-medium text-zinc-100">{c.curveType}</span>
                               <span className="text-xs text-zinc-500">{c.representation}</span>
                               {c.yUnit && <span className="text-xs text-zinc-600">y: {c.yUnit}</span>}
@@ -445,7 +445,7 @@ function CurveSetForm({ defaults, onSave, onCancel }: {
   return (
     <div className="p-3 border border-zinc-700 rounded bg-zinc-900/50 space-y-2">
       <h5 className="text-xs font-medium text-zinc-400">New Curve Set</h5>
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         <Input label="Speed (RPM)" value={speedRpm} onChange={setSpeedRpm} type="number" autoFocus />
         <Input label="Impeller Diameter (mm)" value={diameterMm} onChange={setDiameterMm} type="number" />
         <Select label="Source" value={source} onChange={setSource} options={['catalog', 'test', 'cfd', 'field']} />
@@ -929,7 +929,7 @@ function CurveDataForm({ curveSetId, initial, existingTypes, onSave, onCancel }:
   return (
     <div className="p-3 border border-zinc-700 rounded bg-zinc-900/50 space-y-2">
       <h5 className="text-xs font-medium text-zinc-400">{initial ? `Edit ${initial.curveType}` : 'Add Curve'}</h5>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         {!initial && (
           <Select label="Curve Type" value={curveType} onChange={setCurveType} options={availableTypes as unknown as string[]} />
         )}
@@ -1001,14 +1001,14 @@ function MaterialsPanel() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm text-zinc-400">{filtered.length} materials</p>
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search materials..."
-            className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 w-64"
+            className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 w-full sm:w-64"
           />
         </div>
         <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">
@@ -1027,7 +1027,7 @@ function MaterialsPanel() {
         <p className="text-zinc-500 text-sm">Loading...</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-zinc-500 border-b border-zinc-800">
                 <th className="pb-2 pr-4">Code</th>
@@ -1076,7 +1076,7 @@ function MaterialsPanel() {
                 )
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
     </div>
@@ -1132,7 +1132,7 @@ function MaterialForm({ initial, onSave, onCancel }: { initial?: CatalogMaterial
   return (
     <div className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 space-y-3">
       <h4 className="text-sm font-medium text-zinc-300">{initial ? 'Edit' : 'New'} Material</h4>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Input label="Material Code" value={materialCode} onChange={setMaterialCode} autoFocus placeholder="e.g. CF8M" />
         <Input label="Common Name" value={commonName} onChange={setCommonName} placeholder="e.g. 316 Stainless Steel" />
         <Select label="Material Group" value={materialGroup} onChange={setMaterialGroup} options={MATERIAL_GROUPS} />
@@ -1146,7 +1146,7 @@ function MaterialForm({ initial, onSave, onCancel }: { initial?: CatalogMaterial
         <Input label="Hardness Min (BHN)" value={hardnessMinBhn} onChange={setHardnessMinBhn} type="number" />
         <Input label="Hardness Max (BHN)" value={hardnessMaxBhn} onChange={setHardnessMaxBhn} type="number" />
       </div>
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <label className="flex items-center gap-2 text-xs text-zinc-400">
           <input type="checkbox" checked={domesticSource} onChange={e => setDomesticSource(e.target.checked)} className="rounded bg-zinc-800 border-zinc-700" />
           Domestic Source Available
@@ -1231,14 +1231,14 @@ function MaterialDetail({ material, componentDefs, certifications, onBack, onSav
         &larr; Back to Materials
       </button>
 
-      <div className="flex items-center gap-4 mb-6">
+      <div className="flex flex-wrap items-center gap-4 mb-6">
         <h3 className="text-lg font-semibold text-zinc-100 font-mono">{material.materialCode}</h3>
         <span className="text-zinc-300">{material.commonName}</span>
         <span className="px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded">{material.materialGroup}</span>
       </div>
 
       {/* Properties summary */}
-      <div className="grid grid-cols-4 gap-4 mb-6 text-sm">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 text-sm">
         <PropCard label="Specification" value={material.specification} />
         <PropCard label="UNS Number" value={material.unsNumber} />
         <PropCard label="Max Temp" value={material.maxTemperatureC != null ? `${material.maxTemperatureC} C` : null} />
@@ -1251,7 +1251,7 @@ function MaterialDetail({ material, componentDefs, certifications, onBack, onSav
 
       {/* Certifications section */}
       <div className="mb-6 p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h4 className="text-sm font-medium text-zinc-300">Certifications</h4>
           <button onClick={handleSaveCerts} disabled={savingCerts} className="px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50">
             {savingCerts ? 'Saving...' : 'Save Certifications'}
@@ -1276,7 +1276,7 @@ function MaterialDetail({ material, componentDefs, certifications, onBack, onSav
 
       {/* Component assignments section */}
       <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h4 className="text-sm font-medium text-zinc-300">Allowed Components</h4>
           <button onClick={handleSaveComps} disabled={savingComps} className="px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50">
             {savingComps ? 'Saving...' : 'Save Components'}
@@ -1343,14 +1343,14 @@ function MotorsPanel() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm text-zinc-400">{filtered.length} motors</p>
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search motors..."
-            className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 w-64"
+            className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 w-full sm:w-64"
           />
         </div>
         <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">
@@ -1369,7 +1369,7 @@ function MotorsPanel() {
         <p className="text-zinc-500 text-sm">Loading...</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-zinc-500 border-b border-zinc-800">
                 <th className="pb-2 pr-4">Manufacturer</th>
@@ -1422,7 +1422,7 @@ function MotorsPanel() {
                 )
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
     </div>
@@ -1480,7 +1480,7 @@ function MotorForm({ initial, onSave, onCancel }: { initial?: CatalogMotor; onSa
   return (
     <div className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 space-y-3">
       <h4 className="text-sm font-medium text-zinc-300">{initial ? 'Edit' : 'New'} Motor</h4>
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Input label="Manufacturer" value={manufacturer} onChange={setManufacturer} autoFocus />
         <Input label="Model Number" value={modelNumber} onChange={setModelNumber} />
         <Input label="Power (kW)" value={powerKw} onChange={setPowerKw} type="number" />
@@ -1496,7 +1496,7 @@ function MotorForm({ initial, onSave, onCancel }: { initial?: CatalogMotor; onSa
         <Input label="Service Factor" value={serviceFactor} onChange={setServiceFactor} type="number" />
         <Input label="Hazardous Class" value={hazardousClass} onChange={setHazardousClass} placeholder="e.g. Class I Div 1" />
       </div>
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <label className="flex items-center gap-2 text-xs text-zinc-400">
           <input type="checkbox" checked={isInverterDuty} onChange={e => setIsInverterDuty(e.target.checked)} className="rounded bg-zinc-800 border-zinc-700" />
           Inverter Duty (VFD)
@@ -1581,7 +1581,7 @@ function ComponentsPanel() {
                   <div key={comp.id}>
                     <button
                       onClick={() => setExpandedComp(expandedComp === comp.id ? null : comp.id)}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-zinc-800/50"
+                      className="w-full flex flex-wrap items-center gap-3 px-4 py-2.5 text-left hover:bg-zinc-800/50"
                     >
                       <span className="text-sm text-zinc-100 w-48">{comp.displayName}</span>
                       <span className="text-xs text-zinc-500 w-36">{comp.componentKey}</span>
@@ -1652,7 +1652,7 @@ function ComponentDetailPanel({ comp, allModels, onUpdateComp, onAddPartNumber, 
 
       {/* Part Numbers */}
       <div>
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
           <span className="text-xs text-zinc-400 font-medium uppercase tracking-wider">Part Numbers</span>
           <button onClick={() => setShowAddPN(true)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500">
             Add Part Number
@@ -1683,7 +1683,7 @@ function ComponentDetailPanel({ comp, allModels, onUpdateComp, onAddPartNumber, 
                     />
                   </div>
                 ) : (
-                  <div className="flex items-center gap-3 px-3 py-2">
+                  <div className="flex flex-wrap items-center gap-3 px-3 py-2">
                     <span className="text-sm text-zinc-100 font-mono">{pn.partNumber}</span>
                     {pn.model && (
                       <span className="text-[10px] text-zinc-400 bg-zinc-800 px-1.5 py-0.5 rounded border border-zinc-700">
@@ -1750,7 +1750,7 @@ function ComponentDetailPanel({ comp, allModels, onUpdateComp, onAddPartNumber, 
 
       {/* Property Definitions */}
       <div>
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
           <span className="text-xs text-zinc-400 font-medium uppercase tracking-wider">Properties</span>
           <button onClick={() => setShowAddProp(true)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500">
             Add Property
@@ -1777,7 +1777,7 @@ function ComponentDetailPanel({ comp, allModels, onUpdateComp, onAddPartNumber, 
                     onCancel={() => setEditingProp(null)}
                   />
                 ) : (
-                  <div className="flex items-center gap-3 px-3 py-1.5 bg-zinc-900 rounded border border-zinc-800">
+                  <div className="flex flex-wrap items-center gap-3 px-3 py-1.5 bg-zinc-900 rounded border border-zinc-800">
                     <span className="text-xs text-zinc-500 font-mono w-36">{pd.propertyKey}</span>
                     <span className="text-xs text-zinc-200 w-32">{pd.displayName}</span>
                     <span className="text-[10px] text-zinc-500 w-12">{pd.unit || '—'}</span>
@@ -1811,7 +1811,7 @@ function PartNumberDrawings({ pn, onAddDrawing, onUpdateDrawing, onDeleteDrawing
 
   return (
     <div className="px-3 pb-3 space-y-2">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[10px] text-zinc-500 uppercase tracking-wider">Drawings</span>
         <button onClick={() => setShowAdd(true)} className="px-1.5 py-0.5 text-[10px] bg-blue-600 text-white rounded hover:bg-blue-500">
           Add Drawing
@@ -1838,7 +1838,7 @@ function PartNumberDrawings({ pn, onAddDrawing, onUpdateDrawing, onDeleteDrawing
       ) : (
         <div className="space-y-1">
           {pn.drawings.map(d => (
-            <div key={d.id} className="flex items-center gap-3 px-2 py-1.5 bg-zinc-950 rounded border border-zinc-800">
+            <div key={d.id} className="flex flex-wrap items-center gap-3 px-2 py-1.5 bg-zinc-950 rounded border border-zinc-800">
               <span className="text-xs text-zinc-300 font-mono w-28">{d.drawingNumber}</span>
               {d.title && <span className="text-xs text-zinc-400 flex-1">{d.title}</span>}
               <a href={d.drawingUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-400 hover:text-blue-300 underline">Open</a>
@@ -1885,7 +1885,7 @@ function PartNumberForm({ allModels, initial, onSave, onCancel }: {
   return (
     <div className="mb-3 p-3 border border-zinc-700 rounded bg-zinc-900 space-y-2">
       <h4 className="text-xs font-medium text-zinc-300">{initial ? 'Edit' : 'Add'} Part Number</h4>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <div>
           <label className="text-[10px] text-zinc-500 block mb-0.5">Part Number *</label>
           <input value={partNumber} onChange={e => setPartNumber(e.target.value)} placeholder="PN-4521-A"
@@ -1966,7 +1966,7 @@ function DrawingForm({ initial, onSave, onCancel }: {
   return (
     <div className="mb-3 p-3 border border-zinc-700 rounded bg-zinc-900 space-y-2">
       <h4 className="text-xs font-medium text-zinc-300">{initial ? 'Edit' : 'Add'} Drawing</h4>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <div>
           <label className="text-[10px] text-zinc-500 block mb-0.5">Drawing Number *</label>
           <input value={drawingNumber} onChange={e => setDrawingNumber(e.target.value)} placeholder="DWG-4521-A"
@@ -2023,7 +2023,7 @@ function PropertyDefForm({ initial, onSave, onCancel }: {
   return (
     <div className="mb-3 p-3 border border-zinc-700 rounded bg-zinc-900 space-y-2">
       <h4 className="text-xs font-medium text-zinc-300">{initial ? 'Edit' : 'Add'} Property</h4>
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
         <div>
           <label className="text-[10px] text-zinc-500 block mb-0.5">Key *</label>
           <input value={propertyKey} onChange={e => setPropertyKey(e.target.value)} placeholder="bore_dia_mm"

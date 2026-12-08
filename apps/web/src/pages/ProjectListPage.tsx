@@ -29,7 +29,7 @@ export function ProjectListPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
         <h2 className="text-xl font-semibold text-zinc-100">Projects</h2>
         <button
           onClick={() => setShowCreate(true)}
@@ -87,7 +87,7 @@ export function ProjectListPage() {
               onClick={() => navigate(`/projects/${p.id}`)}
               className="text-left p-4 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-600 transition-colors"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium text-zinc-100">{p.name}</span>
                 <span className="text-xs text-zinc-500 font-mono">
                   {new Date(p.createdAt).toLocaleDateString()}

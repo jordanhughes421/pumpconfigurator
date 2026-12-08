@@ -47,7 +47,7 @@ export function ImpellerDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         {modelId && (
           <Link to={`/geometry/models/${modelId}`} className="text-zinc-500 hover:text-zinc-300 text-sm">&larr; Model</Link>
         )}
@@ -70,18 +70,18 @@ export function ImpellerDetailPage() {
       ) : (
         <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
           <h3 className="text-sm font-medium text-zinc-300 mb-3">Geometry Parameters</h3>
-          <div className="grid grid-cols-3 gap-x-8 gap-y-2 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-8 gap-y-2 text-sm">
             <GSection title="Inlet">
               <GRow label="D1" value={impeller.d1Mm} unit="mm" />
               <GRow label="D_hub" value={impeller.dHubMm} unit="mm" />
               <GRow label="b1" value={impeller.b1Mm} unit="mm" />
-              <GRow label={'\u03B21 hub'} value={impeller.beta1HubDeg} unit="\u00B0" />
-              <GRow label={'\u03B21 shroud'} value={impeller.beta1ShroudDeg} unit="\u00B0" />
+              <GRow label={'\u03B21 hub'} value={impeller.beta1HubDeg} unit="°" />
+              <GRow label={'\u03B21 shroud'} value={impeller.beta1ShroudDeg} unit="°" />
             </GSection>
             <GSection title="Vane">
               <GRow label="Z" value={impeller.z} />
-              <GRow label={'\u03B22'} value={impeller.beta2Deg} unit="\u00B0" />
-              <GRow label={'\u03B8 wrap'} value={impeller.thetaWrapDeg} unit="\u00B0" />
+              <GRow label={'\u03B22'} value={impeller.beta2Deg} unit="°" />
+              <GRow label={'\u03B8 wrap'} value={impeller.thetaWrapDeg} unit="°" />
               <GRow label="t1" value={impeller.t1Mm} unit="mm" />
               <GRow label="t2" value={impeller.t2Mm} unit="mm" />
               <GRow label="Profile" value={impeller.bladeProfileType} />
@@ -89,7 +89,7 @@ export function ImpellerDetailPage() {
             <GSection title="Exit">
               <GRow label="D2 max" value={impeller.d2MaxMm} unit="mm" />
               <GRow label="b2" value={impeller.b2Mm} unit="mm" />
-              <GRow label="A2 total" value={impeller.a2TotalMm2} unit="mm\u00B2" />
+              <GRow label="A2 total" value={impeller.a2TotalMm2} unit="mm²" />
               <GRow label="Shroud" value={impeller.shroudType} />
               <GRow label="Back vanes" value={impeller.hasBackVanes ? 'Yes' : 'No'} />
             </GSection>
@@ -99,7 +99,7 @@ export function ImpellerDetailPage() {
 
       {/* Modification History */}
       <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 className="text-sm font-medium text-zinc-300">Modification History ({modifications.length})</h3>
           <button onClick={() => setShowModForm(!showModForm)}
             className="text-xs px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500">
@@ -121,7 +121,7 @@ export function ImpellerDetailPage() {
           <div className="space-y-3">
             {modifications.map(mod => (
               <div key={mod.id} className="p-3 border border-zinc-800 rounded bg-zinc-950">
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-sm text-zinc-100">{mod.modificationCode}</span>
                     <span className="text-xs px-1.5 py-0.5 bg-zinc-800 text-zinc-400 rounded">{mod.modificationCategory}</span>
@@ -139,7 +139,7 @@ export function ImpellerDetailPage() {
                     }} className="text-xs text-red-400 hover:text-red-300">Delete</button>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-4 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   <div>
                     <span className="text-red-400 font-medium">Before:</span>
                     <div className="font-mono text-zinc-400 mt-1">
@@ -166,7 +166,7 @@ export function ImpellerDetailPage() {
 
       {/* Test Results */}
       <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 className="text-sm font-medium text-zinc-300">Test Results ({testResults.length})</h3>
           <button onClick={() => setShowTestForm(!showTestForm)}
             className="text-xs px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500">
@@ -187,7 +187,7 @@ export function ImpellerDetailPage() {
         ) : (
           <div className="space-y-4">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
                 <thead>
                   <tr className="text-xs text-zinc-400 border-b border-zinc-800">
                     <th className="text-left py-2 pr-3">D2</th>
@@ -231,7 +231,7 @@ export function ImpellerDetailPage() {
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
             </div>
             {expandedResult && (() => {
               const tr = testResults.find(r => r.id === expandedResult);
@@ -293,7 +293,7 @@ function EditImpellerForm({ impeller, onSave, onCancel }: {
   return (
     <form onSubmit={submit} className="p-4 border border-blue-800 rounded-lg bg-zinc-900 space-y-3">
       <h3 className="text-sm font-medium text-zinc-300">Edit Geometry Parameters</h3>
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Pattern #" name="patternNumber" value={f.patternNumber} onChange={set} />
         <Inp label="Rev" name="revision" value={f.revision} onChange={set} />
         <Inp label="D2 max (mm)" name="d2MaxMm" value={f.d2MaxMm} onChange={set} type="number" />
@@ -311,7 +311,7 @@ function EditImpellerForm({ impeller, onSave, onCancel }: {
         <Inp label="A2 total" name="a2TotalMm2" value={f.a2TotalMm2} onChange={set} type="number" />
         <Inp label="Shroud" name="shroudType" value={f.shroudType} onChange={set} />
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-xs text-zinc-400">
           <input type="checkbox" checked={f.hasBackVanes} onChange={e => set('hasBackVanes', e.target.checked)} />
           Back vanes
@@ -374,7 +374,7 @@ function ModificationForm({ targetType, targetId, nextSeq, onSave }: {
   return (
     <form onSubmit={submit} className="p-4 border border-zinc-700 rounded-lg bg-zinc-950 mb-4 space-y-3">
       <h4 className="text-xs font-medium text-zinc-300">New Modification</h4>
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Code *" name="modificationCode" value={f.modificationCode} onChange={set} required />
         <Inp label="Category" name="modificationCategory" value={f.modificationCategory} onChange={set} />
         <Inp label="Seq #" name="sequenceOrder" value={f.sequenceOrder} onChange={set} type="number" />
@@ -386,7 +386,7 @@ function ModificationForm({ targetType, targetId, nextSeq, onSave }: {
       </div>
 
       {/* Before/After key-value pairs */}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <span className="text-xs text-red-400 font-medium">Before values:</span>
           <div className="flex gap-1 mt-1">
@@ -481,7 +481,7 @@ function TestResultForm({ impellerId, volutes, onSave }: {
   return (
     <form onSubmit={submit} className="p-4 border border-zinc-700 rounded-lg bg-zinc-950 mb-4 space-y-3">
       <h4 className="text-xs font-medium text-zinc-300">New Test Result</h4>
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <label className="block text-xs">
           <span className="text-zinc-400">Volute *</span>
           <select value={f.voluteGeometryId} onChange={e => set('voluteGeometryId', e.target.value)} required
@@ -504,7 +504,7 @@ function TestResultForm({ impellerId, volutes, onSave }: {
       <Inp label="Mods applied (comma-separated)" name="modsApplied" value={f.modsApplied} onChange={set} />
 
       {/* Data points entry */}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <DataPointEntry label="Before Modification" points={beforePts} setPoints={setBeforePts}
           newPt={newBefore} setNewPt={setNewBefore} onAdd={() => addPt('before')} />
         <DataPointEntry label="After Modification" points={afterPts} setPoints={setAfterPts}
@@ -547,7 +547,7 @@ function DataPointEntry({ label, points, setPoints, newPt, setNewPt, onAdd }: {
       </div>
       {points.length > 0 && (
         <div className="mt-1 max-h-32 overflow-y-auto">
-          <table className="w-full text-xs font-mono text-zinc-400">
+          <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-xs font-mono text-zinc-400">
             <tbody>
               {points.map((pt, i) => (
                 <tr key={i}>
@@ -560,7 +560,7 @@ function DataPointEntry({ label, points, setPoints, newPt, setNewPt, onAdd }: {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
     </div>
@@ -586,8 +586,8 @@ function TestResultDetail({ result }: { result: GeometryTestResult }) {
 
   return (
     <div className="border border-zinc-700 rounded-lg bg-zinc-950 p-4 space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-3">
           <h4 className="text-sm font-medium text-zinc-200">
             Test Data — {result.d2ActualMm}mm
             {result.modificationsApplied && result.modificationsApplied.length > 0
@@ -605,13 +605,13 @@ function TestResultDetail({ result }: { result: GeometryTestResult }) {
         </div>
       </div>
       {activeTab === 'charts' ? (
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {(Object.keys(CURVE_LABELS) as CurveKey[]).map(key => (
             <BeforeAfterChart key={key} curveKey={key} before={before} after={after} />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {hasBefore && <div><h5 className="text-xs font-medium text-red-400 mb-2">Before ({before!.length} pts)</h5><DataPointTable points={before!} /></div>}
           {hasAfter && <div><h5 className="text-xs font-medium text-green-400 mb-2">After ({after!.length} pts)</h5><DataPointTable points={after!} /></div>}
         </div>
@@ -747,7 +747,7 @@ function BeforeAfterChart({ curveKey, before, after }: {
 function DataPointTable({ points }: { points: TestDataPoint[] }) {
   return (
     <div className="overflow-x-auto max-h-[360px] overflow-y-auto">
-      <table className="w-full text-xs">
+      <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-xs">
         <thead className="sticky top-0 bg-zinc-950">
           <tr className="text-zinc-400 border-b border-zinc-800">
             <th className="text-left py-1.5 pr-2">#</th>
@@ -770,7 +770,7 @@ function DataPointTable({ points }: { points: TestDataPoint[] }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </div>
   );
 }

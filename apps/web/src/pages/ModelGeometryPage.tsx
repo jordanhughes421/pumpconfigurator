@@ -24,7 +24,7 @@ export function ModelGeometryPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Link to="/geometry" className="text-zinc-500 hover:text-zinc-300 text-sm">&larr; Dashboard</Link>
         <h2 className="text-xl font-semibold text-zinc-100">{modelCode}</h2>
       </div>
@@ -35,7 +35,7 @@ export function ModelGeometryPage() {
 
       {/* Impellers */}
       <section>
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 className="text-sm font-medium text-zinc-300">Impeller Geometries ({impellers.length})</h3>
           <button onClick={() => setShowImpForm(!showImpForm)}
             className="text-xs px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500">
@@ -54,9 +54,9 @@ export function ModelGeometryPage() {
         <div className="grid gap-3">
           {impellers.map(imp => (
             <div key={imp.id} className="p-4 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-600 transition-colors">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Link to={`/geometry/impellers/${imp.id}`} className="flex-1">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <span className="font-mono text-zinc-100">{imp.patternNumber}</span>
                     <span className="text-xs px-1.5 py-0.5 bg-zinc-800 text-zinc-400 rounded">Rev {imp.revision}</span>
                   </div>
@@ -84,7 +84,7 @@ export function ModelGeometryPage() {
 
       {/* Volutes */}
       <section>
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 className="text-sm font-medium text-zinc-300">Volute Geometries ({volutes.length})</h3>
           <button onClick={() => setShowVolForm(!showVolForm)}
             className="text-xs px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500">
@@ -103,9 +103,9 @@ export function ModelGeometryPage() {
         <div className="grid gap-3">
           {volutes.map(vol => (
             <div key={vol.id} className="p-4 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-600 transition-colors">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Link to={`/geometry/volutes/${vol.id}`} className="flex-1">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <span className="font-mono text-zinc-100">{vol.patternNumber}</span>
                     {vol.voluteType && <span className="text-xs px-1.5 py-0.5 bg-zinc-800 text-zinc-400 rounded">{vol.voluteType}</span>}
                   </div>
@@ -204,7 +204,7 @@ function ImpellerForm({ modelId, onCreate }: { modelId: string; onCreate: (data:
   return (
     <form onSubmit={submit} className="p-4 border border-zinc-700 rounded-lg bg-zinc-950 mb-4 space-y-3">
       <h4 className="text-xs font-medium text-zinc-300">New Impeller Geometry</h4>
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Pattern Number *" name="patternNumber" value={f.patternNumber} onChange={set} required />
         <Inp label="Revision" name="revision" value={f.revision} onChange={set} />
         <Inp label="D2 max (mm) *" name="d2MaxMm" value={f.d2MaxMm} onChange={set} type="number" required />
@@ -222,7 +222,7 @@ function ImpellerForm({ modelId, onCreate }: { modelId: string; onCreate: (data:
         <Inp label="A2 total (mm&sup2;)" name="a2TotalMm2" value={f.a2TotalMm2} onChange={set} type="number" />
         <Inp label="Shroud type" name="shroudType" value={f.shroudType} onChange={set} />
       </div>
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <Chk label="Has back vanes" name="hasBackVanes" checked={f.hasBackVanes} onChange={(n, v) => set(n, v)} />
         <button type="submit" disabled={saving}
           className="ml-auto text-xs px-4 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50">
@@ -268,7 +268,7 @@ function VoluteForm({ modelId, onCreate }: { modelId: string; onCreate: (data: a
   return (
     <form onSubmit={submit} className="p-4 border border-zinc-700 rounded-lg bg-zinc-950 mb-4 space-y-3">
       <h4 className="text-xs font-medium text-zinc-300">New Volute Geometry</h4>
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Pattern Number *" name="patternNumber" value={f.patternNumber} onChange={set} required />
         <Inp label="Volute type" name="voluteType" value={f.voluteType} onChange={set} />
         <Inp label="A3 (mm&sup2;)" name="a3Mm2" value={f.a3Mm2} onChange={set} type="number" />
@@ -278,7 +278,7 @@ function VoluteForm({ modelId, onCreate }: { modelId: string; onCreate: (data: a
         <Inp label="&theta; cutwater (&deg;)" name="thetaCwDeg" value={f.thetaCwDeg} onChange={set} type="number" />
         <Inp label="CW lip profile" name="cwLipProfile" value={f.cwLipProfile} onChange={set} />
       </div>
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <Chk label="Has splitter" name="hasSplitter" checked={f.hasSplitter} onChange={(n, v) => set(n, v)} />
         <Chk label="Has diffuser vanes" name="hasDiffuserVanes" checked={f.hasDiffuserVanes} onChange={(n, v) => set(n, v)} />
         <button type="submit" disabled={saving}

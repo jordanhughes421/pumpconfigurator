@@ -44,7 +44,7 @@ export function ConfiguratorPage() {
       </div>
 
       {/* Header */}
-      <div className="flex items-center gap-4 mb-2">
+      <div className="flex flex-wrap items-center gap-4 mb-2">
         <span className="text-lg font-semibold text-zinc-100 font-mono">{modelCode}</span>
         <span className="text-sm text-zinc-400 font-mono">{ps.sizeDesignation}</span>
         <span className="px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded border border-zinc-700">{hiType}</span>
@@ -66,12 +66,12 @@ export function ConfiguratorPage() {
       <CertificationBar projectId={projectId!} activeCerts={certs} />
 
       {/* Tab bar */}
-      <div className="flex border-b border-zinc-800 mt-4">
+      <div className="flex overflow-x-auto border-b border-zinc-800 mt-4">
         {TABS.map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+            className={`px-3 sm:px-4 py-2 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
               activeTab === tab
                 ? 'border-blue-500 text-blue-400'
                 : 'border-transparent text-zinc-500 hover:text-zinc-300'
