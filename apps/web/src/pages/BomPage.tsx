@@ -1,0 +1,212 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import { apiGet } from '../lib/api';
+import { useUnits } from '../lib/units';
+import { humanize, humanizeText } from '../lib/labels';
+
+// Bill of materials of a configured pump: a printable sheet generated from the
+// configuration, with a spare parts view and a CSV download.
+
+interface BomLine {
+  line: number;
+  component_key: string;
+  description: string;
+  item_code: string | null;
+  quantity: number;
+  usage: string;
+  material_code: string | null;
+  material_name: string | null;
+  part_number: string | null;
+  pattern_number: string | null;
+  revision: string | null;
+  spare_class: string | null;
+}
+
+interface Bom {
+  configuration: {
+    tag_number: string | null;
+    service: string | null;
+    project: { id: string; name: string };
+    model_code: string;
+    size: string;
+    hi_type_code: string;
+    num_stages: number;
+    impeller_trim_mm: number | null;
+    hydraulic_code: string | null;
+    construction: string | null;
+  };
+  parts_list_built: boolean;
+  lines: BomLine[];
+  accessories: Array<{ item: string; description: string; power_kw?: number }>;
+  open_items: string[];
+}
+
+const SPARE_LABELS: Record<string, string> = { commissioning: 'Commissioning', operating: 'Operating', capital: 'Capital' };
+const dash = '—';
+
+function csvCell(v: string | number | null): string {
+  const t = v === null ? '' : String(v);
+  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+}
+
+export function BomPage() {
+  const { projectId, configId } = useParams<{ projectId: string; configId: string }>();
+  const [bom, setBom] = useState<Bom | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sparesOnly, setSparesOnly] = useState(false);
+  const u = useUnits();
+
+  useEffect(() => {
+    if (!configId) return;
+    setBom(null);
+    apiGet<Bom>(`/api/configurations/${configId}/bom`).then(setBom).catch((e: Error) => setError(e.message));
+  }, [configId]);
+
+  const lines = useMemo(() => (bom ? bom.lines.filter(l => !sparesOnly || l.spare_class) : []), [bom, sparesOnly]);
+
+  if (error) return <p className="text-sm text-red-400" role="alert">Could not load the bill of materials: {error}</p>;
+  if (!bom) return <p className="text-zinc-500 text-sm">Loading bill of materials...</p>;
+
+  const c = bom.configuration;
+  const hasSpares = bom.lines.some(l => l.spare_class);
+  const today = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+
+  const downloadCsv = () => {
+    const head = ['Line', 'Item', 'Description', 'Qty', 'Material code', 'Material', 'Part number', 'Rev', 'Pattern number', 'Spare class', 'Usage'];
+    const rows = lines.map(l => [l.line, l.item_code, l.description, l.quantity, l.material_code, l.material_name, l.part_number, l.revision, l.pattern_number, l.spare_class, l.usage]);
+    const csv = [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(c.tag_number || c.model_code).replace(/[^A-Za-z0-9._-]+/g, '_')}-${sparesOnly ? 'spares' : 'bom'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div>
+      <div className="print:hidden flex flex-wrap items-center gap-3 mb-4">
+        <Link to={`/projects/${projectId}/configure/${configId}`} className="text-sm text-zinc-400 hover:text-zinc-200">
+          {'←'} Back to configuration
+        </Link>
+        <label className="sm:ml-auto flex items-center gap-2 text-sm text-zinc-300" title={hasSpares ? undefined : 'No part of this model has a spare class yet'}>
+          <input type="checkbox" checked={sparesOnly} disabled={!hasSpares} onChange={e => setSparesOnly(e.target.checked)}
+            className="rounded border-zinc-600 bg-zinc-800" />
+          Spare parts only
+        </label>
+        <button type="button" onClick={downloadCsv} className="px-4 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800">
+          Download CSV
+        </button>
+        <button type="button" onClick={() => window.print()} className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500">
+          Print or save as PDF
+        </button>
+      </div>
+
+      <article className="datasheet mx-auto max-w-[980px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-zinc-900 pb-3">
+          <div className="min-w-0">
+            <p className="text-[11px] uppercase tracking-wider text-zinc-500">{sparesOnly ? 'Recommended spare parts' : 'Bill of materials'}</p>
+            <h1 className="text-xl font-semibold break-words">{c.model_code}</h1>
+            <p className="text-zinc-600 break-words">
+              {c.size} {'·'} {c.hi_type_code}
+              {c.num_stages > 1 && <> {'·'} {c.num_stages} stages</>}
+              {c.impeller_trim_mm != null && <> {'·'} impeller {u.val(c.impeller_trim_mm, 'length')}</>}
+            </p>
+            {(c.hydraulic_code || c.construction) && (
+              <p className="text-zinc-600 break-words">
+                {[c.hydraulic_code && `Impeller and volute ${c.hydraulic_code}`, c.construction && `Construction ${c.construction}`].filter(Boolean).join(' · ')}
+              </p>
+            )}
+          </div>
+          <dl className="text-right text-[12px]">
+            <Meta label="Project" value={c.project.name} />
+            <Meta label="Tag" value={c.tag_number || dash} />
+            <Meta label="Service" value={c.service || dash} />
+            <Meta label="Date" value={today} />
+          </dl>
+        </header>
+
+        {bom.open_items.length > 0 && (
+          <div className="mt-3 border border-amber-300 bg-amber-50 text-amber-900 rounded px-3 py-2 text-[12px]">
+            <p className="font-semibold">Open items</p>
+            <ul className="list-disc pl-5">
+              {bom.open_items.map(t => <li key={t}>{t}</li>)}
+            </ul>
+            {!bom.parts_list_built && (
+              <p className="print:hidden mt-1">
+                Build the parts list under <Link to="/catalog" className="underline">Catalog</Link>, Parts and materials.
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[640px]">
+            <thead>
+              <tr className="text-[11px] uppercase tracking-wider text-zinc-500 border-b border-zinc-300">
+                <th scope="col" className="py-1 pr-2 font-semibold w-8">#</th>
+                <th scope="col" className="py-1 pr-2 font-semibold">Description</th>
+                <th scope="col" className="py-1 pr-2 font-semibold text-right w-10">Qty</th>
+                <th scope="col" className="py-1 pr-2 font-semibold">Material</th>
+                <th scope="col" className="py-1 pr-2 font-semibold">Part number</th>
+                <th scope="col" className="py-1 pr-2 font-semibold">Pattern</th>
+                <th scope="col" className="py-1 font-semibold">Spare</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map(l => (
+                <tr key={l.component_key} className="border-b border-zinc-100 align-top break-inside-avoid">
+                  <td className="py-[3px] pr-2 text-zinc-500">{l.line}</td>
+                  <td className="py-[3px] pr-2">
+                    <span className="font-medium">{l.description}</span>
+                    {l.item_code && <span className="text-zinc-500 font-mono text-[11px]"> {l.item_code}</span>}
+                    {l.usage === 'optional' && <span className="text-zinc-500 text-[11px]"> (optional)</span>}
+                  </td>
+                  <td className="py-[3px] pr-2 text-right">{l.quantity}</td>
+                  <td className="py-[3px] pr-2">
+                    {l.material_name
+                      ? <>{l.material_name} <span className="text-zinc-500 font-mono text-[11px]">{l.material_code}</span></>
+                      : <span className="text-amber-700">Not chosen</span>}
+                  </td>
+                  <td className="py-[3px] pr-2 font-mono text-[12px]">
+                    {l.part_number ? <>{l.part_number}{l.revision && <span className="text-zinc-500"> rev {l.revision}</span>}</> : dash}
+                  </td>
+                  <td className="py-[3px] pr-2 font-mono text-[12px]">{l.pattern_number || dash}</td>
+                  <td className="py-[3px]">{l.spare_class ? (SPARE_LABELS[l.spare_class] ?? humanize(l.spare_class)) : dash}</td>
+                </tr>
+              ))}
+              {lines.length === 0 && (
+                <tr><td colSpan={7} className="py-3 text-zinc-500">No parts to show.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {!sparesOnly && bom.accessories.length > 0 && (
+          <section className="mt-4 break-inside-avoid">
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-300 pb-1 mb-1">Driver and accessories</h2>
+            {bom.accessories.map(a => (
+              <div key={a.item} className="flex justify-between gap-4 py-[3px] border-b border-zinc-100">
+                <span className="text-zinc-600 shrink-0">{a.item}</span>
+                <span className="text-right font-medium min-w-0 break-words">{a.power_kw != null ? `${u.val(a.power_kw, 'power')}, ${humanizeText(a.description)}` : humanize(a.description)}</span>
+              </div>
+            ))}
+          </section>
+        )}
+
+        <p className="mt-4 text-[11px] text-zinc-500">
+          Generated from the configuration on {today}. It follows the configuration, so it changes when the pump is changed.
+        </p>
+      </article>
+    </div>
+  );
+}
+
+function Meta({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-end gap-2">
+      <dt className="text-zinc-500">{label}</dt>
+      <dd className="font-medium break-words">{value}</dd>
+    </div>
+  );
+}
