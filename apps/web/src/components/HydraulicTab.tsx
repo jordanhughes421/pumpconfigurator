@@ -6,6 +6,7 @@ import { useUnits } from '../lib/units';
 import type { UnitFormat } from '../lib/units';
 import { apiGet } from '../lib/api';
 import { trimLimits } from '../lib/trimLimits';
+import { computeFullOperatingPoint } from '@magnum-opus/shared';
 
 interface HydraulicOption {
   id: string;
@@ -79,6 +80,7 @@ export function HydraulicTab({ config }: Props) {
   );
   const [staticText, setStaticText] = useState('');
   const [frictionText, setFrictionText] = useState('');
+  const [rangeText, setRangeText] = useState('');
   useEffect(() => {
     setStaticText(u.num(staticM, 'head'));
     setFrictionText(u.num(frictionM, 'head'));
@@ -157,6 +159,15 @@ export function HydraulicTab({ config }: Props) {
 
   const systemAtDuty = staticM + frictionM;
 
+  // Where the pump runs at the lowest and highest static head (tank levels, seasons).
+  const rangeM = (() => { const v = Number(rangeText); return rangeText.trim() !== '' && isFinite(v) && v > 0 ? u.from(v, 'head') : 0; })();
+  const rangeEnds = showSystem && rangeM > 0 && scaledCurves
+    ? {
+      low: computeFullOperatingPoint(scaledCurves, Math.max(staticM - rangeM, 0), kFor(frictionM), dutyFlow),
+      high: computeFullOperatingPoint(scaledCurves, staticM + rangeM, kFor(frictionM), dutyFlow),
+    }
+    : null;
+
   const trimRatio = maxD > 0 ? trimMm / maxD : 1;
 
   if (loading) return <p className="text-zinc-500 text-sm">Loading curves...</p>;
@@ -180,6 +191,7 @@ export function HydraulicTab({ config }: Props) {
           minImpellerMm={minD}
           maxImpellerMm={maxD}
           motorPowerKw={config.motor?.powerKw != null ? Number(config.motor.powerKw) : null}
+          systemStaticRange={showSystem ? rangeM : 0}
         />
       </div>
 
@@ -365,6 +377,35 @@ export function HydraulicTab({ config }: Props) {
                   />
                 </div>
               </div>
+              <label className="block mt-3">
+                <span className="text-xs text-zinc-400 block mb-1">
+                  Static head varies by {'\u00B1'} ({u.label('head')}), optional
+                </span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  value={rangeText}
+                  onChange={e => setRangeText(e.target.value)}
+                  placeholder="0"
+                  className="w-full px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
+                />
+              </label>
+              {rangeEnds && (
+                rangeEnds.low && rangeEnds.high ? (
+                  <p className="text-xs text-zinc-300 mt-2">
+                    Runs between {u.fmt(rangeEnds.high.flow_m3h, 'flow', 0)} and {u.fmt(rangeEnds.low.flow_m3h, 'flow', 0)}
+                    {bepFlow ? ` (${Math.round((rangeEnds.high.flow_m3h / bepFlow) * 100)}% to ${Math.round((rangeEnds.low.flow_m3h / bepFlow) * 100)}% of BEP)` : ''}.
+                    {[rangeEnds.low, rangeEnds.high].some(p => p.operating_region === 'outside') && (
+                      <span className="text-amber-400"> Part of that range is outside the allowable operating region.</span>
+                    )}
+                  </p>
+                ) : (
+                  <p className="text-xs text-amber-400 mt-2">
+                    At one end of that range the system curve does not cross the pump curve.
+                  </p>
+                )
+              )}
               <p className="text-xs text-zinc-500 mt-2">
                 System needs {u.fmt(systemAtDuty, 'head')} at {u.fmt(dutyFlow, 'flow')}
                 {Math.abs(systemAtDuty - dutyHead) < 0.05
