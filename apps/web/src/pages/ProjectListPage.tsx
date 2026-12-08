@@ -9,6 +9,7 @@ export function ProjectListPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState('');
   const [selectedCerts, setSelectedCerts] = useState<CertificationCode[]>([]);
+  const [query, setQuery] = useState('');
 
   useEffect(() => { fetchProjects(); }, [fetchProjects]);
 
@@ -26,6 +27,11 @@ export function ProjectListPage() {
       prev.includes(code) ? prev.filter(c => c !== code) : [...prev, code]
     );
   };
+
+  const q = query.trim().toLowerCase();
+  const shown = q
+    ? projects.filter(p => p.name.toLowerCase().includes(q) || p.certifications.some(c => c.toLowerCase().includes(q)))
+    : projects;
 
   return (
     <div>
@@ -92,7 +98,23 @@ export function ProjectListPage() {
         </div>
       ) : (
         <div className="grid gap-3">
-          {projects.map(p => (
+          {projects.length > 4 && (
+            <input
+              type="search"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              aria-label="Search projects"
+              placeholder="Search by project name or certification"
+              className="w-full sm:max-w-sm px-3 py-2 bg-zinc-900 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+            />
+          )}
+          {shown.length === 0 && (
+            <p className="text-sm text-zinc-400">
+              No projects match "{query.trim()}".{' '}
+              <button type="button" onClick={() => setQuery('')} className="text-blue-400 hover:text-blue-300">Clear search</button>
+            </p>
+          )}
+          {shown.map(p => (
             <button
               key={p.id}
               onClick={() => navigate(`/projects/${p.id}`)}
