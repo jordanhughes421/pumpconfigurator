@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  NO_CALIBRATION, applyCalibration, applyEffectToCurve, applyShopModification, calibrate, designChecks, gulichEfficiency,
+  NO_CALIBRATION, applyCalibration, designCandidate, headPerStage, isDoubleSuctionType, applyEffectToCurve, applyShopModification, calibrate, designChecks, gulichEfficiency,
   gulichHydraulicEfficiency, impellerDims, meridionalSection, modificationEffect, naturalWrapDeg, npshRequired,
   outletAreaMm2, outletNormalAreaMm2, predictPerformance, rankSimilarDesigns, specificSpeed, stepanoffK3, throatCount,
   typicalHeadCoefficient, typicalOutletWidthRatio, vaneCenterline, voluteDims, voluteOutline, wiesnerSlip, worstStatus,
@@ -325,5 +325,30 @@ describe('sketch outlines', () => {
     expect(d.rThroatOuter).toBeCloseTo(187.5 + 8800 / 65, 6);
     expect(d.splitter![0]).toMatchObject({ r: 187.5 });
     expect(voluteOutline({ d3: 0, a3: 1, b3: 1, throats: 1 })).toBeNull();
+  });
+});
+
+describe('catalog sizes as candidate designs', () => {
+  const row = {
+    sizeId: 's1', modelId: 'm1', modelCode: 'BB3-4x6-10', familyName: 'BB3', hiTypeCode: 'BB3', sizeDesignation: '4x6-10 5 stage',
+    speedRpm: 3560, stages: 5, ratedFlowM3h: 180, ratedHeadM: 600, ratedEfficiency: 74, impellerDiameterMm: 260,
+    scaled: false, impellers: 1, volutes: 1, tests: 2,
+  };
+  it('compares a multistage pump on one stage of head', () => {
+    const c = designCandidate(row);
+    expect(c).toMatchObject({ id: 's1', qBepM3h: 180, hBepM: 120, d2Mm: 260, stages: 5, doubleSuction: false, modelCode: 'BB3-4x6-10' });
+    expect(headPerStage(600, 5)).toBe(120);
+    expect(headPerStage(600, 0)).toBe(600);
+  });
+  it('counts both eyes of a double suction type', () => {
+    expect(isDoubleSuctionType('BB1')).toBe(true);
+    expect(isDoubleSuctionType('OH1')).toBe(false);
+    expect(designCandidate({ ...row, hiTypeCode: 'BB1', stages: 1 }).doubleSuction).toBe(true);
+  });
+  it('finds the multistage size for a duty with the same stage head', () => {
+    const [m] = rankSimilarDesigns([designCandidate(row)], { flowM3h: 180, headM: headPerStage(480, 4), speedRpm: 3560 });
+    expect(m.fit).toBe('as_is');
+    expect(m.sizeFactor).toBeCloseTo(1, 9);
+    expect(m.flowPctOfTarget).toBeCloseTo(100, 9);
   });
 });

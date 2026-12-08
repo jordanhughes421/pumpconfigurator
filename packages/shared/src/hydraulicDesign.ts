@@ -835,3 +835,51 @@ export function rankSimilarDesigns<T extends DesignCandidate>(candidates: T[], t
   }
   return out.sort((a, b) => Math.abs(Math.log(a.flowPctOfTarget / 100)) - Math.abs(Math.log(b.flowPctOfTarget / 100)));
 }
+
+/** Pump types whose usual impeller has two eyes. */
+export function isDoubleSuctionType(hiTypeCode: string): boolean {
+  return hiTypeCode === 'BB1';
+}
+
+export interface SizeDesignInput {
+  sizeId: string;
+  modelId: string;
+  modelCode: string;
+  familyName: string;
+  hiTypeCode: string;
+  sizeDesignation: string;
+  speedRpm: number;
+  stages: number;
+  ratedFlowM3h: number;
+  /** Total head of all stages */
+  ratedHeadM: number;
+  ratedEfficiency: number | null;
+  impellerDiameterMm: number;
+  scaled: boolean;
+  impellers: number;
+  volutes: number;
+  tests: number;
+}
+
+export interface SizeDesign extends DesignCandidate, Omit<SizeDesignInput, 'sizeId' | 'ratedFlowM3h' | 'ratedHeadM' | 'impellerDiameterMm' | 'speedRpm'> {}
+
+/** A catalog size as a candidate design: one stage's head, and two eyes for a double suction type. */
+export function designCandidate(s: SizeDesignInput): SizeDesign {
+  const stages = Math.max(1, Math.round(s.stages) || 1);
+  const { sizeId, ratedFlowM3h, ratedHeadM, impellerDiameterMm, ...rest } = s;
+  return {
+    ...rest,
+    id: sizeId,
+    stages,
+    qBepM3h: ratedFlowM3h,
+    hBepM: ratedHeadM / stages,
+    d2Mm: impellerDiameterMm,
+    doubleSuction: isDoubleSuctionType(s.hiTypeCode),
+  };
+}
+
+/** Stages a duty needs so that each stage stays at or under a head limit; 1 when no limit applies. */
+export function headPerStage(totalHeadM: number, stages: number): number {
+  const n = Math.max(1, Math.round(stages) || 1);
+  return totalHeadM / n;
+}

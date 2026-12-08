@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { scaleForDuty } from '@magnum-opus/shared';
 import { apiGet, apiPost } from '../lib/api';
 import { useUnits, type Quantity } from '../lib/units';
@@ -73,7 +73,11 @@ export function ScaleModelPage() {
   const { modelId } = useParams<{ modelId: string }>();
   const [source, setSource] = useState<ScalingSource | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [factor, setFactor] = useState('1.25');
+  // The similar designs search opens this page with the factor and speed it worked out
+  const [query] = useSearchParams();
+  const askedFactor = Number(query.get('factor'));
+  const askedSpeed = Number(query.get('speed'));
+  const [factor, setFactor] = useState(askedFactor >= 0.2 && askedFactor <= 5 ? String(askedFactor) : '1.25');
   const [speed, setSpeed] = useState('');
   const [code, setCode] = useState('');
   const [correction, setCorrection] = useState(true);
@@ -90,7 +94,7 @@ export function ScaleModelPage() {
     setSource(null);
     setPlan(null);
     apiGet<ScalingSource>(`/api/geometry/models/${modelId}/scaling`)
-      .then(s => { setSource(s); setSpeed(String(s.rated_speed_rpm)); })
+      .then(s => { setSource(s); setSpeed(String(askedSpeed > 0 ? Math.round(askedSpeed) : s.rated_speed_rpm)); })
       .catch(e => setLoadError(e.message));
   }, [modelId]);
 

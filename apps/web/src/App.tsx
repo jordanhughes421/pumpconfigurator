@@ -10,6 +10,7 @@ import { QuoteListPage } from './components/QuoteList';
 import { ProjectSummaryPage } from './pages/ProjectSummaryPage';
 import { useUnitStore } from './lib/units';
 import { ScaleModelPage } from './pages/ScaleModelPage';
+import { SimilarDesignsPage } from './pages/SimilarDesignsPage';
 import { ConfirmHost } from './components/ConfirmDialog';
 import { NetStatus } from './components/NetStatus';
 import { useViewMode, hasChosenViewMode } from './stores/viewModeStore';
@@ -141,6 +142,7 @@ function Shell() {
           <Route path="/geometry/impellers/:impellerId" element={<ImpellerDetailPage />} />
           <Route path="/geometry/volutes/:voluteId" element={<VoluteDetailPage />} />
           <Route path="/geometry/correlations" element={<CorrelationsPage />} />
+          <Route path="/geometry/similar" element={<SimilarDesignsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>
