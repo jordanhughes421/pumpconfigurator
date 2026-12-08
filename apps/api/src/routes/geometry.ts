@@ -76,6 +76,16 @@ router.put('/impellers/:id', async (req, res, next) => {
 router.delete('/impellers/:id', async (req, res, next) => {
   try {
     // Delete related test results first, then modifications, then the impeller
+    // A casting paired on any model cannot be deleted from under it
+    const pairings = await prisma.modelHydraulic.findMany({
+      where: { impellerId: req.params.id },
+      select: { code: true, model: { select: { modelCode: true } } },
+    });
+    if (pairings.length > 0) {
+      const where = [...new Set(pairings.map(h => h.model.modelCode))].join(', ');
+      res.status(409).json({ error: `This impeller is used in an impeller and volute combination on ${where}. Remove the combination first.` });
+      return;
+    }
     await prisma.geometryTestResult.deleteMany({ where: { impellerGeometryId: req.params.id } });
     await prisma.geometryModification.deleteMany({ where: { impellerGeometryId: req.params.id } });
     await prisma.impellerGeometry.delete({ where: { id: req.params.id } });
@@ -142,6 +152,16 @@ router.put('/volutes/:id', async (req, res, next) => {
 // DELETE /api/geometry/volutes/:id
 router.delete('/volutes/:id', async (req, res, next) => {
   try {
+    // A casting paired on any model cannot be deleted from under it
+    const pairings = await prisma.modelHydraulic.findMany({
+      where: { voluteId: req.params.id },
+      select: { code: true, model: { select: { modelCode: true } } },
+    });
+    if (pairings.length > 0) {
+      const where = [...new Set(pairings.map(h => h.model.modelCode))].join(', ');
+      res.status(409).json({ error: `This volute is used in an impeller and volute combination on ${where}. Remove the combination first.` });
+      return;
+    }
     await prisma.geometryTestResult.deleteMany({ where: { voluteGeometryId: req.params.id } });
     await prisma.geometryModification.deleteMany({ where: { voluteGeometryId: req.params.id } });
     await prisma.voluteGeometry.delete({ where: { id: req.params.id } });

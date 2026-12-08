@@ -13,12 +13,30 @@ interface Impeller {
   pattern_number: string | null;
   part_number: string | null;
   full_diameter_mm: number | null;
+  owner_model?: ModelRef | null;
+  used_by_models?: ModelRef[];
+  /** Picked from another model in this visit and not paired yet */
+  pending?: boolean;
 }
 
 interface Volute {
   id: string;
   pattern_number: string | null;
   part_number: string | null;
+  kind: string;
+  owner_model?: ModelRef | null;
+  used_by_models?: ModelRef[];
+  pending?: boolean;
+}
+
+interface ModelRef { id: string; model_code: string }
+
+interface FoundCasting {
+  id: string;
+  pattern_number: string | null;
+  part_number: string | null;
+  model_code: string | null;
+  full_diameter_mm: number | null;
   kind: string;
 }
 
@@ -56,7 +74,9 @@ function describe(item: { pattern_number: string | null; part_number: string | n
 
 export function HydraulicsSection({ modelId }: { modelId: string }) {
   const base = `/api/pumps/models/${modelId}/hydraulics`;
-  const [data, setData] = useState<HydraulicsData | null>(null);
+  const [loaded, setData] = useState<HydraulicsData | null>(null);
+  // Impellers and volutes picked from other models, shown until they are paired
+  const [borrowed, setBorrowed] = useState<{ impellers: Impeller[]; volutes: Volute[] }>({ impellers: [], volutes: [] });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const u = useUnits();
@@ -64,6 +84,7 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
   const reload = useCallback(() => apiGet<HydraulicsData>(base).then(setData), [base]);
   useEffect(() => {
     setData(null);
+    setBorrowed({ impellers: [], volutes: [] });
     reload().catch((e: Error) => setError(e.message));
   }, [reload]);
 
@@ -83,7 +104,18 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
     }
   }, [reload]);
 
-  if (!data) return <p className="text-sm text-zinc-500">{error ? `Could not load: ${error}` : 'Loading impellers and volutes...'}</p>;
+  if (!loaded) return <p className="text-sm text-zinc-500">{error ? `Could not load: ${error}` : 'Loading impellers and volutes...'}</p>;
+  // Once paired, a borrowed item comes back from the server and the pending copy is dropped
+  const data: HydraulicsData = {
+    ...loaded,
+    impellers: [...loaded.impellers, ...borrowed.impellers.filter(b => !loaded.impellers.some(i => i.id === b.id))],
+    volutes: [...loaded.volutes, ...borrowed.volutes.filter(b => !loaded.volutes.some(v => v.id === b.id))],
+  };
+  const borrow = (f: FoundCasting) => {
+    const from = { pattern_number: f.pattern_number, part_number: f.part_number, owner_model: f.model_code ? { id: '', model_code: f.model_code } : null, pending: true };
+    if (f.kind === 'impeller') setBorrowed(b => ({ ...b, impellers: [...b.impellers.filter(i => i.id !== f.id), { id: f.id, full_diameter_mm: f.full_diameter_mm, ...from }] }));
+    else setBorrowed(b => ({ ...b, volutes: [...b.volutes.filter(v => v.id !== f.id), { id: f.id, kind: f.kind, ...from }] }));
+  };
 
   // A diameter typed in the shown unit, as millimetres. Untouched text keeps the
   // stored value, so switching to US units and tabbing through never drifts it.
@@ -134,11 +166,13 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
                 <span className="text-xs text-zinc-200 py-1">{u.val(i.full_diameter_mm, 'length')}</span>
               </div>
               <Link to={`/geometry/impellers/${i.id}`} className={`${smallButton} text-center`}>Geometry</Link>
+              <SharedNote item={i} what="impeller" />
             </li>
           ))}
           {data.impellers.length === 0 && <li className="text-xs text-zinc-500">No impellers yet.</li>}
         </ul>
         <AddImpeller modelId={modelId} busy={busy} defaultDiameter={data.model.max_impeller_mm} run={run} />
+        <BorrowCasting kind="impeller" modelId={modelId} have={data.impellers.map(i => i.id)} onPick={borrow} />
       </section>
 
       <section>
@@ -165,11 +199,13 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
                   onBlur={saveOnBlur(`/api/geometry/volutes/${v.id}`, 'partNumber', v.part_number)} className={`${field} font-mono`} />
               </label>
               <Link to={`/geometry/volutes/${v.id}`} className={`${smallButton} text-center`}>Geometry</Link>
+              <SharedNote item={v} what={(KIND_LABELS[v.kind] ?? 'Volute').toLowerCase()} />
             </li>
           ))}
           {data.volutes.length === 0 && <li className="text-xs text-zinc-500">No volutes, casings or diffusers yet.</li>}
         </ul>
         <AddVolute modelId={modelId} busy={busy} run={run} />
+        <BorrowCasting kind="volute" modelId={modelId} have={data.volutes.map(v => v.id)} onPick={borrow} />
       </section>
 
       <section>
@@ -236,6 +272,82 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
         </ul>
         <AddHydraulic data={data} busy={busy} impellerName={impellerName} voluteName={voluteName} run={action => run(action)} base={base} />
       </section>
+    </div>
+  );
+}
+
+// Says when an impeller or volute belongs to, or is also used by, another model
+function SharedNote({ item, what }: { item: Impeller | Volute; what: string }) {
+  const owner = item.owner_model;
+  const users = item.used_by_models ?? [];
+  if (!owner && users.length === 0) return null;
+  const link = (m: ModelRef) => m.id
+    ? <Link key={m.id} to={`/catalog/models/${m.id}`} state={{ view: 'hydraulics' }} className="font-mono underline hover:text-white">{m.model_code}</Link>
+    : <span key={m.model_code} className="font-mono">{m.model_code}</span>;
+  const alsoUsed = users.filter(m => m.id !== owner?.id);
+  return (
+    <p className="col-span-full text-[11px] text-blue-300">
+      {owner && <>Shared {what} of model {link(owner)}. </>}
+      {alsoUsed.length > 0 && <>Also used by {alsoUsed.map((m, n) => <span key={m.id}>{n > 0 ? ', ' : ''}{link(m)}</span>)}. </>}
+      <span className="text-zinc-500">
+        {item.pending ? 'Pair it in a combination below to keep it on this model.' : 'A change to its numbers or geometry shows on every model that uses it.'}
+      </span>
+    </p>
+  );
+}
+
+// Find an impeller or volute that another model already has, to pair it on this model
+function BorrowCasting({ kind, modelId, have, onPick }: { kind: 'impeller' | 'volute'; modelId: string; have: string[]; onPick: (f: FoundCasting) => void }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState<FoundCasting[] | null>(null);
+  const u = useUnits();
+  const noun = kind === 'impeller' ? 'impeller' : 'volute, casing or diffuser';
+  const article = kind === 'impeller' ? 'an' : 'a';
+
+  useEffect(() => {
+    const term = query.trim();
+    if (term.length < 2) { setFound(null); return; }
+    let stale = false;
+    const timer = setTimeout(() => {
+      apiGet<{ items: FoundCasting[] }>(`/api/pumps/hydraulic-parts/search?kind=${kind}&q=${encodeURIComponent(term)}&excludeModelId=${modelId}`)
+        .then(r => { if (!stale) setFound(r.items); })
+        .catch(() => { if (!stale) setFound([]); });
+    }, 250);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [query, kind, modelId]);
+
+  if (!open) {
+    return (
+      <button onClick={() => setOpen(true)} className="mt-2 text-xs text-zinc-400 hover:text-zinc-200 underline">
+        Use {article} {noun} of another model
+      </button>
+    );
+  }
+  const results = (found ?? []).filter(f => !have.includes(f.id));
+  return (
+    <div className="mt-3 border border-zinc-800 rounded bg-zinc-900 p-3 text-xs">
+      <label className={label}>
+        Find {article} {noun} of another model by pattern number or part number
+        <input autoFocus value={query} onChange={e => setQuery(e.target.value)} className={`${field} max-w-sm font-mono`} />
+      </label>
+      {found && results.length === 0 && <p className="text-zinc-500 mt-2">Nothing on another model matches.</p>}
+      {results.length > 0 && (
+        <ul className="mt-2 divide-y divide-zinc-800 border border-zinc-800 rounded">
+          {results.map(f => (
+            <li key={f.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1.5">
+              <span className="font-mono text-zinc-100">{f.pattern_number || f.part_number}</span>
+              {f.pattern_number && f.part_number && <span className="text-zinc-500">part <span className="font-mono">{f.part_number}</span></span>}
+              <span className="text-zinc-400">
+                {kind === 'volute' ? `${KIND_LABELS[f.kind] ?? 'Volute'}, ` : ''}model <span className="font-mono">{f.model_code ?? 'none'}</span>
+                {f.full_diameter_mm ? `, ${u.val(f.full_diameter_mm, 'length')}` : ''}
+              </span>
+              <button onClick={() => { onPick(f); setQuery(''); setOpen(false); }} className={`${primaryButton} ml-auto`}>Use on this model</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button onClick={() => { setOpen(false); setQuery(''); }} className="mt-2 text-zinc-500 hover:text-zinc-300">Cancel</button>
     </div>
   );
 }

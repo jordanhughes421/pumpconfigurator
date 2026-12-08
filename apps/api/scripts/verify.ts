@@ -1279,13 +1279,15 @@ async function verifyHydraulics(): Promise<boolean> {
   await prisma.pumpConfigurationRecord.deleteMany({ where: { pumpSize: { model: { modelCode: '__verify_hydraulics__' } } } });
   await prisma.pumpSize.deleteMany({ where: { model: { modelCode: '__verify_hydraulics__' } } });
   await prisma.project.deleteMany({ where: { name: '__verify_hydraulics__' } });
-  await prisma.pumpModel.deleteMany({ where: { familyId: family.id, modelCode: '__verify_hydraulics__' } });
+  await prisma.modelHydraulic.deleteMany({ where: { model: { modelCode: { in: ['__verify_hydraulics__', '__verify_hydraulics_2__'] } } } });
+  await prisma.pumpModel.deleteMany({ where: { familyId: family.id, modelCode: { in: ['__verify_hydraulics__', '__verify_hydraulics_2__'] } } });
   const model = await prisma.pumpModel.create({
     data: { familyId: family.id, modelCode: '__verify_hydraulics__', maxImpellerMm: 330, minImpellerMm: 250, ratedSpeedRpm: 1780 },
   });
   const base = `${API_BASE}/api/pumps/models/${model.id}/hydraulics`;
   const created: { impellers: string[]; volutes: string[] } = { impellers: [], volutes: [] };
   let projectId: string | null = null;
+  let sisterId: string | null = null;
 
   try {
     // Impellers and a casing with pattern and part numbers, through the geometry endpoints
@@ -1332,6 +1334,29 @@ async function verifyHydraulics(): Promise<boolean> {
     res = await send(`${base}/${a.id}`, 'PUT', { code: 'LF' });
     if (res.status === 409) pass('a code already used on the model is rejected');
     else fail(`duplicate code returned ${res.status}, expected 409`);
+
+    // A second model can pair the same impeller: castings are shared between models
+    const sister = await prisma.pumpModel.create({
+      data: { familyId: family.id, modelCode: '__verify_hydraulics_2__', maxImpellerMm: 330, minImpellerMm: 250, ratedSpeedRpm: 1780 },
+    });
+    sisterId = sister.id;
+    const sisterBase = `${API_BASE}/api/pumps/models/${sister.id}/hydraulics`;
+    res = await fetch(`${API_BASE}/api/pumps/hydraulic-parts/search?kind=impeller&q=d-5727&excludeModelId=${sister.id}`);
+    body = await res.json() as any;
+    const found = body.items?.find((i: any) => i.id === created.impellers[0]);
+    res = await send(sisterBase, 'POST', { impeller_id: created.impellers[0], volute_id: created.volutes[0] });
+    body = await res.json() as any;
+    const borrowed = body.impellers?.find((i: any) => i.id === created.impellers[0]);
+    const mine = (await (await fetch(base)).json() as any).impellers.find((i: any) => i.id === created.impellers[0]);
+    if (found?.model_code === '__verify_hydraulics__' && res.status === 201 && borrowed?.owner_model?.model_code === '__verify_hydraulics__'
+      && mine?.used_by_models?.[0]?.model_code === '__verify_hydraulics_2__') {
+      pass('another model can find and pair the same impeller, and both show it as shared');
+    } else fail(`cross-model pairing failed (status ${res.status})`);
+
+    res = await send(`${API_BASE}/api/geometry/impellers/${created.impellers[0]}`, 'DELETE');
+    if (res.status === 409) pass('an impeller used in a combination cannot be deleted');
+    else fail(`deleting a paired impeller returned ${res.status}, expected 409`);
+    await prisma.modelHydraulic.deleteMany({ where: { modelId: sister.id } });
 
     // A configured pump starts on the default combination and can switch
     const project = await prisma.project.create({ data: { name: '__verify_hydraulics__' } });
@@ -1390,6 +1415,7 @@ async function verifyHydraulics(): Promise<boolean> {
     await prisma.modelHydraulic.deleteMany({ where: { modelId: model.id } });
     await prisma.impellerGeometry.deleteMany({ where: { modelId: model.id } });
     await prisma.voluteGeometry.deleteMany({ where: { modelId: model.id } });
+    if (sisterId) await prisma.pumpModel.delete({ where: { id: sisterId } });
     await prisma.pumpModel.delete({ where: { id: model.id } });
   }
 
@@ -1410,18 +1436,21 @@ async function verifyConstructions(): Promise<boolean> {
     fail('no OH2 family seeded');
     return false;
   }
+  const TYPE_PATTERN = [{ type: 'hi_type' }, { type: 'item', length: 4 }, { type: 'material' }];
   const cleanup = async () => {
     await prisma.pumpConfigurationRecord.deleteMany({ where: { pumpSize: { model: { modelCode: CODE } } } });
     await prisma.pumpSize.deleteMany({ where: { model: { modelCode: CODE } } });
     await prisma.priceBook.deleteMany({ where: { name: CODE } });
     await prisma.project.deleteMany({ where: { name: CODE } });
-    await prisma.pumpModel.deleteMany({ where: { modelCode: CODE } });
+    await prisma.pumpModel.deleteMany({ where: { modelCode: { in: [CODE, `${CODE}2`, `${CODE}3`, `${CODE}4`] } } });
+    await prisma.numberingScheme.deleteMany({ where: { scope: 'OH2', segments: { equals: TYPE_PATTERN } } });
   };
   await cleanup();
   const model = await prisma.pumpModel.create({
     data: { familyId: family.id, modelCode: CODE, maxImpellerMm: 330, minImpellerMm: 250, ratedSpeedRpm: 1780 },
   });
   const base = `${API_BASE}/api/pumps/models/${model.id}/constructions`;
+  let otherModelId: string | null = null;
 
   try {
     let res = await send(base, 'POST', { code: 'S6', name: 'All stainless' });
@@ -1523,6 +1552,94 @@ async function verifyConstructions(): Promise<boolean> {
       && dupBom.misc?.length === 2 && dupBom.misc.some((m: any) => m.source === 'pump' && m.quantity === 2)) {
       pass('a pump line can be edited and is copied when the pump is duplicated');
     } else fail(`editing or duplicating miscellaneous lines failed (status ${res.status})`);
+
+    // Parts shared between models
+    const other = await prisma.pumpModel.create({
+      data: { familyId: family.id, modelCode: `${CODE}2`, maxImpellerMm: 330, minImpellerMm: 250, ratedSpeedRpm: 1780 },
+    });
+    otherModelId = other.id;
+    await send(`${API_BASE}/api/pumps/models/${model.id}/parts/numbers`, 'POST', {});
+    await send(`${API_BASE}/api/pumps/models/${other.id}/parts/build`, 'POST', {});
+    await send(`${API_BASE}/api/pumps/models/${other.id}/parts/numbers`, 'POST', {});
+    const listA = await (await fetch(`${API_BASE}/api/pumps/models/${model.id}/parts`)).json() as any;
+    const listB = await (await fetch(`${API_BASE}/api/pumps/models/${other.id}/parts`)).json() as any;
+    const matA = listA.parts.find((p: any) => p.id === p1.id).materials[1];
+    const partB = listB.parts.find((p: any) => p.component_key === p1.component_key);
+    const matB = partB.materials.find((m: any) => m.material_id === matA.material_id);
+    await send(`${API_BASE}/api/pumps/parts/${matA.part_id}`, 'PUT', { external_number: 'SHARED-0001', pattern_number: 'D-9001' });
+
+    res = await fetch(`${API_BASE}/api/pumps/parts/search?q=shared-0001&excludeModelId=${other.id}`);
+    body = await res.json() as any;
+    if (res.ok && body.parts?.length === 1 && body.parts[0].part_id === matA.part_id && body.parts[0].model_code === CODE) {
+      pass('a part of another model is found by its part number');
+    } else fail(`part search failed (status ${res.status}, ${body.parts?.length} results)`);
+
+    res = await send(`${API_BASE}/api/pumps/parts/${matB.part_id}/share`, 'PUT', { part_id: matA.part_id });
+    body = await res.json() as any;
+    const sharedB = body.parts?.find((p: any) => p.id === partB.id)?.materials.find((m: any) => m.material_id === matA.material_id);
+    if (res.ok && sharedB?.part_number === 'SHARED-0001' && sharedB.pattern_number === 'D-9001' && sharedB.shared_from?.model_code === CODE) {
+      pass('a second model can use the part and shows its numbers');
+    } else fail(`sharing a part failed (status ${res.status})`);
+
+    // An edit made from the second model lands on the shared part
+    await send(`${API_BASE}/api/pumps/parts/${matB.part_id}`, 'PUT', { revision: 'C' });
+    const againA = await (await fetch(`${API_BASE}/api/pumps/models/${model.id}/parts`)).json() as any;
+    const ownerA = againA.parts.find((p: any) => p.id === p1.id).materials.find((m: any) => m.material_id === matA.material_id);
+    res = await fetch(`${API_BASE}/api/pumps/parts/${matB.part_id}/where-used`);
+    body = await res.json() as any;
+    if (ownerA.revision === 'C' && ownerA.used_by_models === 1 && res.ok && body.used_by?.length === 2 && body.used_by[0].owner === true
+      && body.used_by.some((u: any) => u.model_code === `${CODE}2`)) {
+      pass('an edit from either model shows on both, and where used lists both models');
+    } else fail(`shared edit or where used failed (status ${res.status}, revision ${ownerA.revision})`);
+
+    const wrong = partB.materials.find((m: any) => m.material_id !== matA.material_id && m.part_id);
+    res = await send(`${API_BASE}/api/pumps/parts/${wrong.part_id}/share`, 'PUT', { part_id: matA.part_id });
+    if (res.status === 400) pass('a part of another material cannot be shared');
+    else fail(`sharing across materials returned ${res.status}, expected 400`);
+
+    res = await send(`${API_BASE}/api/pumps/parts/${matB.part_id}/share`, 'DELETE');
+    body = await res.json() as any;
+    const freed = body.parts?.find((p: any) => p.id === partB.id)?.materials.find((m: any) => m.material_id === matA.material_id);
+    if (res.ok && freed?.shared_from === null && freed.part_number === 'SHARED-0001' && freed.revision === 'C') {
+      pass('a model can stop sharing and keeps the numbers it was using');
+    } else fail(`stopping sharing failed (status ${res.status})`);
+
+    // A pattern of pump type, item and material repeats across models of one type
+    const hadOverride = await prisma.numberingScheme.findUnique({ where: { scope: 'OH2' } });
+    if (!hadOverride) {
+      res = await send(`${API_BASE}/api/numbering/schemes/OH2`, 'PUT', { segments: TYPE_PATTERN, separator: '-' });
+      if (res.ok) pass('a pattern of pump type, item code and material code is accepted');
+      else fail(`type pattern returned ${res.status}, expected 200`);
+      const m3 = await prisma.pumpModel.create({ data: { familyId: family.id, modelCode: `${CODE}3`, maxImpellerMm: 330, minImpellerMm: 250, ratedSpeedRpm: 1780 } });
+      const m4 = await prisma.pumpModel.create({ data: { familyId: family.id, modelCode: `${CODE}4`, maxImpellerMm: 330, minImpellerMm: 250, ratedSpeedRpm: 1780 } });
+      for (const m of [m3, m4]) await send(`${API_BASE}/api/pumps/models/${m.id}/parts/build`, 'POST', {});
+      res = await send(`${API_BASE}/api/pumps/models/${m3.id}/parts/numbers`, 'POST', {});
+      body = await res.json() as any;
+      const made = body.created;
+      const firstNumber = body.parts?.[0]?.materials?.[0]?.part_number as string | undefined;
+      res = await send(`${API_BASE}/api/pumps/models/${m4.id}/parts/numbers`, 'POST', {});
+      body = await res.json() as any;
+      if (made > 0 && firstNumber?.startsWith('OH2-') && res.ok && body.created === 0 && body.needs_choice?.clashes?.length === made
+        && body.needs_choice.clashes[0].can_share === true && body.needs_choice.clashes[0].model_code === `${CODE}3`) {
+        pass('numbers already used on another model are reported and nothing is numbered until the user chooses');
+      } else fail(`clash report failed (status ${res.status}, created ${body.created}, clashes ${body.needs_choice?.clashes?.length})`);
+
+      res = await send(`${API_BASE}/api/pumps/models/${m4.id}/parts/numbers`, 'POST', { on_clash: 'share' });
+      body = await res.json() as any;
+      const m4first = body.parts?.[0]?.materials?.[0];
+      if (res.ok && body.shared === made && m4first?.part_number === firstNumber && m4first.shared_from?.model_code === `${CODE}3`) {
+        pass('choosing to share makes the second model use the first model\'s parts');
+      } else fail(`sharing on clash failed (status ${res.status}, shared ${body.shared})`);
+
+      await prisma.part.deleteMany({ where: { modelPart: { modelId: m4.id } } });
+      res = await send(`${API_BASE}/api/pumps/models/${m4.id}/parts/numbers`, 'POST', { on_clash: 'suffix' });
+      body = await res.json() as any;
+      const suffixed = body.parts?.[0]?.materials?.[0];
+      if (res.ok && body.suffixed === made && suffixed?.part_number === `${firstNumber}-2` && suffixed.shared_from === null) {
+        pass('choosing to number separately adds a suffix instead');
+      } else fail(`suffix on clash failed (status ${res.status}, number ${suffixed?.part_number})`);
+      await send(`${API_BASE}/api/numbering/schemes/OH2`, 'DELETE');
+    }
 
     // Pricing: a book, a base price, and the build-up of the pump
     res = await send(`${API_BASE}/api/price-books`, 'POST', { name: CODE });

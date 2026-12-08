@@ -85,17 +85,40 @@ export function parseScheme(segmentsIn: unknown, separatorIn: unknown): { error:
 }
 
 /**
- * A pattern gives every part its own number only if it has a running number, or names
- * the model, the item and the material. Returns what is missing, or null.
+ * A pattern can tell the parts of one model apart only if it has a running number, or
+ * names the item and the material. Returns what is missing, or null.
  */
 export function uniquenessProblem(scheme: Scheme): string | null {
   const types = new Set(scheme.segments.map(s => s.type));
   if (types.has('sequence')) return null;
-  const missing = (['model', 'item', 'material'] as const).filter(t => !types.has(t));
+  const missing = (['item', 'material'] as const).filter(t => !types.has(t));
   if (missing.length === 0) return null;
-  const names = { model: 'model', item: 'item code', material: 'material code' };
+  const names = { item: 'item code', material: 'material code' };
   return `This pattern would give different parts the same number. Add ${missing.map(m => names[m]).join(', ')}, or a running number.`;
 }
+
+/**
+ * A pattern without the model code or a running number (for example pump type, item,
+ * material) gives the same number to the same part type and material on every model.
+ * That is right for a part the models share, and a clash for parts that differ.
+ */
+export function numbersRepeatAcrossModels(scheme: Scheme): boolean {
+  const types = new Set(scheme.segments.map(s => s.type));
+  return !types.has('sequence') && !types.has('model');
+}
+
+/** The first of base-2, base-3, ... that is not taken. Used when a number is already in use. */
+export function nextFreeNumber(base: string, taken: ReadonlySet<string>, separator: string): string {
+  const sep = separator === ' ' || separator === '' ? '-' : separator;
+  const stem = base.slice(0, MAX_NUMBER_LENGTH - 5);
+  for (let n = 2; ; n++) {
+    const candidate = `${stem}${sep}${n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+export const CLASH_CHOICES = ['share', 'suffix'] as const;
+export type ClashChoice = (typeof CLASH_CHOICES)[number];
 
 export interface NumberContext {
   modelCode: string;
@@ -241,26 +264,55 @@ export async function previewScheme(scheme: Scheme, modelId?: string | null) {
     id = anyPart?.modelId ?? null;
   }
   if (!id) {
-    return { model: null, samples: [], total: 0, duplicates: [] };
+    return { model: null, samples: [], total: 0, duplicates: [], repeats_across_models: numbersRepeatAcrossModels(scheme), in_use_elsewhere: 0 };
   }
   const { model, candidates } = await loadCandidates(id);
   const numbers = candidates.map((c, i) => formatPartNumber(scheme, { ...c.ctx, sequence: i + 1 }));
+  const elsewhere = await prisma.part.count({
+    where: { generatedNumber: { in: numbers }, modelPart: { modelId: { not: model.id } } },
+  });
   return {
     model: { id: model.id, model_code: model.modelCode },
     samples: candidates.slice(0, 8).map((c, i) => ({ part: c.label, number: numbers[i] })),
     total: candidates.length,
     duplicates: findDuplicates(numbers),
+    repeats_across_models: numbersRepeatAcrossModels(scheme),
+    /** How many of these numbers a part of another model already has */
+    in_use_elsewhere: elsewhere,
   };
+}
+
+export interface NumberClash {
+  part: string;
+  number: string;
+  /** The model whose part already has the number, when it is the same material */
+  model_code: string | null;
+  can_share: boolean;
+}
+
+/** Thrown when numbers are already in use and the caller has not said what to do. */
+export class NumberClashError extends ModelPartError {
+  constructor(message: string, public clashes: NumberClash[]) {
+    super(409, message);
+  }
 }
 
 /**
  * Create the missing parts of a model, one per used model part and allowed material,
  * and number them from the scheme. Existing parts keep their numbers.
+ *
+ * A number another model's part already has is never reused silently. Without
+ * `onClash` nothing is created and the clashes are reported. With "share" the new part
+ * uses the existing part (same material only); with "suffix" it gets the number with
+ * -2, -3, ... added.
  */
-export async function generatePartNumbers(modelId: string): Promise<{ created: number }> {
+export async function generatePartNumbers(
+  modelId: string,
+  onClash?: ClashChoice
+): Promise<{ created: number; shared: number; suffixed: number }> {
   const { model, candidates } = await loadCandidates(modelId);
   const todo = candidates.filter(c => !c.existing);
-  if (todo.length === 0) return { created: 0 };
+  if (todo.length === 0) return { created: 0, shared: 0, suffixed: 0 };
 
   const resolved = await resolveScheme(model.family.hiTypeCode);
   const usesSequence = resolved.scheme.segments.some(s => s.type === 'sequence');
@@ -280,27 +332,69 @@ export async function generatePartNumbers(modelId: string): Promise<{ created: n
       modelPartId: c.modelPartId,
       materialId: c.materialId,
       generatedNumber: formatPartNumber(resolved.scheme, { ...c.ctx, sequence: sequence + i }),
+      sharedPartId: null as string | null,
       label: c.label,
     }));
 
     const numbers = rows.map(r => r.generatedNumber);
     const internal = findDuplicates(numbers);
-    const taken = await tx.part.findMany({
-      where: { generatedNumber: { in: numbers } },
-      select: { generatedNumber: true },
-    });
-    const clashes = [...new Set([...internal, ...taken.map(t => t.generatedNumber)])];
-    if (clashes.length > 0) {
+    if (internal.length > 0) {
       throw new ModelPartError(
         409,
-        `The numbering pattern would reuse ${clashes.length} number${clashes.length === 1 ? '' : 's'} (${clashes.slice(0, 3).join(', ')}${clashes.length > 3 ? ', ...' : ''}). Change the pattern or the item and material codes, then try again.`
+        `The numbering pattern would give ${internal.length} number${internal.length === 1 ? '' : 's'} to more than one part of this model (${internal.slice(0, 3).join(', ')}${internal.length > 3 ? ', ...' : ''}). Change the pattern or the item and material codes, then try again.`
       );
+    }
+
+    const taken = await tx.part.findMany({
+      where: { generatedNumber: { in: numbers } },
+      include: { modelPart: { include: { model: true } } },
+    });
+    const takenByNumber = new Map(taken.map(t => [t.generatedNumber, t]));
+    const clashing = rows.filter(r => takenByNumber.has(r.generatedNumber));
+    let shared = 0;
+
+    if (clashing.length > 0) {
+      const canShare = (r: (typeof rows)[number]) => {
+        const t = takenByNumber.get(r.generatedNumber)!;
+        return t.materialId === r.materialId && t.modelPart.modelId !== modelId;
+      };
+      if (!onClash) {
+        const clashes: NumberClash[] = clashing.map(r => {
+          const t = takenByNumber.get(r.generatedNumber)!;
+          return { part: r.label, number: r.generatedNumber, model_code: t.modelPart.model.modelCode, can_share: canShare(r) };
+        });
+        const first = clashes[0];
+        throw new NumberClashError(
+          `${clashes.length} number${clashes.length === 1 ? ' is' : 's are'} already in use, for example ${first.number} on model ${first.model_code}. Nothing was numbered.`,
+          clashes
+        );
+      }
+
+      // Numbers in use anywhere that start like a clashing number, so a suffix is free
+      const used = new Set(numbers);
+      for (const r of clashing) {
+        const like = await tx.part.findMany({
+          where: { generatedNumber: { startsWith: r.generatedNumber.slice(0, MAX_NUMBER_LENGTH - 5) } },
+          select: { generatedNumber: true },
+        });
+        like.forEach(l => used.add(l.generatedNumber));
+      }
+      for (const r of clashing) {
+        const t = takenByNumber.get(r.generatedNumber)!;
+        if (onClash === 'share' && canShare(r)) {
+          // The existing part supplies the number; this row only records the use
+          r.sharedPartId = t.sharedPartId ?? t.id;
+          shared++;
+        }
+        r.generatedNumber = nextFreeNumber(r.generatedNumber, used, resolved.scheme.separator);
+        used.add(r.generatedNumber);
+      }
     }
 
     await tx.part.createMany({
       data: rows.map(({ label: _label, ...r }) => r),
     });
-    return { created: rows.length };
+    return { created: rows.length, shared, suffixed: clashing.length - shared };
   });
 }
 
@@ -344,6 +438,7 @@ export async function updatePartNumber(partId: string, input: PartNumberUpdate) 
     data.notes = input.notes || null;
   }
 
-  await prisma.part.update({ where: { id: partId }, data });
+  // A part that uses another model's part is edited on that part, so every model sees the change
+  await prisma.part.update({ where: { id: part.sharedPartId ?? partId }, data });
   return part.modelPart.modelId;
 }

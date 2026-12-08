@@ -10,10 +10,11 @@ import {
   setPartMaterials,
   updatePart,
 } from '../services/modelParts.js';
-import { generatePartNumbers, updatePartNumber } from '../services/partNumbering.js';
+import { CLASH_CHOICES, NumberClashError, generatePartNumbers, updatePartNumber } from '../services/partNumbering.js';
 import { createConstruction, deleteConstruction, getConstructions, updateConstruction } from '../services/constructions.js';
 import { createMiscItem, deleteMiscItem, listMiscItems, updateMiscItem } from '../services/miscItems.js';
-import { createHydraulic, deleteHydraulic, getHydraulics, updateHydraulic } from '../services/hydraulics.js';
+import { searchParts, sharePart, unsharePart, whereUsed } from '../services/sharedParts.js';
+import { createHydraulic, deleteHydraulic, getHydraulics, searchHydraulicParts, updateHydraulic } from '../services/hydraulics.js';
 
 const router: Router = Router();
 const prisma = new PrismaClient();
@@ -280,15 +281,66 @@ router.delete('/models/:id/parts/:partId/materials', async (req, res, next) => {
 // POST /api/pumps/models/:id/parts/numbers — Number every used part in every allowed material
 router.post('/models/:id/parts/numbers', async (req, res, next) => {
   try {
-    const { created } = await generatePartNumbers(req.params.id);
-    res.json({ created, ...(await getPartsList(req.params.id)) });
-  } catch (err) { sendPartError(err, res, next); }
+    const onClash = req.body?.on_clash;
+    if (onClash != null && !(CLASH_CHOICES as readonly string[]).includes(onClash)) {
+      res.status(400).json({ error: 'on_clash must be "share" or "suffix"' });
+      return;
+    }
+    const result = await generatePartNumbers(req.params.id, onClash ?? undefined);
+    res.json({ ...result, ...(await getPartsList(req.params.id)) });
+  } catch (err) {
+    if (err instanceof NumberClashError) {
+      // Not an error: the screen asks whether to share the existing parts or number separately
+      res.json({ created: 0, shared: 0, suffixed: 0, needs_choice: { message: err.message, clashes: err.clashes }, ...(await getPartsList(req.params.id)) });
+      return;
+    }
+    sendPartError(err, res, next);
+  }
 });
 
 // PUT /api/pumps/parts/:partId — External number, revision, notes of one numbered part
 router.put('/parts/:partId', async (req, res, next) => {
   try {
     const modelId = await updatePartNumber(req.params.partId, req.body ?? {});
+    res.json(await getPartsList(modelId));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// GET /api/pumps/hydraulic-parts/search?kind=impeller|volute&q=&excludeModelId= — Castings of other models
+router.get('/hydraulic-parts/search', async (req, res, next) => {
+  try {
+    res.json(await searchHydraulicParts(req.query.kind, req.query.q, req.query.excludeModelId));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// --- Parts shared between models ---
+
+// GET /api/pumps/parts/search?q=&materialId=&excludeModelId= — Find a part by part or pattern number
+router.get('/parts/search', async (req, res, next) => {
+  try {
+    res.json(await searchParts(req.query.q, { materialId: req.query.materialId, excludeModelId: req.query.excludeModelId }));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// GET /api/pumps/parts/:partId/where-used — Every model that uses the part
+router.get('/parts/:partId/where-used', async (req, res, next) => {
+  try {
+    res.json(await whereUsed(req.params.partId));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// PUT /api/pumps/parts/:partId/share — { part_id } use a part another model owns
+router.put('/parts/:partId/share', async (req, res, next) => {
+  try {
+    const modelId = await sharePart(req.params.partId, req.body?.part_id);
+    res.json(await getPartsList(modelId));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// DELETE /api/pumps/parts/:partId/share — Stop sharing; the numbers in use are kept
+router.delete('/parts/:partId/share', async (req, res, next) => {
+  try {
+    const modelId = await unsharePart(req.params.partId);
     res.json(await getPartsList(modelId));
   } catch (err) { sendPartError(err, res, next); }
 });

@@ -161,7 +161,7 @@ export async function getBom(configurationId: string) {
   const hiTypeCode = model.family.hiTypeCode;
   const [partTypes, modelParts] = await Promise.all([
     prisma.componentDefinition.findMany({ where: { hiTypeCode }, orderBy: { displayOrder: 'asc' } }),
-    prisma.modelPart.findMany({ where: { modelId: model.id }, include: { parts: true } }),
+    prisma.modelPart.findMany({ where: { modelId: model.id }, include: { parts: { include: { sharedPart: true } } } }),
   ]);
   const byDef = new Map(modelParts.map(p => [p.componentDefId, p]));
   const built = modelParts.length > 0;
@@ -183,10 +183,11 @@ export async function getBom(configurationId: string) {
         spare_class: mp?.spareClass ?? null,
         lubrication_types: (pt.lubricationTypes as string[] | null) ?? null,
         lubrication_added: pt.lubricationAdded,
+        // A part shared from another model carries that part's numbers
         numbered: Object.fromEntries((mp?.parts ?? []).filter(p => p.variant === '').map(p => [p.materialId, {
-          part_number: p.externalNumber ?? p.generatedNumber,
-          pattern_number: p.patternNumber,
-          revision: p.revision,
+          part_number: (p.sharedPart ?? p).externalNumber ?? (p.sharedPart ?? p).generatedNumber,
+          pattern_number: (p.sharedPart ?? p).patternNumber,
+          revision: (p.sharedPart ?? p).revision,
         }])),
       };
     });
