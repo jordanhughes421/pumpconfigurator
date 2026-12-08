@@ -496,7 +496,7 @@ export async function removeQuoteLine(id: string, configurationId: string) {
 }
 
 /** Freeze the quote as it stands as the next revision. */
-export async function issueRevision(id: string, note: unknown, issuedBy: string | null = null, role: string | null = null) {
+export async function issueRevision(id: string, note: unknown, issuedBy: string | null = null, role: string | null = null, opts: { pin?: boolean } = {}) {
   const quote = await loadQuote(id);
   const check = discountCheck(Number(quote.discountPct), role, await getDiscountLimits(), quote.discountApprovedPct === null ? null : Number(quote.discountApprovedPct));
   if (check.blocked) throw new ModelPartError(403, `A discount of ${Number(quote.discountPct)} % is over your limit of ${check.limit} %. Ask an admin to approve it, then issue the quote.`);
@@ -511,7 +511,8 @@ export async function issueRevision(id: string, note: unknown, issuedBy: string 
   const revision = last ? last.revision + 1 : 0;
   // Pin the model data each pump was built on, recording it first if it has unrecorded changes
   const pinned = new Map<string, number>();
-  for (const line of live.lines) {
+  // The demo quote does not pin: a tour must not write to the history of real models
+  for (const line of opts.pin === false ? [] : live.lines) {
     if (!line.model_id) continue;
     if (!pinned.has(line.model_id)) pinned.set(line.model_id, await pinRevision(line.model_id, `Issued on quote ${quote.number} revision ${revision}`));
     line.model_revision = pinned.get(line.model_id);

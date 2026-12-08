@@ -196,7 +196,7 @@ export function SelectionPage() {
 
           {!isSearching && searchedDuty && candidates.length > 0 && (
             <>
-              <p className="text-sm text-zinc-400">
+              <p data-tour="results" className="text-sm text-zinc-400">
                 {candidates.length} {candidates.length === 1 ? 'pump' : 'pumps'} for{' '}
                 <span className="font-mono text-zinc-200">{u.fmt(Number(searchedDuty.flow_m3h), 'flow')}</span> at{' '}
                 <span className="font-mono text-zinc-200">{u.fmt(Number(searchedDuty.head_m), 'head')}</span>.

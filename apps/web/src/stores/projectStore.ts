@@ -9,6 +9,8 @@ export interface ProjectSummary {
   certifications: CertificationCode[];
   cmtrLevel: string;
   createdAt: string;
+  /** The sample project of the guided tour */
+  isDemo?: boolean;
   _count?: { configurations: number };
 }
 

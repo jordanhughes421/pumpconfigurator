@@ -20,6 +20,7 @@ import { GlobalSearch } from './components/GlobalSearch';
 import { AuthGate, UserMenu } from './components/SignIn';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useOpenProblems } from './components/ErrorsPanel';
+import { TourPanel } from './components/Tour';
 
 // Screens off the main pick-configure-print path load when first opened.
 // After a new release the old page may ask for a file that is gone; reload once to pick up the new one.
@@ -168,6 +169,7 @@ function Shell() {
         </Suspense>
         </ErrorBoundary>
       </main>
+      <TourPanel />
       <ConfirmHost />
       <NetStatus />
     </div>

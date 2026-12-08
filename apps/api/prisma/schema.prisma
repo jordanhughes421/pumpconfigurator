@@ -710,6 +710,10 @@ model Project {
   // API 610 material class (I-1 … D-2); required for the API 610 material check
   api610MaterialClass String? @map("api610_material_class") @db.VarChar(10)
   defaultUnits   String   @default("metric") @map("default_units") @db.VarChar(10)
+  // The sample project of the guided tour; removed with everything in it by "Remove demo data"
+  isDemo         Boolean  @default(false) @map("is_demo")
+  // The sample price book the tour put in use because none was active; removed with the demo
+  demoPriceBookId String? @map("demo_price_book_id")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz()
 
   configurations PumpConfigurationRecord[]

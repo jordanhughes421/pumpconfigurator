@@ -1,7 +1,11 @@
 import { EmptyState, emptyPrimary } from '../components/EmptyState';
 import { GettingStarted } from '../components/GettingStarted';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { TourButton } from '../components/Tour';
+import { useTourStore } from '../stores/tourStore';
+import { useAuth } from '../lib/auth';
+import { confirmDialog } from '../components/ConfirmDialog';
 import { useProjectStore } from '../stores/projectStore';
 import { CERTIFICATION_CODES, type CertificationCode } from '@magnum-opus/shared';
 
@@ -13,7 +17,29 @@ export function ProjectListPage() {
   const [selectedCerts, setSelectedCerts] = useState<CertificationCode[]>([]);
   const [query, setQuery] = useState('');
 
-  useEffect(() => { fetchProjects(); }, [fetchProjects]);
+  // The list changes when the tour builds or removes its sample project
+  const touring = useTourStore(s => s.demo !== null);
+  useEffect(() => { fetchProjects(); }, [fetchProjects, touring]);
+
+  // A link ending in ?tour=1 starts the tour, so it can be sent to someone
+  const [params, setParams] = useSearchParams();
+  const { can } = useAuth();
+  const wantsTour = params.get('tour') === '1';
+  useEffect(() => {
+    if (!wantsTour) return;
+    setParams({}, { replace: true });
+    if (can('projects')) useTourStore.getState().start().catch(() => { /* the failed request has already said why */ });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsTour]);
+
+  const hasDemo = projects.some(p => p.isDemo);
+  const removeDemo = async () => {
+    if (!(await confirmDialog('Remove the sample project, its pumps, its quote and its customer link? Your own data is not touched.', 'Remove sample data'))) return;
+    try {
+      await useTourStore.getState().removeData();
+      await fetchProjects();
+    } catch { /* the failed request has already said why */ }
+  };
 
   const handleCreate = async () => {
     if (!name.trim()) return;
@@ -39,15 +65,25 @@ export function ProjectListPage() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
         <h2 className="text-xl font-semibold text-zinc-100">Projects</h2>
-        <button
-          onClick={() => setShowCreate(true)}
-          className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500 transition-colors"
-        >
-          New project
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {!touring && <TourButton>{hasDemo ? 'Take the tour again' : 'Take the tour'}</TourButton>}
+          <button
+            onClick={() => setShowCreate(true)}
+            className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500 transition-colors"
+          >
+            New project
+          </button>
+        </div>
       </div>
 
-      {!loading && <GettingStarted hasProject={projects.length > 0} onNewProject={() => setShowCreate(true)} />}
+      {hasDemo && !touring && can('projects') && (
+        <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-400">
+          <span className="min-w-0">The project marked Demo is sample data from the guided tour.</span>
+          <button type="button" onClick={removeDemo} className="text-blue-400 hover:text-blue-300 underline">Remove sample data</button>
+        </p>
+      )}
+
+      {!loading && <GettingStarted hasProject={projects.some(p => !p.isDemo)} onNewProject={() => setShowCreate(true)} />}
 
       {showCreate && (
         <div className="mb-6 p-4 border border-zinc-700 rounded-lg bg-zinc-900">
@@ -93,6 +129,7 @@ export function ProjectListPage() {
           action={<button onClick={() => setShowCreate(true)} className={emptyPrimary}>Create the first project</button>}
         >
           <p>A project groups the pumps for one job and holds the certifications every pump in it must meet.</p>
+          <p>New here? The tour above walks a sample job from duty point to an accepted quote in about two minutes.</p>
         </EmptyState>
       ) : (
         <div className="grid gap-3">
@@ -119,7 +156,10 @@ export function ProjectListPage() {
               className="text-left p-4 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-600 transition-colors"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium text-zinc-100">{p.name}</span>
+                <span className="font-medium text-zinc-100">
+                  {p.name}
+                  {p.isDemo && <span className="ml-2 align-middle px-1.5 py-0.5 text-[10px] uppercase tracking-wider rounded bg-blue-500/20 text-blue-300">Demo</span>}
+                </span>
                 <span className="text-xs text-zinc-500">
                   {p._count ? `${p._count.configurations} ${p._count.configurations === 1 ? 'pump' : 'pumps'} \u00B7 ` : ''}
                   {new Date(p.createdAt).toLocaleDateString()}
