@@ -85,7 +85,7 @@ export function ProjectDetailPage() {
           <ol className="mt-2 space-y-1 text-zinc-400 list-decimal pl-5">
             <li>Add a pump and enter the duty point: flow, head and NPSH available.</li>
             <li>Pick from the ranked pumps, then choose materials, motor and baseplate.</li>
-            <li>Print the data sheet once the configuration is valid.</li>
+            <li>Print the data sheet and bill of materials, then gather the pumps into a quote.</li>
           </ol>
           <button
             onClick={() => navigate(`/projects/${projectId}/select`)}

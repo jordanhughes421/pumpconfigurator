@@ -1,3 +1,4 @@
+import { EmptyState, emptyPrimary } from '../components/EmptyState';
 import { useEffect, useState, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { CurveSetPreview } from '../components/CurveSetPreview';
@@ -85,7 +86,7 @@ function PumpsPanel() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <p className="text-sm text-zinc-400">{families.length} pump families</p>
+        <p className="text-sm text-zinc-400">{families.length} pump {families.length === 1 ? 'family' : 'families'}</p>
         <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">
           New Family
         </button>
@@ -108,6 +109,13 @@ function PumpsPanel() {
 
       {familiesLoading && families.length === 0 ? (
         <p className="text-zinc-500 text-sm">Loading...</p>
+      ) : families.length === 0 && !showCreate ? (
+        <EmptyState
+          title="No pump families yet."
+          action={<button onClick={() => setShowCreate(true)} className={emptyPrimary}>Add the first family</button>}
+        >
+          <p>A family groups the models of one pump type. Each model has sizes, and each size carries the curves that selection and the data sheet use.</p>
+        </EmptyState>
       ) : (
         <div className="space-y-3">
           {families.map(f => (

@@ -1,3 +1,5 @@
+import { EmptyState, emptyPrimary } from '../components/EmptyState';
+import { GettingStarted } from '../components/GettingStarted';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProjectStore } from '../stores/projectStore';
@@ -45,6 +47,8 @@ export function ProjectListPage() {
         </button>
       </div>
 
+      {!loading && <GettingStarted hasProject={projects.length > 0} onNewProject={() => setShowCreate(true)} />}
+
       {showCreate && (
         <div className="mb-6 p-4 border border-zinc-700 rounded-lg bg-zinc-900">
           <h3 className="text-sm font-medium text-zinc-300 mb-3">Create Project</h3>
@@ -84,18 +88,12 @@ export function ProjectListPage() {
       {loading ? (
         <p className="text-zinc-500 text-sm">Loading...</p>
       ) : projects.length === 0 ? (
-        <div className="p-5 border border-zinc-800 rounded-lg bg-zinc-900 text-sm">
-          <p className="text-zinc-200 font-medium">No projects yet.</p>
-          <p className="mt-1 text-zinc-400">
-            A project groups the pumps for one job and holds the certifications every pump in it must meet.
-          </p>
-          <button
-            onClick={() => setShowCreate(true)}
-            className="mt-4 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500"
-          >
-            Create the first project
-          </button>
-        </div>
+        <EmptyState
+          title="No projects yet."
+          action={<button onClick={() => setShowCreate(true)} className={emptyPrimary}>Create the first project</button>}
+        >
+          <p>A project groups the pumps for one job and holds the certifications every pump in it must meet.</p>
+        </EmptyState>
       ) : (
         <div className="grid gap-3">
           {projects.length > 4 && (
