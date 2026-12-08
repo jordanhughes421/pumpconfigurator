@@ -11,6 +11,7 @@ import { ImpellerDetailPage } from './pages/ImpellerDetailPage';
 import { VoluteDetailPage } from './pages/VoluteDetailPage';
 import { CorrelationsPage } from './pages/CorrelationsPage';
 import { CatalogPage } from './pages/CatalogPage';
+import { ModelSetupPage } from './pages/ModelSetupPage';
 import { useUnitStore } from './lib/units';
 import { ConfirmHost } from './components/ConfirmDialog';
 import { NetStatus } from './components/NetStatus';
@@ -63,6 +64,7 @@ export default function App() {
           <Route path="/projects/:projectId/configure/:configId" element={<ConfiguratorPage />} />
           <Route path="/projects/:projectId/configure/:configId/datasheet" element={<DataSheetPage />} />
           <Route path="/catalog" element={<CatalogPage />} />
+          <Route path="/catalog/models/:modelId" element={<ModelSetupPage />} />
           <Route path="/geometry" element={<GeometryDashboard />} />
           <Route path="/geometry/models/:modelId" element={<ModelGeometryPage />} />
           <Route path="/geometry/impellers/:impellerId" element={<ImpellerDetailPage />} />

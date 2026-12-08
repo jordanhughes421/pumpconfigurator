@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { CurveSetPreview } from '../components/CurveSetPreview';
 import { useCatalogStore } from '../stores/catalogStore';
 import type { PumpFamily, PumpModel, PumpSize, CatalogMaterial, CatalogMotor, ComponentDef, ComponentDrawing, ComponentPropertyDef, CurveDataRow } from '../stores/catalogStore';
@@ -253,6 +254,7 @@ function ModelCard({ model, onEdit, onDelete }: { model: PumpModel; onEdit: () =
           <span className="text-xs text-zinc-600">{model.sizes?.length || 0} sizes</span>
         </button>
         <div className="flex gap-2">
+          <Link to={`/catalog/models/${model.id}`} className="px-2 py-1 text-xs text-blue-400 hover:text-blue-300 bg-zinc-800 rounded whitespace-nowrap">Parts and materials</Link>
           <button onClick={onEdit} className="px-2 py-1 text-xs text-zinc-400 hover:text-zinc-200 bg-zinc-800 rounded">Edit</button>
           <button onClick={onDelete} className="px-2 py-1 text-xs text-red-400 hover:text-red-300 bg-zinc-800 rounded">Delete</button>
         </div>
