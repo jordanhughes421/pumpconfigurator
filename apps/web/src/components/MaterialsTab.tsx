@@ -56,6 +56,7 @@ interface MaterialOpt {
   cost_tier: number;
   requires_coating?: boolean;
   baba_status?: string;
+  lead_advisory?: boolean;
   galvanic_warning?: string;
 }
 
@@ -679,8 +680,11 @@ export function MaterialsTab({ config, certs }: Props) {
                 {opts.find(m => m.id === selected)?.requires_coating && (
                   <span className="text-[10px] text-amber-400">coating req.</span>
                 )}
-                {opts.find(m => m.id === selected)?.baba_status === 'non_compliant' && (
-                  <span className="text-[10px] text-amber-400" title="Not BABA compliant">BABA</span>
+                {opts.find(m => m.id === selected)?.baba_status === 'no_domestic_source' && (
+                  <span className="text-[10px] text-amber-400" title="No known US source: counts as non-domestic cost in the BABA 55% test">BABA</span>
+                )}
+                {opts.find(m => m.id === selected)?.lead_advisory && (
+                  <span className="text-[10px] text-amber-400" title="Above 0.25% lead: must be offset in the NSF 372 wetted-area-weighted average">Pb</span>
                 )}
               </div>
 

@@ -58,6 +58,9 @@ jobs:
       - name: Generate Prisma client
         run: pnpm --filter @magnum-opus/api exec prisma generate
 
+      - name: Unit tests
+        run: pnpm --filter @magnum-opus/api test
+
       - name: Build API
         run: pnpm --filter @magnum-opus/api build
 

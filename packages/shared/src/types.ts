@@ -99,8 +99,11 @@ export interface MaterialOption {
   is_default: boolean;
   cost_tier: number;
   nsf61_compliant?: boolean;
+  /** Advisory: this material alone is at or below 0.25 % lead. NSF 372 pass/fail is the wetted-area-weighted average. */
   nsf372_compliant?: boolean;
-  baba_status?: 'compliant' | 'non_compliant' | 'exempt';
+  lead_advisory?: boolean;
+  /** Origin annotation for the BABA 55 % domestic component cost test. */
+  baba_status?: 'domestic_available' | 'no_domestic_source';
   requires_coating?: boolean;
   coating_spec?: string;
   galvanic_warning?: string;

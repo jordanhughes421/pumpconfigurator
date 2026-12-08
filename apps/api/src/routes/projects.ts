@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 
+import { isApi610MaterialClass } from '../services/complianceRules.js';
+
 const router: Router = Router();
 const prisma = new PrismaClient();
 
@@ -17,9 +19,13 @@ router.get('/', async (_req, res, next) => {
 // POST /api/projects — Create a project
 router.post('/', async (req, res, next) => {
   try {
-    const { name, description, certifications, cmtr_level, default_units } = req.body;
+    const { name, description, certifications, cmtr_level, default_units, api610_material_class } = req.body;
     if (!name || typeof name !== 'string') {
       res.status(400).json({ error: 'name is required' });
+      return;
+    }
+    if (api610_material_class != null && !isApi610MaterialClass(api610_material_class)) {
+      res.status(400).json({ error: `Invalid API 610 material class: ${api610_material_class}` });
       return;
     }
     const project = await prisma.project.create({
@@ -29,6 +35,7 @@ router.post('/', async (req, res, next) => {
         certifications: certifications ?? [],
         cmtrLevel: cmtr_level ?? 'none',
         defaultUnits: default_units ?? 'metric',
+        api610MaterialClass: api610_material_class ?? null,
       },
     });
     res.status(201).json(project);
@@ -66,13 +73,20 @@ router.get('/:id', async (req, res, next) => {
 // PUT /api/projects/:id — Update project
 router.put('/:id', async (req, res, next) => {
   try {
-    const { name, description, certifications, cmtr_level, default_units } = req.body;
+    const { name, description, certifications, cmtr_level, default_units, api610_material_class } = req.body;
     const data: any = {};
     if (name !== undefined) data.name = name;
     if (description !== undefined) data.description = description;
     if (certifications !== undefined) data.certifications = certifications;
     if (cmtr_level !== undefined) data.cmtrLevel = cmtr_level;
     if (default_units !== undefined) data.defaultUnits = default_units;
+    if (api610_material_class !== undefined) {
+      if (api610_material_class !== null && !isApi610MaterialClass(api610_material_class)) {
+        res.status(400).json({ error: `Invalid API 610 material class: ${api610_material_class}` });
+        return;
+      }
+      data.api610MaterialClass = api610_material_class;
+    }
 
     const project = await prisma.project.update({
       where: { id: req.params.id },

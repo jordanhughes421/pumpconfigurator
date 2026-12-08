@@ -126,7 +126,7 @@ router.put('/:id', async (req, res, next) => {
       motor_option_id, baseplate_id, seal_type, seal_plan, coupling_type, seal_face_material, seal_elastomer,
       baseplate_frame_type, baseplate_material, baseplate_has_drip_rim,
       baseplate_has_drain, baseplate_grout_type, baseplate_domestic,
-      lubrication_type,
+      lubrication_type, manufactured_in_us,
       material_selections,
     } = req.body;
 
@@ -150,6 +150,7 @@ router.put('/:id', async (req, res, next) => {
     if (baseplate_grout_type !== undefined) data.baseplateGroutType = baseplate_grout_type;
     if (baseplate_domestic !== undefined) data.baseplateDomestic = baseplate_domestic;
     if (lubrication_type !== undefined) data.lubricationType = lubrication_type;
+    if (manufactured_in_us !== undefined) data.manufacturedInUs = manufactured_in_us;
 
     const config = await prisma.pumpConfigurationRecord.update({
       where: { id: req.params.id },
@@ -178,6 +179,9 @@ router.put('/:id', async (req, res, next) => {
             partNumberId: sel.part_number_id !== undefined ? (sel.part_number_id || null) : undefined,
             coatingRequired: sel.coating_required ?? false,
             coatingSpec: sel.coating_spec ?? null,
+            // undefined leaves the stored value untouched
+            componentCost: sel.component_cost,
+            isDomestic: sel.is_domestic,
           },
           create: {
             configurationId: config.id,
@@ -186,6 +190,8 @@ router.put('/:id', async (req, res, next) => {
             partNumberId: sel.part_number_id || null,
             coatingRequired: sel.coating_required ?? false,
             coatingSpec: sel.coating_spec ?? null,
+            componentCost: sel.component_cost ?? null,
+            isDomestic: sel.is_domestic ?? null,
           },
         });
       }
@@ -238,9 +244,16 @@ router.post('/:id/validate', async (req, res, next) => {
     const selections = config.materialSelections.map(ms => ({
       component_key: ms.componentKey,
       material_id: ms.materialId,
+      component_cost: ms.componentCost !== null ? Number(ms.componentCost) : null,
+      is_domestic: ms.isDomestic,
     }));
 
-    const messages = await validateMaterialSelection(selections, hiTypeCode, expandedCerts);
+    const messages = await validateMaterialSelection(selections, hiTypeCode, expandedCerts, {
+      pump_size_id: config.pumpSizeId,
+      num_stages: config.numStages,
+      manufactured_in_us: config.manufacturedInUs,
+      api610_material_class: config.project.api610MaterialClass,
+    });
 
     const summary = {
       hard_blocks: messages.filter(m => m.tier === 'hard_block').length,
