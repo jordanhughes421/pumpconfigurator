@@ -272,6 +272,7 @@ async function loadQuote(id: string) {
           project: true,
           lines: { include: LINE_INCLUDE, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] },
           revisions: { orderBy: { revision: 'asc' } },
+          share: true,
         },
       })
     : null;
@@ -450,6 +451,15 @@ export async function getQuote(id: string, role: string | null = null) {
       total: (r.snapshot as unknown as QuoteSnapshot).totals.total,
       currency: (r.snapshot as unknown as QuoteSnapshot).price_book?.currency ?? null,
     })),
+    /** The customer link, when it is on; the address is /q/<token> on the web app */
+    customer_link: quote.share && {
+      token: quote.share.token, show_prices: quote.share.showPrices, created_by: quote.share.createdBy, created_at: quote.share.createdAt,
+      views: quote.share.viewCount, last_viewed_at: quote.share.lastViewedAt,
+    },
+    /** The customer's acceptance through the link */
+    acceptance: quote.acceptedAt && {
+      at: quote.acceptedAt, by: quote.acceptedBy, email: quote.acceptedEmail, po: quote.acceptedPo, note: quote.acceptedNote, revision: quote.acceptedRevision,
+    },
     /** What has changed since the last issued revision; empty when nothing was issued yet */
     changes_since_issue: changes,
     /** Pumps of the project that are not on the quote */

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, type ComponentType } from 'react';
 import { Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import { QuotePage } from './pages/QuotePage';
+import { PublicQuotePage } from './pages/PublicQuotePage';
 import { ProjectListPage } from './pages/ProjectListPage';
 import { ProjectDetailPage } from './pages/ProjectDetailPage';
 import { SelectionPage } from './pages/SelectionPage';
@@ -54,6 +55,14 @@ function navClass(active: boolean) {
 }
 
 export default function App() {
+  // A customer link is opened without an account: no sign-in gate and no app header
+  if (useLocation().pathname.startsWith('/q/')) {
+    return (
+      <ErrorBoundary resetKey="customer-link">
+        <Routes><Route path="/q/:token" element={<PublicQuotePage />} /></Routes>
+      </ErrorBoundary>
+    );
+  }
   return <AuthGate><Shell /></AuthGate>;
 }
 
