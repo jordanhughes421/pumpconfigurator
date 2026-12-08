@@ -22,12 +22,17 @@ import { NetStatus } from './components/NetStatus';
 import { useViewMode } from './stores/viewModeStore';
 import { GlobalSearch } from './components/GlobalSearch';
 import { SettingsPage } from './pages/SettingsPage';
+import { AuthGate, UserMenu } from './components/SignIn';
 
 function navClass(active: boolean) {
   return `px-2 py-1 rounded ${active ? 'text-zinc-100 bg-zinc-800' : 'text-zinc-400 hover:text-zinc-200'}`;
 }
 
 export default function App() {
+  return <AuthGate><Shell /></AuthGate>;
+}
+
+function Shell() {
   const location = useLocation();
   const path = location.pathname;
   const isGeometry = path.startsWith('/geometry');
@@ -87,6 +92,7 @@ export default function App() {
             </button>
           ))}
         </div>
+        <UserMenu />
       </header>
       <main id="main" tabIndex={-1} className="outline-none max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 print:p-0 print:max-w-none">
         <Routes>

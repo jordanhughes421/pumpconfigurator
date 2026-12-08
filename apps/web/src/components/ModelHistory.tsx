@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '../lib/auth';
 import { apiGet, apiPost } from '../lib/api';
 import { confirmDialog } from './ConfirmDialog';
 import { ChangeList, type Change } from '../pages/QuotePage';
@@ -39,7 +40,10 @@ export function ModelHistory({ modelId, onRestored }: { modelId: string; onResto
   const [history, setHistory] = useState<History | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [author, setAuthor] = useState(() => { try { return localStorage.getItem(AUTHOR_KEY) ?? ''; } catch { return ''; } });
+  // Signed in: the server puts the person's own name on the revision, so there is nothing to type.
+  const signedIn = useAuth().user;
+  const [typedAuthor, setAuthor] = useState(() => { try { return localStorage.getItem(AUTHOR_KEY) ?? ''; } catch { return ''; } });
+  const author = signedIn?.name ?? typedAuthor;
   const [reason, setReason] = useState('');
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [restoring, setRestoring] = useState<number | null>(null);
@@ -52,7 +56,7 @@ export function ModelHistory({ modelId, onRestored }: { modelId: string; onResto
     apiGet<History>(base).then(setHistory).catch((e: Error) => setError(e.message));
   }, [base]);
 
-  const rememberAuthor = () => { try { localStorage.setItem(AUTHOR_KEY, author.trim()); } catch { /* private mode */ } };
+  const rememberAuthor = () => { if (signedIn) return; try { localStorage.setItem(AUTHOR_KEY, author.trim()); } catch { /* private mode */ } };
 
   const run = useCallback(async <T extends History>(action: () => Promise<T>): Promise<T | null> => {
     setBusy(true);
@@ -122,9 +126,11 @@ export function ModelHistory({ modelId, onRestored }: { modelId: string; onResto
         {last && pending > 0 && <div className="mb-4"><GroupedChanges changes={history.unrecorded} sections={history.sections} /></div>}
         {(!last || pending > 0) && (
           <form onSubmit={record} className="grid gap-3 items-end grid-cols-1 sm:grid-cols-[12rem_1fr_auto]">
-            <label className={label}>Your name
-              <input value={author} onChange={e => setAuthor(e.target.value)} maxLength={100} className={field} />
-            </label>
+            {signedIn
+              ? <p className="text-xs text-zinc-500 pb-2">Recorded as <span className="text-zinc-300">{signedIn.name}</span></p>
+              : <label className={label}>Your name
+                <input value={author} onChange={e => setAuthor(e.target.value)} maxLength={100} className={field} />
+              </label>}
             <label className={label}>Reason for the change
               <input value={reason} onChange={e => setReason(e.target.value)} maxLength={500} placeholder={last ? 'e.g. New impeller pattern released' : 'e.g. Baseline'} className={field} />
             </label>
@@ -170,9 +176,9 @@ export function ModelHistory({ modelId, onRestored }: { modelId: string; onResto
                       ))}
                     </div>
                     <div className="flex flex-wrap items-end gap-3">
-                      <label className={`${label} w-48`}>Your name
+                      {!signedIn && <label className={`${label} w-48`}>Your name
                         <input value={author} onChange={e => setAuthor(e.target.value)} maxLength={100} className={field} />
-                      </label>
+                      </label>}
                       <button onClick={() => restore(r.revision)} disabled={busy || chosen.length === 0 || author.trim() === ''}
                         className="px-3 py-1.5 text-sm font-medium rounded bg-amber-700 hover:bg-amber-600 text-white disabled:opacity-40">
                         Restore revision {r.revision}

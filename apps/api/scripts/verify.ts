@@ -1804,6 +1804,89 @@ async function verifyConstructions(): Promise<boolean> {
   return allPassed;
 }
 
+async function verifyAuth(): Promise<boolean> {
+  console.log('=== Sign-in and Roles Verification ===\n');
+  let allPassed = true;
+  const pass = (msg: string) => console.log(`PASS  ${msg}`);
+  const fail = (msg: string) => { console.log(`FAIL  ${msg}`); allPassed = false; };
+  const call = (path: string, method: string, body?: unknown, token?: string) => fetch(`${API_BASE}${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  if ((await prisma.appUser.count()) > 0) {
+    console.log('SKIP  this database already has users, so sign-in is not exercised here');
+    return true;
+  }
+  const emails = ['admin@verify.invalid', 'sales@verify.invalid', 'eng@verify.invalid'];
+  try {
+    let res = await call('/api/auth/status', 'GET');
+    let body = await res.json() as any;
+    if (res.ok && body.sign_in_required === false && body.user === null) pass('with no users the app is open and says so');
+    else fail(`status before setup was ${res.status}`);
+
+    const weak = await call('/api/auth/setup', 'POST', { name: 'Verify Admin', email: emails[0], password: 'short' });
+    res = await call('/api/auth/setup', 'POST', { name: 'Verify Admin', email: emails[0], password: 'verify-admin-pass' });
+    body = await res.json() as any;
+    const admin = body.token as string;
+    const second = await call('/api/auth/setup', 'POST', { name: 'Other', email: 'other@verify.invalid', password: 'verify-other-pass' });
+    if (weak.status === 400 && res.status === 201 && body.user?.role === 'admin' && second.status === 409) {
+      pass('the first account becomes the admin, needs a real password, and setup cannot be run twice');
+    } else fail(`setup failed (status ${res.status}, weak ${weak.status}, second ${second.status})`);
+
+    const anonymous = await call('/api/projects', 'GET');
+    const signedIn = await call('/api/projects', 'GET', undefined, admin);
+    const health = await call('/api/health', 'GET');
+    if (anonymous.status === 401 && signedIn.ok && health.ok) pass('once a user exists, requests need a session');
+    else fail(`anonymous ${anonymous.status}, signed in ${signedIn.status}, health ${health.status}`);
+
+    await call('/api/auth/users', 'POST', { name: 'Verify Sales', email: emails[1], password: 'verify-sales-pass', role: 'sales' }, admin);
+    await call('/api/auth/users', 'POST', { name: 'Verify Eng', email: emails[2], password: 'verify-eng-pass', role: 'engineering' }, admin);
+    const wrong = await call('/api/auth/login', 'POST', { email: emails[1], password: 'not the password' });
+    res = await call('/api/auth/login', 'POST', { email: emails[1], password: 'verify-sales-pass' });
+    const sales = (await res.json() as any).token as string;
+    const eng = (await (await call('/api/auth/login', 'POST', { email: emails[2], password: 'verify-eng-pass' })).json() as any).token as string;
+    if (wrong.status === 401 && res.ok && sales && eng) pass('people sign in with their own password');
+    else fail(`login failed (wrong ${wrong.status}, right ${res.status})`);
+
+    const salesProject = await call('/api/projects', 'POST', { name: '__verify_auth__' }, sales);
+    const salesSearch = await call('/api/numbering/preview', 'POST', { segments: [{ type: 'sequence' }], separator: '-' }, sales);
+    const salesCatalog = await call('/api/numbering/schemes/default', 'PUT', { segments: [{ type: 'sequence' }], separator: '-' }, sales);
+    const salesPrices = await call('/api/price-books', 'POST', { name: '__verify_auth__' }, sales);
+    const salesUsers = await call('/api/auth/users', 'GET', undefined, sales);
+    const why = (await salesCatalog.json() as any).error as string;
+    if (salesProject.status < 300 && salesSearch.ok && salesCatalog.status === 403 && salesPrices.status === 403 && salesUsers.status === 403 && why.includes('Engineering')) {
+      pass('sales can work on projects and read everything, but cannot change the catalog, prices or users');
+    } else fail(`sales: project ${salesProject.status}, preview ${salesSearch.status}, catalog ${salesCatalog.status}, prices ${salesPrices.status}, users ${salesUsers.status}`);
+
+    const engPrices = await call('/api/price-books', 'POST', { name: '__verify_auth__' }, eng);
+    const engRead = await call('/api/price-books', 'GET', undefined, eng);
+    if (engPrices.status === 403 && engRead.ok) pass('engineering can read prices but not change them');
+    else fail(`engineering: write prices ${engPrices.status}, read ${engRead.status}`);
+
+    const users = (await (await call('/api/auth/users', 'GET', undefined, admin)).json() as any).users as any[];
+    const adminRow = users.find(u => u.email === emails[0]);
+    const salesRow = users.find(u => u.email === emails[1]);
+    const demote = await call(`/api/auth/users/${adminRow.id}`, 'PUT', { role: 'sales' }, admin);
+    await call(`/api/auth/users/${salesRow.id}`, 'PUT', { active: false }, admin);
+    const afterOff = await call('/api/projects', 'GET', undefined, sales);
+    await call('/api/auth/logout', 'POST', {}, eng);
+    const afterLogout = await call('/api/projects', 'GET', undefined, eng);
+    if (demote.status === 409 && afterOff.status === 401 && afterLogout.status === 401) {
+      pass('the last admin cannot be demoted, and a switched-off or signed-out session stops working');
+    } else fail(`demote ${demote.status}, switched off ${afterOff.status}, signed out ${afterLogout.status}`);
+  } catch (err) {
+    fail(`sign-in checks threw: ${(err as Error).message}`);
+  } finally {
+    await prisma.appUser.deleteMany({ where: { email: { in: [...emails, 'other@verify.invalid'] } } });
+    await prisma.project.deleteMany({ where: { name: '__verify_auth__' } });
+    // The API remembers for a few seconds that users exist
+    await new Promise(r => setTimeout(r, 5500));
+  }
+  return allPassed;
+}
+
 async function main() {
   console.log('=== Magnum Opus Verification ===\n');
 
@@ -1826,6 +1909,8 @@ async function main() {
   const hydraulicsPassed = await verifyHydraulics();
   console.log();
   const constructionsPassed = await verifyConstructions();
+  console.log();
+  const authPassed = await verifyAuth();
 
   console.log('\n=== Results ===');
   console.log(`Phase 1: ${phase1Passed ? 'PASS' : 'FAIL'}`);
@@ -1838,8 +1923,9 @@ async function main() {
   console.log(`Model parts: ${modelPartsPassed ? 'PASS' : 'FAIL'}`);
   console.log(`Hydraulics: ${hydraulicsPassed ? 'PASS' : 'FAIL'}`);
   console.log(`Constructions: ${constructionsPassed ? 'PASS' : 'FAIL'}`);
+  console.log(`Sign-in and roles: ${authPassed ? 'PASS' : 'FAIL'}`);
 
-  if (phase1Passed && phase2Passed && phase3Passed && phase4Passed && phase5Passed && phase6Passed && coveragePassed && modelPartsPassed && hydraulicsPassed && constructionsPassed) {
+  if (phase1Passed && phase2Passed && phase3Passed && phase4Passed && phase5Passed && phase6Passed && coveragePassed && modelPartsPassed && hydraulicsPassed && constructionsPassed && authPassed) {
     console.log('\nAll checks passed.');
     process.exit(0);
   } else {

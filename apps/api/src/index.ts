@@ -16,6 +16,8 @@ import searchRouter from './routes/search.js';
 import quotesRouter from './routes/quotes.js';
 import settingsRouter from './routes/settings.js';
 import documentsRouter from './routes/documents.js';
+import authRouter from './routes/auth.js';
+import { requireAuth } from './middleware/auth.js';
 
 const app: Express = express();
 const PORT = parseInt(process.env.PORT || process.env.API_PORT || '3001', 10);
@@ -43,6 +45,10 @@ app.use(express.json({ limit: '1mb' }));
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
+
+// --- Sign-in and roles: open until the first user exists ---
+app.use('/api', requireAuth);
+app.use('/api/auth', authRouter);
 
 // --- Routes ---
 app.use('/api/pumps', pumpsRouter);
