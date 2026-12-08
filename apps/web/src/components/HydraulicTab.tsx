@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useCurveStore } from '../stores/curveStore';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 import { HQChart } from './HQChart';
+import { EngineeringChecks } from './EngineeringChecks';
 import { useUnits } from '../lib/units';
 import type { UnitFormat } from '../lib/units';
 import { apiGet } from '../lib/api';
@@ -315,6 +316,8 @@ export function HydraulicTab({ config }: Props) {
             </p>
           )}
         </div>
+
+        {scaledCurves && <EngineeringChecks config={config} curves={scaledCurves} bepFlow={bepFlow} />}
 
         {/* Operating Point Readout */}
         {operatingPoint && (
