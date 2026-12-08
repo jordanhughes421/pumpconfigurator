@@ -4,6 +4,7 @@ import { ProjectDetailPage } from './pages/ProjectDetailPage';
 import { SelectionPage } from './pages/SelectionPage';
 import { ConfiguratorPage } from './pages/ConfiguratorPage';
 import { DataSheetPage } from './pages/DataSheetPage';
+import { ProjectSummaryPage } from './pages/ProjectSummaryPage';
 import { GeometryDashboard } from './pages/GeometryDashboard';
 import { ModelGeometryPage } from './pages/ModelGeometryPage';
 import { ImpellerDetailPage } from './pages/ImpellerDetailPage';
@@ -57,6 +58,7 @@ export default function App() {
           <Route path="/" element={<ProjectListPage />} />
           <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
           <Route path="/projects/:projectId/select" element={<SelectionPage />} />
+          <Route path="/projects/:projectId/summary" element={<ProjectSummaryPage />} />
           <Route path="/projects/:projectId/configure/:configId" element={<ConfiguratorPage />} />
           <Route path="/projects/:projectId/configure/:configId/datasheet" element={<DataSheetPage />} />
           <Route path="/catalog" element={<CatalogPage />} />
