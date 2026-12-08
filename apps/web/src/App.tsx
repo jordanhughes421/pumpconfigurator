@@ -17,6 +17,8 @@ import { useViewMode, hasChosenViewMode } from './stores/viewModeStore';
 import { useAuth } from './lib/auth';
 import { GlobalSearch } from './components/GlobalSearch';
 import { AuthGate, UserMenu } from './components/SignIn';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { useOpenProblems } from './components/ErrorsPanel';
 
 // Screens off the main pick-configure-print path load when first opened.
 // After a new release the old page may ask for a file that is gone; reload once to pick up the new one.
@@ -67,6 +69,7 @@ function Shell() {
   const { mode, setMode } = useViewMode();
   // A sales sign-in starts in the Sales view; the switch still works and the choice is remembered.
   const { role } = useAuth();
+  const openProblems = useOpenProblems();
   useEffect(() => { if (role === 'sales' && !hasChosenViewMode()) setMode('sales'); }, [role, setMode]);
 
   return (
@@ -87,7 +90,14 @@ function Shell() {
           <Link to="/quotes" className={navClass(isQuotes)}>Quotes</Link>
           <Link to="/catalog" className={navClass(isCatalog)}>Catalog</Link>
           {(mode === 'engineering' || isGeometry) && <Link to="/geometry" className={navClass(isGeometry)}>Geometry</Link>}
-          <Link to="/settings" className={navClass(isSettings)}>Settings</Link>
+          <Link to="/settings" state={openProblems ? { section: 'problems' } : undefined} className={`${navClass(isSettings)} whitespace-nowrap`}>
+            Settings
+            {openProblems > 0 && (
+              <span title={`${openProblems} open ${openProblems === 1 ? 'problem' : 'problems'} on the live site`} className="ml-1.5 inline-block rounded-full bg-amber-500/20 px-1.5 text-[11px] text-amber-300">
+                {openProblems}<span className="sr-only"> open {openProblems === 1 ? 'problem' : 'problems'}</span>
+              </span>
+            )}
+          </Link>
         </nav>
         <span className="max-sm:ml-auto flex"><GlobalSearch /></span>
         <div role="group" aria-label="View" className="flex shrink-0 rounded border border-zinc-700 overflow-hidden text-xs">
@@ -121,6 +131,7 @@ function Shell() {
         <UserMenu />
       </header>
       <main id="main" tabIndex={-1} className="outline-none max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 print:p-0 print:max-w-none">
+        <ErrorBoundary resetKey={path}>
         <Suspense fallback={<p className="text-sm text-zinc-500" role="status">Loading...</p>}>
         <Routes>
           <Route path="/" element={<ProjectListPage />} />
@@ -146,6 +157,7 @@ function Shell() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>
+        </ErrorBoundary>
       </main>
       <ConfirmHost />
       <NetStatus />

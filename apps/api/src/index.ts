@@ -19,6 +19,8 @@ import documentsRouter from './routes/documents.js';
 import authRouter from './routes/auth.js';
 import { requireAuth } from './middleware/auth.js';
 import importRouter from './routes/import.js';
+import errorsRouter from './routes/errors.js';
+import { recordError, routePattern } from './services/errorMonitor.js';
 
 const app: Express = express();
 const PORT = parseInt(process.env.PORT || process.env.API_PORT || '3001', 10);
@@ -72,11 +74,41 @@ app.use('/api/settings', settingsRouter);
 app.use('/api/documents', documentsRouter);
 // Uploads arrive as application/octet-stream, which the JSON parser leaves alone
 app.use('/api/import', importRouter);
+app.use('/api/errors', errorsRouter);
 
 // --- Error handling middleware ---
-app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+app.use((err: Error & { status?: number; statusCode?: number; type?: string }, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  // A request the client got wrong (bad JSON, body too large) is not a fault of the app
+  const clientStatus = err.status ?? err.statusCode;
+  if (clientStatus && clientStatus >= 400 && clientStatus < 500) {
+    res.status(clientStatus).json({ error: err.type === 'entity.too.large' ? 'That is too large to send.' : 'The request could not be read.' });
+    return;
+  }
   console.error('Unhandled error:', err.message);
+  void recordError({
+    source: 'api',
+    message: err.message || 'Internal server error',
+    stack: err.stack ?? null,
+    location: `${req.method} ${routePattern(req.originalUrl)}`,
+    userAgent: req.headers['user-agent'] ?? null,
+    userName: req.user?.name ?? null,
+  });
+  if (res.headersSent) return;
   res.status(500).json({ error: err.message || 'Internal server error' });
+});
+
+// Failures outside a request: record them, and after an uncaught exception stop so
+// the host restarts the service in a clean state.
+process.on('unhandledRejection', reason => {
+  const err = reason instanceof Error ? reason : new Error(String(reason));
+  console.error('Unhandled rejection:', err.message);
+  void recordError({ source: 'api', message: err.message, stack: err.stack ?? null, location: 'background task' });
+});
+process.on('uncaughtException', err => {
+  console.error('Uncaught exception:', err);
+  const exit = () => process.exit(1);
+  setTimeout(exit, 3000).unref();
+  void recordError({ source: 'api', message: err.message, stack: err.stack ?? null, location: 'uncaught exception' }).then(exit, exit);
 });
 
 app.listen(PORT, () => {

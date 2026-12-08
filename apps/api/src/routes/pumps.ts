@@ -158,6 +158,12 @@ router.put('/families/:id', async (req, res, next) => {
 // DELETE /api/pumps/families/:id — Delete a pump family (cascade)
 router.delete('/families/:id', async (req, res, next) => {
   try {
+    // A family with models cannot go: the models, their sizes and configured pumps hang on it
+    const models = await prisma.pumpModel.count({ where: { familyId: req.params.id } });
+    if (models > 0) {
+      res.status(409).json({ error: `This family still has ${models} ${models === 1 ? 'model' : 'models'}. Delete the models first.` });
+      return;
+    }
     await prisma.pumpFamily.delete({ where: { id: req.params.id } });
     res.status(204).end();
   } catch (err) { next(err); }
