@@ -9,6 +9,7 @@ export interface ProjectSummary {
   certifications: CertificationCode[];
   cmtrLevel: string;
   createdAt: string;
+  _count?: { configurations: number };
 }
 
 export interface ProjectDetail extends ProjectSummary {
@@ -17,6 +18,12 @@ export interface ProjectDetail extends ProjectSummary {
     tagNumber: string | null;
     service: string | null;
     validationStatus: string;
+    dutyFlowM3h?: string | number;
+    dutyHeadM?: string | number;
+    impellerTrimMm?: string | number | null;
+    speedRpm?: number | null;
+    updatedAt?: string;
+    motor?: { modelNumber: string | null; powerKw: string | number } | null;
     pumpSize: {
       sizeDesignation: string;
       model: { modelCode: string; family: { hiTypeCode: string } };
