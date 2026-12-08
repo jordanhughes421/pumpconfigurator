@@ -40,12 +40,22 @@ export function ProjectDetailPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h2 className="text-xl font-semibold text-zinc-100">{activeProject.name}</h2>
-        <button
-          onClick={() => navigate(`/projects/${projectId}/select`)}
-          className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500 transition-colors"
-        >
-          Add Pump
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {configs.length > 0 && (
+            <Link
+              to={`/projects/${projectId}/summary`}
+              className="px-4 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition-colors"
+            >
+              Pump schedule
+            </Link>
+          )}
+          <button
+            onClick={() => navigate(`/projects/${projectId}/select`)}
+            className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500 transition-colors"
+          >
+            Add Pump
+          </button>
+        </div>
       </div>
 
       <CertificationBar
