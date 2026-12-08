@@ -4,8 +4,19 @@ import type { CurveSet, OperatingPoint } from '@magnum-opus/shared';
 import { scaleCurveBySpeed, scaleCurveByTrim, findTrimForDuty } from '@magnum-opus/shared';
 import { computeFullOperatingPoint, findBepFlow, evaluatePerformanceAtFlow } from '@magnum-opus/shared';
 
+/** Which curve set a pump is drawn from: its combination's own, or the size's catalog curves. */
+export interface CurveSource {
+  curve_set_id: string;
+  match: 'pairing' | 'size' | 'other';
+  hydraulic_id: string | null;
+  hydraulic_code: string | null;
+  origin: string;
+  note: string;
+}
+
 interface CurveState {
   referenceCurves: CurveSet | null;
+  curveSource: CurveSource | null;
   scaledCurves: CurveSet | null;
   /** Intersection with the system curve; null when no system curve is defined. */
   operatingPoint: OperatingPoint | null;
@@ -31,7 +42,7 @@ interface CurveState {
    */
   fetchCurves: (
     sizeId: string, dutyFlow?: number, dutyHead?: number, minD?: number, maxD?: number,
-    saved?: { trimMm?: number | null; speedRpm?: number | null; forceAuto?: boolean },
+    saved?: { trimMm?: number | null; speedRpm?: number | null; forceAuto?: boolean; hydraulicId?: string | null },
   ) => Promise<{ trimMm: number; speedRpm: number } | null>;
   setTrim: (mm: number) => void;
   setSpeed: (rpm: number) => void;
@@ -41,6 +52,7 @@ interface CurveState {
 
 export const useCurveStore = create<CurveState>((set, get) => ({
   referenceCurves: null,
+  curveSource: null,
   scaledCurves: null,
   operatingPoint: null,
   dutyPerformance: null,
@@ -62,7 +74,9 @@ export const useCurveStore = create<CurveState>((set, get) => ({
         curves: { HQ: any; EQ: any; PQ: any; NPSHR: any };
         speed_rpm: number;
         impeller_diameter_mm: number;
-      }>(`/api/curves/${sizeId}`);
+        curve_source?: CurveSource | null;
+        // A pump with no combination chosen asks for the size's own curves
+      }>(`/api/curves/${sizeId}${saved && 'hydraulicId' in saved ? `?hydraulic_id=${saved.hydraulicId ?? 'none'}` : ''}`);
 
       const curveSet: CurveSet = {
         speed_rpm: data.speed_rpm,
@@ -88,6 +102,7 @@ export const useCurveStore = create<CurveState>((set, get) => ({
 
       set({
         referenceCurves: curveSet,
+        curveSource: data.curve_source ?? null,
         scaledCurves: curveSet,
         trimMm: initialTrim,
         speedRpm: initialSpeed,

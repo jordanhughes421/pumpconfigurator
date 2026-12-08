@@ -147,6 +147,8 @@ PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION="Yes" pnpm --filter @magnum-opus/api
 
 14 certification codes: NSF61, NSF372, BABA, FM, UL448, API610, ATEX, NFPA20, CRN, CE_PED, WRAS, CMTR_31, CMTR_32, PMI. Each has different constraint types — material-constraining, sourcing-constraining, or documentation-only.
 
+**Curves per impeller and volute combination.** A curve set (`performance_curve_set`) belongs to a size and can be tied to one combination of the model (`hydraulic_id`); two combinations may have curves at the same speed and diameter (the unique index includes the combination, NULLS NOT DISTINCT). `services/curveSets.ts`: `pickCurveSet` gives a pump its combination's own curves, else the size's catalog curves (the reference set tied to no combination), else another combination's with a warning; `findCurveSet` adds `curve_source` (`match` pairing | size | other, `note`) to `GET /api/curves/:sizeId[?hydraulic_id=id|none]` and `/scaled`. Without `hydraulic_id` (selection, thumbnails, comparison) the model's default combination is used. Always load curves through `getReferenceCurveSet(sizeId, hydraulicId)` or the web `fetchCurves(..., { hydraulicId: config.hydraulicId })`, never by `isReference` alone. Curves are assigned in Model setup, Impellers and volutes, Performance curves (`PUT /api/pumps/models/:id/curve-sets/:setId`), checked by `curveAssignmentProblem`; the configurator and the data sheet ("Curve basis") say which curves a pump is on.
+
 ## Geometry engineering
 
 Kept apart from the numbered build phases so that threads working in parallel do not collide here.
