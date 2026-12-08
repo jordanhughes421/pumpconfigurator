@@ -160,6 +160,8 @@ model ComponentDefinition {
   isRequired         Boolean @default(true) @map("is_required")
   lubricationTypes   Json?   @map("lubrication_types")
   lubricationAdded   Boolean @default(false) @map("lubrication_added")
+  // Short code used as the "item" segment of generated part numbers (e.g. 0230)
+  itemCode           String? @map("item_code") @db.VarChar(12)
   notes              String? @db.Text
 
   materialOptions ComponentMaterialOption[]
@@ -216,6 +218,7 @@ model ModelPart {
   model        PumpModel           @relation(fields: [modelId], references: [id], onDelete: Cascade)
   componentDef ComponentDefinition @relation(fields: [componentDefId], references: [id], onDelete: Cascade)
   materials    ModelPartMaterial[]
+  parts        Part[]
 
   @@unique([modelId, componentDefId])
   @@map("model_part")
@@ -234,6 +237,49 @@ model ModelPartMaterial {
 
   @@unique([modelPartId, materialId])
   @@map("model_part_material")
+}
+
+// One orderable part: a model part in one material. This is the line a BOM and a
+// quote will carry. The number shown is externalNumber when set, else generatedNumber.
+model Part {
+  id              String   @id @default(uuid())
+  modelPartId     String   @map("model_part_id")
+  materialId      String   @map("material_id")
+  // Distinguishes parts of one model part and material that differ by hydraulic
+  // (impeller and volute pairing) or size; empty when there is only one
+  variant         String   @default("") @db.VarChar(20)
+  generatedNumber String   @unique @map("generated_number") @db.VarChar(100)
+  externalNumber  String?  @map("external_number") @db.VarChar(100)
+  // Casting pattern the part is made from (free-form, e.g. D-5727 or C02-166782).
+  // One pattern can serve several machined parts, so this is not unique.
+  patternNumber   String?  @map("pattern_number") @db.VarChar(50)
+  revision        String   @default("A") @db.VarChar(10)
+  notes           String?  @db.Text
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  modelPart ModelPart @relation(fields: [modelPartId], references: [id], onDelete: Cascade)
+  material  Material  @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([modelPartId, materialId, variant])
+  @@index([patternNumber], map: "idx_part_pattern_number")
+  @@map("part")
+}
+
+// The user-configurable pattern part numbers are generated from. One row with
+// scope "default" applies to the whole catalog; a row scoped to an HI type code
+// (e.g. "BB1") overrides it for that pump type.
+model NumberingScheme {
+  id           String   @id @default(uuid())
+  scope        String   @unique @db.VarChar(20)
+  // Ordered segments, e.g. [{"type":"model"},{"type":"item"},{"type":"material"}]
+  segments     Json
+  separator    String   @default("-") @db.VarChar(3)
+  // Next value of the running "sequence" segment
+  nextSequence Int      @default(1) @map("next_sequence")
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("numbering_scheme")
 }
 
 model ComponentDrawing {
@@ -319,12 +365,15 @@ model Material {
   hardenedMinBhn          Decimal? @map("hardened_min_bhn") @db.Decimal(6, 1)
   hardenedMaxBhn          Decimal? @map("hardened_max_bhn") @db.Decimal(6, 1)
   hardenedMaxHrc          Decimal? @map("hardened_max_hrc") @db.Decimal(4, 1)
+  // Short code used as the "material" segment of generated part numbers (e.g. C6)
+  shortCode               String?  @map("short_code") @db.VarChar(12)
   notes                   String?  @db.Text
 
   materialOptions    ComponentMaterialOption[]
   certifications     MaterialCertification[]
   materialSelections ComponentMaterialSelectionRecord[]
   modelPartMaterials ModelPartMaterial[]
+  parts              Part[]
 
   @@map("material")
 }

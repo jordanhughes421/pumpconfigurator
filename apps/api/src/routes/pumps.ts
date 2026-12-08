@@ -10,6 +10,7 @@ import {
   setPartMaterials,
   updatePart,
 } from '../services/modelParts.js';
+import { generatePartNumbers, updatePartNumber } from '../services/partNumbering.js';
 
 const router: Router = Router();
 const prisma = new PrismaClient();
@@ -270,6 +271,22 @@ router.delete('/models/:id/parts/:partId/materials', async (req, res, next) => {
   try {
     await resetPartMaterials(req.params.id, req.params.partId);
     res.json(await getPartsList(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// POST /api/pumps/models/:id/parts/numbers — Number every used part in every allowed material
+router.post('/models/:id/parts/numbers', async (req, res, next) => {
+  try {
+    const { created } = await generatePartNumbers(req.params.id);
+    res.json({ created, ...(await getPartsList(req.params.id)) });
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// PUT /api/pumps/parts/:partId — External number, revision, notes of one numbered part
+router.put('/parts/:partId', async (req, res, next) => {
+  try {
+    const modelId = await updatePartNumber(req.params.partId, req.body ?? {});
+    res.json(await getPartsList(modelId));
   } catch (err) { sendPartError(err, res, next); }
 });
 

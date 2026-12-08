@@ -1,19 +1,24 @@
 import { useEffect, useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { CurveSetPreview } from '../components/CurveSetPreview';
 import { useCatalogStore } from '../stores/catalogStore';
 import type { PumpFamily, PumpModel, PumpSize, CatalogMaterial, CatalogMotor, ComponentDef, ComponentDrawing, ComponentPropertyDef, CurveDataRow } from '../stores/catalogStore';
 import { CERTIFICATION_CODES, OH_BB_LUBRICATION_TYPES } from '@magnum-opus/shared';
 import { confirmDialog } from '../components/ConfirmDialog';
+import { NumberingPanel } from '../components/NumberingPanel';
 import { humanize } from '../lib/labels';
 
 const CURVE_NAMES: Record<string, string> = { HQ: 'Head', EQ: 'Efficiency', PQ: 'Power', NPSHR: 'NPSH required' };
 
-const SUB_TABS = ['Pumps', 'Materials', 'Motors', 'Components'] as const;
+const SUB_TABS = ['Pumps', 'Materials', 'Motors', 'Components', 'Part numbers'] as const;
 type SubTab = typeof SUB_TABS[number];
 
 export function CatalogPage() {
-  const [activeTab, setActiveTab] = useState<SubTab>('Pumps');
+  // Another page can open a specific tab by linking here with state { tab }
+  const requested = (useLocation().state as { tab?: string } | null)?.tab;
+  const [activeTab, setActiveTab] = useState<SubTab>(
+    SUB_TABS.includes(requested as SubTab) ? (requested as SubTab) : 'Pumps'
+  );
 
   return (
     <div>
@@ -37,6 +42,7 @@ export function CatalogPage() {
       {activeTab === 'Materials' && <MaterialsPanel />}
       {activeTab === 'Motors' && <MotorsPanel />}
       {activeTab === 'Components' && <ComponentsPanel />}
+      {activeTab === 'Part numbers' && <NumberingPanel />}
     </div>
   );
 }

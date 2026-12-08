@@ -1190,6 +1190,57 @@ async function verifyModelParts(): Promise<boolean> {
     if (res.ok && warned && !certBlocked) pass('validation warns when a material is off the model list');
     else fail(`validation did not warn as expected (status ${res.status}, warned ${warned}, cert block ${certBlocked})`);
 
+    // 7a. Numbering pattern: preview, reject a pattern that cannot tell parts apart
+    res = await fetch(`${API_BASE}/api/numbering/preview`, {
+      method: 'POST', headers: json,
+      body: JSON.stringify({ segments: [{ type: 'model' }, { type: 'item' }], separator: '-', model_id: model.id }),
+    });
+    if (res.status === 400) pass('a pattern without a material code or running number is rejected');
+    else fail(`ambiguous pattern returned ${res.status}, expected 400`);
+
+    res = await fetch(`${API_BASE}/api/numbering/preview`, {
+      method: 'POST', headers: json,
+      body: JSON.stringify({ segments: [{ type: 'text', value: 'P' }, { type: 'sequence', length: 5 }], separator: '-', model_id: model.id }),
+    });
+    body = await res.json() as any;
+    if (res.ok && body.samples?.[0]?.number === 'P-00001' && body.duplicates.length === 0 && body.total > 0) {
+      pass(`preview shows sample numbers for ${body.total} parts without saving`);
+    } else fail(`preview failed (status ${res.status})`);
+
+    // 7b. Generate part numbers: one per used part and allowed material
+    const before = await (await fetch(base)).json() as any;
+    const expected = before.parts
+      .filter((p: any) => p.usage !== 'not_used')
+      .reduce((n: number, p: any) => n + p.materials.length, 0);
+    res = await fetch(`${base}/numbers`, { method: 'POST' });
+    body = await res.json() as any;
+    const numberedPart = body.parts?.find((p: any) => p.id === part.id);
+    const numbered = numberedPart?.materials?.[0];
+    if (res.ok && body.created === expected && numbered?.part_number) {
+      pass(`generated ${expected} part numbers, e.g. ${numbered.part_number}`);
+    } else fail(`generate created ${body.created}, expected ${expected} (status ${res.status})`);
+
+    const all = (body.parts ?? []).flatMap((p: any) => p.materials.map((m: any) => m.part_number)).filter(Boolean);
+    if (new Set(all).size === all.length) pass('every generated number is different');
+    else fail('generated numbers repeat');
+
+    res = await fetch(`${base}/numbers`, { method: 'POST' });
+    body = await res.json() as any;
+    if (res.ok && body.created === 0) pass('generating again keeps existing numbers and adds none');
+    else fail(`second generate created ${body.created}`);
+
+    // 7c. Assign a part number and a pattern number by hand
+    res = await fetch(`${API_BASE}/api/pumps/parts/${numbered.part_id}`, {
+      method: 'PUT', headers: json,
+      body: JSON.stringify({ external_number: 'ERP-778812', pattern_number: 'C02-166782', revision: 'b' }),
+    });
+    body = await res.json() as any;
+    const assigned = body.parts?.find((p: any) => p.id === part.id)?.materials?.[0];
+    if (res.ok && assigned?.part_number === 'ERP-778812' && assigned.generated_number === numbered.generated_number
+      && assigned.pattern_number === 'C02-166782' && assigned.revision === 'B') {
+      pass('an assigned part number takes precedence, with pattern number and revision stored');
+    } else fail(`assigning numbers failed (status ${res.status})`);
+
     // 8. Reset to the HI type list
     res = await fetch(`${base}/${part.id}/materials`, { method: 'DELETE' });
     body = await res.json() as any;

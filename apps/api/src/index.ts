@@ -10,6 +10,7 @@ import configurationsRouter from './routes/configurations.js';
 import motorsRouter from './routes/motors.js';
 import baseplatesRouter from './routes/baseplates.js';
 import geometryRouter from './routes/geometry.js';
+import numberingRouter from './routes/numbering.js';
 
 const app: Express = express();
 const PORT = parseInt(process.env.PORT || process.env.API_PORT || '3001', 10);
@@ -48,6 +49,7 @@ app.use('/api/configurations', configurationsRouter);
 app.use('/api/motors', motorsRouter);
 app.use('/api/baseplates', baseplatesRouter);
 app.use('/api/geometry', geometryRouter);
+app.use('/api/numbering', numberingRouter);
 
 // --- Error handling middleware ---
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
