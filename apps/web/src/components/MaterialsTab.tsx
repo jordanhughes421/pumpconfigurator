@@ -574,16 +574,33 @@ export function MaterialsTab({ config, certs }: Props) {
         ))}
       </div>
 
+      {/* Progress and legend */}
+      {(() => {
+        const visible = getVisibleComponents(components).filter(c => getSealComponentDisplay(c).visible);
+        const chosen = visible.filter(c => selections[c.componentKey]).length;
+        return (
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 mb-2 text-xs text-zinc-400">
+            <span>
+              <span className={chosen === visible.length ? 'text-green-400' : 'text-amber-400'}>{chosen} of {visible.length}</span>{' '}
+              components have a material
+            </span>
+            <span className="text-zinc-500">{'\u25CF'} to {'\u25CF\u25CF\u25CF\u25CF'} shows relative cost. Lists only show materials allowed by the project certifications.</span>
+          </div>
+        );
+      })()}
+
       {/* Bulk actions */}
-      <div className="flex gap-2 mb-3">
+      <div className="flex flex-wrap gap-2 mb-3">
         <button
           onClick={setAllCheapest}
+          title="Pick the lowest-cost allowed material for every component"
           className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded border border-zinc-700 hover:bg-zinc-700"
         >
           Set Cheapest Compliant
         </button>
         <button
           onClick={resetToDefaults}
+          title="Return every component to its standard material"
           className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded border border-zinc-700 hover:bg-zinc-700"
         >
           Reset to Defaults
