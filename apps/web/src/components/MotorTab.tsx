@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { evaluateCurve } from '@magnum-opus/shared';
+import { motorFit, SIZING_LABELS, type SizingBasis } from '../lib/motorSizing';
 import { trimLimits } from '../lib/trimLimits';
 import { apiGet } from '../lib/api';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
@@ -6,10 +8,14 @@ import type { CertificationCode } from '@magnum-opus/shared';
 import { useUnits } from '../lib/units';
 import { useCurveStore } from '../stores/curveStore';
 
-/** Motor rating must cover the duty power with this margin to count as a fit. */
-const POWER_MARGIN = 1.1;
-/** Motor speed within this fraction of the pump speed counts as a match. */
-const SPEED_TOLERANCE = 0.03;
+const PREFS_KEY = 'magnum-opus.motorSizing';
+interface Prefs { basis: SizingBasis | null; useServiceFactor: boolean; enclosure: string; vfdOnly: boolean }
+function loadPrefs(): Prefs {
+  const fallback: Prefs = { basis: null, useServiceFactor: false, enclosure: '', vfdOnly: false };
+  try { return { ...fallback, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch { return fallback; }
+}
+const chip = (on: boolean) => `px-2.5 py-1 rounded-full border text-xs transition-colors ${
+  on ? 'border-blue-500/60 bg-blue-500/15 text-blue-200' : 'border-zinc-700 text-zinc-400 hover:border-zinc-500'}`;
 
 interface Motor {
   id: string;
@@ -43,7 +49,15 @@ export function MotorTab({ config, certs }: Props) {
   const { updateConfiguration } = useConfigurationStore();
   const selectedId = config.motorOptionId;
   const u = useUnits();
-  const { dutyPerformance, speedRpm: curveSpeed, fetchCurves } = useCurveStore();
+  const { dutyPerformance, scaledCurves, speedRpm: curveSpeed, fetchCurves } = useCurveStore();
+  const [prefs, setPrefsRaw] = useState<Prefs>(loadPrefs);
+  const setPrefs = (p: Partial<Prefs>) => setPrefsRaw(prev => {
+    const next = { ...prev, ...p };
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* keep in memory */ }
+    return next;
+  });
+  // API 610 jobs start on the API margins; everything else on duty point plus 10%.
+  const basis: SizingBasis = prefs.basis ?? (certs.includes('API610') ? 'api610' : 'duty');
 
   // Duty power comes from the curves; load them if this tab is opened first.
   useEffect(() => {
@@ -58,12 +72,22 @@ export function MotorTab({ config, certs }: Props) {
 
   const pumpSpeed = curveSpeed || config.speedRpm || config.pumpSize.speedRpm;
   const dutyPowerKw = dutyPerformance ? dutyPerformance.power_kw * (Number(config.fluidSg) || 1) : null;
-  const requiredKw = dutyPowerKw !== null ? dutyPowerKw * POWER_MARGIN : null;
-  const fit = (m: Motor) => {
-    const powerOk = requiredKw === null ? null : Number(m.powerKw) >= requiredKw;
-    const speedOk = Math.abs(m.speedRpm - pumpSpeed) / pumpSpeed <= SPEED_TOLERANCE;
-    return { powerOk, speedOk, ok: powerOk === true && speedOk };
-  };
+  // Highest power anywhere on the selected impeller's curve.
+  const endOfCurveKw = useMemo(() => {
+    if (!scaledCurves) return null;
+    const c = scaledCurves.PQ;
+    let max = -Infinity;
+    for (let i = 0; i <= 100; i++) {
+      const v = evaluateCurve(c, c.valid_q_min + ((c.valid_q_max - c.valid_q_min) * i) / 100);
+      if (isFinite(v) && v > max) max = v;
+    }
+    return isFinite(max) ? max * (Number(config.fluidSg) || 1) : null;
+  }, [scaledCurves, config.fluidSg]);
+  const sizing = { basis, dutyKw: dutyPowerKw, endOfCurveKw, useServiceFactor: prefs.useServiceFactor };
+  const fit = (m: Motor) => motorFit(
+    sizing, { powerKw: Number(m.powerKw), serviceFactor: Number(m.serviceFactor) || 1, speedRpm: m.speedRpm }, pumpSpeed,
+  );
+  const canSize = basis === 'endOfCurve' ? endOfCurveKw !== null : dutyPowerKw !== null;
 
   useEffect(() => {
     setLoading(true);
@@ -82,28 +106,96 @@ export function MotorTab({ config, certs }: Props) {
 
   if (loading) return <p className="text-zinc-500 text-sm">Loading motors...</p>;
 
+  const enclosures = [...new Set(motors.map(m => m.enclosure))].sort();
+  const enclosure = enclosures.includes(prefs.enclosure) ? prefs.enclosure : '';
+  const shown = motors.filter(m => (!enclosure || m.enclosure === enclosure) && (!prefs.vfdOnly || m.isInverterDuty));
   // Suitable motors first, smallest rating first; the smallest suitable one is the recommendation.
-  const sorted = [...motors].sort((a, b) => {
+  const sorted = [...shown].sort((a, b) => {
     const fa = fit(a).ok ? 0 : 1, fb = fit(b).ok ? 0 : 1;
     return fa - fb || Number(a.powerKw) - Number(b.powerKw);
   });
-  const recommendedId = requiredKw !== null ? sorted.find(m => fit(m).ok)?.id ?? null : null;
+  const recommended = canSize ? sorted.find(m => fit(m).ok) ?? null : null;
+  const recommendedId = recommended?.id ?? null;
+  const selected = motors.find(m => m.id === selectedId) ?? null;
+  const power = (kw: number) => (u.system === 'us' ? u.fmt(kw, 'power', 0) : `${Number(kw.toFixed(2))} ${u.label('power')}`);
 
   return (
     <div>
-      <div className="mb-3 p-3 border border-zinc-800 rounded-lg bg-zinc-900 text-sm text-zinc-300">
-        {dutyPowerKw !== null && requiredKw !== null ? (
-          <>
-            The pump draws <span className="font-mono text-zinc-100">{u.fmt(dutyPowerKw, 'power')}</span> at the duty point
-            {Number(config.fluidSg) !== 1 ? ` (specific gravity ${Number(config.fluidSg)})` : ''} and runs at{' '}
-            <span className="font-mono text-zinc-100">{pumpSpeed} rpm</span>. Motors rated{' '}
-            <span className="font-mono text-zinc-100">{u.fmt(requiredKw, 'power')}</span> or more (10% margin) at a matching speed are listed first.
-            {recommendedId === null && motors.length > 0 && (
-              <span className="block mt-1 text-amber-400">No motor in the catalog meets both the power and the speed.</span>
+      <div className="mb-3 p-3 sm:p-4 border border-zinc-800 rounded-lg bg-zinc-900 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <div>
+              <dt className="text-[11px] text-zinc-500">Power at duty</dt>
+              <dd className="font-mono text-zinc-100">{dutyPowerKw !== null ? u.fmt(dutyPowerKw, 'power') : '--'}</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] text-zinc-500">Highest on the curve</dt>
+              <dd className="font-mono text-zinc-100">{endOfCurveKw !== null ? u.fmt(endOfCurveKw, 'power') : '--'}</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] text-zinc-500">Pump speed</dt>
+              <dd className="font-mono text-zinc-100">{pumpSpeed} rpm</dd>
+            </div>
+            {Number(config.fluidSg) !== 1 && (
+              <div>
+                <dt className="text-[11px] text-zinc-500">Specific gravity</dt>
+                <dd className="font-mono text-zinc-100">{Number(config.fluidSg)}</dd>
+              </div>
             )}
-          </>
-        ) : (
-          <>Duty power is not available for this pump, so motors are listed without a size check.</>
+          </dl>
+          {recommended && recommended.id !== selectedId && (
+            <button onClick={() => handleSelect(recommended.id)} className="px-3 py-1.5 rounded bg-blue-600 text-white text-xs font-medium hover:bg-blue-500">
+              Use recommended: {power(Number(recommended.powerKw))} {recommended.enclosure}
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-zinc-400">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Size the motor for">
+            <span className="mr-0.5">Size for</span>
+            {(Object.keys(SIZING_LABELS) as SizingBasis[]).map(b => (
+              <button key={b} type="button" aria-pressed={basis === b} onClick={() => setPrefs({ basis: b })} className={chip(basis === b)}>
+                {SIZING_LABELS[b]}
+              </button>
+            ))}
+          </div>
+          {enclosures.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Enclosure">
+              <span className="mr-0.5">Enclosure</span>
+              <button type="button" aria-pressed={!enclosure} onClick={() => setPrefs({ enclosure: '' })} className={chip(!enclosure)}>Any</button>
+              {enclosures.map(e => (
+                <button key={e} type="button" aria-pressed={enclosure === e} onClick={() => setPrefs({ enclosure: e })} className={chip(enclosure === e)}>{e}</button>
+              ))}
+            </div>
+          )}
+          <label className="flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" checked={prefs.vfdOnly} onChange={e => setPrefs({ vfdOnly: e.target.checked })} className="rounded border-zinc-600 bg-zinc-800" />
+            For a VFD (inverter duty only)
+          </label>
+          <label className="flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" checked={prefs.useServiceFactor} onChange={e => setPrefs({ useServiceFactor: e.target.checked })} className="rounded border-zinc-600 bg-zinc-800" />
+            Count the service factor
+          </label>
+        </div>
+
+        <p className="text-xs leading-relaxed text-zinc-500">
+          {basis === 'duty' && 'A motor fits when its rating covers the duty power plus 10%.'}
+          {basis === 'endOfCurve' && 'A motor fits when its rating covers the highest power anywhere on the selected impeller curve, so it cannot be overloaded at any flow.'}
+          {basis === 'api610' && `A motor fits when its rating covers the duty power times the API 610 margin: 125% up to ${u.fmt(22, 'power', 0)}, 115% up to ${u.fmt(55, 'power', 0)}, 110% above.`}
+          {prefs.useServiceFactor ? ' The service factor counts as usable power.' : ''}
+          {prefs.vfdOnly && prefs.useServiceFactor ? ' On a VFD the service factor is normally taken as 1.0, so check this with the motor maker.' : ''}
+          {' '}The speed must be within 3% of the pump speed.
+        </p>
+        {!canSize && <p className="text-xs text-amber-400">Power is not available for this pump, so motors are listed without a size check.</p>}
+        {canSize && recommendedId === null && shown.length > 0 && (
+          <p className="text-xs text-amber-400">No motor in this list meets both the power and the speed. Try another enclosure or sizing rule.</p>
+        )}
+        {selected && canSize && !fit(selected).ok && (
+          <p className="text-xs text-amber-400">
+            The selected motor ({selected.modelNumber}) does not meet this sizing rule
+            {fit(selected).powerOk === false ? `: it is rated ${power(Number(selected.powerKw))}` : ''}
+            {!fit(selected).speedOk ? `${fit(selected).powerOk === false ? ' and' : ':'} its speed is ${selected.speedRpm} rpm` : ''}.
+          </p>
         )}
       </div>
       <div className="border border-zinc-800 rounded-lg overflow-hidden">
@@ -112,6 +204,7 @@ export function MotorTab({ config, certs }: Props) {
             <tr className="bg-zinc-900 border-b border-zinc-800">
               <th className="text-left px-3 py-2 text-zinc-400 font-medium">Model</th>
               <th className="text-right px-3 py-2 text-zinc-400 font-medium">Power</th>
+              <th className="text-right px-3 py-2 text-zinc-400 font-medium">Load at duty</th>
               <th className="text-right px-3 py-2 text-zinc-400 font-medium">Speed</th>
               <th className="text-left px-3 py-2 text-zinc-400 font-medium">Enclosure</th>
               <th className="text-left px-3 py-2 text-zinc-400 font-medium">Frame</th>
@@ -141,18 +234,21 @@ export function MotorTab({ config, certs }: Props) {
                     </div>
                     <div className="mt-0.5 font-sans text-[11px] whitespace-normal max-md:max-w-[15rem]">
                       {m.id === recommendedId ? (
-                        <span className="text-green-400">Recommended: smallest motor that fits</span>
+                        <span className="text-green-400">Recommended: smallest motor that fits{f.nonOverloading ? ', non-overloading' : ''}</span>
                       ) : f.ok ? (
-                        <span className="text-zinc-500">Fits</span>
+                        <span className="text-zinc-500">Fits{f.nonOverloading === false ? ', but can overload toward the end of the curve' : ''}</span>
                       ) : (
                         <span className="text-amber-400">
-                          {[f.powerOk === false ? 'undersized for the duty' : null, !f.speedOk ? `speed differs from the pump (${pumpSpeed} rpm)` : null]
+                          {[f.powerOk === false ? 'undersized for this sizing rule' : null, !f.speedOk ? `speed differs from the pump (${pumpSpeed} rpm)` : null]
                             .filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) || '\u00A0'}
                         </span>
                       )}
                     </div>
                   </td>
                   <td className="px-3 py-2 font-mono text-right text-zinc-300">{u.system === 'us' ? u.fmt(Number(m.powerKw), 'power', 0) : `${Number(m.powerKw)} kW`}</td>
+                  <td className={`px-3 py-2 font-mono text-right ${f.load !== null && f.load > 1 ? 'text-amber-400' : 'text-zinc-400'}`}>
+                    {f.load !== null ? `${Math.round(f.load * 100)}%` : ''}
+                  </td>
                   <td className="px-3 py-2 font-mono text-right text-zinc-300">{m.speedRpm}</td>
                   <td className="px-3 py-2 text-zinc-300">{m.enclosure}</td>
                   <td className="px-3 py-2 font-mono text-zinc-400">{m.frame}</td>
@@ -179,6 +275,9 @@ export function MotorTab({ config, certs }: Props) {
           </tbody>
         </table></div>
       </div>
+      {motors.length > 0 && shown.length === 0 && (
+        <p className="text-zinc-500 text-sm mt-4">No motors match the enclosure and VFD choices above.</p>
+      )}
       {motors.length === 0 && (
         <p className="text-zinc-500 text-sm mt-4">No motors match the current filters.</p>
       )}
