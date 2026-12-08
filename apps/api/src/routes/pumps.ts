@@ -3,7 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { validateSearchRequest } from '../middleware/validateRequest.js';
 import { findCandidates } from '../services/selectionEngine.js';
 
-const router = Router();
+const router: Router = Router();
 const prisma = new PrismaClient();
 
 // POST /api/pumps/search — Selection engine

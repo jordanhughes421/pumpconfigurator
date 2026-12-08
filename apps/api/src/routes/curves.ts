@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { getReferenceCurveSet, getScaledCurveSet, solveOperatingPoint } from '../services/curveEngine.js';
 
-const router = Router();
+const router: Router = Router();
 const prisma = new PrismaClient();
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
