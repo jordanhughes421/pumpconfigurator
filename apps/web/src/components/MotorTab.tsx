@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiGet } from '../lib/api';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 import type { CertificationCode } from '@magnum-opus/shared';
+import { useUnits } from '../lib/units';
 
 interface Motor {
   id: string;
@@ -34,6 +35,7 @@ export function MotorTab({ config, certs }: Props) {
   const [loading, setLoading] = useState(true);
   const { updateConfiguration } = useConfigurationStore();
   const selectedId = config.motorOptionId;
+  const u = useUnits();
 
   useEffect(() => {
     setLoading(true);
@@ -82,7 +84,7 @@ export function MotorTab({ config, certs }: Props) {
                   }`}
                 >
                   <td className="px-3 py-2 font-mono text-xs text-zinc-100">{m.modelNumber}</td>
-                  <td className="px-3 py-2 font-mono text-right text-zinc-300">{Number(m.powerKw)} kW</td>
+                  <td className="px-3 py-2 font-mono text-right text-zinc-300">{u.system === 'us' ? u.fmt(Number(m.powerKw), 'power', 0) : `${Number(m.powerKw)} kW`}</td>
                   <td className="px-3 py-2 font-mono text-right text-zinc-300">{m.speedRpm}</td>
                   <td className="px-3 py-2 text-zinc-300">{m.enclosure}</td>
                   <td className="px-3 py-2 font-mono text-zinc-400">{m.frame}</td>

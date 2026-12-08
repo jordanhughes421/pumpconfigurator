@@ -4,6 +4,8 @@ import { useProjectStore } from '../stores/projectStore';
 import { useSelectionStore } from '../stores/selectionStore';
 import { useConfigurationStore } from '../stores/configurationStore';
 import type { PumpCandidate, DutyPoint } from '@magnum-opus/shared';
+import { useUnits } from '../lib/units';
+import type { Quantity, UnitFormat } from '../lib/units';
 
 export function SelectionPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -12,6 +14,10 @@ export function SelectionPage() {
   const { dutyPoint, constraints, candidates, isSearching, searchedDuty, error, setDutyPoint, setConstraints, searchPumps } = useSelectionStore();
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof DutyPoint, string>>>({});
   const { createConfiguration } = useConfigurationStore();
+  const u = useUnits();
+  // What the person typed, in display units, so converting to metric and back does not fight their typing.
+  const [typed, setTyped] = useState<Partial<Record<keyof DutyPoint, string>>>({});
+  useEffect(() => { setTyped({}); }, [u.system]);
 
   useEffect(() => {
     if (projectId && !activeProject) fetchProject(projectId);
@@ -48,17 +54,23 @@ export function SelectionPage() {
     navigate(`/projects/${projectId}/configure/${configId}`);
   };
 
-  const numField = (label: string, key: keyof DutyPoint, unit: string) => (
+  const numField = (label: string, key: keyof DutyPoint, unitOrQuantity: string | { q: Quantity }) => {
+    const q = typeof unitOrQuantity === 'string' ? null : unitOrQuantity.q;
+    const unit = q ? u.label(q) : (unitOrQuantity as string);
+    const metric = dutyPoint[key] as number | undefined;
+    const shown = typed[key] ?? (metric === undefined ? '' : q ? String(Number(u.to(metric, q).toPrecision(4))) : String(metric));
+    return (
     <div>
       <label htmlFor={`duty-${key}`} className="text-xs text-zinc-400 block mb-1">{label}{unit ? ` (${unit})` : ''}</label>
       <input
         id={`duty-${key}`}
         type="number"
         inputMode="decimal"
-        value={(dutyPoint[key] as number | undefined) ?? ''}
+        value={shown}
         onChange={e => {
+          setTyped({ ...typed, [key]: e.target.value });
           const v = e.target.value === '' ? undefined : parseFloat(e.target.value);
-          setDutyPoint({ [key]: v !== undefined && isNaN(v) ? undefined : v });
+          setDutyPoint({ [key]: v === undefined || isNaN(v) ? undefined : q ? u.from(v, q) : v });
           if (fieldErrors[key]) setFieldErrors({ ...fieldErrors, [key]: undefined });
         }}
         aria-invalid={!!fieldErrors[key]}
@@ -68,7 +80,8 @@ export function SelectionPage() {
       />
       {fieldErrors[key] && <p className="mt-1 text-[11px] text-red-400">{fieldErrors[key]}</p>}
     </div>
-  );
+    );
+  };
 
   const npsha = Number(searchedDuty?.npsha_m ?? 0);
   const good = candidates.filter(c => fitIssues(c, npsha).length === 0);
@@ -90,12 +103,12 @@ export function SelectionPage() {
           <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
             <h3 className="text-sm font-medium text-zinc-300 mb-3">Duty Point</h3>
             <div className="grid grid-cols-2 gap-3">
-              {numField('Flow', 'flow_m3h', 'm\u00B3/h')}
-              {numField('Head', 'head_m', 'm')}
-              {numField('NPSH Available', 'npsha_m', 'm')}
+              {numField('Flow', 'flow_m3h', { q: 'flow' })}
+              {numField('Head', 'head_m', { q: 'head' })}
+              {numField('NPSH Available', 'npsha_m', { q: 'head' })}
               {numField('Fluid SG', 'fluid_sg', '')}
               {numField('Viscosity', 'fluid_viscosity_cst', 'cSt')}
-              {numField('Temperature', 'fluid_temperature_c', '\u00B0C')}
+              {numField('Temperature', 'fluid_temperature_c', { q: 'temp' })}
             </div>
             <div className="mt-3">
               <label className="text-xs text-zinc-400 block mb-1">Fluid Type</label>
@@ -153,8 +166,8 @@ export function SelectionPage() {
             <>
               <p className="text-sm text-zinc-400">
                 {candidates.length} {candidates.length === 1 ? 'pump' : 'pumps'} for{' '}
-                <span className="font-mono text-zinc-200">{searchedDuty.flow_m3h} m{'\u00B3'}/h</span> at{' '}
-                <span className="font-mono text-zinc-200">{searchedDuty.head_m} m</span>.
+                <span className="font-mono text-zinc-200">{u.fmt(Number(searchedDuty.flow_m3h), 'flow')}</span> at{' '}
+                <span className="font-mono text-zinc-200">{u.fmt(Number(searchedDuty.head_m), 'head')}</span>.
                 Values are at the duty flow with the impeller trimmed for the duty head.
               </p>
               {good.length > 0 && (
@@ -176,7 +189,7 @@ export function SelectionPage() {
           {!isSearching && searchedDuty && candidates.length === 0 && !error && (
             <div className="p-6 border border-zinc-800 rounded-lg bg-zinc-900 text-sm">
               <p className="text-zinc-200 font-medium">
-                No pumps match {searchedDuty.flow_m3h} m{'\u00B3'}/h at {searchedDuty.head_m} m.
+                No pumps match {u.fmt(Number(searchedDuty.flow_m3h), 'flow')} at {u.fmt(Number(searchedDuty.head_m), 'head')}.
               </p>
               <p className="text-zinc-400 mt-2">
                 A pump is listed when the duty flow is inside its flow range, its rated head is between 100% and 130% of the
@@ -197,14 +210,15 @@ export function SelectionPage() {
 }
 
 /** Reasons a candidate is not a clean fit at the duty point. Empty means recommended. */
-function fitIssues(c: PumpCandidate, npsha: number): string[] {
+function fitIssues(c: PumpCandidate, npsha: number, u?: UnitFormat): string[] {
+  const head = (v: number) => (u ? u.fmt(v, 'head') : `${v.toFixed(1)} m`);
   const issues: string[] = [];
   const pct = c.at_duty?.pct_of_bep ?? c.pct_of_bep;
   const region = c.at_duty?.operating_region ?? c.operating_region;
   if (region === 'outside') issues.push(`Duty flow is ${pct.toFixed(0)}% of BEP, outside the allowable 70\u2013120%`);
-  if (c.at_duty && !c.at_duty.meets_head) issues.push(`Reaches only ${c.at_duty.head_m.toFixed(1)} m at full impeller diameter`);
+  if (c.at_duty && !c.at_duty.meets_head) issues.push(`Reaches only ${head(c.at_duty.head_m)} at full impeller diameter`);
   const margin = c.at_duty ? c.at_duty.npsh_margin_m : npsha - c.npshr_at_bep_m;
-  if (margin < 0) issues.push(`NPSH required exceeds NPSH available by ${Math.abs(margin).toFixed(1)} m`);
+  if (margin < 0) issues.push(`NPSH required exceeds NPSH available by ${head(Math.abs(margin))}`);
   return issues;
 }
 
@@ -214,18 +228,18 @@ interface Row {
 }
 
 /** Values to display: at-duty when the size has curves, catalog rated values otherwise. */
-function rowValues(c: PumpCandidate, npsha: number): Row {
+function rowValues(c: PumpCandidate, npsha: number, u: UnitFormat): Row {
   const d = c.at_duty;
   if (d) {
     return {
-      head: d.head_m.toFixed(1), eff: d.efficiency_pct.toFixed(1), power: d.power_kw.toFixed(1),
-      npshr: d.npshr_m.toFixed(1), margin: d.npsh_margin_m, trim: `${d.trim_mm}`, pct: d.pct_of_bep.toFixed(0),
+      head: u.num(d.head_m, 'head'), eff: d.efficiency_pct.toFixed(1), power: u.num(d.power_kw, 'power'),
+      npshr: u.num(d.npshr_m, 'head'), margin: d.npsh_margin_m, trim: u.num(d.trim_mm, 'length'), pct: d.pct_of_bep.toFixed(0),
       region: d.operating_region, rated: false,
     };
   }
   return {
-    head: c.rated_head_m.toFixed(1), eff: c.rated_efficiency_pct.toFixed(1), power: c.rated_power_kw.toFixed(1),
-    npshr: c.npshr_at_bep_m.toFixed(1), margin: npsha - c.npshr_at_bep_m, trim: `${c.impeller_diameter_mm}`,
+    head: u.num(c.rated_head_m, 'head'), eff: c.rated_efficiency_pct.toFixed(1), power: u.num(c.rated_power_kw, 'power'),
+    npshr: u.num(c.npshr_at_bep_m, 'head'), margin: npsha - c.npshr_at_bep_m, trim: u.num(c.impeller_diameter_mm, 'length'),
     pct: c.pct_of_bep.toFixed(0), region: c.operating_region, rated: true,
   };
 }
@@ -234,6 +248,7 @@ function ResultGroup({ title, note, candidates, startRank, npsha, onSelect }: {
   title: string; note?: string; candidates: PumpCandidate[]; startRank: number; npsha: number;
   onSelect: (c: PumpCandidate) => void;
 }) {
+  const u = useUnits();
   const th = 'px-3 py-2 text-zinc-400 font-medium';
   return (
     <section>
@@ -243,8 +258,8 @@ function ResultGroup({ title, note, candidates, startRank, npsha, onSelect }: {
       {/* Phones: one card per pump */}
       <div className="md:hidden space-y-3 mt-2">
         {candidates.map((c, i) => {
-          const v = rowValues(c, npsha);
-          const issues = fitIssues(c, npsha);
+          const v = rowValues(c, npsha, u);
+          const issues = fitIssues(c, npsha, u);
           return (
             <div key={c.pump_size_id} className="p-3 border border-zinc-800 rounded-lg bg-zinc-900">
               <div className="flex items-start justify-between gap-2">
@@ -258,13 +273,13 @@ function ResultGroup({ title, note, candidates, startRank, npsha, onSelect }: {
               </div>
               {v.rated && <p className="text-[11px] text-zinc-500 mt-1">Catalog rated values; no curve on file.</p>}
               <div className="grid grid-cols-3 gap-x-3 gap-y-2 mt-3">
-                <Stat label="Head" value={`${v.head} m`} />
+                <Stat label="Head" value={`${v.head} ${u.label('head')}`} />
                 <Stat label="Efficiency" value={`${v.eff}%`} />
-                <Stat label="Power" value={`${v.power} kW`} />
-                <Stat label="NPSHr" value={`${v.npshr} m`} />
-                <Stat label="NPSH margin" value={`${v.margin.toFixed(1)} m`} bad={v.margin < 0} />
+                <Stat label="Power" value={`${v.power} ${u.label('power')}`} />
+                <Stat label="NPSHr" value={`${v.npshr} ${u.label('head')}`} />
+                <Stat label="NPSH margin" value={u.fmt(v.margin, 'head')} bad={v.margin < 0} />
                 <Stat label="% BEP" value={`${v.pct}%`} />
-                <Stat label="Trim" value={`${v.trim} mm`} />
+                <Stat label="Trim" value={`${v.trim} ${u.label('length')}`} />
                 <Stat label="Speed" value={`${c.speed_rpm} rpm`} />
                 <Stat label="Score" value={c.score.toFixed(0)} />
               </div>
@@ -308,19 +323,19 @@ function ResultGroup({ title, note, candidates, startRank, npsha, onSelect }: {
               </tr>
               <tr className="bg-zinc-900 border-b border-zinc-800 text-[10px] text-zinc-500 font-mono">
                 <th></th><th></th>
-                <th className="text-right px-3 pb-1 font-normal">mm</th>
-                <th className="text-right px-3 pb-1 font-normal">m</th>
+                <th className="text-right px-3 pb-1 font-normal">{u.label('length')}</th>
+                <th className="text-right px-3 pb-1 font-normal">{u.label('head')}</th>
                 <th className="text-right px-3 pb-1 font-normal">%</th>
-                <th className="text-right px-3 pb-1 font-normal">kW</th>
-                <th className="text-right px-3 pb-1 font-normal">m</th>
-                <th className="text-right px-3 pb-1 font-normal">m</th>
+                <th className="text-right px-3 pb-1 font-normal">{u.label('power')}</th>
+                <th className="text-right px-3 pb-1 font-normal">{u.label('head')}</th>
+                <th className="text-right px-3 pb-1 font-normal">{u.label('head')}</th>
                 <th></th><th></th><th></th><th className="sticky right-0 bg-zinc-900"></th>
               </tr>
             </thead>
             <tbody>
               {candidates.map((c, i) => {
-                const v = rowValues(c, npsha);
-                const issues = fitIssues(c, npsha);
+                const v = rowValues(c, npsha, u);
+                const issues = fitIssues(c, npsha, u);
                 const td = 'px-3 py-2 font-mono text-right text-zinc-300 whitespace-nowrap';
                 return (
                   <tr key={c.pump_size_id} className="border-b border-zinc-800 last:border-b-0 align-top">
@@ -336,7 +351,7 @@ function ResultGroup({ title, note, candidates, startRank, npsha, onSelect }: {
                     <td className={td}>{v.eff}</td>
                     <td className={td}>{v.power}</td>
                     <td className={td}>{v.npshr}</td>
-                    <td className={`${td} ${v.margin < 0 ? '!text-red-400' : ''}`}>{v.margin.toFixed(1)}</td>
+                    <td className={`${td} ${v.margin < 0 ? '!text-red-400' : ''}`}>{u.num(v.margin, 'head')}</td>
                     <td className={td}>{v.pct}%</td>
                     <td className="px-3 py-2 text-center"><RegionBadge region={v.region} /></td>
                     <td className="px-3 py-2 text-right">

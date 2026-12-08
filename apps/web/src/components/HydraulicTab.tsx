@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { useCurveStore } from '../stores/curveStore';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 import { HQChart } from './HQChart';
+import { useUnits } from '../lib/units';
+import type { UnitFormat } from '../lib/units';
 
 interface Props {
   config: ConfigurationData;
@@ -19,6 +21,7 @@ export function HydraulicTab({ config }: Props) {
     fetchCurves, setTrim, setSpeed, setSystemCurve,
   } = useCurveStore();
   const { updateConfiguration } = useConfigurationStore();
+  const u = useUnits();
 
   const [showSystem, setShowSystem] = useState(systemHStatic !== null);
   const [localHStatic, setLocalHStatic] = useState(systemHStatic ?? 30);
@@ -128,9 +131,9 @@ export function HydraulicTab({ config }: Props) {
             className="w-full accent-blue-500"
           />
           <div className="flex justify-between text-xs font-mono mt-1">
-            <span className="text-zinc-500">{minD} mm</span>
-            <span className="text-zinc-100 text-sm">{trimMm} mm</span>
-            <span className="text-zinc-500">{maxD} mm</span>
+            <span className="text-zinc-500">{u.fmt(minD, 'length')}</span>
+            <span className="text-zinc-100 text-sm">{u.fmt(trimMm, 'length')}</span>
+            <span className="text-zinc-500">{u.fmt(maxD, 'length')}</span>
           </div>
           {trimRatio < 0.80 && (
             <p className="mt-2 text-xs text-amber-400">
@@ -162,24 +165,24 @@ export function HydraulicTab({ config }: Props) {
         {/* Performance at the duty flow — always shown */}
         <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
           <h4 className="text-xs text-zinc-400 font-medium mb-2">
-            At Duty Flow <span className="text-zinc-600 font-normal">({Number(config.dutyFlowM3h)} m{'\u00B3'}/h)</span>
+            At Duty Flow <span className="text-zinc-600 font-normal">({u.fmt(Number(config.dutyFlowM3h), 'flow')})</span>
           </h4>
           {dutyPerformance ? (
             <>
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <Readout
                   label="Head on curve"
-                  value={`${dutyPerformance.head_m.toFixed(1)} m`}
-                  note={headNote(dutyPerformance.head_m, Number(config.dutyHeadM))}
+                  value={u.fmt(dutyPerformance.head_m, 'head')}
+                  note={headNote(dutyPerformance.head_m, Number(config.dutyHeadM), u)}
                 />
                 <Readout label="Efficiency" value={`${dutyPerformance.efficiency_pct.toFixed(1)}%`} />
-                <Readout label="Power" value={`${dutyPerformance.power_kw.toFixed(1)} kW`} />
-                <Readout label="NPSH Required" value={`${dutyPerformance.npshr_m.toFixed(1)} m`} />
-                <NpshMargin npsha={Number(config.npshaM)} npshr={dutyPerformance.npshr_m} />
+                <Readout label="Power" value={u.fmt(dutyPerformance.power_kw, 'power')} />
+                <Readout label="NPSH Required" value={u.fmt(dutyPerformance.npshr_m, 'head')} />
+                <NpshMargin npsha={Number(config.npshaM)} npshr={dutyPerformance.npshr_m} u={u} />
                 <Readout
                   label="% of BEP flow"
                   value={`${dutyPerformance.pct_of_bep.toFixed(0)}%`}
-                  note={bepFlow ? `BEP ${bepFlow.toFixed(0)} m\u00B3/h` : undefined}
+                  note={bepFlow ? `BEP ${u.fmt(bepFlow, 'flow', 0)}` : undefined}
                 />
               </div>
               <div className="mt-2">
@@ -198,11 +201,11 @@ export function HydraulicTab({ config }: Props) {
           <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
             <h4 className="text-xs text-zinc-400 font-medium mb-2">Operating Point <span className="text-zinc-600 font-normal">(on system curve)</span></h4>
             <div className="grid grid-cols-2 gap-2 text-sm">
-              <Readout label="Flow" value={`${operatingPoint.flow_m3h.toFixed(1)} m\u00B3/h`} />
-              <Readout label="Head" value={`${operatingPoint.head_m.toFixed(1)} m`} />
+              <Readout label="Flow" value={u.fmt(operatingPoint.flow_m3h, 'flow')} />
+              <Readout label="Head" value={u.fmt(operatingPoint.head_m, 'head')} />
               <Readout label="Efficiency" value={`${operatingPoint.efficiency_pct.toFixed(1)}%`} />
-              <Readout label="Power" value={`${operatingPoint.power_kw.toFixed(1)} kW`} />
-              <Readout label="NPSH Required" value={`${operatingPoint.npshr_m.toFixed(1)} m`} />
+              <Readout label="Power" value={u.fmt(operatingPoint.power_kw, 'power')} />
+              <Readout label="NPSH Required" value={u.fmt(operatingPoint.npshr_m, 'head')} />
               <Readout label="BEP %" value={`${operatingPoint.pct_of_bep.toFixed(0)}%`} />
             </div>
             <div className="mt-2">
@@ -261,21 +264,21 @@ function Readout({ label, value, note }: { label: string; value: string; note?: 
   );
 }
 
-function headNote(curveHead: number, dutyHead: number): string | undefined {
+function headNote(curveHead: number, dutyHead: number, u: UnitFormat): string | undefined {
   if (!(dutyHead > 0)) return undefined;
   const pct = ((curveHead - dutyHead) / dutyHead) * 100;
-  if (Math.abs(pct) < 0.05) return `matches duty ${dutyHead} m`;
-  return `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}% vs duty ${dutyHead} m`;
+  if (Math.abs(pct) < 0.05) return `matches duty ${u.fmt(dutyHead, 'head')}`;
+  return `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}% vs duty ${u.fmt(dutyHead, 'head')}`;
 }
 
-function NpshMargin({ npsha, npshr }: { npsha: number; npshr: number }) {
+function NpshMargin({ npsha, npshr, u }: { npsha: number; npshr: number; u: UnitFormat }) {
   if (!(npsha > 0)) return <Readout label="NPSH Margin" value="--" note="No NPSHa entered" />;
   const margin = npsha - npshr;
   return (
     <div>
       <span className="text-xs text-zinc-500">NPSH Margin</span>
-      <div className={`font-mono ${margin < 0 ? 'text-red-400' : 'text-zinc-100'}`}>{margin.toFixed(1)} m</div>
-      <div className="text-[10px] text-zinc-500">NPSHa {npsha} m</div>
+      <div className={`font-mono ${margin < 0 ? 'text-red-400' : 'text-zinc-100'}`}>{u.fmt(margin, 'head')}</div>
+      <div className="text-[10px] text-zinc-500">NPSHa {u.fmt(npsha, 'head')}</div>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
+import { useUnits } from '../lib/units';
 
 const SEAL_TYPE_LABELS: Record<string, string> = {
   single_mechanical: 'Single Mechanical',
@@ -50,6 +51,7 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
   // Validation runs automatically from the configurator page; this tab reads the shared result.
   const { validate, validation, validating: running, validationError } = useConfigurationStore();
 
+  const u = useUnits();
   const handleValidate = () => { validate(config.id).catch(() => {}); };
 
   const isMechSeal = !!config.sealType && config.sealType !== 'packed' && config.sealType !== 'dynamic_expeller';
@@ -154,10 +156,10 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
               <SummaryRow label="Pump" value={`${config.pumpSize.model.modelCode} ${config.pumpSize.sizeDesignation}`} />
               <SummaryRow label="HI Type" value={config.pumpSize.model.family.hiTypeCode} />
-              <SummaryRow label="Duty Flow" value={`${config.dutyFlowM3h} m\u00B3/h`} />
-              <SummaryRow label="Duty Head" value={`${config.dutyHeadM} m`} />
-              <SummaryRow label="NPSH Available" value={`${config.npshaM} m`} />
-              <SummaryRow label="Impeller Trim" value={config.impellerTrimMm ? `${config.impellerTrimMm} mm` : '--'} />
+              <SummaryRow label="Duty Flow" value={u.fmt(Number(config.dutyFlowM3h), 'flow')} />
+              <SummaryRow label="Duty Head" value={u.fmt(Number(config.dutyHeadM), 'head')} />
+              <SummaryRow label="NPSH Available" value={u.fmt(Number(config.npshaM), 'head')} />
+              <SummaryRow label="Impeller Trim" value={config.impellerTrimMm ? u.fmt(Number(config.impellerTrimMm), 'length') : '--'} />
               <SummaryRow label="Speed" value={config.speedRpm ? `${config.speedRpm} rpm` : '--'} />
               <SummaryRow label="Stages" value={String(config.numStages)} />
               <SummaryRow label="Tag" value={config.tagNumber || '--'} />

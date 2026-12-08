@@ -5,6 +5,7 @@ import {
   POR_LIMITS_PCT, AOR_LIMITS_PCT,
 } from '@magnum-opus/shared';
 import type { CurveCoefficients, CurveSet, OperatingPoint } from '@magnum-opus/shared';
+import { useUnits } from '../lib/units';
 
 interface Props {
   /** Curves at the selected trim and speed. */
@@ -81,6 +82,7 @@ export function HQChart({
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
+  const u = useUnits();
 
   const draw = useCallback(() => {
     if (!svgRef.current || !containerRef.current) return;
@@ -110,19 +112,28 @@ export function HQChart({
 
     // Shared flow axis for all three panels
     const qMax = Math.max(curveSet.HQ.valid_q_max, maxSet?.HQ.valid_q_max ?? 0, dutyFlow);
-    const x = d3.scaleLinear().domain([0, qMax * 1.08]).range([0, innerW]);
+    // Curves are evaluated and drawn in metric. Each axis also gets a display
+    // scale in the selected units (same pixels) so ticks land on round numbers.
+    const dual = (maxMetric: number, k: number, range: [number, number], nice: boolean) => {
+      const disp = d3.scaleLinear().domain([0, maxMetric * k]).range(range);
+      if (nice) disp.nice();
+      const metric = d3.scaleLinear().domain(disp.domain().map(v => v / k)).range(range);
+      return { metric, disp };
+    };
+    const kQ = u.factor('flow'), kH = u.factor('head'), kP = u.factor('power');
+    const { metric: x, disp: xD } = dual(qMax * 1.08, kQ, [0, innerW], false);
 
     const headMax = Math.max(
       d3.max(hqPoints, d => d[1]) ?? 0,
       d3.max(maxTrimPoints, d => d[1]) ?? 0,
       dutyHead,
     );
-    const yH = d3.scaleLinear().domain([0, headMax * 1.12]).range([mainInnerH, 0]).nice();
+    const { metric: yH, disp: yHD } = dual(headMax * 1.12, kH, [mainInnerH, 0], true);
     const yE = d3.scaleLinear().domain([0, 100]).range([mainInnerH, 0]);
-    const yP = d3.scaleLinear().domain([0, (d3.max(pqPoints, d => d[1]) ?? 1) * 1.15]).range([SMALL_H, 0]).nice();
-    const yN = d3.scaleLinear()
-      .domain([0, Math.max(d3.max(npshPoints, d => d[1]) ?? 1, npshaM || 0) * 1.2])
-      .range([SMALL_H, 0]).nice();
+    const { metric: yP, disp: yPD } = dual((d3.max(pqPoints, d => d[1]) ?? 1) * 1.15, kP, [SMALL_H, 0], true);
+    const { metric: yN, disp: yND } = dual(
+      Math.max(d3.max(npshPoints, d => d[1]) ?? 1, npshaM || 0) * 1.2, kH, [SMALL_H, 0], true,
+    );
 
     const svg = d3.select(svgRef.current);
     svg.attr('width', width).attr('height', height);
@@ -148,8 +159,8 @@ export function HQChart({
         .attr('stroke', C.grid).attr('stroke-width', 1);
     };
     const gridX = (g: d3.Selection<SVGGElement, unknown, null, undefined>, h: number) => {
-      g.append('g').selectAll('line').data(x.ticks(xTicks)).join('line')
-        .attr('x1', d => x(d)).attr('x2', d => x(d))
+      g.append('g').selectAll('line').data(xD.ticks(xTicks)).join('line')
+        .attr('x1', d => xD(d)).attr('x2', d => xD(d))
         .attr('y1', 0).attr('y2', h)
         .attr('stroke', C.grid).attr('stroke-width', 1);
     };
@@ -178,7 +189,7 @@ export function HQChart({
       plot.append('line').attr('x1', x(bepFlow)).attr('x2', x(bepFlow)).attr('y1', 0).attr('y2', mainInnerH)
         .attr('stroke', C.por).attr('stroke-width', 1).attr('stroke-dasharray', '2,3').attr('opacity', 0.8);
       g.append('text').attr('x', x(bepFlow)).attr('y', -8).attr('text-anchor', 'middle')
-        .attr('fill', C.eff).style('font-size', '10px').text(`BEP ${bepFlow.toFixed(0)}`);
+        .attr('fill', C.eff).style('font-size', '10px').text(`BEP ${u.num(bepFlow, 'flow', 0)}`);
       const porLeft = x(bepFlow * POR_LIMITS_PCT.min / 100);
       const aorLeft = x(bepFlow * AOR_LIMITS_PCT.min / 100);
       plot.append('text').attr('x', porLeft + 4).attr('y', mainInnerH - 6)
@@ -189,15 +200,16 @@ export function HQChart({
 
     // Axes
     g.append('g').attr('transform', `translate(0,${mainInnerH})`)
-      .call(d3.axisBottom(x).ticks(xTicks).tickFormat(() => '')).call(styleAxis);
-    g.append('g').call(d3.axisLeft(yH).ticks(6)).call(s => styleAxis(s, C.headAxis));
+      .call(d3.axisBottom(xD).ticks(xTicks).tickFormat(() => '')).call(styleAxis);
+    g.append('g').call(d3.axisLeft(yHD).ticks(6)).call(s => styleAxis(s, C.headAxis));
     g.append('g').attr('transform', `translate(${innerW},0)`)
       .call(d3.axisRight(yE).ticks(5)).call(s => styleAxis(s, C.eff));
     g.append('text').attr('transform', 'rotate(-90)').attr('x', -mainInnerH / 2).attr('y', -titleOffset)
-      .attr('text-anchor', 'middle').attr('fill', C.headAxis).style('font-size', '11px').text('Head (m)');
+      .attr('text-anchor', 'middle').attr('fill', C.headAxis).style('font-size', '11px').text(`Head (${u.label('head')})`);
     g.append('text').attr('transform', 'rotate(90)').attr('x', mainInnerH / 2).attr('y', -innerW - titleOffset)
       .attr('text-anchor', 'middle').attr('fill', C.eff).style('font-size', '11px').text('Efficiency (%)');
 
+    const dia = (mm: number) => (u.system === 'us' ? `${u.num(mm, 'length')}"` : `${Math.round(mm)}`);
     // Trim envelope (min / max impeller) with end labels
     const envelope = (pts: Pt[], label: string, dy: number) => {
       if (pts.length === 0) return;
@@ -213,8 +225,8 @@ export function HQChart({
         .attr('text-anchor', fits ? 'start' : 'end')
         .attr('fill', C.tick).style('font-size', '9px').text(label);
     };
-    envelope(maxTrimPoints, `Ø${maxImpellerMm} max`, -5);
-    envelope(minTrimPoints, `Ø${minImpellerMm} min`, 12);
+    envelope(maxTrimPoints, `Ø${dia(maxImpellerMm)} max`, -5);
+    envelope(minTrimPoints, `Ø${dia(minImpellerMm)} min`, 12);
 
     // System curve
     if (systemHStatic !== null && systemK !== null) {
@@ -237,7 +249,7 @@ export function HQChart({
       const end = hqPoints[hqPoints.length - 1];
       g.append('text').attr('x', Math.min(x(end[0]) + 4, innerW - 2)).attr('y', yH(end[1]) + 3)
         .attr('fill', C.headAxis).style('font-size', '10px').style('font-weight', '600')
-        .text(`Ø${Math.round(trim)}`);
+        .text(`Ø${dia(trim)}`);
     }
 
     // Duty point (labelled crosshair)
@@ -253,7 +265,7 @@ export function HQChart({
         .attr('text-anchor', onRight ? 'start' : 'end')
         .attr('fill', '#fca5a5').style('font-size', '10px')
         .attr('paint-order', 'stroke').attr('stroke', '#09090b').attr('stroke-width', 3)
-        .text(`Duty ${dutyFlow} m³/h · ${dutyHead} m`);
+        .text(`Duty ${u.fmt(dutyFlow, 'flow', 0)} · ${u.fmt(dutyHead, 'head')}`);
     }
 
     // Operating point on the system curve
@@ -266,16 +278,17 @@ export function HQChart({
 
     // ───────────────────────── Small panels: power and NPSH ─────────────────────────
     const smallPanel = (
-      top: number, y: d3.ScaleLinear<number, number>, pts: Pt[], color: string, yLabel: string, withXAxis: boolean,
+      top: number, y: d3.ScaleLinear<number, number>, yD: d3.ScaleLinear<number, number>,
+      pts: Pt[], color: string, yLabel: string, withXAxis: boolean,
     ) => {
       const pg = svg.append('g').attr('transform', `translate(${MARGIN.left},${top})`);
       const pp = pg.append('g').attr('clip-path', `url(#${uid}-small)`);
-      gridY(pp, y, 4);
+      gridY(pp, yD, 4);
       gridX(pp, SMALL_H);
       pg.append('g').attr('transform', `translate(0,${SMALL_H})`)
-        .call(withXAxis ? d3.axisBottom(x).ticks(xTicks) : d3.axisBottom(x).ticks(xTicks).tickFormat(() => ''))
+        .call(withXAxis ? d3.axisBottom(xD).ticks(xTicks) : d3.axisBottom(xD).ticks(xTicks).tickFormat(() => ''))
         .call(s => styleAxis(s));
-      pg.append('g').call(d3.axisLeft(y).ticks(4)).call(s => styleAxis(s, C.tick, '10px'));
+      pg.append('g').call(d3.axisLeft(yD).ticks(4)).call(s => styleAxis(s, C.tick, '10px'));
       pg.append('text').attr('transform', 'rotate(-90)').attr('x', -SMALL_H / 2).attr('y', -titleOffset)
         .attr('text-anchor', 'middle').attr('fill', color).style('font-size', '11px').text(yLabel);
       pp.append('path').datum(pts).attr('d', lineFor(y))
@@ -297,19 +310,19 @@ export function HQChart({
         .attr('fill', fill).attr('stroke', '#09090b').attr('stroke-width', 1);
     };
 
-    const power = smallPanel(powerTop, yP, pqPoints, C.power, 'Power (kW)', false);
-    const npsh = smallPanel(npshTop, yN, npshPoints, C.npsh, 'NPSH (m)', true);
+    const power = smallPanel(powerTop, yP, yPD, pqPoints, C.power, `Power (${u.label('power')})`, false);
+    const npsh = smallPanel(npshTop, yN, yND, npshPoints, C.npsh, `NPSH (${u.label('head')})`, true);
     svg.append('text')
       .attr('x', MARGIN.left + innerW / 2).attr('y', npshTop + SMALL_H + 32)
       .attr('text-anchor', 'middle').attr('fill', C.label).style('font-size', '11px')
-      .text('Flow (m³/h)');
+      .text(`Flow (${u.label('flow')})`);
 
     // NPSHa line and margin at the duty flow
     if (npshaM > 0) {
       npsh.pp.append('line').attr('x1', 0).attr('x2', innerW).attr('y1', yN(npshaM)).attr('y2', yN(npshaM))
         .attr('stroke', C.duty).attr('stroke-width', 1).attr('stroke-dasharray', '6,4');
       npsh.pg.append('text').attr('x', innerW - 4).attr('y', yN(npshaM) - 4)
-        .attr('text-anchor', 'end').attr('fill', C.duty).style('font-size', '10px').text(`NPSHa ${npshaM} m`);
+        .attr('text-anchor', 'end').attr('fill', C.duty).style('font-size', '10px').text(`NPSHa ${u.fmt(npshaM, 'head')}`);
       if (dutyPerformance && !isNaN(dutyPerformance.npshr_m)) {
         const margin = npshaM - dutyPerformance.npshr_m;
         const ok = margin >= 0;
@@ -320,7 +333,7 @@ export function HQChart({
         npsh.pg.append('text').attr('x', x(dutyFlow) + 10).attr('y', (y0 + y1) / 2 + 3)
           .attr('fill', ok ? C.eff : '#fca5a5').style('font-size', '10px')
           .attr('paint-order', 'stroke').attr('stroke', '#09090b').attr('stroke-width', 3)
-          .text(`margin ${margin.toFixed(1)} m`);
+          .text(`margin ${u.fmt(margin, 'head')}`);
       }
     }
 
@@ -367,12 +380,12 @@ export function HQChart({
       const row = (color: string, label: string, value: string) =>
         `<div style="display:flex;justify-content:space-between;gap:16px"><span><span style="color:${color}">●</span> ${label}</span><span>${value}</span></div>`;
       tip.style('display', 'block').html(
-        `<div style="display:flex;justify-content:space-between;gap:16px;color:#f4f4f5;margin-bottom:2px"><span>${fmt(q)} m³/h</span><span style="color:#a1a1aa">${pctBep}</span></div>`
-        + row(C.head, 'Head', `${fmt(v.head)} m`)
+        `<div style="display:flex;justify-content:space-between;gap:16px;color:#f4f4f5;margin-bottom:2px"><span>${u.fmt(q, 'flow')}</span><span style="color:#a1a1aa">${pctBep}</span></div>`
+        + row(C.head, 'Head', u.fmt(v.head, 'head'))
         + row(C.eff, 'Efficiency', `${fmt(v.efficiency)} %`)
-        + row(C.power, 'Power', `${fmt(v.power)} kW`)
-        + row(C.npsh, 'NPSHr', `${fmt(v.npshr)} m`)
-        + (isNaN(margin) ? '' : row(margin >= 0 ? C.eff : C.duty, 'NPSH margin', `${fmt(margin)} m`)),
+        + row(C.power, 'Power', u.fmt(v.power, 'power'))
+        + row(C.npsh, 'NPSHr', u.fmt(v.npshr, 'head'))
+        + (isNaN(margin) ? '' : row(margin >= 0 ? C.eff : C.duty, 'NPSH margin', u.fmt(margin, 'head'))),
       );
       const tipW = (tipRef.current?.offsetWidth ?? 170);
       const left = cx + 14 + tipW > width ? cx - 14 - tipW : cx + 14;
@@ -387,7 +400,7 @@ export function HQChart({
       .on('pointermove', onMove).on('pointerleave', onLeave);
   }, [
     curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
-    systemHStatic, systemK, minImpellerMm, maxImpellerMm,
+    systemHStatic, systemK, minImpellerMm, maxImpellerMm, u.system,
   ]);
 
   // Redraw on data change and resize
@@ -401,9 +414,9 @@ export function HQChart({
   }, [draw]);
 
   const summary = dutyPerformance
-    ? `Pump performance curves. At the duty flow of ${dutyFlow} cubic metres per hour the pump delivers `
-      + `${dutyPerformance.head_m} metres of head at ${dutyPerformance.efficiency_pct} percent efficiency, `
-      + `drawing ${dutyPerformance.power_kw} kilowatts, with ${dutyPerformance.npshr_m} metres NPSH required.`
+    ? `Pump performance curves. At the duty flow of ${u.fmt(dutyFlow, 'flow', 0)} the pump delivers `
+      + `${u.fmt(dutyPerformance.head_m, 'head')} of head at ${dutyPerformance.efficiency_pct.toFixed(1)} percent efficiency, `
+      + `drawing ${u.fmt(dutyPerformance.power_kw, 'power')}, with ${u.fmt(dutyPerformance.npshr_m, 'head')} NPSH required.`
     : 'Pump performance curves: head, efficiency, power and NPSH required against flow.';
 
   const showSystem = systemHStatic !== null && systemK !== null;
