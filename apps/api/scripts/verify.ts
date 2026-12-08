@@ -1487,6 +1487,46 @@ async function verifyConstructions(): Promise<boolean> {
       pass(`the BOM lists the model's parts (${body.lines.length} lines) with the chosen material`);
     } else fail(`BOM was not as expected (status ${res.status})`);
 
+    // Miscellaneous items: model defaults plus lines added on the pump
+    const miscBase = `${API_BASE}/api/pumps/models/${model.id}/misc-items`;
+    res = await send(miscBase, 'POST', { description: 'Casing bolts', part_number: 'HW-100', material: '18-8 SS', quantity: 8 });
+    body = await res.json() as any;
+    const bolts = body.items?.[0];
+    await send(miscBase, 'POST', { description: 'Drain plug', quantity: 1 });
+    if (res.status === 201 && bolts?.part_number === 'HW-100' && bolts.quantity === 8 && bolts.unit === 'ea') {
+      pass('a model takes default miscellaneous items');
+    } else fail(`adding a model miscellaneous item failed (status ${res.status})`);
+
+    res = await send(miscBase, 'POST', { description: 'Bad', quantity: 0 });
+    if (res.status === 400) pass('a miscellaneous item needs a quantity above zero');
+    else fail(`zero quantity returned ${res.status}, expected 400`);
+
+    res = await send(`${API_BASE}/api/configurations/${cfg.id}/misc-items`, 'POST', { description: 'Nameplate', quantity: 1, unit_price: 12.5 });
+    body = await res.json() as any;
+    const nameplate = (body.misc ?? []).find((m: any) => m.source === 'pump');
+    if (res.status === 201 && body.misc?.length === 3 && body.misc[0].source === 'model' && nameplate?.unit_price === 12.5) {
+      pass('the BOM carries the model defaults and a line added on the pump');
+    } else fail(`pump miscellaneous line failed (status ${res.status})`);
+
+    res = await send(`${API_BASE}/api/configurations/${cfg.id}/misc-items/excluded`, 'PUT', { ids: [bolts.id, 'not-a-default'] });
+    body = await res.json() as any;
+    if (res.ok && body.misc?.length === 2 && body.misc_excluded?.length === 1 && body.misc_excluded[0].id === bolts.id) {
+      pass('a pump can leave a model default off its BOM');
+    } else fail(`excluding a default failed (status ${res.status})`);
+
+    res = await send(`${API_BASE}/api/configurations/${cfg.id}/misc-items/${nameplate.id}`, 'PUT', { quantity: 2 });
+    body = await res.json() as any;
+    const dup = await send(`${API_BASE}/api/configurations/${cfg.id}/duplicate`, 'POST', {});
+    const dupBom = await (await fetch(`${API_BASE}/api/configurations/${(await dup.json() as any).id}/bom`)).json() as any;
+    if (res.ok && body.misc.find((m: any) => m.id === nameplate.id)?.quantity === 2
+      && dupBom.misc?.length === 2 && dupBom.misc.some((m: any) => m.source === 'pump' && m.quantity === 2)) {
+      pass('a pump line can be edited and is copied when the pump is duplicated');
+    } else fail(`editing or duplicating miscellaneous lines failed (status ${res.status})`);
+
+    res = await send(`${miscBase}/${nameplate.id}`, 'DELETE');
+    if (res.status === 404) pass('a pump line cannot be removed through the model');
+    else fail(`cross-owner delete returned ${res.status}, expected 404`);
+
     res = await fetch(`${API_BASE}/api/configurations/00000000-0000-4000-8000-000000000000/bom`);
     if (res.status === 404) pass('the BOM of an unknown configuration is not found');
     else fail(`unknown configuration BOM returned ${res.status}, expected 404`);

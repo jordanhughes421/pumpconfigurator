@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { validateMaterialSelection } from '../services/validationEngine.js';
 import { getMutualRequirements } from '../services/certificationEngine.js';
 import { getBom } from '../services/bom.js';
+import { createMiscItem, deleteMiscItem, getPumpMiscItems, setExcludedMiscItems, updateMiscItem } from '../services/miscItems.js';
 import { assertConstructionChoice } from '../services/constructions.js';
 import { assertHydraulicChoice, defaultHydraulicId, hydraulicMessages } from '../services/hydraulics.js';
 import { ModelPartError } from '../services/modelParts.js';
@@ -308,6 +309,53 @@ router.get('/:id/bom', async (req, res, next) => {
   }
 });
 
+// --- Miscellaneous BOM items of a configured pump ---
+// Every change answers with the fresh BOM, which carries the merged list.
+
+const sendBomError = (err: unknown, res: import('express').Response, next: import('express').NextFunction) => {
+  if (err instanceof ModelPartError) { res.status(err.status).json({ error: err.message }); return; }
+  next(err);
+};
+
+// GET /api/configurations/:id/misc-items — Model defaults in use, pump lines, and defaults left off
+router.get('/:id/misc-items', async (req, res, next) => {
+  try {
+    res.json(await getPumpMiscItems(req.params.id));
+  } catch (err) { sendBomError(err, res, next); }
+});
+
+// POST /api/configurations/:id/misc-items — Add a line to this pump
+router.post('/:id/misc-items', async (req, res, next) => {
+  try {
+    await createMiscItem({ configurationId: req.params.id }, req.body);
+    res.status(201).json(await getBom(req.params.id));
+  } catch (err) { sendBomError(err, res, next); }
+});
+
+// PUT /api/configurations/:id/misc-items/excluded — { ids } model defaults left off this pump
+router.put('/:id/misc-items/excluded', async (req, res, next) => {
+  try {
+    await setExcludedMiscItems(req.params.id, req.body?.ids);
+    res.json(await getBom(req.params.id));
+  } catch (err) { sendBomError(err, res, next); }
+});
+
+// PUT /api/configurations/:id/misc-items/:itemId
+router.put('/:id/misc-items/:itemId', async (req, res, next) => {
+  try {
+    await updateMiscItem({ configurationId: req.params.id }, req.params.itemId, req.body);
+    res.json(await getBom(req.params.id));
+  } catch (err) { sendBomError(err, res, next); }
+});
+
+// DELETE /api/configurations/:id/misc-items/:itemId
+router.delete('/:id/misc-items/:itemId', async (req, res, next) => {
+  try {
+    await deleteMiscItem({ configurationId: req.params.id }, req.params.itemId);
+    res.json(await getBom(req.params.id));
+  } catch (err) { sendBomError(err, res, next); }
+});
+
 // POST /api/configurations/:id/validate — Run full validation
 router.post('/:id/validate', async (req, res, next) => {
   try {
@@ -395,7 +443,7 @@ router.post('/:id/duplicate', async (req, res, next) => {
     }
     const source = await prisma.pumpConfigurationRecord.findUnique({
       where: { id: req.params.id },
-      include: { materialSelections: true, propertyValues: true, bearingLubrication: true },
+      include: { materialSelections: true, propertyValues: true, bearingLubrication: true, miscItems: true },
     });
     if (!source) {
       res.status(404).json({ error: 'Configuration not found' });
@@ -404,14 +452,14 @@ router.post('/:id/duplicate', async (req, res, next) => {
 
     const {
       id: _id, createdAt: _createdAt, updatedAt: _updatedAt,
-      materialSelections, propertyValues, bearingLubrication, ...fields
+      materialSelections, propertyValues, bearingLubrication, miscItems, ...fields
     } = source;
     // Mark the copy so two pumps do not silently share a tag (column is 50 characters).
     const tagNumber = source.tagNumber ? `${source.tagNumber.slice(0, 43)} (copy)` : null;
 
     const copy = await prisma.$transaction(async (tx) => {
       const created = await tx.pumpConfigurationRecord.create({
-        data: { ...fields, tagNumber, validationMessages: fields.validationMessages ?? [] },
+        data: { ...fields, tagNumber, validationMessages: fields.validationMessages ?? [], excludedMiscItemIds: fields.excludedMiscItemIds ?? [] },
       });
       if (materialSelections.length > 0) {
         await tx.componentMaterialSelectionRecord.createMany({
@@ -424,6 +472,13 @@ router.post('/:id/duplicate', async (req, res, next) => {
         await tx.componentPropertyValue.createMany({
           data: propertyValues.map(({ id: _pvId, configurationId: _cfg, createdAt: _c, ...pv }) => ({
             ...pv, configurationId: created.id,
+          })),
+        });
+      }
+      if (miscItems.length > 0) {
+        await tx.miscItem.createMany({
+          data: miscItems.map(({ id: _miId, configurationId: _cfg, createdAt: _c, updatedAt: _u, ...mi }) => ({
+            ...mi, configurationId: created.id,
           })),
         });
       }
