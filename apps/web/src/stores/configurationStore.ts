@@ -85,6 +85,12 @@ export interface ValidationResult {
 interface ConfigurationState {
   config: ConfigurationData | null;
   validation: ValidationResult | null;
+  /** True while a validation request is in flight. */
+  validating: boolean;
+  /** Set when the last validation request failed; the previous result is kept. */
+  validationError: string | null;
+  /** Bumped by saves that do not replace `config`, so watchers can re-validate. */
+  revision: number;
   loading: boolean;
   saving: boolean;
   error: string | null;
@@ -106,11 +112,18 @@ interface ConfigurationState {
   updateConfiguration: (id: string, data: Record<string, any>) => Promise<void>;
   deleteConfiguration: (id: string) => Promise<void>;
   validate: (id: string) => Promise<ValidationResult>;
+  touch: () => void;
 }
 
-export const useConfigurationStore = create<ConfigurationState>((set) => ({
+// Only the newest validation response is applied; slower, older ones are dropped.
+let validationSeq = 0;
+
+export const useConfigurationStore = create<ConfigurationState>((set, get) => ({
   config: null,
   validation: null,
+  validating: false,
+  validationError: null,
+  revision: 0,
   loading: false,
   saving: false,
   error: null,
@@ -121,6 +134,8 @@ export const useConfigurationStore = create<ConfigurationState>((set) => ({
   },
 
   fetchConfiguration: async (id) => {
+    // A result for another configuration must not show against this one.
+    if (get().config?.id !== id) { validationSeq++; set({ validation: null, validationError: null, validating: false }); }
     set({ loading: true, error: null });
     try {
       const config = await apiGet<ConfigurationData>(`/api/configurations/${id}`);
@@ -146,8 +161,17 @@ export const useConfigurationStore = create<ConfigurationState>((set) => ({
   },
 
   validate: async (id) => {
-    const result = await apiPost<ValidationResult>(`/api/configurations/${id}/validate`, {});
-    set({ validation: result });
-    return result;
+    const seq = ++validationSeq;
+    set({ validating: true });
+    try {
+      const result = await apiPost<ValidationResult>(`/api/configurations/${id}/validate`, {});
+      if (seq === validationSeq) set({ validation: result, validating: false, validationError: null });
+      return result;
+    } catch (err: any) {
+      if (seq === validationSeq) set({ validating: false, validationError: err.message || 'Validation failed' });
+      throw err;
+    }
   },
+
+  touch: () => set({ revision: get().revision + 1 }),
 }));

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { useConfigurationStore } from '../stores/configurationStore';
+import { useParams, useSearchParams, Link } from 'react-router-dom';
+import { useConfigurationStore, type ValidationResult } from '../stores/configurationStore';
 import { useProjectStore } from '../stores/projectStore';
 import { CertificationBar } from '../components/CertificationBar';
 import { HydraulicTab } from '../components/HydraulicTab';
@@ -14,14 +14,31 @@ type TabName = typeof TABS[number];
 
 export function ConfiguratorPage() {
   const { projectId, configId } = useParams<{ projectId: string; configId: string }>();
-  const { config, loading, fetchConfiguration, updateConfiguration, saving } = useConfigurationStore();
+  const {
+    config, loading, fetchConfiguration, updateConfiguration, saving,
+    validation, validating, validationError, revision, validate,
+  } = useConfigurationStore();
   const { activeProject, fetchProject } = useProjectStore();
-  const [activeTab, setActiveTab] = useState<TabName>('Hydraulic');
+
+  // The active tab lives in the URL so a refresh or a shared link lands on it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const activeTab: TabName = TABS.find(t => t.toLowerCase() === tabParam) ?? 'Hydraulic';
+  const setActiveTab = (tab: TabName) => setSearchParams(tab === 'Hydraulic' ? {} : { tab: tab.toLowerCase() }, { replace: true });
 
   useEffect(() => {
     if (configId) fetchConfiguration(configId);
     if (projectId && !activeProject) fetchProject(projectId);
   }, [configId, projectId, fetchConfiguration, fetchProject, activeProject]);
+
+  // Re-validate shortly after anything that can change the outcome: a saved
+  // configuration change, a project certification change, or a side save.
+  const certKey = (activeProject?.certifications || []).join(',');
+  useEffect(() => {
+    if (!config || config.id !== configId) return;
+    const t = setTimeout(() => { validate(config.id).catch(() => {}); }, 600);
+    return () => clearTimeout(t);
+  }, [config, configId, certKey, revision, validate]);
 
   if (loading || !config) {
     return <p className="text-zinc-500 text-sm">Loading configuration...</p>;
@@ -60,6 +77,12 @@ export function ConfiguratorPage() {
           onSave={v => updateConfiguration(configId!, { service: v })}
         />
         {saving && <span className="text-xs text-zinc-500">saving...</span>}
+        <ValidationChip
+          validation={validation}
+          validating={validating}
+          error={validationError}
+          onClick={() => setActiveTab('Compliance')}
+        />
       </div>
 
       {/* Certification bar */}
@@ -88,9 +111,49 @@ export function ConfiguratorPage() {
         {activeTab === 'Materials' && <MaterialsTab config={config} certs={certs} />}
         {activeTab === 'Motor' && <MotorTab config={config} certs={certs} />}
         {activeTab === 'Baseplate' && <BaseplateTab config={config} certs={certs} />}
-        {activeTab === 'Compliance' && <ComplianceTab config={config} />}
+        {activeTab === 'Compliance' && <ComplianceTab config={config} onFixInMaterials={() => setActiveTab('Materials')} />}
       </div>
     </div>
+  );
+}
+
+/** Always-visible validation status; click to open the Compliance tab. */
+function ValidationChip({ validation, validating, error, onClick }: {
+  validation: ValidationResult | null; validating: boolean; error: string | null; onClick: () => void;
+}) {
+  let tone = 'bg-zinc-800 text-zinc-400 border-zinc-700';
+  let text = 'Checking\u2026';
+  if (validation) {
+    const s = validation.summary;
+    const blocks = (s.hard_blocks ?? 0) + (s.cert_blocks ?? 0);
+    const warnings = s.warnings ?? 0;
+    const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    if (blocks > 0) {
+      tone = 'bg-red-900/50 text-red-300 border-red-700';
+      text = plural(blocks, 'block') + (warnings > 0 ? `, ${plural(warnings, 'warning')}` : '');
+    } else if (warnings > 0) {
+      tone = 'bg-amber-900/50 text-amber-300 border-amber-700';
+      text = plural(warnings, 'warning');
+    } else {
+      tone = 'bg-green-900/50 text-green-300 border-green-700';
+      text = 'Valid';
+    }
+  } else if (error && !validating) {
+    tone = 'bg-zinc-800 text-amber-300 border-zinc-700';
+    text = 'Validation unavailable';
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title="Open the Compliance tab"
+      aria-live="polite"
+      className={`sm:ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border transition-opacity ${tone} ${validating && validation ? 'opacity-60' : ''}`}
+    >
+      <span className="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true" />
+      {text}
+      {validating && validation && <span className="font-normal">{'\u00B7'} checking</span>}
+    </button>
   );
 }
 

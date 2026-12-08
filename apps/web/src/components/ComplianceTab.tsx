@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { useConfigurationStore, type ConfigurationData, type ValidationResult } from '../stores/configurationStore';
+import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 
 const SEAL_TYPE_LABELS: Record<string, string> = {
   single_mechanical: 'Single Mechanical',
@@ -43,22 +42,15 @@ const COUPLING_LABELS: Record<string, string> = {
 
 interface Props {
   config: ConfigurationData;
+  /** Jump to the Materials tab, where every current validation message is fixed. */
+  onFixInMaterials?: () => void;
 }
 
-export function ComplianceTab({ config }: Props) {
-  const { validate, validation: storeValidation } = useConfigurationStore();
-  const [validation, setValidation] = useState<ValidationResult | null>(storeValidation);
-  const [running, setRunning] = useState(false);
+export function ComplianceTab({ config, onFixInMaterials }: Props) {
+  // Validation runs automatically from the configurator page; this tab reads the shared result.
+  const { validate, validation, validating: running, validationError } = useConfigurationStore();
 
-  const handleValidate = async () => {
-    setRunning(true);
-    try {
-      const result = await validate(config.id);
-      setValidation(result);
-    } finally {
-      setRunning(false);
-    }
-  };
+  const handleValidate = () => { validate(config.id).catch(() => {}); };
 
   const isMechSeal = !!config.sealType && config.sealType !== 'packed' && config.sealType !== 'dynamic_expeller';
 
@@ -93,11 +85,16 @@ export function ComplianceTab({ config }: Props) {
         <button
           onClick={handleValidate}
           disabled={running}
-          className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500 disabled:opacity-50 transition-colors"
+          className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded border border-zinc-700 hover:bg-zinc-700 disabled:opacity-50 transition-colors"
         >
-          {running ? 'Validating...' : 'Run Full Validation'}
+          {running ? 'Checking...' : 'Re-check now'}
         </button>
+        <span className="text-xs text-zinc-500">Checked automatically after every change.</span>
       </div>
+      {validationError && (
+        <p className="text-sm text-amber-400">Validation could not run: {validationError}</p>
+      )}
+      {!validation && !validationError && <p className="text-sm text-zinc-500">Checking configuration...</p>}
 
       {validation && (
         <>
@@ -129,6 +126,15 @@ export function ComplianceTab({ config }: Props) {
                         <span className="ml-2">{m.message}</span>
                         {m.suggestion && (
                           <span className="block text-xs text-zinc-400 mt-0.5 ml-4">{m.suggestion}</span>
+                        )}
+                        {onFixInMaterials && (
+                          <button
+                            type="button"
+                            onClick={onFixInMaterials}
+                            className="block text-xs text-blue-400 hover:text-blue-300 mt-1 ml-4"
+                          >
+                            Fix in Materials {'\u2192'}
+                          </button>
                         )}
                       </div>
                     ))}
