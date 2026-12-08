@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
+import { constructionState } from '../lib/construction';
 import { apiGet, apiPost, apiPut } from '../lib/api';
 import { useUnits, quantityForUnit, type Quantity } from '../lib/units';
 import { useUnitText } from './UnitInput';
@@ -440,6 +441,40 @@ export function MaterialsTab({ config, certs }: Props) {
       .then(() => useConfigurationStore.getState().touch());
   };
 
+  // Constructions: the model's named material sets, applied in one step.
+  const [constructions, setConstructions] = useState<Array<{
+    id: string; code: string; name: string; is_default: boolean;
+    materials: Array<{ component_key: string; display_name: string; material_id: string }>;
+  }>>([]);
+  const [constructionNote, setConstructionNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    apiGet<{ constructions: typeof constructions }>(`/api/pumps/models/${modelId}/constructions`)
+      .then(d => { if (live) setConstructions(d.constructions); })
+      .catch(() => { if (live) setConstructions([]); });
+    return () => { live = false; };
+  }, [modelId]);
+
+  const applyConstruction = (id: string) => {
+    const c = constructions.find(x => x.id === id);
+    if (!c) return;
+    // Only materials this pump may use (certifications, temperature, lubrication) are applied.
+    const entries: { component_key: string; material_id: string }[] = [];
+    const skipped: string[] = [];
+    for (const m of c.materials) {
+      const opts = getFilteredOpts(m.component_key, optionsMap[m.component_key] || []);
+      if (opts.some(o => o.id === m.material_id)) entries.push({ component_key: m.component_key, material_id: m.material_id });
+      else skipped.push(m.display_name);
+    }
+    setSelections(prev => ({ ...prev, ...Object.fromEntries(entries.map(e => [e.component_key, e.material_id])) }));
+    setInvalidKeys(prev => { const next = new Set(prev); entries.forEach(e => next.delete(e.component_key)); return next; });
+    updateConfiguration(config.id, { construction_id: c.id, material_selections: entries });
+    setConstructionNote(skipped.length === 0
+      ? `Applied ${c.name} to ${entries.length} part${entries.length === 1 ? '' : 's'}.`
+      : `Applied ${c.name} to ${entries.length} part${entries.length === 1 ? '' : 's'}. Left unchanged because the material is not allowed on this pump: ${skipped.join(', ')}.`);
+  };
+  const applied = constructionState(config);
+
   const setAllCheapest = () => {
     const newSel: Record<string, string> = {};
     const entries: { component_key: string; material_id: string }[] = [];
@@ -591,6 +626,32 @@ export function MaterialsTab({ config, certs }: Props) {
           </div>
         );
       })()}
+
+      {/* Construction: a named material set of this model */}
+      {constructions.length > 0 && (
+        <div className="mb-3 p-3 border border-zinc-800 rounded-lg bg-zinc-900">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <label htmlFor="construction-choice" className="text-xs font-medium text-zinc-400 uppercase tracking-wide">Construction</label>
+            <select
+              id="construction-choice"
+              value=""
+              onChange={e => applyConstruction(e.target.value)}
+              className="px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 max-w-full"
+            >
+              <option value="">Apply a construction...</option>
+              {constructions.map(c => (
+                <option key={c.id} value={c.id}>{c.code} · {c.name}{c.is_default ? ' (default)' : ''}</option>
+              ))}
+            </select>
+            <span className="text-xs text-zinc-400">
+              {applied
+                ? <>Current: <span className="text-zinc-200">{applied.label}</span>{applied.modified && <span className="text-amber-400"> (changed since)</span>}</>
+                : 'None applied yet.'}
+            </span>
+          </div>
+          {constructionNote && <p className="text-xs text-zinc-400 mt-2" role="status">{constructionNote}</p>}
+        </div>
+      )}
 
       {/* Bulk actions */}
       <div className="flex flex-wrap gap-2 mb-3">

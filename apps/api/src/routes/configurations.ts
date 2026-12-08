@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { validateMaterialSelection } from '../services/validationEngine.js';
 import { getMutualRequirements } from '../services/certificationEngine.js';
+import { assertConstructionChoice } from '../services/constructions.js';
 import { assertHydraulicChoice, defaultHydraulicId, hydraulicMessages } from '../services/hydraulics.js';
 import { ModelPartError } from '../services/modelParts.js';
 import type { CertificationCode } from '@magnum-opus/shared';
@@ -16,6 +17,15 @@ const HYDRAULIC_INCLUDE = {
   include: {
     impeller: { select: { id: true, patternNumber: true, partNumber: true, d2MaxMm: true } },
     volute: { select: { id: true, patternNumber: true, partNumber: true, componentKind: true } },
+  },
+} as const;
+
+// The construction preset last applied, with the material it set per part, so the
+// client can tell whether the pump still matches it.
+const CONSTRUCTION_INCLUDE = {
+  select: {
+    id: true, code: true, name: true,
+    materials: { select: { materialId: true, modelPart: { select: { componentDef: { select: { componentKey: true } } } } } },
   },
 } as const;
 
@@ -126,6 +136,7 @@ router.get('/:id', async (req, res, next) => {
           include: { model: { include: { family: true } } },
         },
         hydraulic: HYDRAULIC_INCLUDE,
+        construction: CONSTRUCTION_INCLUDE,
         materialSelections: { include: { material: true, partNumber: { select: { id: true, partNumber: true } } } },
         propertyValues: { include: { propertyDef: true } },
         bearingLubrication: true,
@@ -155,7 +166,7 @@ router.put('/:id', async (req, res, next) => {
       motor_option_id, baseplate_id, seal_type, seal_plan, coupling_type, seal_face_material, seal_elastomer,
       baseplate_frame_type, baseplate_material, baseplate_has_drip_rim,
       baseplate_has_drain, baseplate_grout_type, baseplate_domestic,
-      lubrication_type, manufactured_in_us, hydraulic_id,
+      lubrication_type, manufactured_in_us, hydraulic_id, construction_id,
       material_selections,
     } = req.body;
 
@@ -199,6 +210,25 @@ router.put('/:id', async (req, res, next) => {
       }
       data.hydraulicId = hydraulic_id;
     }
+    if (construction_id !== undefined) {
+      if (construction_id !== null) {
+        const current = await prisma.pumpConfigurationRecord.findUnique({
+          where: { id: req.params.id },
+          select: { pumpSize: { select: { modelId: true } } },
+        });
+        if (!current) {
+          res.status(404).json({ error: 'Configuration not found' });
+          return;
+        }
+        try {
+          await assertConstructionChoice(construction_id, current.pumpSize.modelId);
+        } catch (err) {
+          if (err instanceof ModelPartError) { res.status(err.status).json({ error: err.message }); return; }
+          throw err;
+        }
+      }
+      data.constructionId = construction_id;
+    }
 
     const config = await prisma.pumpConfigurationRecord.update({
       where: { id: req.params.id },
@@ -206,6 +236,7 @@ router.put('/:id', async (req, res, next) => {
       include: {
         pumpSize: { include: { model: { include: { family: true } } } },
         hydraulic: HYDRAULIC_INCLUDE,
+        construction: CONSTRUCTION_INCLUDE,
         materialSelections: { include: { material: true, partNumber: { select: { id: true, partNumber: true } } } },
         bearingLubrication: true,
         motor: true,
@@ -251,6 +282,7 @@ router.put('/:id', async (req, res, next) => {
         include: {
           pumpSize: { include: { model: { include: { family: true } } } },
           hydraulic: HYDRAULIC_INCLUDE,
+        construction: CONSTRUCTION_INCLUDE,
         materialSelections: { include: { material: true, partNumber: { select: { id: true, partNumber: true } } } },
           bearingLubrication: true,
           motor: true,

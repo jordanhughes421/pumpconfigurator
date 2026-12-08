@@ -4,6 +4,7 @@ import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { humanize } from '../lib/labels';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { HydraulicsSection } from '../components/HydraulicsSection';
+import { ConstructionsSection } from '../components/ConstructionsSection';
 
 // Parts list of one pump model: which part types of its pump type the model uses,
 // how many, and which materials are allowed for each part.
@@ -77,7 +78,7 @@ export function ModelSetupPage() {
   const [busy, setBusy] = useState(false);
   const [openPart, setOpenPart] = useState<string | null>(null);
   const [openNumbers, setOpenNumbers] = useState<string | null>(null);
-  const [view, setView] = useState<'parts' | 'hydraulics'>('parts');
+  const [view, setView] = useState<'parts' | 'constructions' | 'hydraulics'>('parts');
 
   useEffect(() => {
     setList(null);
@@ -131,7 +132,7 @@ export function ModelSetupPage() {
         <span className="text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">{list.model.hi_type_code}</span>
       </div>
       <div className="flex overflow-x-auto border-b border-zinc-800 mb-4" role="tablist">
-        {([['parts', 'Parts and materials'], ['hydraulics', 'Impellers and volutes']] as const).map(([key, text]) => (
+        {([['parts', 'Parts and materials'], ['constructions', 'Constructions'], ['hydraulics', 'Impellers and volutes']] as const).map(([key, text]) => (
           <button
             key={key}
             role="tab"
@@ -147,6 +148,7 @@ export function ModelSetupPage() {
       </div>
 
       {view === 'hydraulics' && modelId && <HydraulicsSection modelId={modelId} />}
+      {view === 'constructions' && modelId && <ConstructionsSection modelId={modelId} onGoToParts={() => setView('parts')} />}
 
       {view === 'parts' && (
         <p className="text-sm text-zinc-500 mb-4 max-w-3xl">

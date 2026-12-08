@@ -55,6 +55,7 @@ model PumpModel {
   componentPartNumbers ComponentPartNumber[]
   parts                ModelPart[]
   hydraulics           ModelHydraulic[]
+  constructions        ModelConstruction[]
 
   @@unique([familyId, modelCode])
   @@map("pump_model")
@@ -224,6 +225,7 @@ model ModelPart {
   componentDef ComponentDefinition @relation(fields: [componentDefId], references: [id], onDelete: Cascade)
   materials    ModelPartMaterial[]
   parts        Part[]
+  constructionMaterials ModelConstructionMaterial[]
 
   @@unique([modelId, componentDefId])
   @@map("model_part")
@@ -242,6 +244,42 @@ model ModelPartMaterial {
 
   @@unique([modelPartId, materialId])
   @@map("model_part_material")
+}
+
+// A named set of materials for a pump model ("All bronze", "316SS fitted"), applied
+// to a configured pump in one step. Each row picks one material for one model part;
+// parts without a row are left as they are.
+model ModelConstruction {
+  id          String   @id @default(uuid())
+  modelId     String   @map("model_id")
+  // Short code set by the engineer (BF, AI, S6 ...), unique within the model
+  code        String   @db.VarChar(20)
+  name        String   @db.VarChar(100)
+  description String?  @db.Text
+  isDefault   Boolean  @default(false) @map("is_default")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  model          PumpModel                   @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  materials      ModelConstructionMaterial[]
+  configurations PumpConfigurationRecord[]
+
+  @@unique([modelId, code])
+  @@map("model_construction")
+}
+
+model ModelConstructionMaterial {
+  id             String @id @default(uuid())
+  constructionId String @map("construction_id")
+  modelPartId    String @map("model_part_id")
+  materialId     String @map("material_id")
+
+  construction ModelConstruction @relation(fields: [constructionId], references: [id], onDelete: Cascade)
+  modelPart    ModelPart         @relation(fields: [modelPartId], references: [id], onDelete: Cascade)
+  material     Material          @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([constructionId, modelPartId])
+  @@map("model_construction_material")
 }
 
 // A valid impeller and volute (or casing, or diffuser) pairing of a pump model.
@@ -409,6 +447,7 @@ model Material {
   certifications     MaterialCertification[]
   materialSelections ComponentMaterialSelectionRecord[]
   modelPartMaterials ModelPartMaterial[]
+  constructionMaterials ModelConstructionMaterial[]
   parts              Part[]
 
   @@map("material")
@@ -645,8 +684,11 @@ model PumpConfigurationRecord {
 
   // The impeller and volute pairing chosen for this pump (null = the model's default)
   hydraulicId        String?  @map("hydraulic_id")
+  // The construction preset last applied (the materials may have been changed since)
+  constructionId     String?  @map("construction_id")
 
   project            Project         @relation(fields: [projectId], references: [id])
+  construction       ModelConstruction? @relation(fields: [constructionId], references: [id], onDelete: SetNull)
   hydraulic          ModelHydraulic? @relation(fields: [hydraulicId], references: [id], onDelete: SetNull)
   pumpSize           PumpSize        @relation(fields: [pumpSizeId], references: [id])
   motor              MotorOption?    @relation("ConfigurationMotor", fields: [motorOptionId], references: [id])

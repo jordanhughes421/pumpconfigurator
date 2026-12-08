@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { trimLimits, hydraulicLabel } from '../lib/trimLimits';
+import { constructionState } from '../lib/construction';
 import { useParams, Link } from 'react-router-dom';
 import { useConfigurationStore } from '../stores/configurationStore';
 import { useProjectStore } from '../stores/projectStore';
@@ -129,6 +130,10 @@ export function DataSheetPage() {
           </Section>
 
           <Section title="Construction">
+            {(() => {
+              const c = constructionState(config);
+              return c ? <Row label="Materials" value={c.modified ? `${c.label} (with changes)` : c.label} /> : null;
+            })()}
             <Row label="Seal" value={config.sealType ? (SEAL_TYPE_LABELS[config.sealType] || humanize(config.sealType)) : dash} />
             {isMechSeal && <Row label="Seal plan" value={config.sealPlan ? `Plan ${config.sealPlan}` : dash} />}
             {isMechSeal && <Row label="Seal faces" value={config.sealFaceMaterial ? (FACE_MATERIAL_LABELS[config.sealFaceMaterial] || humanize(config.sealFaceMaterial)) : dash} />}

@@ -11,6 +11,7 @@ import {
   updatePart,
 } from '../services/modelParts.js';
 import { generatePartNumbers, updatePartNumber } from '../services/partNumbering.js';
+import { createConstruction, deleteConstruction, getConstructions, updateConstruction } from '../services/constructions.js';
 import { createHydraulic, deleteHydraulic, getHydraulics, updateHydraulic } from '../services/hydraulics.js';
 
 const router: Router = Router();
@@ -288,6 +289,39 @@ router.put('/parts/:partId', async (req, res, next) => {
   try {
     const modelId = await updatePartNumber(req.params.partId, req.body ?? {});
     res.json(await getPartsList(modelId));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// --- Constructions: named material sets of a model ---
+
+// GET /api/pumps/models/:id/constructions
+router.get('/models/:id/constructions', async (req, res, next) => {
+  try {
+    res.json(await getConstructions(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// POST /api/pumps/models/:id/constructions — { code, name, description?, is_default?, materials? }
+router.post('/models/:id/constructions', async (req, res, next) => {
+  try {
+    await createConstruction(req.params.id, req.body ?? {});
+    res.status(201).json(await getConstructions(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// PUT /api/pumps/models/:id/constructions/:constructionId
+router.put('/models/:id/constructions/:constructionId', async (req, res, next) => {
+  try {
+    await updateConstruction(req.params.id, req.params.constructionId, req.body ?? {});
+    res.json(await getConstructions(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// DELETE /api/pumps/models/:id/constructions/:constructionId
+router.delete('/models/:id/constructions/:constructionId', async (req, res, next) => {
+  try {
+    await deleteConstruction(req.params.id, req.params.constructionId);
+    res.json(await getConstructions(req.params.id));
   } catch (err) { sendPartError(err, res, next); }
 });
 

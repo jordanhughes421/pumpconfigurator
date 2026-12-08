@@ -1396,6 +1396,107 @@ async function verifyHydraulics(): Promise<boolean> {
   return allPassed;
 }
 
+async function verifyConstructions(): Promise<boolean> {
+  console.log('=== Constructions Verification (material presets per model) ===\n');
+  let allPassed = true;
+  const pass = (m: string) => console.log(`PASS  ${m}`);
+  const fail = (m: string) => { console.log(`FAIL  ${m}`); allPassed = false; };
+  const send = (url: string, method: string, body?: unknown) =>
+    fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+
+  const CODE = '__verify_constructions__';
+  const family = await prisma.pumpFamily.findFirst({ where: { hiTypeCode: 'OH2' } });
+  if (!family) {
+    fail('no OH2 family seeded');
+    return false;
+  }
+  const cleanup = async () => {
+    await prisma.pumpConfigurationRecord.deleteMany({ where: { pumpSize: { model: { modelCode: CODE } } } });
+    await prisma.pumpSize.deleteMany({ where: { model: { modelCode: CODE } } });
+    await prisma.project.deleteMany({ where: { name: CODE } });
+    await prisma.pumpModel.deleteMany({ where: { modelCode: CODE } });
+  };
+  await cleanup();
+  const model = await prisma.pumpModel.create({
+    data: { familyId: family.id, modelCode: CODE, maxImpellerMm: 330, minImpellerMm: 250, ratedSpeedRpm: 1780 },
+  });
+  const base = `${API_BASE}/api/pumps/models/${model.id}/constructions`;
+
+  try {
+    let res = await send(base, 'POST', { code: 'S6', name: 'All stainless' });
+    if (res.status === 409) pass('a construction needs the parts list to be built first');
+    else fail(`construction before parts list returned ${res.status}, expected 409`);
+
+    res = await send(`${API_BASE}/api/pumps/models/${model.id}/parts/build`, 'POST', {});
+    const list = await res.json() as any;
+    const withChoice = (list.parts ?? []).filter((p: any) => p.materials.length >= 2);
+    if (withChoice.length < 2) {
+      fail('fewer than two OH2 parts have a choice of materials');
+      return false;
+    }
+    const [p1, p2] = withChoice;
+
+    res = await send(base, 'POST', {
+      code: 'std', name: 'Standard fitted',
+      materials: [{ model_part_id: p1.id, material_id: p1.materials[0].material_id }, { model_part_id: p2.id, material_id: p2.materials[0].material_id }],
+    });
+    let body = await res.json() as any;
+    const std = body.constructions?.[0];
+    if (res.status === 201 && std?.code === 'STD' && std.is_default === true && std.materials.length === 2 && std.materials[0].component_key) {
+      pass('first construction is saved with its materials and becomes the default');
+    } else fail(`creating a construction failed (status ${res.status})`);
+
+    res = await send(base, 'POST', { code: 'STD', name: 'Again' });
+    if (res.status === 409) pass('a code already used on the model is rejected');
+    else fail(`duplicate code returned ${res.status}, expected 409`);
+
+    const foreign = await prisma.material.findFirst({ where: { id: { notIn: p1.materials.map((m: any) => m.material_id) } } });
+    res = await send(base, 'POST', { code: 'BAD', name: 'Bad', materials: [{ model_part_id: p1.id, material_id: foreign?.id }] });
+    if (res.status === 400) pass('a material that is not allowed for the part is rejected');
+    else fail(`disallowed material returned ${res.status}, expected 400`);
+
+    res = await send(`${base}/${std.id}`, 'PUT', { name: 'Standard', materials: [{ model_part_id: p1.id, material_id: p1.materials[1].material_id }] });
+    body = await res.json() as any;
+    const upd = body.constructions?.[0];
+    if (res.ok && upd?.name === 'Standard' && upd.materials.length === 1 && upd.materials[0].material_id === p1.materials[1].material_id) {
+      pass('a construction can be renamed and its materials replaced');
+    } else fail(`updating a construction failed (status ${res.status})`);
+
+    // Applied to a configured pump
+    const project = await prisma.project.create({ data: { name: CODE } });
+    const size = await prisma.pumpSize.create({ data: { modelId: model.id, sizeDesignation: 'V1', impellerDiameterMm: 330, speedRpm: 1780 } });
+    res = await send(`${API_BASE}/api/configurations`, 'POST', { project_id: project.id, pump_size_id: size.id, duty_flow_m3h: 100, duty_head_m: 50, npsha_m: 5 });
+    const cfg = await res.json() as any;
+    res = await send(`${API_BASE}/api/configurations/${cfg.id}`, 'PUT', {
+      construction_id: std.id,
+      material_selections: [{ component_key: p1.component_key, material_id: p1.materials[1].material_id }],
+    });
+    body = await res.json() as any;
+    if (res.ok && body.construction?.code === 'STD' && body.construction.materials?.[0]?.modelPart?.componentDef?.componentKey === p1.component_key
+      && body.materialSelections?.length === 1) {
+      pass('a configuration records the construction applied with its materials');
+    } else fail(`applying a construction failed (status ${res.status})`);
+
+    res = await send(`${API_BASE}/api/configurations/${cfg.id}`, 'PUT', { construction_id: '00000000-0000-4000-8000-000000000000' });
+    if (res.status === 404) pass('an unknown construction is rejected');
+    else fail(`unknown construction returned ${res.status}, expected 404`);
+
+    res = await send(`${base}/${std.id}`, 'DELETE');
+    body = await res.json() as any;
+    const after = await prisma.pumpConfigurationRecord.findUnique({ where: { id: cfg.id }, include: { materialSelections: true } });
+    if (res.ok && body.constructions.length === 0 && after?.constructionId === null && after.materialSelections.length === 1) {
+      pass('deleting a construction leaves the pump with its materials');
+    } else fail(`deleting a construction failed (status ${res.status})`);
+  } catch (err: any) {
+    fail(`could not reach API at ${API_BASE} (${err.message})`);
+  } finally {
+    await prisma.componentMaterialSelectionRecord.deleteMany({ where: { configuration: { pumpSize: { modelId: model.id } } } });
+    await cleanup();
+  }
+
+  return allPassed;
+}
+
 async function main() {
   console.log('=== Magnum Opus Verification ===\n');
 
@@ -1416,6 +1517,8 @@ async function main() {
   const modelPartsPassed = await verifyModelParts();
   console.log();
   const hydraulicsPassed = await verifyHydraulics();
+  console.log();
+  const constructionsPassed = await verifyConstructions();
 
   console.log('\n=== Results ===');
   console.log(`Phase 1: ${phase1Passed ? 'PASS' : 'FAIL'}`);
@@ -1427,8 +1530,9 @@ async function main() {
   console.log(`Seed coverage: ${coveragePassed ? 'PASS' : 'FAIL'}`);
   console.log(`Model parts: ${modelPartsPassed ? 'PASS' : 'FAIL'}`);
   console.log(`Hydraulics: ${hydraulicsPassed ? 'PASS' : 'FAIL'}`);
+  console.log(`Constructions: ${constructionsPassed ? 'PASS' : 'FAIL'}`);
 
-  if (phase1Passed && phase2Passed && phase3Passed && phase4Passed && phase5Passed && phase6Passed && coveragePassed && modelPartsPassed && hydraulicsPassed) {
+  if (phase1Passed && phase2Passed && phase3Passed && phase4Passed && phase5Passed && phase6Passed && coveragePassed && modelPartsPassed && hydraulicsPassed && constructionsPassed) {
     console.log('\nAll checks passed.');
     process.exit(0);
   } else {
