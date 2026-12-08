@@ -4,6 +4,25 @@ import { useConfigurationStore, type ConfigurationData } from '../stores/configu
 import { HQChart } from './HQChart';
 import { useUnits } from '../lib/units';
 import type { UnitFormat } from '../lib/units';
+import { apiGet } from '../lib/api';
+import { trimLimits } from '../lib/trimLimits';
+
+interface HydraulicOption {
+  id: string;
+  code: string;
+  name: string | null;
+  impeller_id: string;
+  volute_id: string;
+  min_trim_mm: number | null;
+  max_trim_mm: number | null;
+  status: string;
+  is_default: boolean;
+}
+interface HydraulicsList {
+  impellers: Array<{ id: string; pattern_number: string | null; part_number: string | null }>;
+  volutes: Array<{ id: string; pattern_number: string | null; part_number: string | null; kind: string }>;
+  hydraulics: HydraulicOption[];
+}
 
 interface Props {
   config: ConfigurationData;
@@ -11,8 +30,8 @@ interface Props {
 
 export function HydraulicTab({ config }: Props) {
   const ps = config.pumpSize;
-  const maxD = Number(ps.model.maxImpellerMm);
-  const minD = Number(ps.model.minImpellerMm);
+  // The chosen impeller and volute combination narrows the model's trim range.
+  const { minD, maxD } = trimLimits(config);
   const refSpeed = ps.speedRpm;
 
   const {
@@ -22,6 +41,30 @@ export function HydraulicTab({ config }: Props) {
   } = useCurveStore();
   const { updateConfiguration } = useConfigurationStore();
   const u = useUnits();
+
+  // Impeller and volute combinations of this model; the card is hidden when it has none.
+  const [hydraulics, setHydraulics] = useState<HydraulicsList | null>(null);
+  const modelId = ps.model.id;
+  useEffect(() => {
+    let live = true;
+    apiGet<HydraulicsList>(`/api/pumps/models/${modelId}/hydraulics`)
+      .then(d => { if (live) setHydraulics(d); })
+      .catch(() => { if (live) setHydraulics(null); });
+    return () => { live = false; };
+  }, [modelId]);
+  const hydraulicOptions = (hydraulics?.hydraulics ?? [])
+    .filter(h => h.status !== 'obsolete' || h.id === config.hydraulicId);
+  const hydraulicText = (h: HydraulicOption) => {
+    const imp = hydraulics?.impellers.find(i => i.id === h.impeller_id);
+    const vol = hydraulics?.volutes.find(v => v.id === h.volute_id);
+    const bits = [h.name ? `${h.code} (${h.name})` : h.code];
+    const impNo = imp?.pattern_number || imp?.part_number;
+    const volNo = vol?.pattern_number || vol?.part_number;
+    if (impNo) bits.push(`impeller ${impNo}`);
+    if (volNo) bits.push(`${vol?.kind ?? 'volute'} ${volNo}`);
+    if (h.status !== 'released') bits.push(h.status);
+    return bits.join(' · ');
+  };
 
   // System curve H = static + k·Q². People know the static lift and the friction
   // loss at the duty flow, not k, so that is what they type; k is derived.
@@ -141,6 +184,32 @@ export function HydraulicTab({ config }: Props) {
 
       {/* Control Panel */}
       <div className="grid gap-4 content-start items-start sm:grid-cols-2 xl:grid-cols-1">
+        {/* Impeller and volute combination */}
+        {hydraulicOptions.length > 0 && (
+          <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
+            <label htmlFor="hydraulic-choice" className="text-xs text-zinc-400 font-medium block mb-2">
+              Impeller and volute
+            </label>
+            <select
+              id="hydraulic-choice"
+              value={config.hydraulicId ?? ''}
+              onChange={e => updateConfiguration(config.id, { hydraulic_id: e.target.value || null })}
+              className="w-full px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+            >
+              <option value="">Not chosen (model limits)</option>
+              {hydraulicOptions.map(h => (
+                <option key={h.id} value={h.id}>{hydraulicText(h)}</option>
+              ))}
+            </select>
+            <p className="text-xs text-zinc-500 mt-2">
+              Sets the impeller diameter range: {u.num(minD, 'length')} to {u.fmt(maxD, 'length')}.
+              {config.hydraulic?.status === 'obsolete' && (
+                <span className="text-amber-400"> This combination is obsolete.</span>
+              )}
+            </p>
+          </div>
+        )}
+
         {/* Impeller Trim */}
         <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">

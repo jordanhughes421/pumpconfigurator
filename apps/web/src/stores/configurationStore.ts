@@ -34,6 +34,18 @@ export interface ConfigurationData {
     bearingGroup: string;
     lubricationType: string;
   }>;
+  hydraulicId: string | null;
+  /** The chosen impeller and volute combination, when the model has any. */
+  hydraulic: {
+    id: string;
+    code: string;
+    name: string | null;
+    minTrimMm: string | null;
+    maxTrimMm: string | null;
+    status: string;
+    impeller: { id: string; patternNumber: string | null; partNumber: string | null; d2MaxMm: string | null } | null;
+    volute: { id: string; patternNumber: string | null; partNumber: string | null; componentKind: string } | null;
+  } | null;
   validationStatus: string;
   validationMessages: any[];
   pumpSize: {

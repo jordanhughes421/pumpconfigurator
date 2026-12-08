@@ -2,6 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   chooseDefault,
+  effectiveTrimLimits,
+  hydraulicChoiceProblem,
+  hydraulicMessages,
   isHydraulicStatus,
   nextHydraulicCode,
   parseHydraulicCode,
@@ -75,5 +78,52 @@ describe('isHydraulicStatus', () => {
   it('accepts the three statuses only', () => {
     expect(isHydraulicStatus('released')).toBe(true);
     expect(isHydraulicStatus('draft')).toBe(false);
+  });
+});
+
+describe('effectiveTrimLimits', () => {
+  const model = { minImpellerMm: 200, maxImpellerMm: 260 };
+  it('uses the model limits when no hydraulic is chosen', () => {
+    expect(effectiveTrimLimits(model, null)).toEqual({ min_mm: 200, max_mm: 260 });
+  });
+  it('uses the hydraulic range where it sets one', () => {
+    expect(effectiveTrimLimits(model, { minTrimMm: 210, maxTrimMm: 250 })).toEqual({ min_mm: 210, max_mm: 250 });
+    expect(effectiveTrimLimits(model, { minTrimMm: null, maxTrimMm: 250 })).toEqual({ min_mm: 200, max_mm: 250 });
+  });
+  it('never returns an empty range', () => {
+    expect(effectiveTrimLimits(model, { minTrimMm: null, maxTrimMm: 190 })).toEqual({ min_mm: 152, max_mm: 190 });
+  });
+});
+
+describe('hydraulicChoiceProblem', () => {
+  it('accepts a usable hydraulic of the same model', () => {
+    expect(hydraulicChoiceProblem({ modelId: 'm1', status: 'released' }, 'm1')).toBeNull();
+    expect(hydraulicChoiceProblem({ modelId: 'm1', status: 'development' }, 'm1')).toBeNull();
+  });
+  it('rejects a missing one, another model and a newly chosen obsolete one', () => {
+    expect(hydraulicChoiceProblem(null, 'm1')).toMatch(/not found/);
+    expect(hydraulicChoiceProblem({ modelId: 'm2', status: 'released' }, 'm1')).toMatch(/different pump model/);
+    expect(hydraulicChoiceProblem({ modelId: 'm1', status: 'obsolete' }, 'm1')).toMatch(/obsolete/);
+  });
+  it('lets a pump keep an obsolete hydraulic it already has', () => {
+    expect(hydraulicChoiceProblem({ modelId: 'm1', status: 'obsolete' }, 'm1', true)).toBeNull();
+  });
+});
+
+describe('hydraulicMessages', () => {
+  const model = { minImpellerMm: 200, maxImpellerMm: 260 };
+  const h = { code: 'A', status: 'released', minTrimMm: 210, maxTrimMm: 250 };
+  it('says nothing without a hydraulic or when all is well', () => {
+    expect(hydraulicMessages(null, model, 300)).toEqual([]);
+    expect(hydraulicMessages(h, model, 230)).toEqual([]);
+    expect(hydraulicMessages(h, model, null)).toEqual([]);
+  });
+  it('warns when the trim is outside the range', () => {
+    expect(hydraulicMessages(h, model, 205).map(m => m.code)).toEqual(['TRIM_OUTSIDE_HYDRAULIC_RANGE']);
+    expect(hydraulicMessages(h, model, 255)[0].tier).toBe('warning');
+  });
+  it('warns on obsolete and advises on development', () => {
+    expect(hydraulicMessages({ ...h, status: 'obsolete' }, model, 230)[0]).toMatchObject({ tier: 'warning', code: 'HYDRAULIC_OBSOLETE' });
+    expect(hydraulicMessages({ ...h, status: 'development' }, model, 230)[0]).toMatchObject({ tier: 'advisory', code: 'HYDRAULIC_IN_DEVELOPMENT' });
   });
 });
