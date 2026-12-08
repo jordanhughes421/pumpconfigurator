@@ -7,6 +7,7 @@ import { HydraulicsSection } from '../components/HydraulicsSection';
 import { ConstructionsSection } from '../components/ConstructionsSection';
 import { MiscItemsSection } from '../components/MiscItems';
 import { ModelHistory } from '../components/ModelHistory';
+import { DocumentLinks, DocumentRef, type DocumentRow } from '../components/DocumentLinks';
 
 // Parts list of one pump model: which part types of its pump type the model uses,
 // how many, and which materials are allowed for each part.
@@ -435,6 +436,7 @@ interface FoundPart {
   used_by_models: number;
 }
 interface WhereUsed {
+  documents?: DocumentRow[];
   used_by: { part_id: string; model_id: string; model_code: string; part_type: string; owner: boolean }[];
 }
 
@@ -450,6 +452,8 @@ function PartNumbers({
   const field = 'bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-200 font-mono w-full';
   // Which material row has its sharing panel open
   const [sharing, setSharing] = useState<string | null>(null);
+  // Which material row has its drawings open
+  const [drawings, setDrawings] = useState<string | null>(null);
   // Save a field when the user leaves it, only if it changed
   const onBlur = (partId: string, key: string, current: string | null | undefined) =>
     (e: React.FocusEvent<HTMLInputElement>) => {
@@ -522,12 +526,28 @@ function PartNumbers({
                   )}
                   {usedElsewhere && <span className="text-zinc-500">A change here shows on every model that uses the part.</span>}
                   <button
-                    onClick={() => setSharing(sharing === m.material_id ? null : m.material_id)}
+                    onClick={() => { setDrawings(drawings === m.material_id ? null : m.material_id); setSharing(null); }}
+                    aria-expanded={drawings === m.material_id}
+                    className="text-zinc-400 hover:text-zinc-200 underline"
+                  >
+                    {drawings === m.material_id ? 'Close drawings' : 'Drawings and CAD'}
+                  </button>
+                  <button
+                    onClick={() => { setSharing(sharing === m.material_id ? null : m.material_id); setDrawings(null); }}
                     aria-expanded={sharing === m.material_id}
                     className="text-zinc-400 hover:text-zinc-200 underline"
                   >
                     {sharing === m.material_id ? 'Close' : usedElsewhere ? 'Where used and sharing' : 'Share with another model'}
                   </button>
+                </div>
+              )}
+              {m.part_id && drawings === m.material_id && (
+                <div className="mt-2 border border-zinc-800 rounded bg-zinc-900 p-3">
+                  <DocumentLinks
+                    ownerKind="part"
+                    ownerId={m.part_id}
+                    sharedNote={usedElsewhere ? 'This part is used by more than one model. Its drawings are the same on all of them.' : undefined}
+                  />
                 </div>
               )}
               {m.part_id && sharing === m.material_id && (
@@ -617,6 +637,14 @@ function SharePanel({
           </ul>
         )}
       </div>
+      {used && (used.documents?.length ?? 0) > 0 && (
+        <div>
+          <div className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1">Drawings and documents</div>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1">
+            {used.documents!.map(d => <li key={d.id}><DocumentRef doc={d} className="font-mono text-zinc-200" /></li>)}
+          </ul>
+        </div>
+      )}
       {m.shared_from ? (
         <button onClick={stop} disabled={working} className="px-3 py-1.5 rounded bg-zinc-800 text-zinc-200 hover:text-white disabled:opacity-50">
           Stop sharing

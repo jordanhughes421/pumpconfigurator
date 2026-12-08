@@ -35,6 +35,8 @@ export interface ModelSnapshot {
     numbers: {
       part_id: string; material_id: string; material_code: string; generated_number: string;
       external_number: string | null; pattern_number: string | null; revision: string; shared_part_id: string | null;
+      /** Drawings and documents of the part; absent in revisions recorded before they existed */
+      documents?: { kind: string; number: string | null; title: string | null; url: string | null; revision: string | null }[];
     }[];
   }>;
   constructions: Array<{
@@ -182,6 +184,8 @@ export function compareModelSnapshots(before: ModelSnapshot, after: ModelSnapsho
           // A typed number replaces the generated one, so compare what is shown
           const shown = (n: typeof x) => ({ ...n, external_number: n.external_number ?? n.generated_number });
           out.push(...fieldChanges('numbers', where, shown(x), shown(y), NUMBER_FIELDS));
+          const docs = (n: typeof x) => (n.documents ?? []).map(d => [d.number ?? d.title ?? d.url, d.revision && `rev ${d.revision}`].filter(Boolean).join(' ')).join(', ') || null;
+          if (x.documents && y.documents && canonical(x.documents) !== canonical(y.documents)) add('numbers', where, 'Drawings and documents', docs(x), docs(y));
           if (x.shared_part_id !== y.shared_part_id) add('numbers', where, 'Shared with another model', x.shared_part_id ? 'Yes' : 'No', y.shared_part_id ? 'Yes' : 'No');
         },
       });
@@ -288,6 +292,11 @@ export async function takeSnapshot(modelId: string, db: Tx = prisma): Promise<Mo
   });
   if (!model) throw new ModelPartError(404, `Pump model not found: ${modelId}`);
   const casting = (g: { patternNumber: string | null; partNumber: string | null }, fallback: string) => g.patternNumber || g.partNumber || fallback;
+  const docRows = await db.documentLink.findMany({
+    where: { ownerKind: 'part', ownerId: { in: model.parts.flatMap(p => p.parts.map(n => n.id)) } },
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+  });
+  const docsOf = (partId: string) => docRows.filter(d => d.ownerId === partId).map(d => ({ kind: d.kind, number: d.number, title: d.title, url: d.url, revision: d.revision }));
 
   return {
     v: 1,
@@ -314,6 +323,7 @@ export async function takeSnapshot(modelId: string, db: Tx = prisma): Promise<Mo
         .map(n => ({
           part_id: n.id, material_id: n.materialId, material_code: n.material.materialCode, generated_number: n.generatedNumber,
           external_number: n.externalNumber, pattern_number: n.patternNumber, revision: n.revision, shared_part_id: n.sharedPartId,
+          documents: docsOf(n.id),
         }))
         .sort((a, b) => a.material_code.localeCompare(b.material_code)),
     })),
@@ -497,6 +507,12 @@ export async function restoreRevision(modelId: string, revision: string, author:
             where: { id: x.part_id },
             data: { externalNumber: x.external_number, patternNumber: x.pattern_number, revision: x.revision, sharedPartId: owner ? owner.id : null },
           });
+          if (x.documents) {
+            await tx.documentLink.deleteMany({ where: { ownerKind: 'part', ownerId: x.part_id } });
+            if (x.documents.length > 0) {
+              await tx.documentLink.createMany({ data: x.documents.map((d, i) => ({ ownerKind: 'part', ownerId: x.part_id, ...d, sortOrder: i })) });
+            }
+          }
         }
       }
     }

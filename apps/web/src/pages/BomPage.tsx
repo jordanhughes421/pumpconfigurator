@@ -1,3 +1,4 @@
+import { DOCUMENT_KIND_LABELS, DocumentRef, type DocumentRow } from '../components/DocumentLinks';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
@@ -21,6 +22,7 @@ interface BomLine {
   material_name: string | null;
   part_number: string | null;
   pattern_number: string | null;
+  documents?: DocumentRow[];
   revision: string | null;
   spare_class: string | null;
 }
@@ -115,8 +117,8 @@ export function BomPage() {
   const today = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
   const downloadCsv = () => {
-    const head = ['Line', 'Item', 'Description', 'Qty', 'Material code', 'Material', 'Part number', 'Rev', 'Pattern number', 'Spare class', 'Usage'];
-    const rows: Array<Array<string | number | null>> = lines.map(l => [l.line, l.item_code, l.description, l.quantity, l.material_code, l.material_name, l.part_number, l.revision, l.pattern_number, l.spare_class, l.usage]);
+    const head = ['Line', 'Item', 'Description', 'Qty', 'Material code', 'Material', 'Part number', 'Rev', 'Pattern number', 'Spare class', 'Usage', 'Drawings'];
+    const rows: Array<Array<string | number | null>> = lines.map(l => [l.line, l.item_code, l.description, l.quantity, l.material_code, l.material_name, l.part_number, l.revision, l.pattern_number, l.spare_class, l.usage, (l.documents ?? []).map(d => `${d.number || d.title || ''}${d.revision ? ` rev ${d.revision}` : ''}`).filter(Boolean).join('; ')]);
     if (!sparesOnly) {
       for (const m of bom.misc) rows.push(['', '', m.description, `${m.quantity}${m.unit === 'ea' ? '' : ` ${m.unit}`}`, '', m.material, m.part_number, '', '', '', 'miscellaneous']);
     }
@@ -220,6 +222,9 @@ export function BomPage() {
                   </td>
                   <td className="py-[3px] pr-2 font-mono text-[12px]">
                     {l.part_number ? <>{l.part_number}{l.revision && <span className="text-zinc-500"> rev {l.revision}</span>}</> : dash}
+                    {(l.documents ?? []).map(d => (
+                      <div key={d.id} className="text-[11px] text-zinc-600">{DOCUMENT_KIND_LABELS[d.kind]} <DocumentRef doc={d} className="text-zinc-800" /></div>
+                    ))}
                   </td>
                   <td className="py-[3px] pr-2 font-mono text-[12px]">{l.pattern_number || dash}</td>
                   <td className="py-[3px]">{l.spare_class ? (SPARE_LABELS[l.spare_class] ?? humanize(l.spare_class)) : dash}</td>

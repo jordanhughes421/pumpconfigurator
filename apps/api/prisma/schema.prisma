@@ -1069,3 +1069,27 @@ model CompanySettings {
 
   @@map("company_settings")
 }
+
+// A drawing, CAD model or other document linked to a record: a part (part number), an
+// impeller or a volute. One table for every owner, so all screens share one list and
+// one editor. For a part that models share, links hang on the owning part.
+model DocumentLink {
+  id        String   @id @default(uuid())
+  // part, impeller, volute
+  ownerKind String   @map("owner_kind") @db.VarChar(20)
+  ownerId   String   @map("owner_id")
+  // drawing, cad, other
+  kind      String   @default("drawing") @db.VarChar(20)
+  // Drawing or document number, e.g. DWG-10234
+  number    String?  @db.VarChar(100)
+  title     String?  @db.VarChar(200)
+  // Where the file lives (document system, shared drive web link); optional
+  url       String?  @db.VarChar(1000)
+  revision  String?  @db.VarChar(10)
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([ownerKind, ownerId])
+  @@map("document_link")
+}

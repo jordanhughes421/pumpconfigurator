@@ -7,6 +7,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import { ModelPartError } from './modelParts.js';
+import { documentsFor } from './documentLinks.js';
 
 const prisma = new PrismaClient();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -117,6 +118,7 @@ export async function whereUsed(partId: string) {
       ...effectiveNumbers(owner, null),
       material_code: owner.material.materialCode,
     },
+    documents: (await documentsFor('part', [owner.id])).get(owner.id) ?? [],
     used_by: rows
       .sort((a, b) => Number(b.id === ownerId) - Number(a.id === ownerId) || a.modelPart.model.modelCode.localeCompare(b.modelPart.model.modelCode))
       .map(r => ({
