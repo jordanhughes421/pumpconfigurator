@@ -2,7 +2,7 @@
 // Each pump size gets one reference curve set with four curves (HQ, EQ, PQ, NPSHR).
 // All curves use 'polynomial' representation for affinity law compatibility.
 
-interface CurveSeedData {
+export interface CurveSeedData {
   sizeDesignation: string;
   speedRpm: number;
   impellerDiameterMm: number;

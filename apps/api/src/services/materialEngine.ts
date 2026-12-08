@@ -69,6 +69,15 @@ const GALVANIC_GROUPS: Record<string, number> = {
 };
 
 /**
+ * True for aluminum and aluminum alloys. Aluminum bronze ('bronze_aluminum') is a
+ * copper alloy and is NOT excluded by the FM / UL 448 / ATEX aluminum rules, so
+ * this must not be a substring match on the group name.
+ */
+function isAluminum(m: MaterialOption): boolean {
+  return m.material_group === 'aluminum';
+}
+
+/**
  * Get filtered + annotated materials for a component definition.
  * Implements the 5-step pipeline from Spec §8.1.
  */
@@ -204,7 +213,7 @@ async function applyCertFilter(
     case 'UL448': {
       // Remove aluminum from wetted or pressure boundary
       if (!compDef.isWetted && !compDef.isPressureBoundary) return materials;
-      return materials.filter(m => !m.material_group.includes('aluminum'));
+      return materials.filter(m => !isAluminum(m));
     }
 
     case 'API610': {
@@ -218,7 +227,7 @@ async function applyCertFilter(
     case 'ATEX': {
       // Remove aluminum from wetted components
       if (!compDef.isWetted) return materials;
-      return materials.filter(m => !m.material_group.includes('aluminum'));
+      return materials.filter(m => !isAluminum(m));
     }
 
     case 'NFPA20':

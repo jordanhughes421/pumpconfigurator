@@ -977,6 +977,106 @@ async function verifyPhase6(): Promise<boolean> {
   return allPassed;
 }
 
+// Seed coverage: every HI type has pump data, and the 16 types seeded from the
+// v4.1 component tables are complete (components, materials, curves).
+async function verifySeedCoverage(): Promise<boolean> {
+  console.log('=== Seed Coverage Verification (all 18 HI types) ===');
+  let allPassed = true;
+  const pass = (msg: string) => console.log(`PASS  ${msg}`);
+  const fail = (msg: string) => { console.log(`FAIL  ${msg}`); allPassed = false; };
+
+  const ALL_TYPES = [
+    'OH1', 'OH2', 'OH3', 'OH4', 'OH5', 'OH6', 'BB1', 'BB2', 'BB3', 'BB4', 'BB5',
+    'VS1', 'VS2', 'VS3', 'VS4', 'VS5', 'VS6', 'VS7',
+  ];
+  // Component totals from Magnum Opus v4.1 Section 1.5 (OH1 and BB1 are still on the legacy fixture).
+  const V41_COMPONENT_COUNTS: Record<string, number> = {
+    OH2: 20, OH3: 19, OH4: 17, OH5: 13, OH6: 21, BB2: 25, BB3: 28, BB4: 30, BB5: 31,
+    VS1: 32, VS2: 33, VS3: 28, VS4: 27, VS5: 23, VS6: 33, VS7: 31,
+  };
+
+  // 1. Every HI type has at least one family with a size
+  const families = await prisma.pumpFamily.findMany({ include: { models: { include: { sizes: true } } } });
+  const typesWithSizes = new Set(
+    families.filter(f => f.models.some(m => m.sizes.length > 0)).map(f => f.hiTypeCode),
+  );
+  const missingTypes = ALL_TYPES.filter(t => !typesWithSizes.has(t));
+  if (missingTypes.length === 0) pass('all 18 HI types have at least one pump size');
+  else fail(`HI types with no pump size: ${missingTypes.join(', ')}`);
+
+  // 2. Component counts match the spec tables
+  const badCounts: string[] = [];
+  for (const [type, expected] of Object.entries(V41_COMPONENT_COUNTS)) {
+    const n = await prisma.componentDefinition.count({ where: { hiTypeCode: type } });
+    if (n !== expected) badCounts.push(`${type}: ${n} (expected ${expected})`);
+  }
+  if (badCounts.length === 0) pass('component counts match Section 1.5 for 16 types');
+  else fail(`component count mismatch — ${badCounts.join('; ')}`);
+
+  // 3. Every v4.1 component has material options and exactly one default
+  const defs = await prisma.componentDefinition.findMany({
+    where: { hiTypeCode: { in: Object.keys(V41_COMPONENT_COUNTS) } },
+    include: { materialOptions: true },
+  });
+  const noOptions = defs.filter(d => d.materialOptions.length === 0);
+  const badDefault = defs.filter(d => d.materialOptions.filter(o => o.isDefault).length !== 1);
+  if (noOptions.length === 0 && badDefault.length === 0) {
+    pass(`${defs.length} components each have material options and exactly one default`);
+  } else {
+    fail(`${noOptions.length} components without options, ${badDefault.length} without exactly one default `
+      + `(e.g. ${[...noOptions, ...badDefault].slice(0, 3).map(d => `${d.hiTypeCode}/${d.componentKey}`).join(', ')})`);
+  }
+
+  // 4. Every size has a reference curve set with four curves that agree with the rated point
+  const sizes = await prisma.pumpSize.findMany({
+    include: { curveSets: { where: { isReference: true }, include: { curves: true } }, model: { include: { family: true } } },
+  });
+  const evalPoly = (coeffs: number[], q: number) => coeffs.reduce((sum, k, i) => sum + k * Math.pow(q, i), 0);
+  const curveProblems: string[] = [];
+  let axialChecked = 0;
+  for (const size of sizes) {
+    const set = size.curveSets[0];
+    const byType = new Map((set?.curves ?? []).map(c => [c.curveType, c.coefficients as number[]]));
+    if (!set || ['HQ', 'EQ', 'PQ', 'NPSHR'].some(t => !byType.has(t))) {
+      curveProblems.push(`${size.sizeDesignation}: missing curves`);
+      continue;
+    }
+    const q = Number(size.ratedFlowM3h);
+    const headErr = Math.abs(evalPoly(byType.get('HQ')!, q) / Number(size.ratedHeadM) - 1);
+    if (headErr > 0.02) curveProblems.push(`${size.sizeDesignation}: H(Q_rated) off by ${(headErr * 100).toFixed(1)}%`);
+    if (size.model.family.flowRegime === 'axial') {
+      axialChecked++;
+      const pq = byType.get('PQ')!;
+      if (evalPoly(pq, 0) <= evalPoly(pq, q)) curveProblems.push(`${size.sizeDesignation}: axial pump power does not rise toward shutoff`);
+    }
+  }
+  if (curveProblems.length === 0) pass(`${sizes.length} sizes have 4 curves consistent with the rated point (${axialChecked} axial checked for rising shutoff power)`);
+  else fail(`curve problems — ${curveProblems.slice(0, 5).join('; ')}`);
+
+  // 5. Selection engine reaches the new types
+  const searches: { label: string; expectType: string; body: unknown }[] = [
+    { label: 'in-line 100 m³/h at 27 m', expectType: 'OH3', body: { duty: { flow_m3h: 100, head_m: 27, npsha_m: 8, fluid_type: 'water' }, constraints: { installation_type: 'inline', vfd: false, certifications: [] } } },
+    { label: 'barrel 300 m³/h at 1400 m', expectType: 'BB5', body: { duty: { flow_m3h: 300, head_m: 1400, npsha_m: 15, fluid_type: 'water' }, constraints: { vfd: false, certifications: [] } } },
+    { label: 'axial 9000 m³/h at 5.5 m', expectType: 'VS3', body: { duty: { flow_m3h: 9000, head_m: 5.5, npsha_m: 10, fluid_type: 'water' }, constraints: { installation_type: 'wet_pit', vfd: false, certifications: [] } } },
+  ];
+  try {
+    for (const s of searches) {
+      const res = await fetch(`${API_BASE}/api/pumps/search`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(s.body),
+      });
+      const candidates = res.ok ? await res.json() as any[] : [];
+      if (candidates.some(c => c.hi_type_code === s.expectType)) pass(`search ${s.label} returns ${s.expectType}`);
+      else fail(`search ${s.label} did not return ${s.expectType} (status ${res.status}, ${candidates.length} candidates)`);
+    }
+  } catch (err: any) {
+    console.log(`SKIP  search checks — could not reach API at ${API_BASE} (${err.message})`);
+  }
+
+  return allPassed;
+}
+
 async function main() {
   console.log('=== Magnum Opus Verification ===\n');
 
@@ -991,6 +1091,8 @@ async function main() {
   const phase5Passed = await verifyPhase5();
   console.log();
   const phase6Passed = await verifyPhase6();
+  console.log();
+  const coveragePassed = await verifySeedCoverage();
 
   console.log('\n=== Results ===');
   console.log(`Phase 1: ${phase1Passed ? 'PASS' : 'FAIL'}`);
@@ -999,8 +1101,9 @@ async function main() {
   console.log(`Phase 4: ${phase4Passed ? 'PASS' : 'FAIL'}`);
   console.log(`Phase 5: ${phase5Passed ? 'PASS' : 'FAIL'}`);
   console.log(`Phase 6: ${phase6Passed ? 'PASS' : 'FAIL'}`);
+  console.log(`Seed coverage: ${coveragePassed ? 'PASS' : 'FAIL'}`);
 
-  if (phase1Passed && phase2Passed && phase3Passed && phase4Passed && phase5Passed && phase6Passed) {
+  if (phase1Passed && phase2Passed && phase3Passed && phase4Passed && phase5Passed && phase6Passed && coveragePassed) {
     console.log('\nAll checks passed.');
     process.exit(0);
   } else {
