@@ -14,6 +14,12 @@ interface PartMaterial {
   material_group: string;
   is_default: boolean;
   is_standard: boolean;
+  part_id?: string | null;
+  part_number?: string | null;
+  generated_number?: string | null;
+  external_number?: string | null;
+  pattern_number?: string | null;
+  revision?: string | null;
 }
 
 interface ModelPart {
@@ -69,6 +75,7 @@ export function ModelSetupPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [openPart, setOpenPart] = useState<string | null>(null);
+  const [openNumbers, setOpenNumbers] = useState<string | null>(null);
 
   useEffect(() => {
     setList(null);
@@ -107,6 +114,11 @@ export function ModelSetupPage() {
   if (!list) return <p className="text-sm text-zinc-500">Loading parts list...</p>;
 
   const customized = list.parts.filter(p => p.materials_source === 'model').length;
+  const usedMaterials = list.parts.filter(p => p.usage !== 'not_used').flatMap(p => p.materials);
+  const unnumbered = usedMaterials.filter(m => !m.part_number).length;
+  const generateNumbers = () => run(() => apiPost<PartsList>(`${base}/numbers`, {}));
+  const updateNumber = (partId: string, change: Record<string, unknown>) =>
+    run(() => apiPut<PartsList>(`/api/pumps/parts/${partId}`, change));
 
   return (
     <div>
@@ -153,11 +165,28 @@ export function ModelSetupPage() {
             </div>
           )}
 
-          <p className="text-xs text-zinc-500 mb-2">
-            {list.parts.length} parts. {customized === 0
-              ? 'All use the materials of the pump type.'
-              : `${customized} ${customized === 1 ? 'has its' : 'have their'} own material list.`}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
+            <p className="text-xs text-zinc-500">
+              {list.parts.length} parts. {customized === 0
+                ? 'All use the materials of the pump type.'
+                : `${customized} ${customized === 1 ? 'has its' : 'have their'} own material list.`}{' '}
+              {unnumbered === 0
+                ? `All ${usedMaterials.length} part and material combinations have a part number.`
+                : `${unnumbered} of ${usedMaterials.length} part and material combinations have no part number yet.`}
+            </p>
+            {unnumbered > 0 && (
+              <button
+                onClick={generateNumbers}
+                disabled={busy}
+                className="px-3 py-1.5 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50"
+              >
+                Generate {unnumbered} part number{unnumbered === 1 ? '' : 's'}
+              </button>
+            )}
+            <Link to="/catalog" state={{ tab: 'Part numbers' }} className="text-xs text-zinc-500 hover:text-zinc-300 underline">
+              Numbering pattern is set under Catalog, Part numbers
+            </Link>
+          </div>
 
           <div className="space-y-2">
             {list.parts.map(part => (
@@ -166,7 +195,10 @@ export function ModelSetupPage() {
                 part={part}
                 busy={busy}
                 open={openPart === part.id}
-                onToggle={() => setOpenPart(openPart === part.id ? null : part.id)}
+                onToggle={() => { setOpenPart(openPart === part.id ? null : part.id); setOpenNumbers(null); }}
+                numbersOpen={openNumbers === part.id}
+                onToggleNumbers={() => { setOpenNumbers(openNumbers === part.id ? null : part.id); setOpenPart(null); }}
+                onUpdateNumber={updateNumber}
                 onUpdate={change => updatePart(part.id, change)}
                 allMaterials={allMaterials}
                 onSaveMaterials={async materials => {
@@ -200,12 +232,15 @@ function BackLink() {
 }
 
 function PartRow({
-  part, busy, open, onToggle, onUpdate, allMaterials, onSaveMaterials, onResetMaterials,
+  part, busy, open, onToggle, numbersOpen, onToggleNumbers, onUpdateNumber, onUpdate, allMaterials, onSaveMaterials, onResetMaterials,
 }: {
   part: ModelPart;
   busy: boolean;
   open: boolean;
   onToggle: () => void;
+  numbersOpen: boolean;
+  onToggleNumbers: () => void;
+  onUpdateNumber: (partId: string, change: Record<string, unknown>) => void;
   onUpdate: (change: Record<string, unknown>) => void;
   allMaterials: CatalogMaterial[];
   onSaveMaterials: (materials: { material_id: string; is_default: boolean; is_standard: boolean }[]) => void;
@@ -277,16 +312,28 @@ function PartRow({
               {part.materials_source === 'model' ? 'Own list for this model' : 'From pump type'}
             </div>
           </div>
-          <button
-            onClick={onToggle}
-            disabled={notUsed}
-            aria-expanded={open}
-            className="shrink-0 px-2 py-1 text-xs text-zinc-300 hover:text-white bg-zinc-800 rounded disabled:opacity-50"
-          >
-            {open ? 'Close' : 'Edit materials'}
-          </button>
+          <div className="shrink-0 flex gap-1">
+            <button
+              onClick={onToggle}
+              disabled={notUsed}
+              aria-expanded={open}
+              className="px-2 py-1 text-xs text-zinc-300 hover:text-white bg-zinc-800 rounded disabled:opacity-50"
+            >
+              {open ? 'Close' : 'Edit materials'}
+            </button>
+            <button
+              onClick={onToggleNumbers}
+              disabled={notUsed}
+              aria-expanded={numbersOpen}
+              className="px-2 py-1 text-xs text-zinc-300 hover:text-white bg-zinc-800 rounded disabled:opacity-50"
+            >
+              {numbersOpen ? 'Close' : 'Part numbers'}
+            </button>
+          </div>
         </div>
       </div>
+
+      {numbersOpen && !notUsed && <PartNumbers part={part} busy={busy} onUpdate={onUpdateNumber} />}
 
       {open && !notUsed && (
         <MaterialEditor
@@ -298,6 +345,73 @@ function PartRow({
           onCancel={onToggle}
         />
       )}
+    </div>
+  );
+}
+
+function PartNumbers({
+  part, busy, onUpdate,
+}: {
+  part: ModelPart;
+  busy: boolean;
+  onUpdate: (partId: string, change: Record<string, unknown>) => void;
+}) {
+  const field = 'bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-200 font-mono w-full';
+  // Save a field when the user leaves it, only if it changed
+  const onBlur = (partId: string, key: string, current: string | null | undefined) =>
+    (e: React.FocusEvent<HTMLInputElement>) => {
+      const next = e.target.value.trim();
+      if (next !== (current ?? '')) onUpdate(partId, { [key]: next || null });
+    };
+
+  return (
+    <div className="border-t border-zinc-800 p-3 bg-zinc-950/40">
+      <p className="text-xs text-zinc-400 mb-3">
+        One part number per material. Type your own number to use it in place of the generated one, and a
+        pattern number for cast parts such as casings, volutes, impellers and diffusers.
+      </p>
+      {part.materials.length === 0 && <p className="text-xs text-zinc-500">This part has no allowed materials.</p>}
+      <ul className="space-y-3">
+        {part.materials.map(m => (
+          <li key={m.material_id} className="grid gap-x-3 gap-y-1 items-end grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_5rem]">
+            <div className="col-span-2 lg:col-span-1 text-xs min-w-0">
+              <span className="font-mono text-zinc-200">{m.material_code}</span>{' '}
+              <span className="text-zinc-500">{m.common_name}</span>
+            </div>
+            {m.part_id ? (
+              <>
+                <div className="col-span-2 lg:col-span-1 text-[11px] text-zinc-500 min-w-0">
+                  Generated
+                  <div className={`font-mono text-xs truncate ${m.external_number ? 'text-zinc-500 line-through' : 'text-zinc-100'}`}>{m.generated_number}</div>
+                </div>
+                <label className="text-[11px] text-zinc-500">
+                  Your part number
+                  <input key={`e-${m.external_number}`} defaultValue={m.external_number ?? ''} maxLength={100} disabled={busy}
+                    onBlur={onBlur(m.part_id, 'external_number', m.external_number)} className={field} />
+                </label>
+                <label className="text-[11px] text-zinc-500">
+                  Pattern number
+                  <input key={`p-${m.pattern_number}`} defaultValue={m.pattern_number ?? ''} maxLength={50} disabled={busy}
+                    placeholder="e.g. D-5727"
+                    onBlur={onBlur(m.part_id, 'pattern_number', m.pattern_number)} className={field} />
+                </label>
+                <label className="col-span-2 lg:col-span-1 text-[11px] text-zinc-500">
+                  Revision
+                  <input key={`r-${m.revision}`} defaultValue={m.revision ?? 'A'} maxLength={10} disabled={busy}
+                    onBlur={e => {
+                      const next = e.target.value.trim();
+                      if (next && next.toUpperCase() !== m.revision) onUpdate(m.part_id!, { revision: next });
+                      else e.target.value = m.revision ?? 'A';
+                    }}
+                    className={field} />
+                </label>
+              </>
+            ) : (
+              <div className="col-span-2 lg:col-span-4 text-xs text-zinc-500">No part number yet. Use "Generate part numbers" above.</div>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

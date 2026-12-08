@@ -166,7 +166,7 @@ export async function getPartsList(modelId: string) {
     }),
     prisma.modelPart.findMany({
       where: { modelId },
-      include: { materials: { include: { material: true } } },
+      include: { materials: { include: { material: true } }, parts: true },
     }),
   ]);
   const partByDef = new Map(parts.map((p) => [p.componentDefId, p]));
@@ -188,6 +188,20 @@ export async function getPartsList(modelId: string) {
     .filter((pt) => partByDef.has(pt.id))
     .map((pt) => {
       const part = partByDef.get(pt.id)!;
+      // The numbered part of each material, when part numbers have been generated
+      const numbered = new Map(part.parts.filter((p) => p.variant === '').map((p) => [p.materialId, p]));
+      const withNumber = <T extends { material_id: string }>(m: T) => {
+        const p = numbered.get(m.material_id);
+        return {
+          ...m,
+          part_id: p?.id ?? null,
+          part_number: p ? p.externalNumber ?? p.generatedNumber : null,
+          generated_number: p?.generatedNumber ?? null,
+          external_number: p?.externalNumber ?? null,
+          pattern_number: p?.patternNumber ?? null,
+          revision: p?.revision ?? null,
+        };
+      };
       const typeMaterials = pt.materialOptions
         .map((o) => describe(o.material, o.isDefault, o.isStandard))
         .sort((a, b) => a.material_code.localeCompare(b.material_code));
@@ -210,7 +224,7 @@ export async function getPartsList(modelId: string) {
         notes: part.notes,
         reviewed_at: part.reviewedAt,
         materials_source: part.materialsCustomized ? 'model' : 'hi_type',
-        materials: part.materialsCustomized ? ownMaterials : typeMaterials,
+        materials: (part.materialsCustomized ? ownMaterials : typeMaterials).map(withNumber),
         hi_type_materials: typeMaterials,
       };
     });
