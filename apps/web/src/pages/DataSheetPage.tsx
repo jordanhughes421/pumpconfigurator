@@ -198,6 +198,7 @@ export function DataSheetPage() {
                 systemK={null}
                 minImpellerMm={trimLimits(config).minD}
                 maxImpellerMm={trimLimits(config).maxD}
+                motorPowerKw={motor?.powerKw != null ? Number(motor.powerKw) : null}
               />
             </div>
           </Section>
