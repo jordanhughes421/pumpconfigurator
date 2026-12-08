@@ -24,6 +24,8 @@ export function CatalogPage() {
   const [activeTab, setActiveTab] = useState<SubTab>(
     SUB_TABS.includes(requested as SubTab) ? (requested as SubTab) : 'Pumps'
   );
+  // Also when the link arrives while the catalog is already open.
+  useEffect(() => { if (SUB_TABS.includes(requested as SubTab)) setActiveTab(requested as SubTab); }, [requested]);
 
   return (
     <div>
@@ -532,7 +534,10 @@ function MaterialsPanel() {
   const [showCreate, setShowCreate] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
+  // The app-wide search opens this tab already filtered to the material it found.
+  const linked = (useLocation().state as { search?: string } | null)?.search;
+  const [search, setSearch] = useState(linked ?? '');
+  useEffect(() => { if (linked) setSearch(linked); }, [linked]);
 
   useEffect(() => { fetchMaterials(); fetchComponentDefs(); fetchCertifications(); }, [fetchMaterials, fetchComponentDefs, fetchCertifications]);
 
@@ -1187,7 +1192,14 @@ function MotorForm({ initial, onSave, onCancel }: { initial?: CatalogMotor; onSa
 
 function ComponentsPanel() {
   const { componentDefs, fetchComponentDefs, families, fetchFamilies, updateComponentDef, addPartNumber, updatePartNumber, deletePartNumber, addDrawing, updateDrawing, deleteDrawing, addPropertyDef, updatePropertyDef, deletePropertyDef } = useCatalogStore();
-  const [expandedComp, setExpandedComp] = useState<string | null>(null);
+  // The app-wide search opens the component a part number belongs to.
+  const linked = (useLocation().state as { open?: string } | null)?.open;
+  const [expandedComp, setExpandedComp] = useState<string | null>(linked ?? null);
+  useEffect(() => {
+    if (!linked) return;
+    setExpandedComp(linked);
+    requestAnimationFrame(() => document.getElementById(`component-${linked}`)?.scrollIntoView({ block: 'center' }));
+  }, [linked, componentDefs.length]);
 
   useEffect(() => { fetchComponentDefs(); fetchFamilies(); }, [fetchComponentDefs, fetchFamilies]);
 
@@ -1233,7 +1245,7 @@ function ComponentsPanel() {
                 const pnCount = comp.partNumbers.length;
                 const dwgCount = comp.partNumbers.reduce((s, pn) => s + pn.drawings.length, 0);
                 return (
-                  <div key={comp.id}>
+                  <div key={comp.id} id={`component-${comp.id}`}>
                     <button
                       onClick={() => setExpandedComp(expandedComp === comp.id ? null : comp.id)}
                       className="w-full flex flex-wrap items-center gap-3 px-4 py-2.5 text-left hover:bg-zinc-800/50"
