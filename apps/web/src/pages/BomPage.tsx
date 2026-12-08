@@ -6,6 +6,8 @@ import { useUnits } from '../lib/units';
 import { humanize, humanizeText } from '../lib/labels';
 import { money } from '../lib/money';
 import { PumpPageTabs } from '../components/PumpPageTabs';
+import { SheetFooter } from '../components/SheetFooter';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { SheetBrand } from '../components/SheetBrand';
 
 // Bill of materials of a configured pump: a printable sheet generated from the
@@ -107,6 +109,8 @@ export function BomPage() {
   }, [configId, bom]);
 
   const lines = useMemo(() => (bom ? bom.lines.filter(l => !sparesOnly || l.spare_class) : []), [bom, sparesOnly]);
+
+  useDocumentTitle(bom ? ['Bill of materials', bom.configuration.model_code, bom.configuration.tag_number].filter(Boolean).join(' ') : null);
 
   if (error) return <p className="text-sm text-red-400" role="alert">Could not load the bill of materials: {error}</p>;
   if (!bom) return <p className="text-zinc-500 text-sm">Loading bill of materials...</p>;
@@ -300,9 +304,9 @@ export function BomPage() {
           </section>
         )}
 
-        <p className="mt-4 text-[11px] text-zinc-500">
-          Generated from the configuration on {today}. It follows the configuration, so it changes when the pump is changed.
-        </p>
+        <SheetFooter document={sparesOnly ? 'Spare parts list' : 'Bill of materials'} reference={[c.model_code, c.tag_number].filter(Boolean).join(' · ')}>
+          Generated from the configuration. It follows the configuration, so it changes when the pump is changed.
+        </SheetFooter>
       </article>
 
       {!sparesOnly && (
@@ -379,10 +383,11 @@ export function BomPage() {
 }
 
 function Meta({ label, value }: { label: string; value: string }) {
+  const empty = !value || value === '—';
   return (
-    <div className="flex justify-end gap-2">
+    <div className={`flex justify-end gap-2 ${empty ? 'print:hidden' : ''}`}>
       <dt className="text-zinc-500">{label}</dt>
-      <dd className="font-medium break-words">{value}</dd>
+      <dd className={empty ? 'text-zinc-400 italic' : 'font-medium break-words'}>{empty ? 'Not set' : value}</dd>
     </div>
   );
 }

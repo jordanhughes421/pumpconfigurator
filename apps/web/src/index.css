@@ -19,5 +19,14 @@ body {
 
 @media print {
   html, body { background: #fff !important; }
-  @page { margin: 14mm; }
+  @page {
+    margin: 14mm 14mm 16mm;
+    /* Page numbers on every printed sheet. */
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 8pt;
+      color: #71717a;
+    }
+  }
 }
