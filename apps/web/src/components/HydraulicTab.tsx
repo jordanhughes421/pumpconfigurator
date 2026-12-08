@@ -234,12 +234,12 @@ export function HydraulicTab({ config }: Props) {
         {/* Impeller Trim */}
         <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <h4 className="text-xs text-zinc-400 font-medium">Impeller Trim</h4>
+            <h4 className="text-xs text-zinc-400 font-medium">Impeller trim</h4>
             <button
               onClick={() => loadCurves(true)}
               className="text-[10px] text-blue-400 hover:text-blue-300"
             >
-              Auto Trim
+              Auto trim
             </button>
           </div>
           <input
@@ -289,7 +289,7 @@ export function HydraulicTab({ config }: Props) {
         {/* Performance at the duty flow — always shown */}
         <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
           <h4 className="text-xs text-zinc-400 font-medium mb-2">
-            At Duty Flow <span className="text-zinc-600 font-normal">({u.fmt(Number(config.dutyFlowM3h), 'flow')})</span>
+            At duty flow <span className="text-zinc-600 font-normal">({u.fmt(Number(config.dutyFlowM3h), 'flow')})</span>
           </h4>
           {dutyPerformance ? (
             <>
@@ -301,7 +301,7 @@ export function HydraulicTab({ config }: Props) {
                 />
                 <Readout label="Efficiency" value={`${dutyPerformance.efficiency_pct.toFixed(1)}%`} />
                 <Readout label="Power" value={u.fmt(dutyPerformance.power_kw, 'power')} />
-                <Readout label="NPSH Required" value={u.fmt(dutyPerformance.npshr_m, 'head')} />
+                <Readout label="NPSH required" value={u.fmt(dutyPerformance.npshr_m, 'head')} />
                 <NpshMargin npsha={Number(config.npshaM)} npshr={dutyPerformance.npshr_m} u={u} />
                 <Readout
                   label="% of BEP flow"
@@ -325,13 +325,13 @@ export function HydraulicTab({ config }: Props) {
         {/* Operating Point Readout */}
         {operatingPoint && (
           <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-            <h4 className="text-xs text-zinc-400 font-medium mb-2">Operating Point <span className="text-zinc-600 font-normal">(on system curve)</span></h4>
+            <h4 className="text-xs text-zinc-400 font-medium mb-2">Operating point <span className="text-zinc-600 font-normal">(on system curve)</span></h4>
             <div className="grid grid-cols-2 gap-2 text-sm">
               <Readout label="Flow" value={u.fmt(operatingPoint.flow_m3h, 'flow')} />
               <Readout label="Head" value={u.fmt(operatingPoint.head_m, 'head')} />
               <Readout label="Efficiency" value={`${operatingPoint.efficiency_pct.toFixed(1)}%`} />
               <Readout label="Power" value={u.fmt(operatingPoint.power_kw, 'power')} />
-              <Readout label="NPSH Required" value={u.fmt(operatingPoint.npshr_m, 'head')} />
+              <Readout label="NPSH required" value={u.fmt(operatingPoint.npshr_m, 'head')} />
               <Readout label="BEP %" value={`${operatingPoint.pct_of_bep.toFixed(0)}%`} />
             </div>
             <div className="mt-2">
@@ -349,7 +349,7 @@ export function HydraulicTab({ config }: Props) {
               onChange={e => handleSystemCurveToggle(e.target.checked)}
               className="rounded border-zinc-600 bg-zinc-800"
             />
-            System Curve
+            System curve
           </label>
           {!showSystem && (
             <p className="text-xs text-zinc-500">
@@ -462,11 +462,11 @@ function headNote(curveHead: number, dutyHead: number, u: UnitFormat): string | 
 }
 
 function NpshMargin({ npsha, npshr, u }: { npsha: number; npshr: number; u: UnitFormat }) {
-  if (!(npsha > 0)) return <Readout label="NPSH Margin" value="--" note="No NPSHa entered" />;
+  if (!(npsha > 0)) return <Readout label="NPSH margin" value="--" note="No NPSHa entered" />;
   const margin = npsha - npshr;
   return (
     <div>
-      <span className="text-xs text-zinc-500">NPSH Margin</span>
+      <span className="text-xs text-zinc-500">NPSH margin</span>
       <div className={`font-mono ${margin < 0 ? 'text-red-400' : 'text-zinc-100'}`}>{u.fmt(margin, 'head')}</div>
       <div className="text-[10px] text-zinc-500">NPSHa {u.fmt(npsha, 'head')}</div>
     </div>
@@ -480,9 +480,9 @@ function RegionBadge({ region }: { region: string }) {
     outside: 'bg-red-900/50 text-red-400 border-red-800',
   };
   const labels: Record<string, string> = {
-    POR: 'Preferred Operating Region',
-    AOR: 'Allowable Operating Region',
-    outside: 'Outside Operating Region',
+    POR: 'Preferred operating region',
+    AOR: 'Allowable operating region',
+    outside: 'Outside operating region',
   };
   return (
     <span className={`px-2 py-1 text-xs rounded border ${styles[region] || styles.outside}`}>

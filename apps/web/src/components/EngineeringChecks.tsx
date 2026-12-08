@@ -112,7 +112,7 @@ export function EngineeringChecks({ config, curves, bepFlow, compact = false }: 
   return (
     <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
       <div className="flex items-baseline justify-between gap-2 mb-2">
-        <h4 className="text-xs text-zinc-400 font-medium">Engineering Checks</h4>
+        <h4 className="text-xs text-zinc-400 font-medium">Engineering checks</h4>
         <span className={`text-xs ${counts.bad > 0 ? 'text-red-400' : counts.warn > 0 ? 'text-amber-400' : 'text-green-400'}`}>{headline}</span>
       </div>
       <ul className="divide-y divide-zinc-800">

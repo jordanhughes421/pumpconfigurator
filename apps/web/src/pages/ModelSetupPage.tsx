@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
-import { humanize } from '../lib/labels';
+import { humanize, count } from '../lib/labels';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { HydraulicsSection } from '../components/HydraulicsSection';
 import { ConstructionsSection } from '../components/ConstructionsSection';
@@ -215,7 +215,7 @@ export function ModelSetupPage() {
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
             <p className="text-xs text-zinc-500">
-              {list.parts.length} parts. {customized === 0
+              {count(list.parts.length, 'part')}. {customized === 0
                 ? 'All use the materials of the pump type.'
                 : `${customized} ${customized === 1 ? 'has its' : 'have their'} own material list.`}{' '}
               {unnumbered === 0

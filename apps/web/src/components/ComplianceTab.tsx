@@ -70,8 +70,8 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
   }, {} as Record<string, typeof validation.messages>) ?? {};
 
   const tiers = [
-    { key: 'hard_block', summaryKey: 'hard_blocks', label: 'Hard Blocks', icon: '\uD83D\uDD34', desc: 'Must fix before proceeding' },
-    { key: 'cert_block', summaryKey: 'cert_blocks', label: 'Certification Blocks', icon: '\uD83D\uDFE0', desc: 'Certification violation' },
+    { key: 'hard_block', summaryKey: 'hard_blocks', label: 'Hard blocks', icon: '\uD83D\uDD34', desc: 'Must fix before proceeding' },
+    { key: 'cert_block', summaryKey: 'cert_blocks', label: 'Certification blocks', icon: '\uD83D\uDFE0', desc: 'Certification violation' },
     { key: 'warning', summaryKey: 'warnings', label: 'Warnings', icon: '\uD83D\uDFE1', desc: 'Should review' },
     { key: 'advisory', summaryKey: 'advisories', label: 'Advisories', icon: '\uD83D\uDD35', desc: 'Informational' },
   ];
@@ -164,21 +164,21 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
 
           {/* Section 4: Configuration Summary */}
           <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-            <h4 className="text-sm font-medium text-zinc-300 mb-3">Configuration Summary</h4>
+            <h4 className="text-sm font-medium text-zinc-300 mb-3">Configuration summary</h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
               <SummaryRow label="Pump" value={`${config.pumpSize.model.modelCode} ${config.pumpSize.sizeDesignation}`} />
-              <SummaryRow label="HI Type" value={config.pumpSize.model.family.hiTypeCode} />
-              <SummaryRow label="Duty Flow" value={u.fmt(Number(config.dutyFlowM3h), 'flow')} />
-              <SummaryRow label="Duty Head" value={u.fmt(Number(config.dutyHeadM), 'head')} />
-              <SummaryRow label="NPSH Available" value={u.fmt(Number(config.npshaM), 'head')} />
-              <SummaryRow label="Impeller Trim" value={config.impellerTrimMm ? u.fmt(Number(config.impellerTrimMm), 'length') : '--'} />
+              <SummaryRow label="HI type" value={config.pumpSize.model.family.hiTypeCode} />
+              <SummaryRow label="Duty flow" value={u.fmt(Number(config.dutyFlowM3h), 'flow')} />
+              <SummaryRow label="Duty head" value={u.fmt(Number(config.dutyHeadM), 'head')} />
+              <SummaryRow label="NPSH available" value={u.fmt(Number(config.npshaM), 'head')} />
+              <SummaryRow label="Impeller trim" value={config.impellerTrimMm ? u.fmt(Number(config.impellerTrimMm), 'length') : '--'} />
               <SummaryRow label="Speed" value={config.speedRpm ? `${config.speedRpm} rpm` : '--'} />
               <SummaryRow label="Stages" value={String(config.numStages)} />
               <SummaryRow label="Tag" value={config.tagNumber || '--'} />
               <SummaryRow label="Service" value={config.service || '--'} />
-              <SummaryRow label="Seal Type" value={config.sealType ? (SEAL_TYPE_LABELS[config.sealType] || config.sealType) : '--'} />
-              {isMechSeal && <SummaryRow label="Seal Plan" value={config.sealPlan ? `Plan ${config.sealPlan}` : '--'} />}
-              {isMechSeal && <SummaryRow label="Face Material" value={config.sealFaceMaterial ? (FACE_MATERIAL_LABELS[config.sealFaceMaterial] || config.sealFaceMaterial) : '--'} />}
+              <SummaryRow label="Seal type" value={config.sealType ? (SEAL_TYPE_LABELS[config.sealType] || config.sealType) : '--'} />
+              {isMechSeal && <SummaryRow label="Seal plan" value={config.sealPlan ? `Plan ${config.sealPlan}` : '--'} />}
+              {isMechSeal && <SummaryRow label="Face material" value={config.sealFaceMaterial ? (FACE_MATERIAL_LABELS[config.sealFaceMaterial] || config.sealFaceMaterial) : '--'} />}
               {isMechSeal && <SummaryRow label="Elastomer" value={config.sealElastomer ? (ELASTOMER_LABELS[config.sealElastomer] || config.sealElastomer) : '--'} />}
               <SummaryRow label="Coupling" value={config.couplingType ? (COUPLING_LABELS[config.couplingType] || config.couplingType) : '--'} />
               <SummaryRow label="Motor" value={config.motor?.modelNumber || '--'} />
@@ -187,7 +187,7 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
 
             {config.materialSelections.length > 0 && (
               <div className="mt-4">
-                <h5 className="text-xs text-zinc-400 mb-2">Material Selections</h5>
+                <h5 className="text-xs text-zinc-400 mb-2">Material selections</h5>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs">
                   {config.materialSelections.map(ms => {
                     let label = humanize(ms.componentKey);

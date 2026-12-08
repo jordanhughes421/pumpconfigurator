@@ -43,7 +43,7 @@ export function ProjectListPage() {
           onClick={() => setShowCreate(true)}
           className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500 transition-colors"
         >
-          New Project
+          New project
         </button>
       </div>
 
@@ -51,7 +51,7 @@ export function ProjectListPage() {
 
       {showCreate && (
         <div className="mb-6 p-4 border border-zinc-700 rounded-lg bg-zinc-900">
-          <h3 className="text-sm font-medium text-zinc-300 mb-3">Create Project</h3>
+          <h3 className="text-sm font-medium text-zinc-300 mb-3">Create project</h3>
           <input
             value={name}
             onChange={e => setName(e.target.value)}
