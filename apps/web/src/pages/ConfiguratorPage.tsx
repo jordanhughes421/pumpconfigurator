@@ -113,7 +113,7 @@ export function ConfiguratorPage() {
       <CertificationBar projectId={projectId!} activeCerts={certs} />
 
       {/* Tab bar */}
-      <div className="flex overflow-x-auto border-b border-zinc-800 mt-4">
+      <div className="relative flex overflow-x-auto border-b border-zinc-800 mt-4">
         {TABS.map((tab, i) => (
           <button
             key={tab}
