@@ -1,6 +1,8 @@
-import { Router } from 'express';
+import { Router, type NextFunction, type Response } from 'express';
 import { PrismaClient, Prisma } from '@prisma/client';
 import { linearRegression } from '../services/correlationEngine.js';
+import { ModelPartError } from '../services/modelParts.js';
+import { createScaledModel, getScalingSource, previewScaledModel } from '../services/scaling.js';
 
 const router: Router = Router();
 const prisma = new PrismaClient();
@@ -27,7 +29,7 @@ router.get('/impellers/:id', async (req, res, next) => {
   try {
     const impeller = await prisma.impellerGeometry.findUnique({
       where: { id: req.params.id },
-      include: { model: true, modifications: true, testResults: { include: { voluteGeometry: true } } },
+      include: { model: true, modifications: true, testResults: { include: { voluteGeometry: true } }, scaledFrom: { select: { id: true, patternNumber: true, model: { select: { modelCode: true } } } }, scaledVersions: { select: { id: true, patternNumber: true, scaleFactor: true, model: { select: { modelCode: true } } } } },
     });
     if (!impeller) { res.status(404).json({ error: 'Impeller geometry not found' }); return; }
     res.json(impeller);
@@ -115,7 +117,7 @@ router.get('/volutes/:id', async (req, res, next) => {
   try {
     const volute = await prisma.voluteGeometry.findUnique({
       where: { id: req.params.id },
-      include: { model: true, modifications: true, testResults: { include: { impellerGeometry: true } } },
+      include: { model: true, modifications: true, testResults: { include: { impellerGeometry: true } }, scaledFrom: { select: { id: true, patternNumber: true, model: { select: { modelCode: true } } } }, scaledVersions: { select: { id: true, patternNumber: true, scaleFactor: true, model: { select: { modelCode: true } } } } },
     });
     if (!volute) { res.status(404).json({ error: 'Volute geometry not found' }); return; }
     res.json(volute);
@@ -395,6 +397,8 @@ router.get('/models/summary', async (_req, res, next) => {
           modelCode: m.modelCode,
           hiTypeCode: m.family.hiTypeCode,
           familyName: m.family.name,
+          scaledFromModelId: m.scaledFromModelId,
+          scaleFactor: m.scaleFactor === null ? null : Number(m.scaleFactor),
           impellerCount: m._count.impellerGeometries,
           voluteCount: m._count.voluteGeometries,
           testResultCount: testCount,
@@ -405,6 +409,31 @@ router.get('/models/summary', async (_req, res, next) => {
 
     res.json(summary);
   } catch (err) { next(err); }
+});
+
+// ─── Scaling ────────────────────────────────────────────────────────
+
+function sendScalingError(err: unknown, res: Response, next: NextFunction) {
+  if (err instanceof ModelPartError) { res.status(err.status).json({ error: err.message }); return; }
+  next(err);
+}
+
+// GET /api/geometry/models/:id/scaling — The model as a scaling source, with its lineage
+router.get('/models/:id/scaling', async (req, res, next) => {
+  try { res.json(await getScalingSource(req.params.id)); } catch (err) { sendScalingError(err, res, next); }
+});
+
+// POST /api/geometry/models/:id/scale/preview — What scaling would create; saves nothing
+router.post('/models/:id/scale/preview', async (req, res, next) => {
+  try { res.json(await previewScaledModel(req.params.id, req.body ?? {})); } catch (err) { sendScalingError(err, res, next); }
+});
+
+// POST /api/geometry/models/:id/scale — Create the scaled model
+router.post('/models/:id/scale', async (req, res, next) => {
+  try {
+    const id = await createScaledModel(req.params.id, req.body ?? {});
+    res.status(201).json({ id });
+  } catch (err) { sendScalingError(err, res, next); }
 });
 
 export default router;

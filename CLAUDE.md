@@ -139,3 +139,9 @@ PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION="Yes" pnpm --filter @magnum-opus/api
 ## Certifications
 
 14 certification codes: NSF61, NSF372, BABA, FM, UL448, API610, ATEX, NFPA20, CRN, CE_PED, WRAS, CMTR_31, CMTR_32, PMI. Each has different constraint types — material-constraining, sourcing-constraining, or documentation-only.
+
+## Geometry engineering
+
+Kept apart from the numbered build phases so that threads working in parallel do not collide here.
+
+- **Scaling a design** — A new model from a proven one by a size factor and a speed change (`packages/shared/src/scaleDesign.ts`, pure: similarity ratios, Reynolds size-effect efficiency correction, curve and geometry scaling, sizing from a target duty; `services/scaling.ts` builds the plan and saves it). `POST /api/geometry/models/:id/scale/preview` saves nothing; `POST /api/geometry/models/:id/scale` creates the model, its sizes, curve sets (source "scaled"), scaled impeller and volute copies and the same combinations in one transaction. A speed-only change reuses the castings. Lineage is kept in `pump_model.scaled_from_model_id`, `impeller_geometry.scaled_from_id`, `volute_geometry.scaled_from_id` with the factor. Screen: `pages/ScaleModelPage.tsx` at `/geometry/models/:modelId/scale`, linked from the model geometry page and Model setup.

@@ -9,6 +9,7 @@ import { DataSheetPage } from './pages/DataSheetPage';
 import { QuoteListPage } from './components/QuoteList';
 import { ProjectSummaryPage } from './pages/ProjectSummaryPage';
 import { useUnitStore } from './lib/units';
+import { ScaleModelPage } from './pages/ScaleModelPage';
 import { ConfirmHost } from './components/ConfirmDialog';
 import { NetStatus } from './components/NetStatus';
 import { useViewMode, hasChosenViewMode } from './stores/viewModeStore';
@@ -136,6 +137,7 @@ function Shell() {
           <Route path="/catalog/models/:modelId" element={<ModelSetupPage />} />
           <Route path="/geometry" element={<GeometryDashboard />} />
           <Route path="/geometry/models/:modelId" element={<ModelGeometryPage />} />
+          <Route path="/geometry/models/:modelId/scale" element={<ScaleModelPage />} />
           <Route path="/geometry/impellers/:impellerId" element={<ImpellerDetailPage />} />
           <Route path="/geometry/volutes/:voluteId" element={<VoluteDetailPage />} />
           <Route path="/geometry/correlations" element={<CorrelationsPage />} />

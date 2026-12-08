@@ -10,6 +10,7 @@ import { apiGet } from '../lib/api';
 import * as d3 from 'd3';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { humanize } from '../lib/labels';
+import { ScalingLineage } from '../components/ScalingLineage';
 
 export function ImpellerDetailPage() {
   const u = useUnits();
@@ -64,6 +65,8 @@ export function ImpellerDetailPage() {
           {editing ? 'Cancel Edit' : 'Edit Geometry'}
         </button>
       </div>
+
+      <ScalingLineage kind="impellers" record={impeller} />
 
       {/* Geometry Parameters (view or edit) */}
       {editing ? (

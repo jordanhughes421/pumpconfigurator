@@ -46,7 +46,10 @@ export function GeometryDashboard() {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h3 className="text-base font-medium text-zinc-100">{m.modelCode}</h3>
+                        <h3 className="text-base font-medium text-zinc-100">
+                          {m.modelCode}
+                          {m.scaledFromModelId && <span className="ml-2 align-middle text-xs font-normal px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-900">Scaled</span>}
+                        </h3>
                         <p className="text-sm text-zinc-400 mt-0.5">
                           {m.familyName} <span className="text-zinc-600">|</span> {m.hiTypeCode}
                         </p>
@@ -77,6 +80,7 @@ export function GeometryDashboard() {
                   >
                     <div>
                       <span className="text-sm font-medium text-zinc-300">{m.modelCode}</span>
+                      {m.scaledFromModelId && <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-900">Scaled</span>}
                       <span className="text-xs text-zinc-500 ml-2">{m.familyName} | {m.hiTypeCode}</span>
                     </div>
                     <span className="text-xs text-zinc-500">No geometry data yet</span>

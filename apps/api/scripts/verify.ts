@@ -868,6 +868,24 @@ async function verifyPhase6(): Promise<boolean> {
       allPassed = false;
     }
 
+    // Scaling preview: plans a scaled model without saving anything
+    console.log('Testing POST /api/geometry/models/:id/scale/preview...');
+    const scaleSource = summary.find((m: any) => m.impellerCount > 0);
+    if (scaleSource) {
+      const previewRes = await fetch(`${API_BASE}/api/geometry/models/${scaleSource.id}/scale/preview`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ size_factor: 2 }),
+      });
+      const preview = await previewRes.json() as any;
+      const first = preview.sizes?.[0];
+      const flowOk = first && Math.abs(first.rated.flowM3h / first.source_rated.flowM3h - 8) < 1e-6;
+      if (previewRes.status === 200 && flowOk && preview.impellers.length === scaleSource.impellerCount) {
+        console.log(`PASS  scale preview: ${preview.sizes.length} sizes, flow x8 at size factor 2`);
+      } else {
+        console.log(`FAIL  scale preview returned ${previewRes.status}`);
+        allPassed = false;
+      }
+    }
+
     // Test 2: GET /api/geometry/impellers
     console.log('Testing GET /api/geometry/impellers...');
     const impRes = await fetch(`${API_BASE}/api/geometry/impellers`);

@@ -10,6 +10,7 @@ import { apiGet } from '../lib/api';
 import * as d3 from 'd3';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { humanize } from '../lib/labels';
+import { ScalingLineage } from '../components/ScalingLineage';
 
 export function VoluteDetailPage() {
   const u = useUnits();
@@ -64,6 +65,8 @@ export function VoluteDetailPage() {
           {editing ? 'Cancel Edit' : 'Edit Geometry'}
         </button>
       </div>
+
+      <ScalingLineage kind="volutes" record={volute} />
 
       {/* Geometry Parameters (view or edit) */}
       {editing ? (

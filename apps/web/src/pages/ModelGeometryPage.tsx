@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useLocation } from 'react-router-dom';
+import { apiGet } from '../lib/api';
+import { scalingText, type ScalingSource } from './ScaleModelPage';
 import { useUnits, type Quantity, type UnitFormat } from '../lib/units';
 import { UnitInput } from '../components/UnitInput';
 import { useGeometryStore } from '../stores/geometryStore';
@@ -16,6 +18,13 @@ export function ModelGeometryPage() {
   } = useGeometryStore();
   const [showImpForm, setShowImpForm] = useState(false);
   const [showVolForm, setShowVolForm] = useState(false);
+  const [info, setInfo] = useState<ScalingSource | null>(null);
+  const justScaled = (useLocation().state as { justScaled?: boolean } | null)?.justScaled === true;
+
+  useEffect(() => {
+    setInfo(null);
+    if (modelId) apiGet<ScalingSource>(`/api/geometry/models/${modelId}/scaling`).then(setInfo).catch(() => {});
+  }, [modelId]);
 
   useEffect(() => {
     if (modelId) {
@@ -24,14 +33,52 @@ export function ModelGeometryPage() {
     }
   }, [modelId, fetchImpellers, fetchVolutes]);
 
-  const modelCode = impellers[0]?.model?.modelCode || volutes[0]?.model?.modelCode || 'Model';
+  const modelCode = info?.model_code || impellers[0]?.model?.modelCode || volutes[0]?.model?.modelCode || 'Model';
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <Link to="/geometry" className="text-zinc-500 hover:text-zinc-300 text-sm">&larr; Dashboard</Link>
         <h2 className="text-xl font-semibold text-zinc-100">{modelCode}</h2>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Link to={`/catalog/models/${modelId}`}
+            className="text-xs px-3 py-1.5 border border-zinc-700 text-zinc-300 rounded hover:bg-zinc-800">Model setup</Link>
+          <Link to={`/geometry/models/${modelId}/scale`}
+            className="text-xs px-3 py-1.5 border border-zinc-700 text-zinc-300 rounded hover:bg-zinc-800">Scale to a new size</Link>
+        </div>
       </div>
+
+      {justScaled && info?.scaled_from && (
+        <div role="status" className="p-3 border border-emerald-900/60 bg-emerald-950/30 rounded-lg text-sm text-emerald-200">
+          {modelCode} was created with its sizes, curves and castings. Next, build its parts list and part numbers in{' '}
+          <Link to={`/catalog/models/${modelId}`} className="underline hover:text-white">Model setup</Link>.
+        </div>
+      )}
+
+      {info && (info.scaled_from || info.scaled_versions.length > 0) && (
+        <div className="p-3 border border-zinc-800 rounded-lg bg-zinc-900 text-sm text-zinc-300 space-y-1">
+          {info.scaled_from && (
+            <p>
+              Scaled from{' '}
+              <Link to={`/geometry/models/${info.scaled_from.id}`} className="font-mono underline hover:text-white">{info.scaled_from.model_code}</Link>
+              {scalingText(info.scale_factor, info.scale_speed_ratio) && <span className="text-zinc-500"> ({scalingText(info.scale_factor, info.scale_speed_ratio)})</span>}
+              . Curves are predicted by similarity until replaced by test curves.
+            </p>
+          )}
+          {info.scaled_versions.length > 0 && (
+            <p>
+              Scaled versions:{' '}
+              {info.scaled_versions.map((v, i) => (
+                <span key={v.id}>
+                  {i > 0 && ', '}
+                  <Link to={`/geometry/models/${v.id}`} className="font-mono underline hover:text-white">{v.model_code}</Link>
+                  {scalingText(v.scale_factor, v.scale_speed_ratio) && <span className="text-zinc-500"> ({scalingText(v.scale_factor, v.scale_speed_ratio)})</span>}
+                </span>
+              ))}
+            </p>
+          )}
+        </div>
+      )}
 
       {loading && impellers.length === 0 && volutes.length === 0 && (
         <p className="text-zinc-400 text-sm">Loading...</p>

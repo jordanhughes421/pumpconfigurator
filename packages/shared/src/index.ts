@@ -6,3 +6,4 @@ export * from './operatingPoint.js';
 export * from './trim.js';
 export * from './lifeCycleCost.js';
 export * from './dataSheets.js';
+export * from './scaleDesign.js';
