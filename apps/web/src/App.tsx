@@ -19,6 +19,7 @@ import { ModelSetupPage } from './pages/ModelSetupPage';
 import { useUnitStore } from './lib/units';
 import { ConfirmHost } from './components/ConfirmDialog';
 import { NetStatus } from './components/NetStatus';
+import { useViewMode } from './stores/viewModeStore';
 import { GlobalSearch } from './components/GlobalSearch';
 import { SettingsPage } from './pages/SettingsPage';
 
@@ -35,6 +36,7 @@ export default function App() {
   const isSettings = path.startsWith('/settings');
   const isProjects = !isGeometry && !isCatalog && !isQuotes && !isSettings;
   const { system, setSystem } = useUnitStore();
+  const { mode, setMode } = useViewMode();
 
   return (
     <div className="min-h-screen bg-zinc-950 print:bg-white">
@@ -53,10 +55,24 @@ export default function App() {
           <Link to="/" className={navClass(isProjects)}>Projects</Link>
           <Link to="/quotes" className={navClass(isQuotes)}>Quotes</Link>
           <Link to="/catalog" className={navClass(isCatalog)}>Catalog</Link>
-          <Link to="/geometry" className={navClass(isGeometry)}>Geometry</Link>
+          {(mode === 'engineering' || isGeometry) && <Link to="/geometry" className={navClass(isGeometry)}>Geometry</Link>}
           <Link to="/settings" className={navClass(isSettings)}>Settings</Link>
         </nav>
         <span className="max-sm:ml-auto flex"><GlobalSearch /></span>
+        <div role="group" aria-label="View" className="flex shrink-0 rounded border border-zinc-700 overflow-hidden text-xs">
+          {(['sales', 'engineering'] as const).map(m => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={mode === m}
+              onClick={() => setMode(m)}
+              title={m === 'sales' ? 'Sales view: the guided path, with engineering detail folded away' : 'Engineering view: every check, curve tool and setting'}
+              className={`px-2 py-1 ${mode === m ? 'bg-zinc-700 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
+            >
+              {m === 'sales' ? 'Sales' : <><span className="sm:hidden">Eng</span><span className="max-sm:hidden">Engineering</span></>}
+            </button>
+          ))}
+        </div>
         <div role="group" aria-label="Display units" className="flex shrink-0 rounded border border-zinc-700 overflow-hidden text-xs">
           {(['metric', 'us'] as const).map(u => (
             <button

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { CERTIFICATION_CODES, type CertificationCode } from '@magnum-opus/shared';
 import { useProjectStore } from '../stores/projectStore';
 
@@ -45,6 +46,7 @@ interface Props {
 
 export function CertificationBar({ projectId, activeCerts }: Props) {
   const updateProject = useProjectStore(s => s.updateProject);
+  const [open, setOpen] = useState(false);
 
   const toggle = (code: CertificationCode) => {
     const next = activeCerts.includes(code)
@@ -53,23 +55,60 @@ export function CertificationBar({ projectId, activeCerts }: Props) {
     updateProject(projectId, { certifications: next });
   };
 
+  const active = CERTIFICATION_CODES.filter(code => activeCerts.includes(code));
+
   return (
-    <div className="flex flex-wrap gap-1.5 py-2">
-      {CERTIFICATION_CODES.map(code => {
-        const active = activeCerts.includes(code);
-        const color = CERT_COLORS[code] || 'zinc';
-        return (
-          <button
+    <div className="py-2">
+      {/* Closed, the bar shows only what the project requires. */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-xs text-zinc-500 mr-0.5">Certifications</span>
+        {active.length === 0 && <span className="text-xs text-zinc-400">none required</span>}
+        {active.map(code => (
+          <span
             key={code}
-            onClick={() => toggle(code)}
-            aria-pressed={active}
             title={CERT_NAMES[code] || code}
-            className={`px-2 py-0.5 text-[11px] font-mono rounded border transition-colors ${chipClasses(color, active)}`}
+            className={`px-2 py-0.5 text-[11px] font-mono rounded border ${chipClasses(CERT_COLORS[code] || 'zinc', true)}`}
           >
             {code}
-          </button>
-        );
-      })}
+          </span>
+        ))}
+        <button
+          type="button"
+          onClick={() => setOpen(o => !o)}
+          aria-expanded={open}
+          aria-controls="certification-choices"
+          className="px-2 py-0.5 text-[11px] rounded border border-zinc-700 text-zinc-300 hover:bg-zinc-800"
+        >
+          {open ? 'Done' : active.length === 0 ? 'Add' : 'Change'}
+        </button>
+      </div>
+      {open && (
+        <div id="certification-choices" className="mt-2 p-3 rounded-lg border border-zinc-800 bg-zinc-900">
+          <p className="text-xs text-zinc-500 mb-2">
+            These apply to every pump of the project. Choosing one narrows the materials and motors offered.
+          </p>
+          <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
+            {CERTIFICATION_CODES.map(code => {
+              const on = activeCerts.includes(code);
+              const [name, what] = (CERT_NAMES[code] || code).split(' — ');
+              return (
+                <label key={code} className="flex items-start gap-2 py-1 text-sm text-zinc-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    onChange={() => toggle(code)}
+                    className="mt-0.5 rounded border-zinc-600 bg-zinc-800"
+                  />
+                  <span className="min-w-0">
+                    {name}
+                    {what && <span className="block text-xs text-zinc-500">{what}</span>}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
