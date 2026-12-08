@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useProjectStore } from '../stores/projectStore';
 import { useConfigurationStore } from '../stores/configurationStore';
 import { CertificationBar } from '../components/CertificationBar';
+import { confirmDialog } from '../components/ConfirmDialog';
 
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -12,7 +13,7 @@ export function ProjectDetailPage() {
 
   const handleDelete = async (e: React.MouseEvent, configId: string) => {
     e.stopPropagation();
-    if (!confirm('Delete this configuration?')) return;
+    if (!(await confirmDialog('Delete this configuration?'))) return;
     await deleteConfiguration(configId);
     if (projectId) fetchProject(projectId);
   };

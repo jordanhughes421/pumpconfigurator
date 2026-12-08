@@ -10,6 +10,7 @@ import { VoluteDetailPage } from './pages/VoluteDetailPage';
 import { CorrelationsPage } from './pages/CorrelationsPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { useUnitStore } from './lib/units';
+import { ConfirmHost } from './components/ConfirmDialog';
 
 function navClass(active: boolean) {
   return `px-2 py-1 rounded ${active ? 'text-zinc-100 bg-zinc-800' : 'text-zinc-400 hover:text-zinc-200'}`;
@@ -65,6 +66,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+      <ConfirmHost />
     </div>
   );
 }

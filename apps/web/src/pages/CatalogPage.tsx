@@ -3,6 +3,10 @@ import { CurveSetPreview } from '../components/CurveSetPreview';
 import { useCatalogStore } from '../stores/catalogStore';
 import type { PumpFamily, PumpModel, PumpSize, CatalogMaterial, CatalogMotor, ComponentDef, ComponentDrawing, ComponentPropertyDef, CurveDataRow } from '../stores/catalogStore';
 import { CERTIFICATION_CODES, OH_BB_LUBRICATION_TYPES } from '@magnum-opus/shared';
+import { confirmDialog } from '../components/ConfirmDialog';
+import { humanize } from '../lib/labels';
+
+const CURVE_NAMES: Record<string, string> = { HQ: 'Head', EQ: 'Efficiency', PQ: 'Power', NPSHR: 'NPSH required' };
 
 const SUB_TABS = ['Pumps', 'Materials', 'Motors', 'Components'] as const;
 type SubTab = typeof SUB_TABS[number];
@@ -85,13 +89,13 @@ function PumpsPanel() {
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="font-medium text-zinc-100">{f.name}</span>
                     <span className="px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded border border-zinc-700">{f.hiTypeCode}</span>
-                    <span className="text-xs text-zinc-500">{f.flowRegime} / {f.orientation} / {f.staging}</span>
+                    <span className="text-xs text-zinc-500">{humanize(f.flowRegime)} · {humanize(f.orientation).toLowerCase()} · {humanize(f.staging).toLowerCase()}</span>
                     <span className="text-xs text-zinc-600">{f.models?.length || 0} models</span>
                   </div>
                 </button>
                 <div className="flex gap-2">
                   <button onClick={() => setEditingFamily(f)} className="px-2 py-1 text-xs text-zinc-400 hover:text-zinc-200 bg-zinc-800 rounded">Edit</button>
-                  <button onClick={async () => { if (confirm(`Delete family "${f.name}" and all its models?`)) await deleteFamily(f.id); }} className="px-2 py-1 text-xs text-red-400 hover:text-red-300 bg-zinc-800 rounded">Delete</button>
+                  <button onClick={async () => { if (await confirmDialog(`Delete family "${f.name}" and all its models?`)) await deleteFamily(f.id); }} className="px-2 py-1 text-xs text-red-400 hover:text-red-300 bg-zinc-800 rounded">Delete</button>
                 </div>
               </div>
 
@@ -128,7 +132,7 @@ function PumpsPanel() {
                           key={m.id}
                           model={m}
                           onEdit={() => setEditingModel(m)}
-                          onDelete={async () => { if (confirm(`Delete model "${m.modelCode}"?`)) await deleteModel(m.id); }}
+                          onDelete={async () => { if (await confirmDialog(`Delete model "${m.modelCode}"?`)) await deleteModel(m.id); }}
                         />
                       ))}
                     </div>
@@ -338,7 +342,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
                 {cs.isReference ? 'Unset Ref' : 'Set as Ref'}
               </button>
               <button
-                onClick={async () => { if (confirm('Delete this curve set and all its curves?')) await deleteCurveSet(cs.id, sizeId); }}
+                onClick={async () => { if (await confirmDialog('Delete this curve set and all its curves?')) await deleteCurveSet(cs.id, sizeId); }}
                 className="px-2 py-0.5 text-[10px] text-red-400 hover:text-red-300 bg-zinc-800 rounded"
               >Delete</button>
             </div>
@@ -378,7 +382,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
                         <div className="p-2 bg-zinc-800/50 rounded border border-zinc-700/30">
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
-                              <span className="text-xs font-mono font-medium text-zinc-100">{c.curveType}</span>
+                              <span className="text-xs font-medium text-zinc-100">{CURVE_NAMES[c.curveType] || c.curveType}</span>
                               <span className="text-xs text-zinc-500">{c.representation}</span>
                               {c.yUnit && <span className="text-xs text-zinc-600">y: {c.yUnit}</span>}
                               {c.validQMin != null && c.validQMax != null && (
@@ -388,7 +392,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
                             <div className="flex gap-1 flex-shrink-0">
                               <button onClick={() => setEditingCurve(c.id)} className="px-2 py-1 text-[11px] text-zinc-400 hover:text-zinc-200 bg-zinc-800 rounded">Edit</button>
                               <button
-                                onClick={async () => { if (confirm(`Delete ${c.curveType} curve?`)) await deleteCurveData(c.id, sizeId); }}
+                                onClick={async () => { if (await confirmDialog(`Delete ${c.curveType} curve?`)) await deleteCurveData(c.id, sizeId); }}
                                 className="px-2 py-1 text-[11px] text-red-400 hover:text-red-300 bg-zinc-800 rounded"
                               >Delete</button>
                             </div>
@@ -692,7 +696,7 @@ function MaterialsPanel() {
                     <div className="text-sm text-zinc-100">{m.commonName}</div>
                     <div className="font-mono text-xs text-zinc-400 break-all">{m.materialCode}</div>
                   </div>
-                  <span className="shrink-0 px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded">{m.materialGroup}</span>
+                  <span className="shrink-0 px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded">{humanize(m.materialGroup)}</span>
                 </div>
                 {m.specification && <div className="mt-1.5 text-xs text-zinc-500">{m.specification}</div>}
                 <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
@@ -703,7 +707,7 @@ function MaterialsPanel() {
                 <div className="mt-2.5 flex gap-2">
                   <button onClick={() => setDetailId(m.id)} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-blue-400">Details</button>
                   <button onClick={() => setEditingId(m.id)} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-zinc-300">Edit</button>
-                  <button onClick={async () => { if (confirm(`Delete material "${m.commonName}"?`)) await deleteMaterial(m.id); }} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-red-400 ml-auto">Delete</button>
+                  <button onClick={async () => { if (await confirmDialog(`Delete material "${m.commonName}"?`)) await deleteMaterial(m.id); }} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-red-400 ml-auto">Delete</button>
                 </div>
               </div>
             )
@@ -742,7 +746,7 @@ function MaterialsPanel() {
                     <td className="py-2 pr-4 font-mono text-zinc-100">{m.materialCode}</td>
                     <td className="py-2 pr-4 text-zinc-300">{m.commonName}</td>
                     <td className="py-2 pr-4">
-                      <span className="px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded">{m.materialGroup}</span>
+                      <span className="px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded">{humanize(m.materialGroup)}</span>
                     </td>
                     <td className="py-2 pr-4 text-zinc-500 text-xs">{m.specification || '-'}</td>
                     <td className="py-2 pr-4 text-zinc-400">{m.maxTemperatureC != null ? `${m.maxTemperatureC} C` : '-'}</td>
@@ -754,7 +758,7 @@ function MaterialsPanel() {
                       <div className="flex gap-2 justify-end">
                         <button onClick={() => setDetailId(m.id)} className="px-2 py-1 text-xs text-blue-400 hover:text-blue-300 bg-zinc-800 rounded">Details</button>
                         <button onClick={() => setEditingId(m.id)} className="px-2 py-1 text-xs text-zinc-400 hover:text-zinc-200 bg-zinc-800 rounded">Edit</button>
-                        <button onClick={async () => { if (confirm(`Delete material "${m.commonName}"?`)) await deleteMaterial(m.id); }} className="px-2 py-1 text-xs text-red-400 hover:text-red-300 bg-zinc-800 rounded">Delete</button>
+                        <button onClick={async () => { if (await confirmDialog(`Delete material "${m.commonName}"?`)) await deleteMaterial(m.id); }} className="px-2 py-1 text-xs text-red-400 hover:text-red-300 bg-zinc-800 rounded">Delete</button>
                       </div>
                     </td>
                   </tr>
@@ -1090,7 +1094,7 @@ function MotorsPanel() {
                     {m.domesticManufactured && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">DOM</span>}
                   </div>
                   <button onClick={() => setEditingId(m.id)} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-zinc-300">Edit</button>
-                  <button onClick={async () => { if (confirm('Delete this motor?')) await deleteMotor(m.id); }} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-red-400">Delete</button>
+                  <button onClick={async () => { if (await confirmDialog('Delete this motor?')) await deleteMotor(m.id); }} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-red-400">Delete</button>
                 </div>
               </div>
             )
@@ -1145,7 +1149,7 @@ function MotorsPanel() {
                     <td className="py-2 text-right">
                       <div className="flex gap-2 justify-end">
                         <button onClick={() => setEditingId(m.id)} className="px-2 py-1 text-xs text-zinc-400 hover:text-zinc-200 bg-zinc-800 rounded">Edit</button>
-                        <button onClick={async () => { if (confirm('Delete this motor?')) await deleteMotor(m.id); }} className="px-2 py-1 text-xs text-red-400 hover:text-red-300 bg-zinc-800 rounded">Delete</button>
+                        <button onClick={async () => { if (await confirmDialog('Delete this motor?')) await deleteMotor(m.id); }} className="px-2 py-1 text-xs text-red-400 hover:text-red-300 bg-zinc-800 rounded">Delete</button>
                       </div>
                     </td>
                   </tr>
@@ -1457,7 +1461,7 @@ function ComponentDetailPanel({ comp, allModels, onUpdateComp, onAddPartNumber, 
                       Edit
                     </button>
                     <button
-                      onClick={async () => { if (confirm(`Delete part number "${pn.partNumber}" and all its drawings?`)) await onDeletePartNumber(pn.id); }}
+                      onClick={async () => { if (await confirmDialog(`Delete part number "${pn.partNumber}" and all its drawings?`)) await onDeletePartNumber(pn.id); }}
                       className="text-xs text-red-400 hover:text-red-300"
                     >
                       Delete
@@ -1517,7 +1521,7 @@ function ComponentDetailPanel({ comp, allModels, onUpdateComp, onAddPartNumber, 
                     <span className="ml-auto" />
                     <button onClick={() => setEditingProp(pd.id)} className="text-xs text-zinc-400 hover:text-zinc-200">Edit</button>
                     <button
-                      onClick={async () => { if (confirm(`Delete property "${pd.displayName}"?`)) await onDeletePropertyDef(pd.id); }}
+                      onClick={async () => { if (await confirmDialog(`Delete property "${pd.displayName}"?`)) await onDeletePropertyDef(pd.id); }}
                       className="text-xs text-red-400 hover:text-red-300"
                     >Delete</button>
                   </div>
@@ -1574,7 +1578,7 @@ function PartNumberDrawings({ pn, onAddDrawing, onUpdateDrawing, onDeleteDrawing
               {d.title && <span className="text-xs text-zinc-400 flex-1">{d.title}</span>}
               <a href={d.drawingUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-400 hover:text-blue-300 underline">Open</a>
               <button onClick={() => setEditingDrawing(d)} className="text-xs text-zinc-400 hover:text-zinc-200">Edit</button>
-              <button onClick={async () => { if (confirm(`Delete drawing "${d.drawingNumber}"?`)) await onDeleteDrawing(d.id); }} className="text-xs text-red-400 hover:text-red-300">Delete</button>
+              <button onClick={async () => { if (await confirmDialog(`Delete drawing "${d.drawingNumber}"?`)) await onDeleteDrawing(d.id); }} className="text-xs text-red-400 hover:text-red-300">Delete</button>
             </div>
           ))}
         </div>
