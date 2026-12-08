@@ -5,6 +5,7 @@ import type { CertificationCode } from '@magnum-opus/shared';
 import { getFilteredMaterials } from '../services/materialEngine.js';
 import { getMutualRequirements } from '../services/certificationEngine.js';
 import { validateMaterialSelection } from '../services/validationEngine.js';
+import { isApi610MaterialClass } from '../services/complianceRules.js';
 
 const router: Router = Router();
 const prisma = new PrismaClient();
@@ -60,7 +61,14 @@ router.get('/options', async (req, res, next) => {
     // Parse optional lubrication type
     const lubricationType = req.query.lubricationType as string | undefined;
 
-    // Expand mutual requirements (e.g., NSF372 → also NSF61)
+    // Parse optional API 610 material class
+    const api610Class = req.query.api610Class as string | undefined;
+    if (api610Class !== undefined && !isApi610MaterialClass(api610Class)) {
+      res.status(400).json({ error: `Invalid API 610 material class: ${api610Class}` });
+      return;
+    }
+
+    // Expand mutual requirements (NSF61 → also NSF372)
     const expandedCerts = await getMutualRequirements(certs);
 
     // Check component exists
@@ -76,6 +84,7 @@ router.get('/options', async (req, res, next) => {
       temperature_c: tempC,
       certifications: expandedCerts,
       lubrication_type: lubricationType,
+      api610_material_class: api610Class,
     });
 
     res.json({
@@ -269,7 +278,10 @@ router.put('/:id/components', async (req, res, next) => {
 // POST /api/materials/validate — Validate a complete set of material selections
 router.post('/validate', async (req, res, next) => {
   try {
-    const { hi_type_code, certifications, selections } = req.body;
+    const {
+      hi_type_code, certifications, selections,
+      pump_size_id, num_stages, manufactured_in_us, api610_material_class,
+    } = req.body;
 
     // Validate hi_type_code
     if (!hi_type_code || typeof hi_type_code !== 'string') {
@@ -308,7 +320,21 @@ router.post('/validate', async (req, res, next) => {
     // Expand mutual requirements
     const expandedCerts = await getMutualRequirements(certifications as CertificationCode[]);
 
-    const messages = await validateMaterialSelection(selections, hi_type_code, expandedCerts);
+    if (api610_material_class != null && !isApi610MaterialClass(api610_material_class)) {
+      res.status(400).json({ error: `Invalid API 610 material class: ${api610_material_class}` });
+      return;
+    }
+    if (pump_size_id != null && !UUID_RE.test(pump_size_id)) {
+      res.status(400).json({ error: 'pump_size_id must be a UUID' });
+      return;
+    }
+
+    const messages = await validateMaterialSelection(selections, hi_type_code, expandedCerts, {
+      pump_size_id: pump_size_id ?? null,
+      num_stages: typeof num_stages === 'number' ? num_stages : 1,
+      manufactured_in_us: typeof manufactured_in_us === 'boolean' ? manufactured_in_us : null,
+      api610_material_class: api610_material_class ?? null,
+    });
 
     // Derive status
     const summary = {

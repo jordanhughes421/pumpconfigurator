@@ -77,6 +77,7 @@ model PumpSize {
   model             PumpModel             @relation(fields: [modelId], references: [id])
   curveSets         PerformanceCurveSet[]
   configurations    PumpConfigurationRecord[]
+  wettedAreas       ComponentWettedArea[]
 
   @@unique([modelId, sizeDesignation])
   @@index([ratedFlowM3h, ratedHeadM, minFlowM3h, maxFlowM3h], map: "idx_size_operating_envelope")
@@ -86,6 +87,20 @@ model PumpSize {
 // =============================================================================
 // §5.1 Performance Curve Tables
 // =============================================================================
+
+// Wetted surface area of one instance of a component on a given pump size (NSF 372 weighting).
+// Per-stage components store the area of one stage; the engine multiplies by stage count.
+model ComponentWettedArea {
+  sizeId        String  @map("size_id")
+  componentKey  String  @map("component_key") @db.VarChar(50)
+  wettedAreaCm2 Decimal @map("wetted_area_cm2") @db.Decimal(12, 2)
+  source        String  @default("cad") @db.VarChar(20) // "cad", "drawing", "estimated"
+
+  size PumpSize @relation(fields: [sizeId], references: [id], onDelete: Cascade)
+
+  @@id([sizeId, componentKey])
+  @@map("component_wetted_area")
+}
 
 model PerformanceCurveSet {
   id                 String   @id @default(uuid())
@@ -450,6 +465,8 @@ model Project {
   description    String?  @db.Text
   certifications Json     @default("[]")
   cmtrLevel      String   @default("none") @map("cmtr_level") @db.VarChar(10)
+  // API 610 material class (I-1 … D-2); required for the API 610 material check
+  api610MaterialClass String? @map("api610_material_class") @db.VarChar(10)
   defaultUnits   String   @default("metric") @map("default_units") @db.VarChar(10)
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz()
 
@@ -482,6 +499,8 @@ model PumpConfigurationRecord {
   baseplateGroutType String?  @map("baseplate_grout_type") @db.VarChar(30)
   baseplateDomestic  Boolean  @default(false) @map("baseplate_domestic")
   numStages          Int      @default(1) @map("num_stages")
+  // BABA manufactured-product test: null = not declared
+  manufacturedInUs   Boolean? @map("manufactured_in_us")
   dutyFlowM3h        Decimal  @map("duty_flow_m3h") @db.Decimal(10, 2)
   dutyHeadM          Decimal  @map("duty_head_m") @db.Decimal(10, 2)
   npshaM             Decimal  @map("npsha_m") @db.Decimal(6, 2)
@@ -513,6 +532,9 @@ model ComponentMaterialSelectionRecord {
   coatingSpec        String? @map("coating_spec") @db.VarChar(100)
   cmtrRequired       Boolean @default(false) @map("cmtr_required")
   cmtrType           String? @map("cmtr_type") @db.VarChar(10)
+  // BABA 55 % domestic component cost test
+  componentCost      Decimal? @map("component_cost") @db.Decimal(12, 2)
+  isDomestic         Boolean? @map("is_domestic")
   babaCompliant      Boolean? @map("baba_compliant")
   nsf61Compliant     Boolean? @map("nsf61_compliant")
   nsf372Compliant    Boolean? @map("nsf372_compliant")

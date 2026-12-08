@@ -2,7 +2,14 @@
 // 5-step filtering pipeline: base → temperature → certifications → galvanic → sort
 
 import { PrismaClient } from '@prisma/client';
-import type { CertificationCode, MaterialGroup } from '@magnum-opus/shared';
+import type { CertificationCode } from '@magnum-opus/shared';
+import {
+  annotateBabaOrigin,
+  filterByApi610Class,
+  flagLeadAdvisory,
+  isApi610MaterialClass,
+  type BabaOriginStatus,
+} from './complianceRules.js';
 
 const prisma = new PrismaClient();
 
@@ -21,8 +28,12 @@ export interface MaterialOption {
   cost_tier: number;
   // Certification annotations
   nsf61_compliant?: boolean;
+  /** Advisory: this material alone is at or below 0.25 % lead. Pass/fail is the weighted average. */
   nsf372_compliant?: boolean;
-  baba_status?: 'compliant' | 'non_compliant' | 'exempt';
+  /** Advisory: this material alone is above 0.25 % lead (NSF 372 active). */
+  lead_advisory?: boolean;
+  /** Origin annotation for the BABA 55 % cost test. No material is exempt. */
+  baba_status?: BabaOriginStatus;
   requires_coating?: boolean;
   coating_spec?: string;
   galvanic_warning?: string;
@@ -43,6 +54,8 @@ export interface MaterialContext {
   certifications: CertificationCode[];
   adjacent_materials?: Map<string, string>; // material_group by component_key
   lubrication_type?: string;
+  /** Selected API 610 material class (I-1 … D-2). Without it API 610 does not filter. */
+  api610_material_class?: string | null;
 }
 
 // Simplified galvanic compatibility groups (ordered by nobility)
@@ -137,7 +150,7 @@ export async function getFilteredMaterials(
 
   // Step 3 — Apply certification filters
   for (const certCode of context.certifications) {
-    materials = await applyCertFilter(materials, certCode, componentDef);
+    materials = await applyCertFilter(materials, certCode, componentDef, context);
   }
 
   // Step 4 — Galvanic compatibility annotation
@@ -173,7 +186,8 @@ export async function getFilteredMaterials(
 async function applyCertFilter(
   materials: MaterialOption[],
   certCode: CertificationCode,
-  compDef: ComponentDef
+  compDef: ComponentDef,
+  context: Pick<MaterialContext, 'api610_material_class'> = {}
 ): Promise<MaterialOption[]> {
   switch (certCode) {
     case 'NSF61': {
@@ -183,25 +197,16 @@ async function applyCertFilter(
 
     case 'NSF372': {
       if (!compDef.isWetted) return materials; // Only applies to wetted
-      // Filter by lead content ≤ 0.25%
-      return materials
-        .filter(m => m.lead_content_pct === null || m.lead_content_pct <= 0.25)
-        .map(m => ({ ...m, nsf372_compliant: true }));
+      // Advisory only (v4.1 §6.3). NSF 372 is a wetted-area-weighted average over the
+      // whole pump, so a material above 0.25 % lead is flagged, not removed. The
+      // pass/fail check is in validationEngine.
+      return flagLeadAdvisory(materials);
     }
 
     case 'BABA': {
-      // BABA does NOT filter — only annotates
-      return materials.map(m => {
-        let baba_status: 'compliant' | 'non_compliant' | 'exempt';
-        if (!m.is_ferrous) {
-          baba_status = 'exempt';
-        } else if (m.domestic_source_available) {
-          baba_status = 'compliant';
-        } else {
-          baba_status = 'non_compliant';
-        }
-        return { ...m, baba_status };
-      });
+      // BABA does NOT filter. The pump is a manufactured product (2 CFR 184), so every
+      // component, ferrous or not, counts toward the 55 % cost test in validationEngine.
+      return annotateBabaOrigin(materials);
     }
 
     case 'FM':
@@ -212,9 +217,11 @@ async function applyCertFilter(
     }
 
     case 'API610': {
-      // Remove cast iron from pressure boundary only
-      if (!compDef.isPressureBoundary) return materials;
-      return materials.filter(m => m.material_group !== 'cast_iron');
+      // Keep only what the selected material class allows for this component. Cast iron
+      // pressure casings survive only in I-1 and I-2. No class selected = no filtering;
+      // validationEngine reports the missing class.
+      const cls = context.api610_material_class;
+      return filterByApi610Class(materials, compDef, isApi610MaterialClass(cls) ? cls : null);
     }
 
     case 'ATEX': {

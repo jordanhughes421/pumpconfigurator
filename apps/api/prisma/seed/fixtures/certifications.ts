@@ -1,10 +1,10 @@
 import { Prisma } from '@prisma/client';
 
 export const certifications: Prisma.CertificationCreateInput[] = [
-  { code: 'NSF61', fullName: 'NSF/ANSI 61 — Drinking Water Components', category: 'potable_water', isMaterialConstraining: true, isSourcingConstraining: false, isDocumentationOnly: false },
-  { code: 'NSF372', fullName: 'NSF/ANSI 372 — Lead Content', category: 'potable_water', isMaterialConstraining: true, isSourcingConstraining: false, isDocumentationOnly: false, mutualRequirements: 'NSF61' },
+  { code: 'NSF61', fullName: 'NSF/ANSI/CAN 61 — Drinking Water System Components – Health Effects', category: 'potable_water', isMaterialConstraining: true, isSourcingConstraining: false, isDocumentationOnly: false, mutualRequirements: 'NSF372' },
+  { code: 'NSF372', fullName: 'NSF/ANSI/CAN 372 — Lead Content', category: 'potable_water', isMaterialConstraining: true, isSourcingConstraining: false, isDocumentationOnly: false, mutualRequirements: null },
   { code: 'BABA', fullName: 'Build America, Buy America Act', category: 'sourcing', isMaterialConstraining: false, isSourcingConstraining: true, isDocumentationOnly: false },
-  { code: 'FM', fullName: 'FM Approved — FM 1319', category: 'fire', isMaterialConstraining: true, isSourcingConstraining: false, isDocumentationOnly: false },
+  { code: 'FM', fullName: 'FM Approved', category: 'fire', isMaterialConstraining: true, isSourcingConstraining: false, isDocumentationOnly: false },
   { code: 'UL448', fullName: 'UL Listed — UL 448', category: 'fire', isMaterialConstraining: true, isSourcingConstraining: false, isDocumentationOnly: false },
   { code: 'API610', fullName: 'API 610 12th Ed.', category: 'industry', isMaterialConstraining: true, isSourcingConstraining: false, isDocumentationOnly: false },
   { code: 'NFPA20', fullName: 'NFPA 20 — Fire Pumps', category: 'fire', isMaterialConstraining: false, isSourcingConstraining: false, isDocumentationOnly: false },

@@ -4,6 +4,7 @@
 import { PrismaClient } from '@prisma/client';
 import type { CertificationCode } from '@magnum-opus/shared';
 import { checkGalvanicRisk, getFilteredMaterials } from './materialEngine.js';
+import { evaluateApi610Class, evaluateBaba, evaluateNsf372 } from './complianceRules.js';
 
 const prisma = new PrismaClient();
 
@@ -14,9 +15,24 @@ export interface ValidationMessage {
   component_key?: string;
 }
 
-interface SelectionInput {
+export interface SelectionInput {
   component_key: string;
   material_id: string;
+  /** Cost of this component line, for the BABA 55 % test. */
+  component_cost?: number | null;
+  /** Component mined, produced or manufactured in the US. */
+  is_domestic?: boolean | null;
+}
+
+/** Whole-pump inputs the v4.1 rules need in addition to the material selections. */
+export interface ValidationContext {
+  /** Pump size, to look up wetted areas for the NSF 372 weighting. */
+  pump_size_id?: string | null;
+  num_stages?: number;
+  /** BABA: pump manufactured in the US. null/undefined = not declared. */
+  manufactured_in_us?: boolean | null;
+  /** API 610 material class selected for the project. */
+  api610_material_class?: string | null;
 }
 
 // Adjacency pairs for galvanic compatibility checks
@@ -44,7 +60,8 @@ const ADJACENCY_PAIRS: Record<string, [string, string][]> = {
 export async function validateMaterialSelection(
   selections: SelectionInput[],
   hiTypeCode: string,
-  certs: CertificationCode[]
+  certs: CertificationCode[],
+  context: ValidationContext = {}
 ): Promise<ValidationMessage[]> {
   const messages: ValidationMessage[] = [];
 
@@ -67,6 +84,8 @@ export async function validateMaterialSelection(
     materialCode: string;
     commonName: string;
     materialGroup: string;
+    specification: string | null;
+    unsNumber: string | null;
     leadContentPct: number | null;
     isFerrous: boolean | null;
     domesticSourceAvailable: boolean;
@@ -82,7 +101,9 @@ export async function validateMaterialSelection(
         materialCode: m.materialCode,
         commonName: m.commonName,
         materialGroup: m.materialGroup,
-        leadContentPct: m.leadContentPct ? Number(m.leadContentPct) : null,
+        specification: m.specification,
+        unsNumber: m.unsNumber,
+        leadContentPct: m.leadContentPct !== null ? Number(m.leadContentPct) : null,
         isFerrous: m.isFerrous,
         domesticSourceAvailable: m.domesticSourceAvailable,
       });
@@ -101,50 +122,68 @@ export async function validateMaterialSelection(
     }
   }
 
-  // 2. NSF 372 weighted lead average (if certs includes NSF372)
+  // 2. NSF 372 — wetted-area-weighted average lead over the whole pump (v4.1 §6.3).
+  //    Reported as "not evaluated" when an area or a material is missing.
   if (certs.includes('NSF372')) {
-    const wettedComps = compDefs.filter(c => c.isWetted);
-    let totalLead = 0;
-    let wettedCount = 0;
-
-    for (const comp of wettedComps) {
-      const matId = selectionMap.get(comp.componentKey);
-      if (!matId) continue;
-      const mat = materialsById.get(matId);
-      if (!mat) continue;
-
-      wettedCount++;
-      totalLead += mat.leadContentPct ?? 0;
+    const areas = new Map<string, number>();
+    if (context.pump_size_id) {
+      const rows = await prisma.componentWettedArea.findMany({
+        where: { sizeId: context.pump_size_id },
+      });
+      for (const row of rows) areas.set(row.componentKey, Number(row.wettedAreaCm2));
     }
-
-    if (wettedCount > 0) {
-      // SPEC_DEVIATION: Using arithmetic mean, not surface-area-weighted mean.
-      // Surface area weights need to be added to component_definition table.
-      const avgLead = totalLead / wettedCount;
-      if (avgLead > 0.25) {
-        messages.push({
-          tier: 'cert_block',
-          code: 'NSF372_WEIGHTED_LEAD',
-          message: `Average lead content ${avgLead.toFixed(3)}% exceeds 0.25% limit`,
-        });
-      }
-    }
+    messages.push(...evaluateNsf372(
+      compDefs,
+      selections.flatMap(sel => {
+        const mat = materialsById.get(sel.material_id);
+        return mat ? [{
+          component_key: sel.component_key,
+          lead_content_pct: mat.leadContentPct,
+          material_name: mat.commonName,
+        }] : [];
+      }),
+      areas,
+      context.num_stages ?? 1
+    ));
   }
 
-  // 3. BABA compliance (if certs includes BABA)
+  // 3. BABA — manufactured-product test on the pump as a whole (2 CFR 184):
+  //    made in the US and more than 55 % of component cost of US origin.
   if (certs.includes('BABA')) {
-    for (const sel of selections) {
-      const mat = materialsById.get(sel.material_id);
-      if (!mat) continue;
-      if (mat.isFerrous && !mat.domesticSourceAvailable) {
-        messages.push({
-          tier: 'cert_block',
-          code: 'BABA_VIOLATION',
-          message: `${sel.component_key}: no domestic source for ${mat.commonName}`,
+    messages.push(...evaluateBaba({
+      manufactured_in_us: context.manufactured_in_us,
+      selections: selections.map(sel => {
+        const mat = materialsById.get(sel.material_id);
+        return {
           component_key: sel.component_key,
-        });
-      }
-    }
+          component_cost: sel.component_cost,
+          is_domestic: sel.is_domestic,
+          material_name: mat?.commonName,
+          domestic_source_available: mat?.domesticSourceAvailable,
+        };
+      }),
+    }));
+  }
+
+  // 3b. API 610 — materials must fall inside the selected material class.
+  if (certs.includes('API610')) {
+    messages.push(...evaluateApi610Class(
+      context.api610_material_class,
+      selections.flatMap(sel => {
+        const comp = compDefs.find(c => c.componentKey === sel.component_key);
+        const mat = materialsById.get(sel.material_id);
+        return comp && mat ? [{
+          component: comp,
+          material: {
+            material_group: mat.materialGroup,
+            material_code: mat.materialCode,
+            common_name: mat.commonName,
+            specification: mat.specification,
+            uns_number: mat.unsNumber,
+          },
+        }] : [];
+      })
+    ));
   }
 
   // 4. Per-component certification recheck
@@ -157,7 +196,8 @@ export async function validateMaterialSelection(
 
     try {
       const { materials: filtered } = await getFilteredMaterials(comp.id, {
-        certifications: certs,
+        // API 610 class membership is reported by its own message above
+        certifications: certs.filter(c => c !== 'API610'),
       });
       const materialStillValid = filtered.some(m => m.id === sel.material_id);
       if (!materialStillValid) {
