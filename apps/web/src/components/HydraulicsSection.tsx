@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { confirmDialog } from './ConfirmDialog';
+import { UnitInput } from './UnitInput';
+import { useUnits } from '../lib/units';
 
 // Model setup: the model's impellers, its volutes (casings, diffusers), and which
 // pairs of them are valid. Each carries a pattern number and a part number.
@@ -57,6 +59,7 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
   const [data, setData] = useState<HydraulicsData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const u = useUnits();
 
   const reload = useCallback(() => apiGet<HydraulicsData>(base).then(setData), [base]);
   useEffect(() => {
@@ -81,6 +84,14 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
   }, [reload]);
 
   if (!data) return <p className="text-sm text-zinc-500">{error ? `Could not load: ${error}` : 'Loading impellers and volutes...'}</p>;
+
+  // A diameter typed in the shown unit, as millimetres. Untouched text keeps the
+  // stored value, so switching to US units and tabbing through never drifts it.
+  const typedLength = (text: string, stored: number | null): number | null => {
+    if (text === u.plain(stored, 'length')) return stored;
+    if (text.trim() === '' || !isFinite(Number(text))) return null;
+    return Number(u.from(Number(text), 'length').toFixed(2));
+  };
 
   // Save a text field when the user leaves it, only if it changed
   const saveOnBlur = (url: string, key: string, current: string | null) =>
@@ -120,7 +131,7 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
               </label>
               <div className={label}>
                 Full diameter
-                <span className="text-xs text-zinc-200 py-1">{i.full_diameter_mm ?? '-'} mm</span>
+                <span className="text-xs text-zinc-200 py-1">{u.val(i.full_diameter_mm, 'length')}</span>
               </div>
               <Link to={`/geometry/impellers/${i.id}`} className={`${smallButton} text-center`}>Geometry</Link>
             </li>
@@ -188,14 +199,14 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
                     onBlur={e => { const v = e.target.value.trim(); if (v !== (h.name ?? '')) run(() => apiPut(`${base}/${h.id}`, { name: v || null })); }} />
                 </label>
                 <label className={label}>
-                  Min diameter, mm
-                  <input key={`mn-${h.min_trim_mm}`} type="number" defaultValue={h.min_trim_mm ?? ''} disabled={busy} className={field}
-                    onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== h.min_trim_mm) run(() => apiPut(`${base}/${h.id}`, { min_trim_mm: v })); }} />
+                  Min diameter ({u.label('length')})
+                  <input key={`mn-${h.min_trim_mm}-${u.system}`} type="number" step="any" defaultValue={u.plain(h.min_trim_mm, 'length')} disabled={busy} className={field}
+                    onBlur={e => { const v = typedLength(e.target.value, h.min_trim_mm); if (v !== h.min_trim_mm) run(() => apiPut(`${base}/${h.id}`, { min_trim_mm: v })); }} />
                 </label>
                 <label className={label}>
-                  Max diameter, mm
-                  <input key={`mx-${h.max_trim_mm}`} type="number" defaultValue={h.max_trim_mm ?? ''} disabled={busy} className={field}
-                    onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== h.max_trim_mm) run(() => apiPut(`${base}/${h.id}`, { max_trim_mm: v })); }} />
+                  Max diameter ({u.label('length')})
+                  <input key={`mx-${h.max_trim_mm}-${u.system}`} type="number" step="any" defaultValue={u.plain(h.max_trim_mm, 'length')} disabled={busy} className={field}
+                    onBlur={e => { const v = typedLength(e.target.value, h.max_trim_mm); if (v !== h.max_trim_mm) run(() => apiPut(`${base}/${h.id}`, { max_trim_mm: v })); }} />
                 </label>
                 <label className={label}>
                   Status
@@ -255,9 +266,8 @@ function AddImpeller({ modelId, busy, defaultDiameter, run }: { modelId: string;
       <label className={label}>Part number
         <input value={part} onChange={e => setPart(e.target.value)} maxLength={100} className={`${field} font-mono`} />
       </label>
-      <label className={label}>Full diameter, mm
-        <input type="number" value={diameter} onChange={e => setDiameter(e.target.value)} className={field} />
-      </label>
+      <UnitInput label="Full diameter" q="length" value={diameter} onChange={setDiameter}
+        className={field} wrapperClassName={label} labelClassName="" />
       <button type="submit" disabled={busy || !ok} className={primaryButton}>Add impeller</button>
     </form>
   );
@@ -308,6 +318,7 @@ function AddHydraulic({
 }) {
   const [impellerId, setImpellerId] = useState('');
   const [voluteId, setVoluteId] = useState('');
+  const u = useUnits();
   if (data.impellers.length === 0 || data.volutes.length === 0) return null;
 
   const paired = new Set(data.hydraulics.map(h => `${h.impeller_id}|${h.volute_id}`));
@@ -322,7 +333,7 @@ function AddHydraulic({
     >
       <label className={label}>New combination: impeller
         <select value={imp} onChange={e => setImpellerId(e.target.value)} className={field}>
-          {data.impellers.map(i => <option key={i.id} value={i.id}>{impellerName(i.id)}{i.full_diameter_mm ? `, ${i.full_diameter_mm} mm` : ''}</option>)}
+          {data.impellers.map(i => <option key={i.id} value={i.id}>{impellerName(i.id)}{i.full_diameter_mm ? `, ${u.val(i.full_diameter_mm, 'length')}` : ''}</option>)}
         </select>
       </label>
       <label className={label}>Runs in
