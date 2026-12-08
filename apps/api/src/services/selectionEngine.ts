@@ -1,7 +1,7 @@
 import { PrismaClient, Prisma } from '@prisma/client';
 import type {
   DutyPoint, SiteConstraints, PumpCandidate, HITypeCode, FlowRegime,
-  CandidateDutyPerformance, ScoreComponent,
+  CandidateDutyPerformance, ScoreComponent, CurveSet,
 } from '@magnum-opus/shared';
 import {
   findTrimForDuty, scaleCurveByTrim, findBepFlow, evaluatePerformanceAtFlow, classifyOperatingRegion,
@@ -11,35 +11,94 @@ import { getReferenceCurveSet } from './curveEngine.js';
 /** Head tolerance below duty that still counts as meeting it (ANSI/HI 14.6 grade 1U). */
 const HEAD_TOLERANCE = 0.97;
 
+// --- Pure rules (unit tested, no database) ------------------------------------
+
+export interface RatedValues {
+  rated_flow_m3h: number;
+  rated_head_m: number;
+  rated_efficiency_pct: number;
+  rated_npshr_m: number;
+}
+
 /**
- * Trim the impeller for the duty head and evaluate the pump at the duty flow.
- * Returns null when the size has no reference curves or the duty flow is off the curve.
+ * Score one candidate for a duty point. Uses performance at the duty flow on the
+ * trimmed curve when the size has curves (atDuty), and the catalog rated values
+ * when it does not. The breakdown lists every adder so the UI can explain a rank.
  */
+export function scoreCandidate(
+  duty: Pick<DutyPoint, 'flow_m3h' | 'head_m' | 'npsha_m'>,
+  rated: RatedValues,
+  atDuty: CandidateDutyPerformance | null,
+): { score: number; pct_of_bep: number; operating_region: 'POR' | 'AOR' | 'outside'; breakdown: ScoreComponent[] } {
+  const pctOfBep = atDuty ? atDuty.pct_of_bep : (duty.flow_m3h / rated.rated_flow_m3h) * 100;
+  const operatingRegion = atDuty ? atDuty.operating_region : classifyOperatingRegion(pctOfBep);
+  const efficiency = atDuty ? atDuty.efficiency_pct : rated.rated_efficiency_pct;
+  const npshMargin = atDuty ? atDuty.npsh_margin_m : duty.npsha_m - rated.rated_npshr_m;
+
+  const breakdown: ScoreComponent[] = [{ label: 'Base score', points: 100 }];
+  const add = (label: string, points: number) => breakdown.push({ label, points: Math.round(points * 100) / 100 });
+
+  if (operatingRegion === 'POR') add('Duty flow in preferred operating region', 20);
+  else if (operatingRegion === 'AOR') add('Duty flow in allowable operating region', 5);
+  else add('Duty flow outside allowable operating region', -30);
+
+  add(`Efficiency ${efficiency.toFixed(1)}% ${atDuty ? 'at duty' : '(rated)'} \u00D7 0.5`, efficiency * 0.5);
+
+  // Head proximity bonus: prefer pumps requiring minimal trim
+  const headRatio = rated.rated_head_m / duty.head_m;
+  if (headRatio >= 1.0 && headRatio <= 1.1) add('Rated head within 10% of duty head', 10);
+  else if (headRatio > 1.1 && headRatio <= 1.2) add('Rated head within 20% of duty head', 5);
+
+  if (npshMargin < 1.0) add('NPSH margin under 1 m', -20);
+  if (atDuty && !atDuty.meets_head) add('Cannot reach duty head at full impeller diameter', -30);
+
+  const score = breakdown.reduce((sum, b) => sum + b.points, 0);
+  return {
+    score: Math.round(score * 100) / 100,
+    pct_of_bep: Math.round(pctOfBep * 100) / 100,
+    operating_region: operatingRegion,
+    breakdown,
+  };
+}
+
+/**
+ * Trim the impeller for the duty head and evaluate the pump at the duty flow on a
+ * reference curve set. Returns null when the duty flow is off the curve.
+ */
+export function evaluateDutyOnCurves(
+  ref: CurveSet, duty: Pick<DutyPoint, 'flow_m3h' | 'head_m' | 'npsha_m'>, minImpellerMm: number, maxImpellerMm: number,
+): CandidateDutyPerformance | null {
+  if (ref.HQ.representation !== 'polynomial') return null;
+  const trim = findTrimForDuty(ref, duty.flow_m3h, duty.head_m, minImpellerMm, maxImpellerMm);
+  const trimmed = trim === ref.impeller_diameter_mm ? ref : scaleCurveByTrim(ref, trim);
+  const bepFlow = findBepFlow(trimmed);
+  const perf = evaluatePerformanceAtFlow(trimmed, duty.flow_m3h, bepFlow);
+  if (!perf) return null;
+
+  return {
+    trim_mm: trim,
+    head_m: perf.head_m,
+    efficiency_pct: perf.efficiency_pct,
+    power_kw: perf.power_kw,
+    npshr_m: perf.npshr_m,
+    npsh_margin_m: Math.round((duty.npsha_m - perf.npshr_m) * 100) / 100,
+    pct_of_bep: perf.pct_of_bep,
+    bep_flow_m3h: bepFlow === null ? null : Math.round(bepFlow * 100) / 100,
+    operating_region: perf.operating_region,
+    meets_head: perf.head_m >= duty.head_m * HEAD_TOLERANCE,
+  };
+}
+
+// --- Data access ---------------------------------------------------------------
+
+/** Load the size's reference curves and evaluate the duty on them; null when it has none. */
 async function evaluateAtDuty(
   sizeId: string, duty: DutyPoint, minImpellerMm: number, maxImpellerMm: number,
 ): Promise<CandidateDutyPerformance | null> {
   try {
     const ref = await getReferenceCurveSet(sizeId);
-    if (!ref || ref.HQ.representation !== 'polynomial') return null;
-
-    const trim = findTrimForDuty(ref, duty.flow_m3h, duty.head_m, minImpellerMm, maxImpellerMm);
-    const trimmed = trim === ref.impeller_diameter_mm ? ref : scaleCurveByTrim(ref, trim);
-    const bepFlow = findBepFlow(trimmed);
-    const perf = evaluatePerformanceAtFlow(trimmed, duty.flow_m3h, bepFlow);
-    if (!perf) return null;
-
-    return {
-      trim_mm: trim,
-      head_m: perf.head_m,
-      efficiency_pct: perf.efficiency_pct,
-      power_kw: perf.power_kw,
-      npshr_m: perf.npshr_m,
-      npsh_margin_m: Math.round((duty.npsha_m - perf.npshr_m) * 100) / 100,
-      pct_of_bep: perf.pct_of_bep,
-      bep_flow_m3h: bepFlow === null ? null : Math.round(bepFlow * 100) / 100,
-      operating_region: perf.operating_region,
-      meets_head: perf.head_m >= duty.head_m * HEAD_TOLERANCE,
-    };
+    if (!ref) return null;
+    return evaluateDutyOnCurves(ref, duty, minImpellerMm, maxImpellerMm);
   } catch {
     return null;
   }
@@ -142,29 +201,11 @@ export async function findCandidates(
     const ratedPower = Number(c.rated_power_kw ?? 0);
     const ratedNpshr = Number(c.rated_npshr_m ?? 0);
 
-    const pctOfBep = atDuty ? atDuty.pct_of_bep : (duty.flow_m3h / ratedFlow) * 100;
-    const operatingRegion = atDuty ? atDuty.operating_region : classifyOperatingRegion(pctOfBep);
-    const efficiency = atDuty ? atDuty.efficiency_pct : ratedEfficiency;
-    const npshMargin = atDuty ? atDuty.npsh_margin_m : duty.npsha_m - ratedNpshr;
-
-    const breakdown: ScoreComponent[] = [{ label: 'Base score', points: 100 }];
-    const add = (label: string, points: number) => breakdown.push({ label, points: Math.round(points * 100) / 100 });
-
-    if (operatingRegion === 'POR') add('Duty flow in preferred operating region', 20);
-    else if (operatingRegion === 'AOR') add('Duty flow in allowable operating region', 5);
-    else add('Duty flow outside allowable operating region', -30);
-
-    add(`Efficiency ${efficiency.toFixed(1)}% ${atDuty ? 'at duty' : '(rated)'} \u00D7 0.5`, efficiency * 0.5);
-
-    // Head proximity bonus — prefer pumps requiring minimal trim
-    const headRatio = ratedHead / duty.head_m;
-    if (headRatio >= 1.0 && headRatio <= 1.1) add('Rated head within 10% of duty head', 10);
-    else if (headRatio > 1.1 && headRatio <= 1.2) add('Rated head within 20% of duty head', 5);
-
-    if (npshMargin < 1.0) add('NPSH margin under 1 m', -20);
-    if (atDuty && !atDuty.meets_head) add('Cannot reach duty head at full impeller diameter', -30);
-
-    const score = breakdown.reduce((sum, b) => sum + b.points, 0);
+    const { score, pct_of_bep, operating_region, breakdown } = scoreCandidate(
+      duty,
+      { rated_flow_m3h: ratedFlow, rated_head_m: ratedHead, rated_efficiency_pct: ratedEfficiency, rated_npshr_m: ratedNpshr },
+      atDuty,
+    );
 
     return {
       pump_size_id: c.size_id,
@@ -182,9 +223,9 @@ export async function findCandidates(
       min_impeller_mm: Number(c.min_impeller_mm),
       max_impeller_mm: Number(c.max_impeller_mm),
       speed_rpm: c.speed_rpm,
-      score: Math.round(score * 100) / 100,
-      pct_of_bep: Math.round(pctOfBep * 100) / 100,
-      operating_region: operatingRegion,
+      score,
+      pct_of_bep,
+      operating_region,
       at_duty: atDuty,
       score_breakdown: breakdown,
     };
