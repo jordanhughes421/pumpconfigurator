@@ -1,5 +1,5 @@
 import type { DoeRating } from './doe.js';
-import type { CertificationCode, CurveType, CurveRepresentation, HITypeCode, FlowRegime, MaterialGroup, ModificationCode } from './constants.js';
+import type { CertificationCode, CurveType, CurveRepresentation, FlowRegime, MaterialGroup, ModificationCode } from './constants.js';
 
 export interface DutyPoint {
   flow_m3h: number;
@@ -19,7 +19,7 @@ export interface DutyPoint {
 export interface SiteConstraints {
   installation_type: 'horizontal' | 'vertical' | 'inline' | 'wet_pit' | 'submersible' | 'deep_well';
   /** Only these pump types; empty or absent means every type. */
-  hi_type_codes?: HITypeCode[];
+  hi_type_codes?: string[];
   /** Fixed speed: the nominal driver speed. Pumps rated up to 5% under it (motor slip) are listed. */
   driver_speed_rpm?: number;
   vfd: boolean;
@@ -33,7 +33,7 @@ export interface SiteConstraints {
 export interface PumpCandidate {
   pump_size_id: string;
   model_code: string;
-  hi_type_code: HITypeCode;
+  hi_type_code: string;
   flow_regime: FlowRegime;
   size_designation: string;
   rated_flow_m3h: number;
@@ -128,7 +128,7 @@ export interface OperatingPoint {
 
 export interface ComponentDefinition {
   id: string;
-  hi_type_code: HITypeCode;
+  hi_type_code: string;
   component_key: string;
   display_name: string;
   display_order: number;
@@ -196,7 +196,7 @@ export interface PumpConfiguration {
   tag_number?: string;
   service?: string;
   pump_size_id: string;
-  hi_type_code: HITypeCode;
+  hi_type_code: string;
   duty_point: DutyPoint;
   impeller_trim_mm: number;
   speed_rpm: number;
@@ -226,7 +226,7 @@ export interface ValidationMessage {
 }
 
 export interface MaterialContext {
-  hi_type_code: HITypeCode;
+  hi_type_code: string;
   fluid_class: string;
   temperature_c: number;
   certifications: CertificationCode[];

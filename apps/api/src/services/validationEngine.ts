@@ -2,7 +2,7 @@
 // Validates a complete set of material selections against certifications.
 
 import { PrismaClient } from '@prisma/client';
-import type { CertificationCode } from '@magnum-opus/shared';
+import { standardTypeOf, type CertificationCode } from '@magnum-opus/shared';
 import { checkGalvanicRisk, getFilteredMaterials } from './materialEngine.js';
 import { getModelMaterialOverride } from './modelParts.js';
 import { evaluateApi610Class, evaluateBaba, evaluateNsf372 } from './complianceRules.js';
@@ -247,7 +247,7 @@ export async function validateMaterialSelection(
   }
 
   // 5. Galvanic compatibility across adjacent components
-  const pairs = ADJACENCY_PAIRS[hiTypeCode] ?? [['casing', 'impeller']]; // sensible default
+  const pairs = ADJACENCY_PAIRS[hiTypeCode] ?? ADJACENCY_PAIRS[standardTypeOf(hiTypeCode) ?? ''] ?? [['casing', 'impeller']]; // sensible default
   for (const [comp1Key, comp2Key] of pairs) {
     const mat1Id = selectionMap.get(comp1Key);
     const mat2Id = selectionMap.get(comp2Key);

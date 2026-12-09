@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
-import { CERTIFICATION_CODES, HI_TYPE_CODES, type CertificationCode } from '@magnum-opus/shared';
+import { CERTIFICATION_CODES, HI_TYPE_CODES, standardTypeOf, type CertificationCode } from '@magnum-opus/shared';
 
 interface ValidationError {
   field: string;
@@ -62,8 +62,8 @@ export function validateSearchRequest(req: Request, res: Response, next: NextFun
 
   if (constraints.hi_type_codes !== undefined) {
     const codes = constraints.hi_type_codes;
-    if (!Array.isArray(codes) || codes.some((c: unknown) => !(HI_TYPE_CODES as readonly unknown[]).includes(c))) {
-      errors.push({ field: 'constraints.hi_type_codes', message: `Must be a list of pump types: ${HI_TYPE_CODES.join(', ')}` });
+    if (!Array.isArray(codes) || codes.some((c: unknown) => typeof c !== 'string' || standardTypeOf(c) === null)) {
+      errors.push({ field: 'constraints.hi_type_codes', message: `Must be a list of pump types, such as ${HI_TYPE_CODES.slice(0, 3).join(', ')} or a custom type like OH1-MAG` });
     }
   }
   for (const key of ['driver_speed_rpm', 'speed_min_rpm', 'speed_max_rpm'] as const) {

@@ -1,3 +1,5 @@
+import { familyTypeProblem } from '@magnum-opus/shared';
+import { knownTypeCodes } from '../services/pumpTypes.js';
 import { Router, type NextFunction, type Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { validateSearchRequest } from '../middleware/validateRequest.js';
@@ -120,10 +122,13 @@ router.post('/families', async (req, res, next) => {
       res.status(400).json({ error: 'name, hi_type_code, flow_regime, orientation, staging are required' });
       return;
     }
+    // A type with no parts would leave the BOM, materials and data sheet of its pumps empty
+    const typeProblem = familyTypeProblem(String(hi_type_code), await knownTypeCodes());
+    if (typeProblem) { res.status(400).json({ error: typeProblem }); return; }
     const family = await prisma.pumpFamily.create({
       data: {
         name,
-        hiTypeCode: hi_type_code,
+        hiTypeCode: String(hi_type_code).trim().toUpperCase(),
         flowRegime: flow_regime,
         orientation,
         staging,
@@ -142,7 +147,11 @@ router.put('/families/:id', async (req, res, next) => {
     const data: any = {};
     const { name, hi_type_code, flow_regime, orientation, staging, description, image_url } = req.body;
     if (name !== undefined) data.name = name;
-    if (hi_type_code !== undefined) data.hiTypeCode = hi_type_code;
+    if (hi_type_code !== undefined) {
+      const typeProblem = familyTypeProblem(String(hi_type_code), await knownTypeCodes());
+      if (typeProblem) { res.status(400).json({ error: typeProblem }); return; }
+      data.hiTypeCode = String(hi_type_code).trim().toUpperCase();
+    }
     if (flow_regime !== undefined) data.flowRegime = flow_regime;
     if (orientation !== undefined) data.orientation = orientation;
     if (staging !== undefined) data.staging = staging;
