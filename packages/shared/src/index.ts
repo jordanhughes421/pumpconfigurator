@@ -13,3 +13,4 @@ export * from './tour.js';
 export * from './systemCurve.js';
 export * from './driveSizing.js';
 export * from './doe.js';
+export * from './pumpTypes.js';

@@ -18,6 +18,7 @@ import {
   type CellValue, type ColumnDef, type ParsedRow, type PlannedRow, type RowIssue,
   diffRow, markDuplicates, normalizeHeader, parseCsv, readRows, summarize, toCsv,
 } from './importTable.js';
+import { knownTypeCodes } from './pumpTypes.js';
 import { MODEL_KEYS, PUMP_COLUMNS, SIZE_KEYS, planPumps, type ExistingCatalog } from './importPumps.js';
 import {
   PARTS_LIST_COLUMNS, PART_NUMBER_COLUMNS, planPartNumbers, planPartsList, type ExistingModelPart, type ExistingPart,
@@ -432,7 +433,7 @@ async function currentCatalog(): Promise<{ catalog: ExistingCatalog; rows: Recor
     orderBy: [{ hiTypeCode: 'asc' }, { name: 'asc' }],
     include: { models: { orderBy: { modelCode: 'asc' }, include: { sizes: { orderBy: { impellerDiameterMm: 'asc' } } } } },
   });
-  const catalog: ExistingCatalog = { families: [], models: [], sizes: [] };
+  const catalog: ExistingCatalog = { families: [], models: [], sizes: [], pump_types: await knownTypeCodes() };
   const rows: Record<string, CellValue>[] = [];
   for (const f of families) {
     catalog.families.push({ id: f.id, name: f.name, hi_type_code: f.hiTypeCode });

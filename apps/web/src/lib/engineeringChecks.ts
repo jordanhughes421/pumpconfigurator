@@ -1,4 +1,4 @@
-import { evaluateCurve, AOR_LIMITS_PCT } from '@magnum-opus/shared';
+import { evaluateCurve, AOR_LIMITS_PCT, isDoubleSuctionType, standardTypeOf } from '@magnum-opus/shared';
 import type { CurveSet } from '@magnum-opus/shared';
 
 /**
@@ -60,8 +60,9 @@ export interface CheckResults {
 const M3H_TO_GPM = 4.402868, M_TO_FT = 3.28084, MM_TO_IN = 1 / 25.4;
 
 export function highSuctionEnergyFrom(hiTypeCode: string): number {
-  if (hiTypeCode.startsWith('VS')) return 200;
-  if (hiTypeCode.startsWith('BB')) return 120;
+  const t = standardTypeOf(hiTypeCode) ?? hiTypeCode;
+  if (t.startsWith('VS')) return 200;
+  if (t.startsWith('BB')) return 120;
   return 160;
 }
 
@@ -102,7 +103,7 @@ export function runChecks(input: CheckInput): CheckResults {
     const npshrBep = evaluateCurve(curves.NPSHR, bep);
     if (isFinite(npshrBep) && npshrBep > 0) {
       // A double suction impeller (BB1) takes half the flow in each eye.
-      const eyeFlow = input.hiTypeCode === 'BB1' ? bep / 2 : bep;
+      const eyeFlow = isDoubleSuctionType(input.hiTypeCode) ? bep / 2 : bep;
       const nss = (curves.speed_rpm * Math.sqrt(eyeFlow * M3H_TO_GPM)) / Math.pow(npshrBep * M_TO_FT, 0.75);
       // With no eye diameter on record: 0.9 of the suction size for end suction, 0.75 for split case and radial inlet.
       const eyeMm = input.suctionSizeMm * (input.hiTypeCode.startsWith('BB') ? 0.75 : 0.9);
