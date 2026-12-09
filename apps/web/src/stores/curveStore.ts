@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { apiGet } from '../lib/api';
-import type { CurveSet, OperatingPoint } from '@magnum-opus/shared';
-import { scaleCurveBySpeed, scaleCurveByTrim, findTrimForDuty } from '@magnum-opus/shared';
+import type { CurveSet, OperatingPoint, ViscousCorrection, ViscousLiquid } from '@magnum-opus/shared';
+import { scaleCurveBySpeed, scaleCurveByTrim, findTrimForViscousDuty, correctForViscosity, isDoubleSuctionType } from '@magnum-opus/shared';
 import { computeFullOperatingPoint, findBepFlow, evaluatePerformanceAtFlow } from '@magnum-opus/shared';
 
 /** Which curve set a pump is drawn from: its combination's own, or the size's catalog curves. */
@@ -14,10 +14,32 @@ export interface CurveSource {
   note: string;
 }
 
+/** The liquid a pump's curves are corrected for (HI 9.6.7), from its saved details. */
+export function liquidFor(config: {
+  fluidViscosityCst?: number | string | null; numStages?: number | null;
+  pumpSize?: { model?: { family?: { hiTypeCode?: string } } };
+}): ViscousLiquid | null {
+  const v = Number(config.fluidViscosityCst);
+  if (!(v > 0)) return null;
+  return {
+    viscosityCst: v,
+    stages: Number(config.numStages) || 1,
+    doubleSuction: isDoubleSuctionType(config.pumpSize?.model?.family?.hiTypeCode ?? ''),
+  };
+}
+
 interface CurveState {
   referenceCurves: CurveSet | null;
   curveSource: CurveSource | null;
+  /** The pump's curves at the current trim and speed, on the pumped liquid (corrected for viscosity when it needs it). */
   scaledCurves: CurveSet | null;
+  /** The same curves on water; equal to scaledCurves when no viscosity correction applies. */
+  waterCurves: CurveSet | null;
+  liquid: ViscousLiquid | null;
+  /** The HI 9.6.7 correction in effect, or null when the pump performs as on water. */
+  viscous: ViscousCorrection | null;
+  /** Water performance at the equivalent water flow of the duty (Q / C_Q), when a correction applies. */
+  waterDutyPerformance: OperatingPoint | null;
   /** Intersection with the system curve; null when no system curve is defined. */
   operatingPoint: OperatingPoint | null;
   /** Performance on the pump curve at the duty flow; null when the duty flow is off the curve. */
@@ -42,8 +64,9 @@ interface CurveState {
    */
   fetchCurves: (
     sizeId: string, dutyFlow?: number, dutyHead?: number, minD?: number, maxD?: number,
-    saved?: { trimMm?: number | null; speedRpm?: number | null; forceAuto?: boolean; hydraulicId?: string | null },
+    saved?: { trimMm?: number | null; speedRpm?: number | null; forceAuto?: boolean; hydraulicId?: string | null; liquid?: ViscousLiquid | null },
   ) => Promise<{ trimMm: number; speedRpm: number } | null>;
+  setLiquid: (liquid: ViscousLiquid | null) => void;
   setTrim: (mm: number) => void;
   setSpeed: (rpm: number) => void;
   setSystemCurve: (hStatic: number | null, kFriction: number | null) => void;
@@ -54,6 +77,10 @@ export const useCurveStore = create<CurveState>((set, get) => ({
   referenceCurves: null,
   curveSource: null,
   scaledCurves: null,
+  waterCurves: null,
+  liquid: null,
+  viscous: null,
+  waterDutyPerformance: null,
   operatingPoint: null,
   dutyPerformance: null,
   bepFlow: null,
@@ -96,7 +123,7 @@ export const useCurveStore = create<CurveState>((set, get) => ({
       if (keepSavedTrim) {
         initialTrim = savedTrim!;
       } else if (dutyFlow && dutyHead && minD && maxD) {
-        initialTrim = findTrimForDuty(curveSet, dutyFlow, dutyHead, minD, maxD);
+        initialTrim = findTrimForViscousDuty(curveSet, dutyFlow, dutyHead, minD, maxD, saved?.liquid);
       }
       const initialSpeed = !saved?.forceAuto && saved?.speedRpm ? Number(saved.speedRpm) : data.speed_rpm;
 
@@ -104,6 +131,7 @@ export const useCurveStore = create<CurveState>((set, get) => ({
         referenceCurves: curveSet,
         curveSource: data.curve_source ?? null,
         scaledCurves: curveSet,
+        ...(saved && 'liquid' in saved ? { liquid: saved.liquid ?? null } : {}),
         trimMm: initialTrim,
         speedRpm: initialSpeed,
         dutyFlow: dutyFlow || 0,
@@ -130,13 +158,20 @@ export const useCurveStore = create<CurveState>((set, get) => ({
     get().recalculate();
   },
 
+  setLiquid: (liquid) => {
+    const cur = get().liquid;
+    if (JSON.stringify(cur) === JSON.stringify(liquid)) return;
+    set({ liquid });
+    get().recalculate();
+  },
+
   setSystemCurve: (hStatic, kFriction) => {
     set({ systemHStatic: hStatic, systemKFriction: kFriction });
     get().recalculate();
   },
 
   recalculate: () => {
-    const { referenceCurves, trimMm, speedRpm, systemHStatic, systemKFriction, dutyFlow } = get();
+    const { referenceCurves, trimMm, speedRpm, systemHStatic, systemKFriction, dutyFlow, liquid } = get();
     if (!referenceCurves) return;
 
     let scaled = referenceCurves;
@@ -147,6 +182,12 @@ export const useCurveStore = create<CurveState>((set, get) => ({
       scaled = scaleCurveBySpeed(scaled, speedRpm);
     }
 
+    const water = scaled;
+    const corrected = correctForViscosity(water, liquid);
+    if (corrected) scaled = corrected.curves;
+    const viscous = corrected ? corrected.correction : null;
+    const waterDutyPerformance = viscous && dutyFlow > 0 ? evaluatePerformanceAtFlow(water, dutyFlow / viscous.cQ) : null;
+
     const bepFlow = findBepFlow(scaled);
 
     let op: OperatingPoint | null = null;
@@ -155,6 +196,6 @@ export const useCurveStore = create<CurveState>((set, get) => ({
     }
     const dutyPerformance = dutyFlow > 0 ? evaluatePerformanceAtFlow(scaled, dutyFlow, bepFlow) : null;
 
-    set({ scaledCurves: scaled, operatingPoint: op, dutyPerformance, bepFlow });
+    set({ scaledCurves: scaled, waterCurves: water, viscous, waterDutyPerformance, operatingPoint: op, dutyPerformance, bepFlow });
   },
 }));

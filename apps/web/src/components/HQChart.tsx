@@ -31,6 +31,8 @@ interface Props {
   motorPowerKw?: number | null;
   /** Light colors and no hover readout, for the printable data sheet. */
   light?: boolean;
+  /** The same pump on water, drawn faintly behind curveSet when the liquid's viscosity corrects it. */
+  waterCurveSet?: CurveSet | null;
 }
 
 type Pt = [number, number];
@@ -209,7 +211,7 @@ function trimEnvelope(ref: CurveSet, diameter: number, speed: number): CurveSet 
 
 export function HQChart({
   curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
-  systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw = null, systemStaticRange = 0, light = false,
+  systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw = null, systemStaticRange = 0, light = false, waterCurveSet = null,
 }: Props) {
   const C = light ? LIGHT : DARK;
   const containerRef = useRef<HTMLDivElement>(null);
@@ -241,6 +243,7 @@ export function HQChart({
     const height = npshTop + SMALL_H + X_AXIS_H;
 
     const hqPoints = sample(curveSet.HQ);
+    const waterHqPoints = waterCurveSet ? sample(waterCurveSet.HQ) : [];
     const eqPoints = sample(curveSet.EQ);
     const pqPoints = sample(curveSet.PQ);
     const npshPoints = sample(curveSet.NPSHR);
@@ -277,7 +280,7 @@ export function HQChart({
     }
 
     // Shared flow axis for all three panels
-    const qMax = Math.max(curveSet.HQ.valid_q_max, maxSet?.HQ.valid_q_max ?? 0, dutyFlow);
+    const qMax = Math.max(curveSet.HQ.valid_q_max, maxSet?.HQ.valid_q_max ?? 0, waterCurveSet?.HQ.valid_q_max ?? 0, dutyFlow);
     // Curves are evaluated and drawn in metric. Each axis also gets a display
     // scale in the selected units (same pixels) so ticks land on round numbers.
     const dual = (maxMetric: number, k: number, range: [number, number], nice: boolean) => {
@@ -292,6 +295,7 @@ export function HQChart({
     const headMax = Math.max(
       d3.max(hqPoints, d => d[1]) ?? 0,
       d3.max(maxTrimPoints, d => d[1]) ?? 0,
+      d3.max(waterHqPoints, d => d[1]) ?? 0,
       dutyHead,
     );
     const { metric: yH, disp: yHD } = dual(headMax * 1.12, kH, [mainInnerH, 0], true);
@@ -462,6 +466,13 @@ export function HQChart({
     // Efficiency, then head on top
     if (showEffCurve) plot.append('path').datum(eqPoints).attr('d', lineFor(yE))
       .attr('fill', 'none').attr('stroke', C.eff).attr('stroke-width', 1.5).attr('stroke-dasharray', '6,3');
+    if (waterHqPoints.length > 0) {
+      plot.append('path').datum(waterHqPoints).attr('d', lineFor(yH))
+        .attr('fill', 'none').attr('stroke', C.head).attr('stroke-width', 1.2).attr('stroke-dasharray', '1,3').attr('opacity', 0.7);
+      const wEnd = waterHqPoints[waterHqPoints.length - 1];
+      g.append('text').attr('x', Math.min(x(wEnd[0]) + 4, innerW - 30)).attr('y', yH(wEnd[1]) + 12)
+        .attr('fill', C.tick).style('font-size', '9px').text('water');
+    }
     plot.append('path').datum(hqPoints).attr('d', lineFor(yH))
       .attr('fill', 'none').attr('stroke', C.head).attr('stroke-width', 2.5);
     if (hqPoints.length > 0) {
@@ -638,7 +649,7 @@ export function HQChart({
       .on('pointermove', onMove).on('pointerleave', onLeave);
   }, [
     curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
-    systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw, systemStaticRange, u.system, C, layers,
+    systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw, systemStaticRange, u.system, C, layers, waterCurveSet,
   ]);
 
   // Redraw on data change and resize
@@ -739,7 +750,8 @@ export function HQChart({
         className="absolute hidden pointer-events-none min-w-[170px] px-2.5 py-2 rounded border border-zinc-700 bg-zinc-900/95 text-[11px] font-mono text-zinc-300 shadow-lg"
       />
       <div className={`flex flex-wrap gap-x-4 gap-y-1 mt-2 pl-2 sm:pl-[60px] text-[11px] ${light ? 'text-zinc-600' : 'text-zinc-400'}`}>
-        <LegendItem color={C.head} label="Head (selected trim)" />
+        <LegendItem color={C.head} label={waterCurveSet ? 'Head on the liquid (selected trim)' : 'Head (selected trim)'} />
+        {waterCurveSet && <LegendItem color={C.head} label="Head on water" dotted />}
         {!isoShown && <LegendItem color={C.eff} label="Efficiency" dashed />}
         {layers.trim && <LegendItem color={C.envelope} label="Min / max impeller" dashed />}
         {layers.iso && <LegendItem color={C.eff} label="Iso-efficiency" thin />}

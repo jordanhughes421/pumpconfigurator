@@ -6,7 +6,7 @@ import { money } from '../lib/money';
 import { trimLimits } from '../lib/trimLimits';
 import { useUnits } from '../lib/units';
 import { useConfigurationStore } from '../stores/configurationStore';
-import { useCurveStore } from '../stores/curveStore';
+import { useCurveStore, liquidFor } from '../stores/curveStore';
 import { useProjectStore } from '../stores/projectStore';
 import { PumpPageTabs } from '../components/PumpPageTabs';
 import { SheetFooter } from '../components/SheetFooter';
@@ -55,7 +55,7 @@ export function LifeCyclePage() {
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
       trimLimits(config).minD, trimLimits(config).maxD,
-      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId },
+      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId, liquid: liquidFor(config) },
     );
     // Load once per configuration.
     // eslint-disable-next-line react-hooks/exhaustive-deps

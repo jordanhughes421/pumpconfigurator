@@ -4,7 +4,7 @@ import { useProjectStore } from '../stores/projectStore';
 import { useSelectionStore } from '../stores/selectionStore';
 import { useConfigurationStore } from '../stores/configurationStore';
 import type { ReactNode } from 'react';
-import { peiText, type PumpCandidate, type DutyPoint, type SiteConstraints } from '@magnum-opus/shared';
+import { peiText, LIQUID_KINDS, LIQUID_KIND_LABELS, glycolProperties, isGlycol, type LiquidKind, type PumpCandidate, type DutyPoint, type SiteConstraints } from '@magnum-opus/shared';
 import { usePumpTypes } from '../lib/pumpTypes';
 import { BADGE_TONE, doeBadge } from '../components/DoeSection';
 import { CurveThumb } from '../components/CurveThumb';
@@ -143,6 +143,11 @@ function SelectionForm() {
       fluid_sg: Number(searchedDuty.fluid_sg ?? 1.0),
       fluid_temp_c: Number(searchedDuty.fluid_temperature_c ?? 20),
       ...(Number(searchedDuty.fluid_viscosity_cst) > 0 ? { fluid_viscosity_cst: Number(searchedDuty.fluid_viscosity_cst) } : {}),
+      ...((LIQUID_KINDS as readonly string[]).includes(searchedDuty.fluid_type ?? '') ? {
+        liquid_kind: searchedDuty.fluid_type,
+        ...(searchedDuty.fluid_type !== 'other' ? { fluid_name: LIQUID_KIND_LABELS[searchedDuty.fluid_type as LiquidKind] } : {}),
+        ...(isGlycol(searchedDuty.fluid_type) && searchedDuty.glycol_pct != null ? { glycol_pct: searchedDuty.glycol_pct } : {}),
+      } : {}),
       impeller_trim_mm: candidate.at_duty?.trim_mm ?? candidate.impeller_diameter_mm,
       speed_rpm: candidate.speed_rpm,
     });
@@ -191,11 +196,35 @@ function SelectionForm() {
     JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
   const stale = !!searchedDuty && !(sameValues(dutyPoint, searchedDuty) && sameValues(constraints, searchedConstraints));
   const liquidSummary = [
-    dutyPoint.fluid_type || 'water',
+    (LIQUID_KIND_LABELS[dutyPoint.fluid_type as LiquidKind] ?? dutyPoint.fluid_type ?? 'Water')
+      + (isGlycol(dutyPoint.fluid_type) && dutyPoint.glycol_pct != null ? ` ${dutyPoint.glycol_pct} %` : ''),
     dutyPoint.fluid_sg !== undefined ? `SG ${dutyPoint.fluid_sg}` : null,
     dutyPoint.fluid_viscosity_cst !== undefined ? `${dutyPoint.fluid_viscosity_cst} cSt` : null,
     dutyPoint.fluid_temperature_c !== undefined ? u.fmt(dutyPoint.fluid_temperature_c, 'temp') : null,
   ].filter(Boolean).join(' \u00B7 ');
+
+  // Built-in liquids: a glycol mixture fills SG and viscosity from its strength and temperature
+  const glycolDuty = isGlycol(dutyPoint.fluid_type);
+  const glycolNotes = glycolDuty && dutyPoint.glycol_pct != null
+    ? glycolProperties(dutyPoint.fluid_type as 'ethylene_glycol', dutyPoint.glycol_pct, dutyPoint.fluid_temperature_c ?? 20).notes : [];
+  function setGlycol(pct: number | undefined, kind: string | undefined) {
+    const k = kind ?? dutyPoint.fluid_type;
+    if (!isGlycol(k) || pct === undefined || !Number.isFinite(pct)) { setDutyPoint({ glycol_pct: pct }); return; }
+    const p = glycolProperties(k, pct, dutyPoint.fluid_temperature_c ?? 20);
+    setDutyPoint({ glycol_pct: pct, fluid_sg: p.sg, fluid_viscosity_cst: p.viscosityCst });
+  }
+  function pickLiquid(k: string) {
+    if (isGlycol(k)) { setDutyPoint({ fluid_type: k }); setGlycol(dutyPoint.glycol_pct ?? 30, k); return; }
+    setDutyPoint({ fluid_type: k, glycol_pct: undefined, ...(k === 'water' ? { fluid_sg: 1, fluid_viscosity_cst: 1 } : {}) });
+    setTyped({});
+  }
+  // A temperature change re-reads the mixture's properties
+  useEffect(() => {
+    if (glycolDuty && dutyPoint.glycol_pct != null) setGlycol(dutyPoint.glycol_pct, undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dutyPoint.fluid_temperature_c]);
+  const viscousResults = candidates.filter(c => c.at_duty?.viscous);
+  const outsideMethod = viscousResults.some(c => c.at_duty?.viscous?.status === 'outside');
 
   const npsha = Number(searchedDuty?.npsha_m ?? 0);
   // Match rank: recommended pumps first, each group in the engine's order. Sorting
@@ -396,23 +425,49 @@ function SelectionForm() {
                 <span aria-hidden="true" className="text-zinc-500 text-xs">{liquidOpen ? '\u25B2' : '\u25BC'}</span>
               </button>
               <div id="duty-liquid" hidden={!liquidOpen} className="px-4 pb-4">
-                <div>
-                  <label htmlFor="duty-fluid" className="text-xs text-zinc-400 block mb-1">Liquid</label>
-                  <input
-                    id="duty-fluid"
-                    type="text"
-                    value={dutyPoint.fluid_type ?? 'water'}
-                    onChange={e => setDutyPoint({ fluid_type: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
-                  />
+                <div className="grid grid-cols-3 gap-3">
+                  <div className={glycolDuty ? 'col-span-2' : 'col-span-3'}>
+                    <label htmlFor="duty-fluid" className="text-xs text-zinc-400 block mb-1">Liquid</label>
+                    <select
+                      id="duty-fluid"
+                      value={(LIQUID_KINDS as readonly string[]).includes(dutyPoint.fluid_type ?? 'water') ? (dutyPoint.fluid_type ?? 'water') : 'other'}
+                      onChange={e => pickLiquid(e.target.value)}
+                      className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+                    >
+                      {LIQUID_KINDS.map(k => <option key={k} value={k}>{LIQUID_KIND_LABELS[k]}</option>)}
+                    </select>
+                  </div>
+                  {glycolDuty && (
+                    <div>
+                      <label htmlFor="duty-glycol" className="text-xs text-zinc-400 block mb-1">Glycol, % by mass</label>
+                      <input
+                        id="duty-glycol" type="number" step="any" inputMode="decimal" min={0} max={60}
+                        value={dutyPoint.glycol_pct ?? ''}
+                        onChange={e => setGlycol(e.target.value === '' ? undefined : Number(e.target.value), undefined)}
+                        className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
+                      />
+                    </div>
+                  )}
                 </div>
                 <div className="grid grid-cols-3 gap-3 mt-3">
-                  {numField('Specific gravity', 'fluid_sg', '')}
-                  {numField('Viscosity', 'fluid_viscosity_cst', 'cSt')}
-                  {numField('Temperature', 'fluid_temperature_c', { q: 'temp' })}
+                  {glycolDuty ? (
+                    <>
+                      {numField('Temperature', 'fluid_temperature_c', { q: 'temp' })}
+                      <ReadOnlyValue label="Specific gravity" value={dutyPoint.fluid_sg !== undefined ? String(dutyPoint.fluid_sg) : '--'} />
+                      <ReadOnlyValue label="Viscosity" value={dutyPoint.fluid_viscosity_cst !== undefined ? u.fmt(dutyPoint.fluid_viscosity_cst, 'viscosity') : '--'} />
+                    </>
+                  ) : (
+                    <>
+                      {numField('Specific gravity', 'fluid_sg', '')}
+                      {numField('Viscosity', 'fluid_viscosity_cst', 'cSt')}
+                      {numField('Temperature', 'fluid_temperature_c', { q: 'temp' })}
+                    </>
+                  )}
                 </div>
+                {glycolNotes.length > 0 && <p className="mt-2 text-xs text-amber-400" role="alert">{glycolNotes.join(' ')}</p>}
                 <p className="mt-3 text-xs text-zinc-500">
-                  The liquid goes on the pump you select and its data sheet. Pumps are listed by flow, head, NPSH, type and speed.
+                  {glycolDuty ? 'Specific gravity and viscosity are typical values for the mixture at the temperature. ' : ''}
+                  A viscous liquid is corrected by ANSI/HI 9.6.7: pumps are trimmed and ranked on the corrected curves, and power includes the specific gravity.
                 </p>
               </div>
             </div>
@@ -431,6 +486,13 @@ function SelectionForm() {
         {/* Candidate Results */}
         <div className="min-w-0 space-y-5">
           {isSearching && <p className="text-zinc-500 text-sm">Searching...</p>}
+
+          {!isSearching && viscousResults.length > 0 && (
+            <div className={`px-3 py-2 rounded-lg border text-sm ${outsideMethod ? 'border-amber-800/60 bg-amber-950/30 text-amber-200' : 'border-zinc-800 bg-zinc-900 text-zinc-300'}`} data-testid="viscous-note">
+              Corrected for viscosity ({u.fmt(Number(searchedDuty?.fluid_viscosity_cst), 'viscosity')}) by ANSI/HI 9.6.7: head, efficiency and power are on the liquid, and power includes SG {Number(searchedDuty?.fluid_sg ?? 1)}.
+              {outsideMethod && ' Some pumps are outside the method\u2019s range (B over 40 or over 3000 cSt): confirm their values with a test on the liquid.'}
+            </div>
+          )}
 
           {!isSearching && searchedDuty && stale && (
             <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border border-amber-800/60 bg-amber-950/30 text-sm text-amber-200">
@@ -545,6 +607,15 @@ function SelectionForm() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function ReadOnlyValue({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <span className="text-xs text-zinc-400 block mb-1">{label}</span>
+      <span className="block w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded text-sm font-mono text-zinc-300" title="Looked up for the mixture">{value}</span>
     </div>
   );
 }

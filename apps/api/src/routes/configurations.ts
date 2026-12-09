@@ -12,7 +12,7 @@ import { ModelPartError } from '../services/modelParts.js';
 import { duplicatePump } from '../services/duplicateJob.js';
 import { assertDriveChoice, driveMessages } from '../services/drives.js';
 import { createPumpTest, deletePumpTest, listPumpTests, updatePumpTest } from '../services/pumpTests.js';
-import { DATA_SHEET_FORMATS, parseLccInputs, parseLiquidDetails, parseSystemInputs } from '@magnum-opus/shared';
+import { DATA_SHEET_FORMATS, glycolLiquidData, parseLccInputs, parseLiquidDetails, parseSystemInputs } from '@magnum-opus/shared';
 import type { CertificationCode } from '@magnum-opus/shared';
 
 const router: Router = Router();
@@ -46,8 +46,12 @@ router.post('/', async (req, res, next) => {
       impeller_trim_mm, speed_rpm, num_stages, hydraulic_id,
     } = req.body;
     // Optional liquid details carried over from the duty point
-    const liquid = parseLiquidDetails({ fluid_name: req.body.fluid_name, fluid_viscosity_cst: req.body.fluid_viscosity_cst });
+    const liquid = parseLiquidDetails({
+      fluid_name: req.body.fluid_name, fluid_viscosity_cst: req.body.fluid_viscosity_cst,
+      liquid_kind: req.body.liquid_kind, glycol_pct: req.body.glycol_pct,
+    });
     if ('error' in liquid) { res.status(400).json({ error: liquid.error }); return; }
+    const glycol = glycolLiquidData(liquid.data.liquidKind, liquid.data.glycolPct, fluid_temp_c);
 
     if (!project_id || !UUID_RE.test(project_id)) {
       res.status(400).json({ error: 'project_id must be a valid UUID' });
@@ -88,6 +92,7 @@ router.post('/', async (req, res, next) => {
         fluidSg: fluid_sg ?? 1.0,
         fluidTempC: fluid_temp_c ?? null,
         ...liquid.data,
+        ...(glycol ?? {}),
         impellerTrimMm: impeller_trim_mm ?? null,
         speedRpm: speed_rpm ?? null,
         numStages: num_stages ?? 1,
@@ -186,6 +191,17 @@ router.put('/:id', async (req, res, next) => {
     const liquid = parseLiquidDetails(req.body ?? {});
     if ('error' in liquid) { res.status(400).json({ error: liquid.error }); return; }
     const data: any = { ...liquid.data };
+    // A glycol mixture's SG and viscosity follow its strength and temperature
+    if (['liquidKind', 'glycolPct', 'fluidTempC'].some(k => k in liquid.data)) {
+      const cur = await prisma.pumpConfigurationRecord.findUnique({
+        where: { id: req.params.id }, select: { liquidKind: true, glycolPct: true, fluidTempC: true },
+      });
+      if (cur) {
+        const pick = <K extends keyof typeof cur>(k: K) => (k in liquid.data ? (liquid.data as any)[k] : cur[k]);
+        const glycol = glycolLiquidData(pick('liquidKind'), pick('glycolPct'), pick('fluidTempC'));
+        if (glycol) Object.assign(data, glycol);
+      }
+    }
     if (tag_number !== undefined) data.tagNumber = tag_number;
     if (service !== undefined) data.service = service;
     if (impeller_trim_mm !== undefined) data.impellerTrimMm = impeller_trim_mm;

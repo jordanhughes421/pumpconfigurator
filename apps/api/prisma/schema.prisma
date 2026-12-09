@@ -811,6 +811,10 @@ model PumpConfigurationRecord {
   // Liquid and suction details for the data sheets; all optional
   fluidName          String?  @map("fluid_name") @db.VarChar(100)
   fluidViscosityCst  Decimal? @map("fluid_viscosity_cst") @db.Decimal(10, 2)
+  // water | ethylene_glycol | propylene_glycol | other (null = not said). For a glycol the
+  // SG and viscosity are looked up from glycol_pct (by mass) and the temperature.
+  liquidKind         String?  @map("liquid_kind") @db.VarChar(30)
+  glycolPct          Decimal? @map("glycol_pct") @db.Decimal(5, 1)
   // Absolute
   vaporPressureBar   Decimal? @map("vapor_pressure_bar") @db.Decimal(8, 3)
   // Gauge
