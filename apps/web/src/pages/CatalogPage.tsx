@@ -13,13 +13,16 @@ import { NumberingPanel } from '../components/NumberingPanel';
 import { PricesPanel } from '../components/PricesPanel';
 import { ImportPanel } from '../components/ImportPanel';
 import { DrivesPanel } from '../components/DrivesPanel';
+import { PumpTypesPanel } from '../components/PumpTypesPanel';
+import { PumpTypeBadge } from '../components/PumpTypeBadge';
+import { usePumpTypes } from '../lib/pumpTypes';
 import { useUnits, type UnitFormat } from '../lib/units';
 import { UnitInput } from '../components/UnitInput';
 import { humanize, count } from '../lib/labels';
 
 const CURVE_NAMES: Record<string, string> = { HQ: 'Head', EQ: 'Efficiency', PQ: 'Power', NPSHR: 'NPSH required' };
 
-const SUB_TABS = ['Pumps', 'Materials', 'Motors', 'Drives', 'Components', 'Part numbers', 'Prices', 'Import'] as const;
+const SUB_TABS = ['Pumps', 'Pump types', 'Materials', 'Motors', 'Drives', 'Components', 'Part numbers', 'Prices', 'Import'] as const;
 type SubTab = typeof SUB_TABS[number];
 
 export function CatalogPage() {
@@ -50,6 +53,7 @@ export function CatalogPage() {
         ))}
       </div>
       {activeTab === 'Pumps' && <PumpsPanel />}
+      {activeTab === 'Pump types' && <PumpTypesPanel />}
       {activeTab === 'Materials' && <MaterialsPanel />}
       {activeTab === 'Motors' && <MotorsPanel />}
       {activeTab === 'Drives' && <DrivesPanel />}
@@ -143,7 +147,7 @@ function PumpsPanel() {
                 <button onClick={() => setExpandedFamily(expandedFamily === f.id ? null : f.id)} className="text-left flex-1">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="font-medium text-zinc-100">{f.name}</span>
-                    <span className="px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded border border-zinc-700">{f.hiTypeCode}</span>
+                    <PumpTypeBadge code={f.hiTypeCode} />
                     <span className="text-xs text-zinc-500">{humanize(f.flowRegime)} · {humanize(f.orientation).toLowerCase()} · {humanize(f.staging).toLowerCase()}</span>
                     <span className="text-xs text-zinc-600">{count(f.models?.length || 0, 'model')}</span>
                   </div>
@@ -210,12 +214,23 @@ function FamilyForm({ initial, onSave, onCancel }: { initial?: PumpFamily; onSav
   const [staging, setStaging] = useState(initial?.staging || 'single');
   const [description, setDescription] = useState(initial?.description || '');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  // Only types with a parts list can carry a family: the standard HI types and custom types
+  const pumpTypes = usePumpTypes();
+  const typeOptions = [
+    ...(pumpTypes?.standard ?? []).filter(t => t.parts > 0).map(t => ({ code: t.code, label: t.code })),
+    ...(pumpTypes?.custom ?? []).filter(t => t.parts > 0).map(t => ({ code: t.code, label: `${t.code} \u00B7 ${t.name} (custom)` })),
+  ];
+  if (hiTypeCode && !typeOptions.some(t => t.code === hiTypeCode)) typeOptions.unshift({ code: hiTypeCode, label: `${hiTypeCode} (no parts list)` });
 
   const handleSubmit = async () => {
-    if (!name.trim() || !hiTypeCode.trim()) return;
+    if (!name.trim() || !hiTypeCode.trim()) { setError('Enter a name and choose a pump type'); return; }
     setSaving(true);
+    setError('');
     try {
       await onSave({ name: name.trim(), hi_type_code: hiTypeCode.trim(), flow_regime: flowRegime, orientation, staging, description: description || null });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save the family');
     } finally { setSaving(false); }
   };
 
@@ -224,12 +239,26 @@ function FamilyForm({ initial, onSave, onCancel }: { initial?: PumpFamily; onSav
       <h4 className="text-sm font-medium text-zinc-300">{initial ? 'Edit' : 'New'} Pump Family</h4>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Input label="Name" value={name} onChange={setName} autoFocus />
-        <Input label="HI type code" value={hiTypeCode} onChange={setHiTypeCode} placeholder="e.g. OH1" />
+        <label className="block">
+          <span className="text-xs text-zinc-400 mb-1 block">Pump type</span>
+          <select
+            value={hiTypeCode}
+            onChange={e => setHiTypeCode(e.target.value)}
+            className="w-full px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+          >
+            <option value="">Choose a type</option>
+            {typeOptions.map(t => <option key={t.code} value={t.code}>{t.label}</option>)}
+          </select>
+          <span className="text-[11px] text-zinc-500 mt-1 block">
+            Need a type the HI list does not have? <Link to="/catalog" state={{ tab: 'Pump types' }} className="text-blue-400 hover:text-blue-300">Make a custom type</Link>
+          </span>
+        </label>
         <Select label="Flow regime" value={flowRegime} onChange={setFlowRegime} options={['centrifugal', 'mixed_flow', 'axial_flow']} />
         <Select label="Orientation" value={orientation} onChange={setOrientation} options={['horizontal', 'vertical']} />
         <Select label="Staging" value={staging} onChange={setStaging} options={['single', 'multi_stage', 'double_suction']} />
         <Input label="Description" value={description} onChange={setDescription} />
       </div>
+      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
       <div className="flex gap-2">
         <button onClick={handleSubmit} disabled={saving} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 disabled:opacity-50">
           {saving ? 'Saving...' : 'Save'}
@@ -1321,7 +1350,7 @@ function ComponentsPanel() {
         {grouped.map(([hiType, comps]) => (
           <div key={hiType} className="border border-zinc-800 rounded-lg bg-zinc-900">
             <div className="px-4 py-3 border-b border-zinc-800">
-              <span className="font-medium text-zinc-100">{hiType}</span>
+              <PumpTypeBadge code={hiType} />
               <span className="text-xs text-zinc-500 ml-2">{count(comps.length, 'component')}</span>
             </div>
             <div className="divide-y divide-zinc-800">

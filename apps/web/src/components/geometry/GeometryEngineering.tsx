@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import * as d3 from 'd3';
 import {
   SHOP_MODIFICATIONS, applyCalibration, applyEffectToCurve, calibrate, designChecks, impellerDims, modificationEffect,
-  predictPerformance, specificSpeed, voluteDims, NQ_TO_NS_US,
+  isDoubleSuctionType, predictPerformance, specificSpeed, voluteDims, NQ_TO_NS_US,
   type Calibration, type CheckStatus, type CurvePoint, type DesignCheck, type Prediction, type ShopModificationKind,
 } from '@magnum-opus/shared';
 import { apiGet, apiPost } from '../../lib/api';
@@ -59,7 +59,7 @@ export function GeometryEngineering({ focus, impeller, volute, modelId, nextSeq,
     if (!modelId) return;
     apiGet<ModelInfo>(`/api/geometry/models/${modelId}/scaling`).then(m => {
       setModel(m);
-      setDoubleSuction(m.hi_type_code === 'BB1');
+      setDoubleSuction(isDoubleSuctionType(m.hi_type_code));
       setSpeed(s => s || String(m.rated_speed_rpm));
     }).catch(() => {});
     apiGet<GeometryTestResult[]>(`/api/geometry/test-results?modelId=${modelId}`).then(setTests).catch(() => {});

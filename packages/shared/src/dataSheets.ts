@@ -1,3 +1,4 @@
+import { standardTypeOf } from './pumpTypes.js';
 // Data sheet formats and model dimensions.
 //
 // A pump model offers one or more data sheet formats. The standard format is always
@@ -27,14 +28,15 @@ const API_610_BY_APPROVAL = ['OH1', 'OH4', 'OH5'];
 
 /** The formats that fit a pump type at all. */
 export function formatsForType(hiTypeCode: string): DataSheetFormat[] {
+  const t = standardTypeOf(hiTypeCode) ?? hiTypeCode;
   const out: DataSheetFormat[] = ['house', 'hi', 'api610'];
-  if (FIRE_PUMP_TYPES.includes(hiTypeCode)) out.push('nfpa20');
+  if (FIRE_PUMP_TYPES.includes(t)) out.push('nfpa20');
   return out;
 }
 
 /** The formats a model of this type offers until someone chooses otherwise. */
 export function defaultFormats(hiTypeCode: string): DataSheetFormat[] {
-  return formatsForType(hiTypeCode).filter(f => f !== 'api610' || !API_610_BY_APPROVAL.includes(hiTypeCode));
+  return formatsForType(hiTypeCode).filter(f => f !== 'api610' || !API_610_BY_APPROVAL.includes(standardTypeOf(hiTypeCode) ?? hiTypeCode));
 }
 
 /** The formats a model offers: its stored choice, or the defaults of its type. The standard format is always there. */
@@ -127,7 +129,7 @@ const CAN = [d('can_diameter', 'Can or barrel outside diameter'), d('can_length'
 
 /** The dimensions an outline of this pump type normally gives. Custom rows come on top. */
 export function dimensionTemplate(hiTypeCode: string): DimensionTemplateRow[] {
-  const t = hiTypeCode.toUpperCase();
+  const t = standardTypeOf(hiTypeCode) ?? hiTypeCode.toUpperCase();
   let rows: DimensionTemplateRow[];
   if (t === 'OH1' || t === 'OH2') rows = END_SUCTION;
   else if (t.startsWith('OH')) rows = IN_LINE;

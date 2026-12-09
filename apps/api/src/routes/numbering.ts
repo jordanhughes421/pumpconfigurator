@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { HI_TYPE_CODES } from '@magnum-opus/shared';
+import { standardTypeOf } from '@magnum-opus/shared';
 import { ModelPartError } from '../services/modelParts.js';
 import {
   DEFAULT_SCOPE,
@@ -15,7 +15,7 @@ const router: Router = Router();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function isScope(v: unknown): v is string {
-  return v === DEFAULT_SCOPE || (typeof v === 'string' && (HI_TYPE_CODES as readonly string[]).includes(v));
+  return v === DEFAULT_SCOPE || (typeof v === 'string' && standardTypeOf(v) !== null);
 }
 
 // GET /api/numbering/schemes — The default pattern and any per pump type overrides

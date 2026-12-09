@@ -4,7 +4,8 @@ import { useProjectStore } from '../stores/projectStore';
 import { useSelectionStore } from '../stores/selectionStore';
 import { useConfigurationStore } from '../stores/configurationStore';
 import type { ReactNode } from 'react';
-import { peiText, type PumpCandidate, type DutyPoint, type HITypeCode, type SiteConstraints } from '@magnum-opus/shared';
+import { peiText, type PumpCandidate, type DutyPoint, type SiteConstraints } from '@magnum-opus/shared';
+import { usePumpTypes } from '../lib/pumpTypes';
 import { BADGE_TONE, doeBadge } from '../components/DoeSection';
 import { CurveThumb } from '../components/CurveThumb';
 import { useUnits } from '../lib/units';
@@ -14,7 +15,7 @@ import { CompareChart, COMPARE_COLORS } from '../components/CompareChart';
 
 const MAX_COMPARE = 3;
 
-const TYPE_GROUPS: { name: string; codes: HITypeCode[] }[] = [
+const TYPE_GROUPS: { name: string; codes: string[] }[] = [
   { name: 'Overhung', codes: ['OH1', 'OH2', 'OH3', 'OH4', 'OH5', 'OH6'] },
   { name: 'Between bearings', codes: ['BB1', 'BB2', 'BB3', 'BB4', 'BB5'] },
   { name: 'Vertically suspended', codes: ['VS1', 'VS2', 'VS3', 'VS4', 'VS5', 'VS6', 'VS7'] },
@@ -56,7 +57,11 @@ export function SelectionPage() {
     const n = useSelectionStore.getState().constraints.driver_speed_rpm;
     return !!n && ![...SPEEDS_60HZ, ...SPEEDS_50HZ].includes(n);
   });
-  const chosenTypes: HITypeCode[] = constraints.hi_type_codes ?? [];
+  const chosenTypes: string[] = constraints.hi_type_codes ?? [];
+  // Custom pump types (Catalog, Pump types) that have families get a group of their own
+  const pumpTypes = usePumpTypes();
+  const customCodes = (pumpTypes?.custom ?? []).filter(t => t.families > 0).map(t => t.code);
+  const typeGroups = customCodes.length > 0 ? [...TYPE_GROUPS, { name: 'Custom', codes: customCodes }] : TYPE_GROUPS;
   const rpmField = (id: string, label: string, key: 'speed_min_rpm' | 'speed_max_rpm' | 'driver_speed_rpm') => (
     <div className="relative">
       <input
@@ -261,7 +266,7 @@ export function SelectionPage() {
                   </span>
                 </div>
                 <div role="group" aria-labelledby="duty-types-label" className="space-y-2">
-                  {TYPE_GROUPS.map(g => {
+                  {typeGroups.map(g => {
                     const allOn = g.codes.every(c => chosenTypes.includes(c));
                     return (
                       <div key={g.name}>
@@ -276,7 +281,7 @@ export function SelectionPage() {
                         >
                           {g.name}
                         </button>
-                        <div className="grid grid-cols-7 gap-1">
+                        <div className={g.name === 'Custom' ? 'flex flex-wrap gap-1' : 'grid grid-cols-7 gap-1'}>
                           {g.codes.map(code => {
                             const on = chosenTypes.includes(code);
                             return (
@@ -285,7 +290,7 @@ export function SelectionPage() {
                                 type="button"
                                 aria-pressed={on}
                                 onClick={() => setConstraints({ hi_type_codes: on ? chosenTypes.filter(c => c !== code) : [...chosenTypes, code] })}
-                                className={`py-1.5 rounded border font-mono text-xs focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 ${
+                                className={`py-1.5 ${g.name === 'Custom' ? 'px-2' : ''} rounded border font-mono text-xs focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 ${
                                   on ? 'border-blue-500 bg-blue-600 text-white' : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:border-zinc-500'
                                 }`}
                               >
