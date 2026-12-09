@@ -51,7 +51,10 @@ const ADJACENCY_PAIRS: Record<string, [string, string][]> = {
     ['lower_casing', 'impeller'],
     ['impeller', 'wear_ring_impeller'],
     ['upper_casing', 'wear_ring_casing'],
+    ['lower_casing', 'wear_ring_casing'],
     ['shaft', 'impeller'],
+    ['shaft', 'shaft_sleeve'],
+    ['impeller', 'shaft_sleeve'],
   ],
 };
 

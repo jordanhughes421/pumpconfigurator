@@ -162,7 +162,9 @@ interface LubeRulesResponse {
 }
 
 // Components whose display/materials adapt based on seal type selection
-const SEAL_COMPONENT_KEYS = new Set(['mechanical_seal', 'shaft_sleeve']);
+// (BB1 has one seal per end: mechanical_seal_de, mechanical_seal_nde.)
+const isSealKey = (key: string) => key === 'mechanical_seal' || key.startsWith('mechanical_seal_');
+const isSealComponent = (key: string) => isSealKey(key) || key === 'shaft_sleeve';
 
 // Packing material codes — when seal type is 'packed', only show these for mechanical_seal;
 // when mechanical seal is selected (or no selection), hide these.
@@ -278,15 +280,15 @@ export function MaterialsTab({ config, certs }: Props) {
 
   // Determine display name override and visibility for seal-related components
   const getSealComponentDisplay = (comp: ComponentDef): { visible: boolean; displayName: string; requiredOverride?: boolean } => {
-    if (comp.componentKey === 'mechanical_seal') {
+    if (isSealKey(comp.componentKey)) {
       if (!sealType || isMechanical) {
         return { visible: true, displayName: comp.displayName };
       }
       if (isPacked) {
-        return { visible: true, displayName: 'Packing', requiredOverride: true };
+        return { visible: true, displayName: comp.displayName.replace(/mechanical seal/i, 'Packing'), requiredOverride: true };
       }
       if (isDynamic) {
-        return { visible: true, displayName: 'Dynamic Seal / Expeller', requiredOverride: true };
+        return { visible: true, displayName: comp.displayName.replace(/mechanical seal/i, 'Dynamic Seal / Expeller'), requiredOverride: true };
       }
     }
     if (comp.componentKey === 'shaft_sleeve') {
@@ -388,7 +390,7 @@ export function MaterialsTab({ config, certs }: Props) {
 
   // Filter materials for the mechanical_seal component based on seal type
   const getFilteredOpts = (componentKey: string, opts: MaterialOpt[]): MaterialOpt[] => {
-    if (componentKey !== 'mechanical_seal') return opts;
+    if (!isSealKey(componentKey)) return opts;
     if (isPacked) {
       return opts.filter(m => m.material_code.startsWith(PACKING_MATERIAL_PREFIX));
     }
@@ -718,7 +720,7 @@ export function MaterialsTab({ config, certs }: Props) {
                 <div className="flex gap-1 mt-0.5">
                   {comp.isWetted && <Badge text="wetted" color="blue" />}
                   {comp.isPressureBoundary && <Badge text="pressure" color="amber" />}
-                  {SEAL_COMPONENT_KEYS.has(comp.componentKey) && sealType && (
+                  {isSealComponent(comp.componentKey) && sealType && (
                     <Badge text={isPacked ? 'packed' : isMechanical ? 'mech seal' : 'dynamic'} color="blue" />
                   )}
                 </div>

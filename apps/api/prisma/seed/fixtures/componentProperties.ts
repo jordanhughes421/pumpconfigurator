@@ -35,6 +35,12 @@ const SHARED_OH_BB: PropDef[] = [
 ];
 
 const BB1_EXTRA: PropDef[] = [
+  ['lower_casing', 'suction_bore_mm', 'Suction Bore', 'mm', 'number'],
+  ['lower_casing', 'discharge_bore_mm', 'Discharge Bore', 'mm', 'number'],
+  ['lower_casing', 'mawp_bar', 'MAWP', 'bar', 'number'],
+  ['wear_ring_casing', 'bore_dia_mm', 'Bore Diameter', 'mm', 'number'],
+  ['wear_ring_casing', 'clearance_mm', 'Diametral Clearance', 'mm', 'number'],
+  ['wear_ring_impeller', 'od_mm', 'O.D.', 'mm', 'number'],
   ['center_sleeve', 'bore_dia_mm', 'Bore Diameter', 'mm', 'number'],
   ['center_sleeve', 'od_mm', 'O.D.', 'mm', 'number'],
   ['center_sleeve', 'length_mm', 'Length', 'mm', 'number'],
