@@ -230,7 +230,7 @@ export function SystemPage() {
           <p className="mt-4 text-zinc-600">{curvesLoading ? 'Calculating...' : 'This pump has no curves, so the system cannot be worked out.'}</p>
         ) : (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-8">
+            <div className="sheet-cols grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-8">
               <Section title="System">
                 <Row label="Static head" value={u.fmt(sys.staticHeadM, 'head')} />
                 <Row label={`Friction loss at ${u.fmt(designFlow, 'flow', 0)}`} value={u.fmt(sys.frictionHeadM, 'head')} />
