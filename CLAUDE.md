@@ -63,7 +63,7 @@ pumpconfigurator/
 ## Build Phases
 
 1. **Database, Seed Data & Core Types** ✅ — Prisma schema (20+ tables), migrations, seed pipeline (3 families, 5 models, 12 sizes, 25 components, 8 materials, 14 certs), shared types/constants, read-only API
-2. **Selection Engine API** ✅ — POST duty point → ranked pump candidates with BEP/efficiency/NPSH scoring, constraint filtering, detail endpoints
+2. **Selection Engine API** ✅ — POST duty point → ranked pump candidates with BEP/efficiency/NPSH scoring, constraint filtering, detail endpoints. The search can be limited to pump types (`constraints.hi_type_codes`, several at once) and to a speed: a nominal fixed speed (`driver_speed_rpm`, `speedMatches` allows 5% motor slip) or, with `vfd`, a range (`speed_min_rpm`, `speed_max_rpm`) in which `speedForDuty` runs each pump at the speed that meets the duty, never above its catalog speed; the candidate's `speed_rpm` is then the running speed and `rated_speed_rpm` the catalog one
 3. **Performance Curve Engine** ✅ — Polynomial/spline/linear evaluation, affinity law scaling (speed + trim), Brent's method operating point solver, 3 API endpoints, sample curves for all 12 sizes
 4. **Material Selection & Certification Engine** ✅ — 5-step material filtering pipeline, 14 certification rules (NSF61/372/BABA/FM/API610/ATEX/etc.), validation engine (completeness, lead average, BABA, galvanic), 83 component-material options, 32 cert mappings
 5. **Configuration UI** ✅ — React 18 + Vite + Tailwind + Zustand + D3.js, project/config CRUD, tabbed configurator (Hydraulic, Materials, Motor, Baseplate, Compliance), interactive H-Q chart with client-side curve scaling, motor/baseplate seed data, CORS
