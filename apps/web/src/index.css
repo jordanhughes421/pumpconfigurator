@@ -19,6 +19,12 @@ body {
 
 @media print {
   html, body { background: #fff !important; }
+  /* Banners, shaded bands and bars print even with "Background graphics" off. */
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* Never split a table row, a chart or a heading from what follows it. */
+  tr, svg, img, figure { break-inside: avoid; }
+  thead { display: table-header-group; }
+  h1, h2, h3, h4 { break-after: avoid; }
   @page {
     margin: 14mm 14mm 16mm;
     /* Page numbers on every printed sheet. */
