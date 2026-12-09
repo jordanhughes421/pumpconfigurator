@@ -19,6 +19,18 @@ body {
 
 @media print {
   html, body { background: #fff !important; }
+  /* Banners, shaded bands and bars print even with "Background graphics" off. */
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* Never split a table row, a chart or a heading from what follows it. */
+  tr, svg, img, figure { break-inside: avoid; }
+  thead { display: table-header-group; }
+  h1, h2, h3, h4 { break-after: avoid; }
+  /* Two columns of sections. Safari splits grid items across pages even with
+     break-inside: avoid, but never splits an inline block, so each section
+     stays whole in every browser. */
+  .sheet-cols { display: block !important; }
+  .sheet-cols > * { display: inline-block; vertical-align: top; width: calc(50% - 1.01rem); }
+  .sheet-cols > *:nth-child(odd) { margin-right: 2rem; }
   @page {
     margin: 14mm 14mm 16mm;
     /* Page numbers on every printed sheet. */

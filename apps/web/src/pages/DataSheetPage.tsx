@@ -360,7 +360,7 @@ export function DataSheetPage() {
           </dl>
         </header>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-8">
+        <div className="sheet-cols grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-8">
           {format === 'house' && <>{dutySection('Duty conditions')}{pumpSection}{performanceSection}{systemSection}{constructionSection}{driverSection}{certSection}</>}
           {format === 'hi' && <>{liquidSection}{dutySection('Operating conditions')}{performanceSection}{systemSection}{pumpSection}{constructionSection}{driverSection}</>}
           {format === 'api610' && <>{dutySection('Operating conditions')}{liquidSection}{performanceSection}{systemSection}{pumpSection}{constructionSection}{driverSection}</>}
@@ -388,6 +388,7 @@ export function DataSheetPage() {
         {dimensionsSection}
 
         {scaledCurves && referenceCurves && (
+          <div className="print:break-before-page">
           <Section title="Performance curves">
             {/* Narrower than the page so the fixed-size drawing also fits a printed sheet. */}
             <div className="mx-auto max-w-[640px] pt-2">
@@ -409,6 +410,7 @@ export function DataSheetPage() {
               />
             </div>
           </Section>
+          </div>
         )}
 
         {(blocks.length > 0 || warnings.length > 0) && (

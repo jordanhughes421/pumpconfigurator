@@ -498,7 +498,7 @@ export function QuotePage() {
         </div>
 
         {withPrices && snap.lines.length > 0 && (
-          <dl className="mt-3 ml-auto max-w-xs text-[13px]">
+          <dl className="mt-3 ml-auto max-w-xs text-[13px] break-inside-avoid">
             {snap.totals.discount > 0 && (
               <>
                 <Total label="Subtotal" value={money(snap.totals.subtotal, currency)} />

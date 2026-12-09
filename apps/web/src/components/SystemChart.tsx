@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { chartWidth, useRedrawForPrint } from '../lib/printChart';
 import * as d3 from 'd3';
 import {
   bankCurvePoints, frictionCoefficient, speedSteps, systemDesignFlow, systemDesignHead, systemHead,
@@ -38,7 +39,7 @@ export function SystemChart({ curves, system, dutyFlow, stagingPoints, speedPoin
 
   const draw = useCallback(() => {
     if (!svgRef.current || !containerRef.current) return;
-    const width = containerRef.current.clientWidth;
+    const width = chartWidth(containerRef.current);
     const narrow = width < 520;
     const M = narrow ? { top: 14, right: 16, bottom: 44, left: 44 } : { top: 14, right: 24, bottom: 46, left: 60 };
     if (width < M.left + M.right + 40) return;
@@ -78,7 +79,7 @@ export function SystemChart({ curves, system, dutyFlow, stagingPoints, speedPoin
 
     const svg = d3.select(svgRef.current);
     svg.selectAll('*').remove();
-    svg.attr('width', width).attr('height', HEIGHT);
+    svg.attr('width', width).attr('height', HEIGHT).attr('viewBox', `0 0 ${width} ${HEIGHT}`);
     const g = svg.append('g').attr('transform', `translate(${M.left},${M.top})`);
     g.append('clipPath').attr('id', 'system-chart-clip').append('rect').attr('width', innerW).attr('height', innerH);
 
@@ -154,6 +155,7 @@ export function SystemChart({ curves, system, dutyFlow, stagingPoints, speedPoin
     observer.observe(containerRef.current);
     return () => observer.disconnect();
   }, [draw]);
+  useRedrawForPrint(draw);
 
   const allRunning = stagingPoints.find(p => p.running === system.pumps);
   const summary = allRunning
@@ -164,7 +166,7 @@ export function SystemChart({ curves, system, dutyFlow, stagingPoints, speedPoin
   return (
     <div>
       <div ref={containerRef} className="w-full">
-        <svg ref={svgRef} role="img" aria-label={summary} className="block" />
+        <svg ref={svgRef} role="img" aria-label={summary} className="block print:w-full print:h-auto" />
       </div>
       <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-zinc-600">
         <Key color={C.pump} label={system.arrangement === 'single' ? 'Pump curve' : `All ${system.pumps} pumps running`} />
