@@ -1117,6 +1117,7 @@ model Quote {
   lines     QuoteLine[]
   revisions QuoteRevision[]
   share     QuoteShare?
+  orderPack OrderPack?
 
   @@index([projectId])
   @@map("quote")
@@ -1332,4 +1333,30 @@ model PumpTest {
   @@index([configurationId])
   @@index([serialNumber])
   @@map("pump_test")
+}
+
+// The order pack of a won quote: what engineering builds from, frozen when it was made.
+// One per quote. The snapshot (OrderPackSnapshot in services/orderPacks.ts) holds each
+// pump's specification, materials, BOM with drawings, and test requirements; later
+// edits to the pumps never change it. No cost or price is kept in it.
+model OrderPack {
+  id            String   @id @default(uuid())
+  quoteId       String   @unique @map("quote_id")
+  // O-0001 for quote Q-0001
+  number        String   @unique @db.VarChar(20)
+  quoteRevision Int      @map("quote_revision")
+  customerPo    String?  @map("customer_po") @db.VarChar(50)
+  // Who placed the order and how: "link" (accepted online) or "manual"
+  orderedBy     String?  @map("ordered_by") @db.VarChar(100)
+  source        String   @default("manual") @db.VarChar(10)
+  createdBy     String?  @map("created_by") @db.VarChar(100)
+  // Engineering notes on the order; the only thing that changes after the pack is made
+  notes         String?  @db.Text
+  snapshot      Json
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@map("order_pack")
 }

@@ -5,6 +5,7 @@ import {
   removeQuoteLine, setQuoteLine, updateQuote,
 } from '../services/quotes.js';
 import { removeShare, setShare } from '../services/quoteShare.js';
+import { createOrderPack } from '../services/orderPacks.js';
 
 const router: Router = Router();
 
@@ -94,6 +95,14 @@ router.delete('/:id/share', async (req, res, next) => {
   try {
     await removeShare(req.params.id);
     res.json(await getQuote(req.params.id, req.user?.role ?? null));
+  } catch (err) { fail(err, res, next); }
+});
+
+// POST /api/quotes/:id/order-pack — { po_number? } freeze the ordered revision's pumps as the order pack
+router.post('/:id/order-pack', async (req, res, next) => {
+  try {
+    const id = await createOrderPack(req.params.id, req.body, req.user?.name ?? null);
+    res.status(201).json({ id });
   } catch (err) { fail(err, res, next); }
 });
 

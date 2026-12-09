@@ -8,7 +8,8 @@
 import { randomBytes } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { ModelPartError } from './modelParts.js';
-import { sendNotice } from './errorMonitor.js';
+import { recordError, sendNotice } from './errorMonitor.js';
+import { createOrderPack } from './orderPacks.js';
 import type { QuoteSnapshot } from './quotes.js';
 
 const prisma = new PrismaClient();
@@ -203,6 +204,12 @@ export async function acceptSharedQuote(token: unknown, input: Record<string, un
     data: { acceptedAt: new Date(), acceptedBy: a.name, acceptedEmail: a.email, acceptedPo: a.po, acceptedNote: a.note, acceptedRevision: rev.revision, status: 'won' },
   });
   if (done.count === 0) throw new ModelPartError(409, 'This quotation has been accepted.');
+  // Engineering's order pack is made at once; a failure there must not undo the customer's order
+  try {
+    await createOrderPack(quote.id, null, null, 'link');
+  } catch (err) {
+    void recordError({ source: 'api', message: `Order pack for quote ${quote.number} could not be made: ${(err as Error).message}`, stack: (err as Error).stack ?? null, location: 'acceptSharedQuote' });
+  }
   void sendNotice(
     `Quote ${quote.number} revision ${rev.revision} was accepted online by ${a.name}`
     + `${snap.quote.customer_name ? ` (${snap.quote.customer_name})` : ''}${a.po ? `, purchase order ${a.po}` : ''}.`,
