@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useProjectStore } from '../stores/projectStore';
 import { useSelectionStore } from '../stores/selectionStore';
@@ -12,6 +12,7 @@ import { useUnits } from '../lib/units';
 import type { Quantity, UnitFormat } from '../lib/units';
 import { EmptyState } from '../components/EmptyState';
 import { CompareChart, COMPARE_COLORS } from '../components/CompareChart';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 const MAX_COMPARE = 3;
 
@@ -33,10 +34,21 @@ function searchLimits(c: Partial<SiteConstraints> | null): string {
   return `${types} \u00B7 ${speed}`;
 }
 
+/** Each project keeps its own duty point and results; switch to them before the form reads them. */
 export function SelectionPage() {
+  const { projectId } = useParams<{ projectId: string }>();
+  const current = useSelectionStore(s => s.projectId);
+  const openProject = useSelectionStore(s => s.openProject);
+  useLayoutEffect(() => { if (projectId) openProject(projectId); }, [projectId, openProject]);
+  if (!projectId || current !== projectId) return null;
+  return <SelectionForm key={projectId} />;
+}
+
+function SelectionForm() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
   const { activeProject, fetchProject } = useProjectStore();
+  useDocumentTitle(activeProject ? `Select pumps · ${activeProject.name}` : 'Select pumps');
   const { dutyPoint, constraints, candidates, isSearching, searchedDuty, searchedConstraints, error, setDutyPoint, setConstraints, searchPumps } = useSelectionStore();
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof DutyPoint, string>>>({});
   const { createConfiguration } = useConfigurationStore();
@@ -238,7 +250,7 @@ export function SelectionPage() {
               </button>
             </div>
           )}
-          <form
+          <form data-no-guard
             noValidate
             onSubmit={e => { e.preventDefault(); handleSearch(); }}
             className={`space-y-3 ${collapsed ? 'hidden lg:block' : ''}`}

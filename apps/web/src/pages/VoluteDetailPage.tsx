@@ -10,6 +10,7 @@ import { VolutePlanSketch } from '../components/geometry/Sketches';
 import { GeometryEngineering } from '../components/geometry/GeometryEngineering';
 import { Inp, ModificationHistory, TestResults, nextModificationSeq } from '../components/geometry/GeometryRecords';
 import { ScalingLineage } from '../components/ScalingLineage';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 export function VoluteDetailPage() {
   const u = useUnits();
@@ -17,6 +18,7 @@ export function VoluteDetailPage() {
   const store = useGeometryStore();
   const { modifications, fetchModifications, fetchTestResults, impellers, fetchImpellers } = store;
   const [volute, setVolute] = useState<VoluteGeometry | null>(null);
+  useDocumentTitle(volute ? `Volute ${volute.patternNumber}` : 'Volute');
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
 

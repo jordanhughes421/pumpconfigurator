@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, type ComponentType } from 'react';
-import { Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
+import { installUnsavedGuard } from './lib/unsavedChanges';
 import { QuotePage } from './pages/QuotePage';
 import { PublicQuotePage } from './pages/PublicQuotePage';
 import { ProjectListPage } from './pages/ProjectListPage';
@@ -71,6 +72,9 @@ export default function App() {
 
 function Shell() {
   const location = useLocation();
+  const navigate = useNavigate();
+  // Ask before a link or closing the tab throws away typed work
+  useEffect(() => installUnsavedGuard(navigate), [navigate]);
   const path = location.pathname;
   const isGeometry = path.startsWith('/geometry');
   const isCatalog = path.startsWith('/catalog');

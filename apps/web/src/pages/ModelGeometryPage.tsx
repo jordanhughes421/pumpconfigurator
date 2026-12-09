@@ -6,8 +6,10 @@ import { useUnits } from '../lib/units';
 import { useGeometryStore } from '../stores/geometryStore';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { Inp } from '../components/geometry/GeometryRecords';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 export function ModelGeometryPage() {
+  useDocumentTitle('Model geometry');
   const u = useUnits();
   const { modelId } = useParams<{ modelId: string }>();
   const {
