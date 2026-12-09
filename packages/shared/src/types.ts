@@ -8,7 +8,10 @@ export interface DutyPoint {
   fluid_sg: number;
   fluid_viscosity_cst: number;
   fluid_temperature_c: number;
+  /** water, ethylene_glycol, propylene_glycol, other (or older free text) */
   fluid_type: string;
+  /** Glycol percent by mass, for a glycol fluid_type */
+  glycol_pct?: number;
   solids_content_pct?: number;
   solids_particle_size_mm?: number;
 }
@@ -61,6 +64,22 @@ export interface CandidateDutyPerformance {
   operating_region: 'POR' | 'AOR' | 'outside';
   /** False when the pump cannot reach the duty head (within the -3% tolerance) even at full diameter. */
   meets_head: boolean;
+  /**
+   * Present when the liquid's viscosity changes the pump's performance (HI 9.6.7). Head,
+   * efficiency, power and pct_of_bep above are then on the viscous liquid, and the water
+   * values at the same trim are kept here. power_kw includes the liquid's specific gravity.
+   */
+  viscous?: {
+    status: 'applied' | 'outside';
+    b: number;
+    c_q: number;
+    c_h: number;
+    c_eta: number;
+    note: string;
+    water_head_m: number;
+    water_efficiency_pct: number;
+    water_power_kw: number;
+  } | null;
 }
 
 export interface ScoreComponent {

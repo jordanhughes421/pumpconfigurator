@@ -6,7 +6,7 @@ import { apiGet } from '../lib/api';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 import type { CertificationCode } from '@magnum-opus/shared';
 import { useUnits } from '../lib/units';
-import { useCurveStore } from '../stores/curveStore';
+import { useCurveStore, liquidFor } from '../stores/curveStore';
 import { DriveChoice } from './DriveChoice';
 
 const PREFS_KEY = 'magnum-opus.motorSizing';
@@ -52,7 +52,7 @@ export function MotorTab({ config, certs }: Props) {
   const { updateConfiguration } = useConfigurationStore();
   const selectedId = config.motorOptionId;
   const u = useUnits();
-  const { dutyPerformance, scaledCurves, speedRpm: curveSpeed, fetchCurves } = useCurveStore();
+  const { dutyPerformance, scaledCurves, speedRpm: curveSpeed, fetchCurves, viscous } = useCurveStore();
   const [prefs, setPrefsRaw] = useState<Prefs>(loadPrefs);
   // A motor range is long, so the list starts with the motors that fit
   const [showAll, setShowAll] = useState(false);
@@ -70,7 +70,7 @@ export function MotorTab({ config, certs }: Props) {
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
       trimLimits(config).minD, trimLimits(config).maxD,
-      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId },
+      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId, liquid: liquidFor(config) },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.id]);
@@ -148,6 +148,12 @@ export function MotorTab({ config, certs }: Props) {
               <div>
                 <dt className="text-[11px] text-zinc-500">Specific gravity</dt>
                 <dd className="font-mono text-zinc-100">{Number(config.fluidSg)}</dd>
+              </div>
+            )}
+            {viscous && (
+              <div>
+                <dt className="text-[11px] text-zinc-500">Viscosity correction</dt>
+                <dd className="font-mono text-zinc-100" title={viscous.note}>Efficiency {'\u00D7'} {viscous.cEta.toFixed(3)}</dd>
               </div>
             )}
           </dl>

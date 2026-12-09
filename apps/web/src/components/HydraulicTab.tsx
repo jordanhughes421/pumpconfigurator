@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { useCurveStore } from '../stores/curveStore';
+import { useCurveStore, liquidFor } from '../stores/curveStore';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 import { HQChart } from './HQChart';
 import { useViewMode } from '../stores/viewModeStore';
 import { EngineeringChecks } from './EngineeringChecks';
+import { ViscosityCard } from './ViscosityCard';
+import { LiquidDetails } from './LiquidDetails';
 import { useUnits } from '../lib/units';
 import type { UnitFormat } from '../lib/units';
 import { apiGet } from '../lib/api';
@@ -46,9 +48,15 @@ export function HydraulicTab({ config }: Props) {
   const {
     referenceCurves, scaledCurves, operatingPoint, dutyPerformance, bepFlow, trimMm, speedRpm,
     loading,
-    fetchCurves, setTrim, setSpeed, setSystemCurve,
-    curveSource,
+    fetchCurves, setTrim, setSpeed, setSystemCurve, setLiquid,
+    curveSource, waterCurves, viscous, waterDutyPerformance,
   } = useCurveStore();
+  const sg = Number(config.fluidSg) || 1;
+  // The liquid's viscosity corrects the curves; follow edits to the liquid details.
+  useEffect(() => {
+    setLiquid(liquidFor(config));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config.fluidViscosityCst, config.numStages, setLiquid]);
   const { updateConfiguration } = useConfigurationStore();
   const u = useUnits();
 
@@ -117,7 +125,12 @@ export function HydraulicTab({ config }: Props) {
 
   // Load curves, then persist the trim/speed in effect so every tab (and the
   // saved configuration) agrees with what this chart shows.
-  const loadCurves = useCallback(async (forceAuto: boolean) => {
+  // A change of liquid viscosity re-trims for the duty on the corrected curve
+  const loadedViscosity = useRef<string | null>(null);
+  const loadCurves = useCallback(async (forceAutoAsked: boolean) => {
+    const visc = String(config.fluidViscosityCst ?? '');
+    const forceAuto = forceAutoAsked || (loadedViscosity.current !== null && loadedViscosity.current !== visc);
+    loadedViscosity.current = visc;
     const savedTrim = config.impellerTrimMm ? Number(config.impellerTrimMm) : null;
     const result = await fetchCurves(
       config.pumpSizeId,
@@ -125,14 +138,14 @@ export function HydraulicTab({ config }: Props) {
       Number(config.dutyHeadM),
       minD,
       maxD,
-      { trimMm: savedTrim, speedRpm: config.speedRpm, forceAuto, hydraulicId: config.hydraulicId },
+      { trimMm: savedTrim, speedRpm: config.speedRpm, forceAuto, hydraulicId: config.hydraulicId, liquid: liquidFor(config) },
     );
     if (result && (result.trimMm !== savedTrim || result.speedRpm !== config.speedRpm)) {
       updateConfiguration(config.id, { impeller_trim_mm: result.trimMm, speed_rpm: result.speedRpm });
     }
     // Saved trim/speed are read once per load on purpose; they are outputs of this effect too.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config.id, config.pumpSizeId, config.hydraulicId, config.dutyFlowM3h, config.dutyHeadM, minD, maxD, fetchCurves, updateConfiguration]);
+  }, [config.id, config.pumpSizeId, config.hydraulicId, config.dutyFlowM3h, config.dutyHeadM, config.fluidViscosityCst, minD, maxD, fetchCurves, updateConfiguration]);
 
   useEffect(() => { loadCurves(false); }, [loadCurves]);
 
@@ -219,7 +232,9 @@ export function HydraulicTab({ config }: Props) {
           maxImpellerMm={maxD}
           motorPowerKw={config.motor?.powerKw != null ? Number(config.motor.powerKw) : null}
           systemStaticRange={showSystem ? rangeM / seriesN : 0}
+          waterCurveSet={viscous ? waterCurves : null}
         />
+        <LiquidDetails config={config} compact />
       </div>
 
       {/* Control Panel */}
@@ -330,7 +345,7 @@ export function HydraulicTab({ config }: Props) {
                   note={headNote(dutyPerformance.head_m, Number(config.dutyHeadM), u)}
                 />
                 <Readout label="Efficiency" value={`${dutyPerformance.efficiency_pct.toFixed(1)}%`} />
-                <Readout label="Power" value={u.fmt(dutyPerformance.power_kw, 'power')} />
+                <Readout label="Power" value={u.fmt(dutyPerformance.power_kw * sg, 'power')} note={sg !== 1 ? `at SG ${sg}` : undefined} />
                 <Readout label="NPSH required" value={u.fmt(dutyPerformance.npshr_m, 'head')} />
                 <NpshMargin npsha={Number(config.npshaM)} npshr={dutyPerformance.npshr_m} u={u} />
                 <Readout
@@ -349,6 +364,10 @@ export function HydraulicTab({ config }: Props) {
             </p>
           )}
         </div>
+
+        {viscous && (
+          <ViscosityCard viscous={viscous} water={waterDutyPerformance} liquid={dutyPerformance} sg={sg} viscosityCst={Number(config.fluidViscosityCst)} />
+        )}
 
         {scaledCurves && <EngineeringChecks config={config} curves={scaledCurves} bepFlow={bepFlow} compact={sales} />}
 

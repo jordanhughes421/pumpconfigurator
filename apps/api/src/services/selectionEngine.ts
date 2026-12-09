@@ -5,8 +5,10 @@ import type {
   CandidateDutyPerformance, ScoreComponent, CurveSet,
 } from '@magnum-opus/shared';
 import {
-  findTrimForDuty, scaleCurveByTrim, findBepFlow, evaluatePerformanceAtFlow, classifyOperatingRegion,
+  findTrimForViscousDuty, scaleCurveByTrim, findBepFlow, evaluatePerformanceAtFlow, classifyOperatingRegion,
+  correctForViscosity, isDoubleSuctionType,
 } from '@magnum-opus/shared';
+import type { ViscousLiquid } from '@magnum-opus/shared';
 import { getReferenceCurveSet } from './curveEngine.js';
 
 /** Head tolerance below duty that still counts as meeting it (ANSI/HI 14.6 grade 1U). */
@@ -64,29 +66,51 @@ export function scoreCandidate(
 
 /**
  * Trim the impeller for the duty head and evaluate the pump at the duty flow on a
- * reference curve set. Returns null when the duty flow is off the curve.
+ * reference curve set. On a viscous liquid the trim and the values at duty are on
+ * the HI 9.6.7 corrected curves, and power includes the specific gravity.
+ * Returns null when the duty flow is off the curve.
  */
 export function evaluateDutyOnCurves(
-  ref: CurveSet, duty: Pick<DutyPoint, 'flow_m3h' | 'head_m' | 'npsha_m'>, minImpellerMm: number, maxImpellerMm: number,
+  ref: CurveSet, duty: Pick<DutyPoint, 'flow_m3h' | 'head_m' | 'npsha_m'> & { fluid_sg?: number },
+  minImpellerMm: number, maxImpellerMm: number, liquid?: ViscousLiquid | null,
 ): CandidateDutyPerformance | null {
   if (ref.HQ.representation !== 'polynomial') return null;
-  const trim = findTrimForDuty(ref, duty.flow_m3h, duty.head_m, minImpellerMm, maxImpellerMm);
+  const trim = findTrimForViscousDuty(ref, duty.flow_m3h, duty.head_m, minImpellerMm, maxImpellerMm, liquid);
   const trimmed = trim === ref.impeller_diameter_mm ? ref : scaleCurveByTrim(ref, trim);
-  const bepFlow = findBepFlow(trimmed);
-  const perf = evaluatePerformanceAtFlow(trimmed, duty.flow_m3h, bepFlow);
+  const corrected = correctForViscosity(trimmed, liquid);
+  const curves = corrected ? corrected.curves : trimmed;
+  const bepFlow = findBepFlow(curves);
+  const perf = evaluatePerformanceAtFlow(curves, duty.flow_m3h, bepFlow);
   if (!perf) return null;
+  const sg = duty.fluid_sg && duty.fluid_sg > 0 ? duty.fluid_sg : 1;
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+
+  let viscous: CandidateDutyPerformance['viscous'] = null;
+  if (corrected) {
+    const c = corrected.correction;
+    const water = evaluatePerformanceAtFlow(trimmed, duty.flow_m3h / c.cQ);
+    viscous = {
+      status: c.status === 'outside' ? 'outside' : 'applied',
+      b: r2(c.b), c_q: Math.round(c.cQ * 1000) / 1000, c_h: Math.round(c.cH * 1000) / 1000, c_eta: Math.round(c.cEta * 1000) / 1000,
+      note: c.note,
+      water_head_m: water ? water.head_m : NaN,
+      water_efficiency_pct: water ? water.efficiency_pct : NaN,
+      water_power_kw: water ? r2(water.power_kw * sg) : NaN,
+    };
+  }
 
   return {
     trim_mm: trim,
     head_m: perf.head_m,
     efficiency_pct: perf.efficiency_pct,
-    power_kw: perf.power_kw,
+    power_kw: r2(perf.power_kw * sg),
     npshr_m: perf.npshr_m,
     npsh_margin_m: Math.round((duty.npsha_m - perf.npshr_m) * 100) / 100,
     pct_of_bep: perf.pct_of_bep,
     bep_flow_m3h: bepFlow === null ? null : Math.round(bepFlow * 100) / 100,
     operating_region: perf.operating_region,
     meets_head: perf.head_m >= duty.head_m * HEAD_TOLERANCE,
+    viscous,
   };
 }
 
@@ -94,12 +118,12 @@ export function evaluateDutyOnCurves(
 
 /** Load the size's reference curves and evaluate the duty on them; null when it has none. */
 async function evaluateAtDuty(
-  sizeId: string, duty: DutyPoint, minImpellerMm: number, maxImpellerMm: number,
+  sizeId: string, duty: DutyPoint, minImpellerMm: number, maxImpellerMm: number, liquid: ViscousLiquid,
 ): Promise<CandidateDutyPerformance | null> {
   try {
     const ref = await getReferenceCurveSet(sizeId);
     if (!ref) return null;
-    return evaluateDutyOnCurves(ref, duty, minImpellerMm, maxImpellerMm);
+    return evaluateDutyOnCurves(ref, duty, minImpellerMm, maxImpellerMm, liquid);
   } catch {
     return null;
   }
@@ -144,6 +168,7 @@ export async function findCandidates(
     min_impeller_mm: Prisma.Decimal;
     max_impeller_mm: Prisma.Decimal;
     speed_rpm: number;
+    num_stages: number;
     doe_class: string | null;
     model_basic_model: string | null;
     model_pei_cl: Prisma.Decimal | null;
@@ -171,6 +196,7 @@ export async function findCandidates(
       pm.min_impeller_mm,
       pm.max_impeller_mm,
       ps.speed_rpm,
+      ps.num_stages,
       pm.doe_class,
       pm.doe_basic_model AS model_basic_model,
       pm.pei_cl AS model_pei_cl,
@@ -205,7 +231,9 @@ export async function findCandidates(
   // Scoring uses performance at the duty flow on the trimmed curve when the size
   // has curves, and falls back to catalog rated values when it does not.
   const atDutyList = await Promise.all(
-    candidates.map(c => evaluateAtDuty(c.size_id, duty, Number(c.min_impeller_mm), Number(c.max_impeller_mm))),
+    candidates.map(c => evaluateAtDuty(c.size_id, duty, Number(c.min_impeller_mm), Number(c.max_impeller_mm), {
+      viscosityCst: duty.fluid_viscosity_cst ?? 1, stages: Number(c.num_stages) || 1, doubleSuction: isDoubleSuctionType(c.hi_type_code),
+    })),
   );
 
   const scored: PumpCandidate[] = candidates.map((c, i) => {
