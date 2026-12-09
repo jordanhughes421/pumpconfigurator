@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiGet, apiPost, apiPut } from '../lib/api';
+import { useUnsavedChanges } from '../lib/unsavedChanges';
 
 // Catalog > Part numbers: the pattern that part numbers are generated from.
 
@@ -55,6 +56,7 @@ export function NumberingPanel() {
   const [separator, setSeparator] = useState('-');
   const [saved, setSaved] = useState(false);
   const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);

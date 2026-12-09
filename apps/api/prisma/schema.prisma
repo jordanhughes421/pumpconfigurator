@@ -204,6 +204,20 @@ model ComponentDefinition {
   @@map("component_definition")
 }
 
+// A pump type made by the user from one of the 18 HI types ("OH1-MAG"). Its parts are
+// component_definition rows with hi_type_code = code, copied from the base type and then
+// edited. Rules that depend on the type follow the base type (standardTypeOf).
+model CustomPumpType {
+  code         String   @id @db.VarChar(10)
+  baseTypeCode String   @map("base_type_code") @db.VarChar(10)
+  name         String   @db.VarChar(100)
+  description  String?  @db.Text
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("custom_pump_type")
+}
+
 model ComponentPartNumber {
   id               String   @id @default(uuid())
   componentDefId   String   @map("component_def_id")
@@ -797,6 +811,10 @@ model PumpConfigurationRecord {
   // Liquid and suction details for the data sheets; all optional
   fluidName          String?  @map("fluid_name") @db.VarChar(100)
   fluidViscosityCst  Decimal? @map("fluid_viscosity_cst") @db.Decimal(10, 2)
+  // water | ethylene_glycol | propylene_glycol | other (null = not said). For a glycol the
+  // SG and viscosity are looked up from glycol_pct (by mass) and the temperature.
+  liquidKind         String?  @map("liquid_kind") @db.VarChar(30)
+  glycolPct          Decimal? @map("glycol_pct") @db.Decimal(5, 1)
   // Absolute
   vaporPressureBar   Decimal? @map("vapor_pressure_bar") @db.Decimal(8, 3)
   // Gauge

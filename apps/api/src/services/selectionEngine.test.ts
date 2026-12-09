@@ -90,6 +90,19 @@ describe('scoreCandidate', () => {
   });
 });
 
+describe('evaluateDutyOnCurves on a viscous liquid', () => {
+  it('trims for the corrected curve, reports liquid values and keeps the water values', () => {
+    const water = evaluateDutyOnCurves(REF, duty(90, 28), 200, 250)!;
+    const oil = evaluateDutyOnCurves({ ...REF }, { ...duty(90, 28), fluid_sg: 0.9 }, 200, 250, { viscosityCst: 150 })!;
+    expect(water.viscous).toBeNull();
+    expect(oil.viscous!.status).toBe('applied');
+    expect(oil.trim_mm).toBeGreaterThan(water.trim_mm);
+    expect(oil.head_m).toBeGreaterThanOrEqual(28 * 0.97);
+    expect(oil.efficiency_pct).toBeLessThan(oil.viscous!.water_efficiency_pct);
+    expect(oil.power_kw).toBeGreaterThan(0);
+  });
+});
+
 describe('search by speed', () => {
   it('a nominal speed covers pumps rated up to 5% under it, and none above', () => {
     expect(speedMatches(1750, 1800)).toBe(true);

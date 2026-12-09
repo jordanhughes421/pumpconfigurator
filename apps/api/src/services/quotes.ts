@@ -363,10 +363,10 @@ export async function listQuotes(projectId?: unknown) {
   if (projectId !== undefined && (typeof projectId !== 'string' || !UUID.test(projectId))) throw new ModelPartError(400, 'Invalid project ID');
   const rows = await prisma.quote.findMany({
     where: projectId ? { projectId: projectId as string } : {},
-    include: { revisions: { select: { revision: true, issuedAt: true }, orderBy: { revision: 'asc' } }, _count: { select: { lines: true } }, project: { select: { name: true } } },
+    include: { revisions: { select: { revision: true, issuedAt: true }, orderBy: { revision: 'asc' } }, _count: { select: { lines: true } }, project: { select: { name: true } }, lines: { select: { configurationId: true } } },
     orderBy: { number: 'desc' },
   });
-  return { quotes: rows.map(r => ({ ...summary(r), project_name: r.project.name })) };
+  return { quotes: rows.map(r => ({ ...summary(r), project_name: r.project.name, configuration_ids: r.lines.map(l => l.configurationId) })) };
 }
 
 /** A new draft quote holding every configured pump of the project, one of each. */
@@ -375,6 +375,12 @@ export async function createQuote(projectId: unknown, input?: Record<string, unk
   const project = await prisma.project.findUnique({ where: { id: projectId }, include: { configurations: { orderBy: { createdAt: 'asc' } } } });
   if (!project) throw new ModelPartError(404, 'Project not found');
   const fields = parseQuoteFields(input);
+  // configuration_ids limits the new quote to those pumps (the "Add to quote" button); without it, every pump of the project
+  const only = input?.configuration_ids;
+  if (only !== undefined && (!Array.isArray(only) || only.some(id => typeof id !== 'string' || !project.configurations.some(c => c.id === id)))) {
+    throw new ModelPartError(400, 'configuration_ids must list pumps of this project');
+  }
+  const pumps = Array.isArray(only) ? project.configurations.filter(c => only.includes(c.id)) : project.configurations;
   // Two quotes created at the same moment could take the same number; the second retries
   for (let attempt = 0; ; attempt++) {
     const numbers = await prisma.quote.findMany({ select: { number: true } });
@@ -384,7 +390,7 @@ export async function createQuote(projectId: unknown, input?: Record<string, unk
           projectId,
           number: nextQuoteNumber(numbers.map(n => n.number)),
           ...fields,
-          lines: { create: project.configurations.map((c, i) => ({ configurationId: c.id, quantity: 1, sortOrder: i })) },
+          lines: { create: pumps.map((c, i) => ({ configurationId: c.id, quantity: 1, sortOrder: i })) },
         },
       });
       return quote.id;

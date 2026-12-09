@@ -6,6 +6,7 @@ import { useUnits, type Quantity } from '../lib/units';
 import { UnitInput } from '../components/UnitInput';
 import { CurveSetPreview, type PreviewCurve } from '../components/CurveSetPreview';
 import { confirmDialog } from '../components/ConfirmDialog';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 export interface ScalingSource {
   id: string;
@@ -72,6 +73,7 @@ export function ScaleModelPage() {
   const navigate = useNavigate();
   const { modelId } = useParams<{ modelId: string }>();
   const [source, setSource] = useState<ScalingSource | null>(null);
+  useDocumentTitle('Scale a design');
   const [loadError, setLoadError] = useState<string | null>(null);
   // The similar designs search opens this page with the factor and speed it worked out
   const [query] = useSearchParams();

@@ -14,6 +14,8 @@ export interface ConfigurationData {
   fluidTempC: number | null;
   fluidName?: string | null;
   fluidViscosityCst?: number | string | null;
+  liquidKind?: string | null;
+  glycolPct?: number | string | null;
   /** Absolute */
   vaporPressureBar?: number | string | null;
   /** Gauge */
@@ -160,6 +162,10 @@ interface ConfigurationState {
     npsha_m: number;
     fluid_sg?: number;
     fluid_temp_c?: number;
+    fluid_viscosity_cst?: number;
+    fluid_name?: string;
+    liquid_kind?: string;
+    glycol_pct?: number;
     impeller_trim_mm?: number;
     speed_rpm?: number;
   }) => Promise<string>;

@@ -1,3 +1,5 @@
+import { LIQUID_KINDS, isGlycol, glycolProperties } from './viscosity.js';
+import { standardTypeOf } from './pumpTypes.js';
 // Data sheet formats and model dimensions.
 //
 // A pump model offers one or more data sheet formats. The standard format is always
@@ -27,14 +29,15 @@ const API_610_BY_APPROVAL = ['OH1', 'OH4', 'OH5'];
 
 /** The formats that fit a pump type at all. */
 export function formatsForType(hiTypeCode: string): DataSheetFormat[] {
+  const t = standardTypeOf(hiTypeCode) ?? hiTypeCode;
   const out: DataSheetFormat[] = ['house', 'hi', 'api610'];
-  if (FIRE_PUMP_TYPES.includes(hiTypeCode)) out.push('nfpa20');
+  if (FIRE_PUMP_TYPES.includes(t)) out.push('nfpa20');
   return out;
 }
 
 /** The formats a model of this type offers until someone chooses otherwise. */
 export function defaultFormats(hiTypeCode: string): DataSheetFormat[] {
-  return formatsForType(hiTypeCode).filter(f => f !== 'api610' || !API_610_BY_APPROVAL.includes(hiTypeCode));
+  return formatsForType(hiTypeCode).filter(f => f !== 'api610' || !API_610_BY_APPROVAL.includes(standardTypeOf(hiTypeCode) ?? hiTypeCode));
 }
 
 /** The formats a model offers: its stored choice, or the defaults of its type. The standard format is always there. */
@@ -127,7 +130,7 @@ const CAN = [d('can_diameter', 'Can or barrel outside diameter'), d('can_length'
 
 /** The dimensions an outline of this pump type normally gives. Custom rows come on top. */
 export function dimensionTemplate(hiTypeCode: string): DimensionTemplateRow[] {
-  const t = hiTypeCode.toUpperCase();
+  const t = standardTypeOf(hiTypeCode) ?? hiTypeCode.toUpperCase();
   let rows: DimensionTemplateRow[];
   if (t === 'OH1' || t === 'OH2') rows = END_SUCTION;
   else if (t.startsWith('OH')) rows = IN_LINE;
@@ -215,6 +218,8 @@ export interface LiquidDetails {
   fluidViscosityCst?: number | null;
   vaporPressureBar?: number | null;
   suctionPressureBar?: number | null;
+  liquidKind?: string | null;
+  glycolPct?: number | null;
 }
 
 /**
@@ -236,6 +241,13 @@ export function parseLiquidDetails(input: Record<string, unknown>): { error: str
     if (v !== null && (typeof v !== 'string' || v.trim().length > 100)) return { error: 'The liquid name must be text of at most 100 characters' };
     data.fluidName = v === null ? null : v.trim() || null;
   }
+  if (input.liquid_kind !== undefined) {
+    const v = input.liquid_kind;
+    if (v !== null && !(LIQUID_KINDS as readonly unknown[]).includes(v)) return { error: `The liquid must be one of ${LIQUID_KINDS.join(', ')}` };
+    data.liquidKind = v as string | null;
+  }
+  const pct = number('glycol_pct', 'Glycol percent', 0, 60);
+  if (pct) { if ('error' in pct) return pct; data.glycolPct = pct.value; }
   const sg = number('fluid_sg', 'Specific gravity', 0, 25, true);
   if (sg) { if ('error' in sg) return sg; if (sg.value === null) return { error: 'Specific gravity is required' }; data.fluidSg = sg.value; }
   const fields = [
@@ -251,4 +263,15 @@ export function parseLiquidDetails(input: Record<string, unknown>): { error: str
     data[field] = r.value;
   }
   return { data };
+}
+
+/**
+ * For a glycol mixture, the SG and viscosity looked up from the strength and the
+ * temperature (20 °C when none is given); null for any other liquid or no strength.
+ */
+export function glycolLiquidData(kind: string | null | undefined, pct: number | null | undefined, tempC: number | null | undefined):
+  { fluidSg: number; fluidViscosityCst: number } | null {
+  if (!isGlycol(kind) || pct == null) return null;
+  const p = glycolProperties(kind, Number(pct), tempC == null ? 20 : Number(tempC));
+  return { fluidSg: p.sg, fluidViscosityCst: p.viscosityCst };
 }

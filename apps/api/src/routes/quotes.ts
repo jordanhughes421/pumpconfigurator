@@ -22,7 +22,7 @@ router.get('/', async (req, res, next) => {
   try { res.json(await listQuotes(req.query.projectId)); } catch (err) { fail(err, res, next); }
 });
 
-// POST /api/quotes — { project_id, ...fields } a draft with every pump of the project
+// POST /api/quotes — { project_id, configuration_ids?, ...fields } a draft with every pump of the project, or only the pumps listed
 router.post('/', async (req, res, next) => {
   try {
     const id = await createQuote(req.body?.project_id, req.body);

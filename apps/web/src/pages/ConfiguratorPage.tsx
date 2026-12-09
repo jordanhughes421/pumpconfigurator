@@ -11,6 +11,7 @@ import { BaseplateTab } from '../components/BaseplateTab';
 import { ComplianceTab, SEAL_TYPE_LABELS } from '../components/ComplianceTab';
 import { useUnits } from '../lib/units';
 import { humanize, count } from '../lib/labels';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 const TABS = ['Hydraulic', 'Materials', 'Motor', 'Baseplate', 'Compliance'] as const;
 type TabName = typeof TABS[number];
@@ -23,6 +24,7 @@ export function ConfiguratorPage() {
   } = useConfigurationStore();
   const u = useUnits();
   const { activeProject, fetchProject } = useProjectStore();
+  useDocumentTitle(config ? ['Configure', config.pumpSize?.model?.modelCode, config.tagNumber].filter(Boolean).join(' ') : 'Configure');
 
   // The active tab lives in the URL so a refresh or a shared link lands on it.
   const [searchParams, setSearchParams] = useSearchParams();

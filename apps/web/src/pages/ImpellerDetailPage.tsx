@@ -9,6 +9,7 @@ import { ImpellerPlanSketch, ImpellerSectionSketch, type ImpellerSketchDims } fr
 import { GeometryEngineering } from '../components/geometry/GeometryEngineering';
 import { Inp, ModificationHistory, TestResults, nextModificationSeq } from '../components/geometry/GeometryRecords';
 import { ScalingLineage } from '../components/ScalingLineage';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 const numOrNull = (v: unknown) => (v == null || v === '' || !isFinite(Number(v)) ? null : Number(v));
 
@@ -29,6 +30,7 @@ export function ImpellerDetailPage() {
   const store = useGeometryStore();
   const { modifications, fetchModifications, fetchTestResults, volutes, fetchVolutes } = store;
   const [impeller, setImpeller] = useState<ImpellerGeometry | null>(null);
+  useDocumentTitle(impeller ? `Impeller ${impeller.patternNumber}` : 'Impeller');
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
 

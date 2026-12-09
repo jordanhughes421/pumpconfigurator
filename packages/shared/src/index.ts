@@ -16,3 +16,5 @@ export * from './polyfit.js';
 export * from './testAcceptance.js';
 export * from './pumpTest.js';
 export * from './doe.js';
+export * from './viscosity.js';
+export * from './pumpTypes.js';

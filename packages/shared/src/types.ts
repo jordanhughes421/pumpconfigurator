@@ -1,5 +1,5 @@
 import type { DoeRating } from './doe.js';
-import type { CertificationCode, CurveType, CurveRepresentation, HITypeCode, FlowRegime, MaterialGroup, ModificationCode } from './constants.js';
+import type { CertificationCode, CurveType, CurveRepresentation, FlowRegime, MaterialGroup, ModificationCode } from './constants.js';
 
 export interface DutyPoint {
   flow_m3h: number;
@@ -8,7 +8,10 @@ export interface DutyPoint {
   fluid_sg: number;
   fluid_viscosity_cst: number;
   fluid_temperature_c: number;
+  /** water, ethylene_glycol, propylene_glycol, other (or older free text) */
   fluid_type: string;
+  /** Glycol percent by mass, for a glycol fluid_type */
+  glycol_pct?: number;
   solids_content_pct?: number;
   solids_particle_size_mm?: number;
 }
@@ -16,7 +19,7 @@ export interface DutyPoint {
 export interface SiteConstraints {
   installation_type: 'horizontal' | 'vertical' | 'inline' | 'wet_pit' | 'submersible' | 'deep_well';
   /** Only these pump types; empty or absent means every type. */
-  hi_type_codes?: HITypeCode[];
+  hi_type_codes?: string[];
   /** Fixed speed: the nominal driver speed. Pumps rated up to 5% under it (motor slip) are listed. */
   driver_speed_rpm?: number;
   vfd: boolean;
@@ -30,7 +33,7 @@ export interface SiteConstraints {
 export interface PumpCandidate {
   pump_size_id: string;
   model_code: string;
-  hi_type_code: HITypeCode;
+  hi_type_code: string;
   flow_regime: FlowRegime;
   size_designation: string;
   rated_flow_m3h: number;
@@ -69,6 +72,22 @@ export interface CandidateDutyPerformance {
   operating_region: 'POR' | 'AOR' | 'outside';
   /** False when the pump cannot reach the duty head (within the -3% tolerance) even at full diameter. */
   meets_head: boolean;
+  /**
+   * Present when the liquid's viscosity changes the pump's performance (HI 9.6.7). Head,
+   * efficiency, power and pct_of_bep above are then on the viscous liquid, and the water
+   * values at the same trim are kept here. power_kw includes the liquid's specific gravity.
+   */
+  viscous?: {
+    status: 'applied' | 'outside';
+    b: number;
+    c_q: number;
+    c_h: number;
+    c_eta: number;
+    note: string;
+    water_head_m: number;
+    water_efficiency_pct: number;
+    water_power_kw: number;
+  } | null;
 }
 
 export interface ScoreComponent {
@@ -109,7 +128,7 @@ export interface OperatingPoint {
 
 export interface ComponentDefinition {
   id: string;
-  hi_type_code: HITypeCode;
+  hi_type_code: string;
   component_key: string;
   display_name: string;
   display_order: number;
@@ -177,7 +196,7 @@ export interface PumpConfiguration {
   tag_number?: string;
   service?: string;
   pump_size_id: string;
-  hi_type_code: HITypeCode;
+  hi_type_code: string;
   duty_point: DutyPoint;
   impeller_trim_mm: number;
   speed_rpm: number;
@@ -207,7 +226,7 @@ export interface ValidationMessage {
 }
 
 export interface MaterialContext {
-  hi_type_code: HITypeCode;
+  hi_type_code: string;
   fluid_class: string;
   temperature_c: number;
   certifications: CertificationCode[];

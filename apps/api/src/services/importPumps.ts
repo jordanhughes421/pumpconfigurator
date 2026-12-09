@@ -1,7 +1,7 @@
 // Bulk import of the pump catalog: one row per pump size, carrying its model and
 // family. Pure planning only (no database); bulkImport.ts loads and saves.
 
-import { DOE_SCOPE_CODES, FLOW_REGIMES, HI_TYPE_CODES, ORIENTATIONS, STAGING } from '@magnum-opus/shared';
+import { DOE_SCOPE_CODES, FLOW_REGIMES, HI_TYPE_CODES, ORIENTATIONS, STAGING, familyTypeProblem, standardTypeOf } from '@magnum-opus/shared';
 import {
   type CellValue, type ColumnDef, type FieldChange, type ParsedRow, type PlannedRow, type RowIssue,
   diffRow, markDuplicates, sameValue,
@@ -9,7 +9,7 @@ import {
 
 export const PUMP_COLUMNS: ColumnDef[] = [
   { key: 'family', header: 'Family', type: 'text', required: true, max: 100, help: 'Product family the model belongs to. A new name adds a family.', example: 'End Suction ANSI', aliases: ['family name', 'pump family'] },
-  { key: 'hi_type_code', header: 'Pump type', type: 'enum', required: true, options: HI_TYPE_CODES, help: 'Hydraulic Institute type. It decides the component list of the pump.', example: 'OH1', aliases: ['hi type', 'hi type code', 'type'] },
+  { key: 'hi_type_code', header: 'Pump type', type: 'text', required: true, options: HI_TYPE_CODES, help: `Hydraulic Institute type (${HI_TYPE_CODES.join(', ')}) or one of your custom types such as OH1-MAG. It decides the component list of the pump.`, example: 'OH1', aliases: ['hi type', 'hi type code', 'type'] },
   { key: 'model_code', header: 'Model', type: 'text', required: true, max: 50, help: 'Model code. Rows with the same model share the model columns.', example: 'ES-6x4-13', aliases: ['model code'] },
   { key: 'size_designation', header: 'Size', type: 'text', required: true, max: 50, help: 'Name of the size within the model. Rows are matched on model and size.', example: '6x4-13/300', aliases: ['size designation', 'size name'] },
   { key: 'impeller_diameter_mm', header: 'Impeller diameter (mm)', type: 'number', min: 1, max: 5000, help: 'Rated impeller diameter of this size in millimetres. Needed for a new size.', example: 300, aliases: ['impeller diameter', 'impeller mm'] },
@@ -53,7 +53,11 @@ type Values = Record<string, CellValue>;
 export interface ExistingFamily { id: string; name: string; hi_type_code: string }
 export interface ExistingModel { id: string; family_id: string; model_code: string; values: Values }
 export interface ExistingSize { id: string; model_id: string; size_designation: string; values: Values }
-export interface ExistingCatalog { families: ExistingFamily[]; models: ExistingModel[]; sizes: ExistingSize[] }
+export interface ExistingCatalog {
+  families: ExistingFamily[]; models: ExistingModel[]; sizes: ExistingSize[];
+  /** Pump types that have a parts list (standard and custom); the standard types when left out */
+  pump_types?: string[];
+}
 
 /** What saving one row does. Ids are set for records that exist; null means create. */
 export interface PumpRowOp {
@@ -69,8 +73,9 @@ const pick = (values: Values, keys: readonly string[]): Values =>
 
 /** Orientation a pump type normally has: vertically suspended, inline overhung, or horizontal. */
 export function defaultOrientation(hiTypeCode: string): string {
-  if (hiTypeCode.startsWith('VS')) return 'vertical';
-  if (['OH3', 'OH4', 'OH5'].includes(hiTypeCode)) return 'inline';
+  const t = standardTypeOf(hiTypeCode) ?? hiTypeCode;
+  if (t.startsWith('VS')) return 'vertical';
+  if (['OH3', 'OH4', 'OH5'].includes(t)) return 'inline';
   return 'horizontal';
 }
 
@@ -84,6 +89,7 @@ export function planPumps(rows: ParsedRow[], existing: ExistingCatalog): { plan:
   const modelByCode = new Map(existing.models.map(m => [key(m.model_code), m]));
   const sizeByKey = new Map(existing.sizes.map(s => [`${s.model_id}|${key(s.size_designation)}`, s]));
   const header = (k: string) => PUMP_COLUMNS.find(c => c.key === k)!.header;
+  const knownTypes: readonly string[] = existing.pump_types ?? HI_TYPE_CODES;
 
   markDuplicates(rows, r => (r.values.model_code && r.values.size_designation ? `${key(r.values.model_code)}|${key(r.values.size_designation)}` : null), 'model and size');
 
@@ -99,11 +105,16 @@ export function planPumps(rows: ParsedRow[], existing: ExistingCatalog): { plan:
     for (const k of ['family', 'hi_type_code', 'model_code', 'size_designation']) {
       if (!filled(v[k]) && !issues.some(i => i.column === k)) issues.push({ column: k, message: `${header(k)} is required` });
     }
+    const hiType = String(v.hi_type_code ?? '').trim().toUpperCase();
+    v.hi_type_code = hiType;
+    if (issues.length === 0) {
+      const typeProblem = familyTypeProblem(hiType, knownTypes);
+      if (typeProblem) issues.push({ column: 'hi_type_code', message: typeProblem });
+    }
     if (issues.length > 0) return { line: row.line, action: 'error', label, changes: [], issues };
 
     const modelKey = key(v.model_code);
     const model = modelByCode.get(modelKey);
-    const hiType = v.hi_type_code as string;
     let family = familyByKey.get(`${hiType}|${key(v.family)}`) ?? null;
 
     if (model) {

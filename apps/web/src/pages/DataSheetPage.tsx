@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { doeRating, peiText } from '@magnum-opus/shared';
+import { doeRating, isGlycol, peiText } from '@magnum-opus/shared';
 import {
   DATA_SHEET_FORMATS, motorFullLoadAmps, availableFormats, chooseFormat, firePumpPoints, computeFullOperatingPoint, frictionCoefficient, perPumpSystem,
   readSystemInputs, solveSystem, speedForFlow, systemDesignFlow, systemDesignHead, type DataSheetFormat,
@@ -14,7 +14,7 @@ import { constructionState } from '../lib/construction';
 import { useParams, Link } from 'react-router-dom';
 import { useConfigurationStore } from '../stores/configurationStore';
 import { useProjectStore } from '../stores/projectStore';
-import { useCurveStore } from '../stores/curveStore';
+import { useCurveStore, liquidFor } from '../stores/curveStore';
 import { useUnits } from '../lib/units';
 import { HQChart } from '../components/HQChart';
 import { humanize, humanizeText } from '../lib/labels';
@@ -52,6 +52,7 @@ export function DataSheetPage() {
   const { activeProject, fetchProject } = useProjectStore();
   const {
     dutyPerformance, bepFlow, trimMm, speedRpm, fetchCurves, loading: curvesLoading, scaledCurves, referenceCurves, curveSource,
+    viscous, waterDutyPerformance, waterCurves, setLiquid,
   } = useCurveStore();
   const u = useUnits();
 
@@ -66,12 +67,18 @@ export function DataSheetPage() {
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
       trimLimits(config).minD, trimLimits(config).maxD,
-      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId },
+      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId, liquid: liquidFor(config) },
     );
     validate(config.id).catch(() => {});
     // Load once per configuration.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, configId]);
+
+  // Liquid edits on this page re-correct the curves for viscosity
+  useEffect(() => {
+    if (ready && config) setLiquid(liquidFor(config));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, config?.fluidViscosityCst, config?.numStages]);
 
   const modelId = ready ? config?.pumpSize.model.id : undefined;
   useEffect(() => {
@@ -179,7 +186,7 @@ export function DataSheetPage() {
   );
   const liquidSection = (
     <Section title="Liquid">
-      <Row label="Liquid" value={config.fluidName || notGiven} />
+      <Row label="Liquid" value={[config.fluidName, isGlycol(config.liquidKind) && config.glycolPct != null ? `${Number(config.glycolPct)} % glycol by mass` : null].filter(Boolean).join(', ') || notGiven} />
       <Row label="Pumping temperature" value={config.fluidTempC != null ? u.fmt(Number(config.fluidTempC), 'temp') : notGiven} />
       <Row label="Specific gravity" value={String(Number(config.fluidSg))} />
       <Row label="Viscosity" value={config.fluidViscosityCst != null ? u.fmt(Number(config.fluidViscosityCst), 'viscosity') : notGiven} />
@@ -221,9 +228,17 @@ export function DataSheetPage() {
     <Section title={format === 'house' ? 'Performance at duty flow' : 'Performance'}>
       {perf ? (
         <>
-          <Row label="Head on curve" value={u.fmt(perf.head_m, 'head')} />
-          <Row label="Efficiency" value={`${perf.efficiency_pct.toFixed(1)} %`} />
-          <Row label={format === 'house' ? 'Power absorbed' : 'Rated power'} value={u.fmt(perf.power_kw, 'power')} />
+          <Row label={viscous ? 'Head on curve, on the liquid' : 'Head on curve'} value={u.fmt(perf.head_m, 'head')} />
+          <Row label={viscous ? 'Efficiency, on the liquid' : 'Efficiency'} value={`${perf.efficiency_pct.toFixed(1)} %`} />
+          <Row label={format === 'house' ? 'Power absorbed' : 'Rated power'} value={`${u.fmt(perf.power_kw * sg, 'power')}${sg !== 1 ? `, at SG ${sg}` : ''}`} />
+          {viscous && waterDutyPerformance && (
+            <Row
+              label="On water"
+              value={`${u.fmt(waterDutyPerformance.flow_m3h, 'flow', 0)} at ${u.fmt(waterDutyPerformance.head_m, 'head')}, ${waterDutyPerformance.efficiency_pct.toFixed(1)} %, ${u.fmt(waterDutyPerformance.power_kw, 'power')}`}
+            />
+          )}
+          {viscous && <Row label="Viscosity correction" value={`ANSI/HI 9.6.7, B ${viscous.b.toFixed(2)}${viscous.status === 'outside' ? ', outside the range' : ''}`} />}
+          {viscous && <Row label="Factors, flow / head / efficiency" value={`${viscous.cQ.toFixed(3)} / ${viscous.cH.toFixed(3)} / ${viscous.cEta.toFixed(3)}`} />}
           <Row label="NPSH required" value={u.fmt(perf.npshr_m, 'head')} />
           <Row label="NPSH margin" value={npsha > 0 ? u.fmt(npsha - perf.npshr_m, 'head') : notGiven} />
           <Row label="Best efficiency flow" value={bepFlow ? u.fmt(bepFlow, 'flow', 0) : dash} />
@@ -429,6 +444,7 @@ export function DataSheetPage() {
                 minImpellerMm={trimLimits(config).minD}
                 maxImpellerMm={trimLimits(config).maxD}
                 motorPowerKw={motor?.powerKw != null ? Number(motor.powerKw) : null}
+                waterCurveSet={viscous ? waterCurves : null}
               />
             </div>
           </Section>

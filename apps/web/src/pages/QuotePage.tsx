@@ -70,6 +70,8 @@ export interface QuoteSummary {
   revision: number | null;
   issued_at: string | null;
   lines?: number;
+  /** The pumps on the quote (in the quote list). */
+  configuration_ids?: string[];
 }
 
 interface QuoteData {

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import * as d3 from 'd3';
 import { useGeometryStore } from '../stores/geometryStore';
 import { useUnits, type Quantity, type UnitFormat } from '../lib/units';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 interface Field { value: string; label: string; q?: Quantity }
 
@@ -33,6 +34,7 @@ const fieldLabel = (f: Field | undefined, fallback: string, u: UnitFormat) =>
 const MARGIN = { top: 20, right: 20, bottom: 50, left: 60 };
 
 export function CorrelationsPage() {
+  useDocumentTitle('Correlations');
   const { correlation: metricCorrelation, modelSummaries, loading, fetchCorrelation, fetchModelSummaries } = useGeometryStore();
   const u = useUnits();
   const [feature, setFeature] = useState('trimRatio');

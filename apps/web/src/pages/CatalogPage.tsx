@@ -13,16 +13,21 @@ import { NumberingPanel } from '../components/NumberingPanel';
 import { PricesPanel } from '../components/PricesPanel';
 import { ImportPanel } from '../components/ImportPanel';
 import { DrivesPanel } from '../components/DrivesPanel';
+import { PumpTypesPanel } from '../components/PumpTypesPanel';
+import { PumpTypeBadge } from '../components/PumpTypeBadge';
+import { usePumpTypes } from '../lib/pumpTypes';
 import { useUnits, type UnitFormat } from '../lib/units';
 import { UnitInput } from '../components/UnitInput';
 import { humanize, count } from '../lib/labels';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 const CURVE_NAMES: Record<string, string> = { HQ: 'Head', EQ: 'Efficiency', PQ: 'Power', NPSHR: 'NPSH required' };
 
-const SUB_TABS = ['Pumps', 'Materials', 'Motors', 'Drives', 'Components', 'Part numbers', 'Prices', 'Import'] as const;
+const SUB_TABS = ['Pumps', 'Pump types', 'Materials', 'Motors', 'Drives', 'Components', 'Part numbers', 'Prices', 'Import'] as const;
 type SubTab = typeof SUB_TABS[number];
 
 export function CatalogPage() {
+  useDocumentTitle('Catalog');
   // Another page can open a specific tab by linking here with state { tab }
   const requested = (useLocation().state as { tab?: string } | null)?.tab;
   const [activeTab, setActiveTab] = useState<SubTab>(
@@ -50,6 +55,7 @@ export function CatalogPage() {
         ))}
       </div>
       {activeTab === 'Pumps' && <PumpsPanel />}
+      {activeTab === 'Pump types' && <PumpTypesPanel />}
       {activeTab === 'Materials' && <MaterialsPanel />}
       {activeTab === 'Motors' && <MotorsPanel />}
       {activeTab === 'Drives' && <DrivesPanel />}
@@ -82,8 +88,18 @@ function PumpsPanel() {
   const [expandedFamily, setExpandedFamily] = useState<string | null>(null);
   const [showCreateModel, setShowCreateModel] = useState<string | null>(null);
   const [editingModel, setEditingModel] = useState<PumpModel | null>(null);
+  const [search, setSearch] = useState('');
 
   useEffect(() => { fetchFamilies(); }, [fetchFamilies]);
+  // A search shows the matching families open, with only the models that match
+  // (all of them when the family's own name or type matches).
+  const q = search.trim().toLowerCase();
+  const hit = (...v: (string | number | null | undefined)[]) => v.some(x => x != null && String(x).toLowerCase().includes(q));
+  const shownFamilies = !q ? families.map(f => ({ f, models: f.models || [] })) : families.flatMap(f => {
+    if (hit(f.name, f.hiTypeCode, f.description)) return [{ f, models: f.models || [] }];
+    const models = (f.models || []).filter(m => hit(m.modelCode, m.frameSize, ...(m.sizes || []).map(sz => sz.sizeDesignation)));
+    return models.length ? [{ f, models }] : [];
+  });
   // Open the family that holds the linked size.
   const linkedSize = useLinkedSize();
   useEffect(() => {
@@ -101,7 +117,17 @@ function PumpsPanel() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <p className="text-sm text-zinc-400">{count(families.length, 'pump family', 'pump families')}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-zinc-400">{q ? `${count(shownFamilies.length, 'pump family', 'pump families')} of ${families.length}` : count(families.length, 'pump family', 'pump families')}</p>
+          <input
+            type="search"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Search family, type, model, size..."
+            aria-label="Search pumps"
+            className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 w-full sm:w-64"
+          />
+        </div>
         <Link to="/catalog" state={{ tab: 'Import', importKind: 'pumps' }} className="ml-auto px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:text-white"
           title="Load families, models and sizes from a spreadsheet.">
           Import from Excel
@@ -137,13 +163,19 @@ function PumpsPanel() {
         </EmptyState>
       ) : (
         <div className="space-y-3">
-          {families.map(f => (
+          {q && shownFamilies.length === 0 && (
+            <p className="text-sm text-zinc-500">
+              No family, model or size matches "{search.trim()}".{' '}
+              <button type="button" onClick={() => setSearch('')} className="text-blue-400 hover:text-blue-300">Clear search</button>
+            </p>
+          )}
+          {shownFamilies.map(({ f, models }) => (
             <div key={f.id} className="border border-zinc-800 rounded-lg bg-zinc-900">
               <div className="flex flex-wrap items-center justify-between gap-2 p-4">
                 <button onClick={() => setExpandedFamily(expandedFamily === f.id ? null : f.id)} className="text-left flex-1">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="font-medium text-zinc-100">{f.name}</span>
-                    <span className="px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded border border-zinc-700">{f.hiTypeCode}</span>
+                    <PumpTypeBadge code={f.hiTypeCode} />
                     <span className="text-xs text-zinc-500">{humanize(f.flowRegime)} · {humanize(f.orientation).toLowerCase()} · {humanize(f.staging).toLowerCase()}</span>
                     <span className="text-xs text-zinc-600">{count(f.models?.length || 0, 'model')}</span>
                   </div>
@@ -154,7 +186,7 @@ function PumpsPanel() {
                 </div>
               </div>
 
-              {expandedFamily === f.id && (
+              {(expandedFamily === f.id || (q && models.length > 0)) && (
                 <div className="border-t border-zinc-800 p-2 sm:p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs text-zinc-400 font-medium uppercase tracking-wider">Models</span>
@@ -178,11 +210,11 @@ function PumpsPanel() {
                     />
                   )}
 
-                  {(!f.models || f.models.length === 0) ? (
+                  {models.length === 0 ? (
                     <p className="text-xs text-zinc-600">No models yet.</p>
                   ) : (
                     <div className="grid gap-2">
-                      {f.models.map(m => (
+                      {models.map(m => (
                         <ModelCard
                           key={m.id}
                           model={m}
@@ -210,26 +242,51 @@ function FamilyForm({ initial, onSave, onCancel }: { initial?: PumpFamily; onSav
   const [staging, setStaging] = useState(initial?.staging || 'single');
   const [description, setDescription] = useState(initial?.description || '');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  // Only types with a parts list can carry a family: the standard HI types and custom types
+  const pumpTypes = usePumpTypes();
+  const typeOptions = [
+    ...(pumpTypes?.standard ?? []).filter(t => t.parts > 0).map(t => ({ code: t.code, label: t.code })),
+    ...(pumpTypes?.custom ?? []).filter(t => t.parts > 0).map(t => ({ code: t.code, label: `${t.code} \u00B7 ${t.name} (custom)` })),
+  ];
+  if (hiTypeCode && !typeOptions.some(t => t.code === hiTypeCode)) typeOptions.unshift({ code: hiTypeCode, label: `${hiTypeCode} (no parts list)` });
 
   const handleSubmit = async () => {
-    if (!name.trim() || !hiTypeCode.trim()) return;
+    if (!name.trim() || !hiTypeCode.trim()) { setError('Enter a name and choose a pump type'); return; }
     setSaving(true);
+    setError('');
     try {
       await onSave({ name: name.trim(), hi_type_code: hiTypeCode.trim(), flow_regime: flowRegime, orientation, staging, description: description || null });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save the family');
     } finally { setSaving(false); }
   };
 
   return (
-    <div className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 space-y-3">
+    <div data-guard className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 space-y-3">
       <h4 className="text-sm font-medium text-zinc-300">{initial ? 'Edit' : 'New'} Pump Family</h4>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Input label="Name" value={name} onChange={setName} autoFocus />
-        <Input label="HI type code" value={hiTypeCode} onChange={setHiTypeCode} placeholder="e.g. OH1" />
+        <label className="block">
+          <span className="text-xs text-zinc-400 mb-1 block">Pump type</span>
+          <select
+            value={hiTypeCode}
+            onChange={e => setHiTypeCode(e.target.value)}
+            className="w-full px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+          >
+            <option value="">Choose a type</option>
+            {typeOptions.map(t => <option key={t.code} value={t.code}>{t.label}</option>)}
+          </select>
+          <span className="text-[11px] text-zinc-500 mt-1 block">
+            Need a type the HI list does not have? <Link to="/catalog" state={{ tab: 'Pump types' }} className="text-blue-400 hover:text-blue-300">Make a custom type</Link>
+          </span>
+        </label>
         <Select label="Flow regime" value={flowRegime} onChange={setFlowRegime} options={['centrifugal', 'mixed_flow', 'axial_flow']} />
         <Select label="Orientation" value={orientation} onChange={setOrientation} options={['horizontal', 'vertical']} />
         <Select label="Staging" value={staging} onChange={setStaging} options={['single', 'multi_stage', 'double_suction']} />
         <Input label="Description" value={description} onChange={setDescription} />
       </div>
+      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
       <div className="flex gap-2">
         <button onClick={handleSubmit} disabled={saving} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 disabled:opacity-50">
           {saving ? 'Saving...' : 'Save'}
@@ -268,7 +325,7 @@ function ModelForm({ familyId, initial, onSave, onCancel }: { familyId: string; 
   };
 
   return (
-    <div className="p-3 border border-zinc-700 rounded bg-zinc-900/50 space-y-3">
+    <div data-guard className="p-3 border border-zinc-700 rounded bg-zinc-900/50 space-y-3">
       <h5 className="text-xs font-medium text-zinc-400">{initial ? 'Edit' : 'New'} Model</h5>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Input label="Model code" value={modelCode} onChange={setModelCode} autoFocus />
@@ -557,7 +614,7 @@ function CurveSetForm({ defaults, onSave, onCancel }: {
   };
 
   return (
-    <div className="p-3 border border-zinc-700 rounded bg-zinc-900/50 space-y-2">
+    <div data-guard className="p-3 border border-zinc-700 rounded bg-zinc-900/50 space-y-2">
       <h5 className="text-xs font-medium text-zinc-400">New curve set</h5>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         <Input label="Speed (RPM)" value={speedRpm} onChange={setSpeedRpm} type="number" autoFocus />
@@ -807,7 +864,7 @@ function MaterialForm({ initial, onSave, onCancel }: { initial?: CatalogMaterial
     : [materialGroup, ...MATERIAL_GROUPS];
 
   return (
-    <div className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 space-y-3">
+    <div data-guard className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 space-y-3">
       <h4 className="text-sm font-medium text-zinc-300">{initial ? 'Edit' : 'New'} Material</h4>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Input label="Material code" value={materialCode} onChange={setMaterialCode} autoFocus placeholder="e.g. CF8M" />
@@ -1221,7 +1278,7 @@ function MotorForm({ initial, onSave, onCancel }: { initial?: CatalogMotor; onSa
   };
 
   return (
-    <div className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 space-y-3">
+    <div data-guard className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 space-y-3">
       <h4 className="text-sm font-medium text-zinc-300">{initial ? 'Edit' : 'New'} Motor</h4>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Input label="Manufacturer" value={manufacturer} onChange={setManufacturer} autoFocus />
@@ -1299,29 +1356,51 @@ function ComponentsPanel() {
     return map;
   }, [families]);
 
-  // Group components by HI type
+  const [search, setSearch] = useState('');
+  const q = search.trim().toLowerCase();
+
+  // Group components by HI type (only those that match the search)
   const grouped = useMemo(() => {
     const map: Record<string, ComponentDef[]> = {};
-    for (const c of componentDefs) {
+    const matches = (c: ComponentDef) => !q || [c.displayName, c.componentKey, c.hiTypeCode, ...c.partNumbers.map(pn => pn.partNumber)]
+      .some(v => v && v.toLowerCase().includes(q));
+    for (const c of componentDefs.filter(matches)) {
       if (!map[c.hiTypeCode]) map[c.hiTypeCode] = [];
       map[c.hiTypeCode].push(c);
     }
     return Object.entries(map).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [componentDefs]);
+  }, [componentDefs, q]);
+  const shownCount = grouped.reduce((n, [, comps]) => n + comps.length, 0);
 
   const totalDrawings = componentDefs.reduce((sum, c) => sum + c.partNumbers.reduce((s, pn) => s + pn.drawings.length, 0), 0);
 
   return (
     <div>
-      <p className="text-sm text-zinc-400 mb-4">
-        {count(componentDefs.length, 'component')} across {count(grouped.length, 'HI type')}
-        {totalDrawings > 0 && ` \u00B7 ${totalDrawings} drawings`}
-      </p>
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <p className="text-sm text-zinc-400">
+          {q ? `${shownCount} of ${componentDefs.length} components` : count(componentDefs.length, 'component')} across {count(grouped.length, 'HI type')}
+          {!q && totalDrawings > 0 && ` \u00B7 ${totalDrawings} drawings`}
+        </p>
+        <input
+          type="search"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="Search component, type, part number..."
+          aria-label="Search components"
+          className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 w-full sm:w-72"
+        />
+      </div>
+      {q && shownCount === 0 && (
+        <p className="text-sm text-zinc-500 mb-4">
+          No component matches "{search.trim()}".{' '}
+          <button type="button" onClick={() => setSearch('')} className="text-blue-400 hover:text-blue-300">Clear search</button>
+        </p>
+      )}
       <div className="space-y-4">
         {grouped.map(([hiType, comps]) => (
           <div key={hiType} className="border border-zinc-800 rounded-lg bg-zinc-900">
             <div className="px-4 py-3 border-b border-zinc-800">
-              <span className="font-medium text-zinc-100">{hiType}</span>
+              <PumpTypeBadge code={hiType} />
               <span className="text-xs text-zinc-500 ml-2">{count(comps.length, 'component')}</span>
             </div>
             <div className="divide-y divide-zinc-800">
@@ -1634,7 +1713,7 @@ function PartNumberForm({ allModels, initial, onSave, onCancel }: {
   };
 
   return (
-    <div className="mb-3 p-3 border border-zinc-700 rounded bg-zinc-900 space-y-2">
+    <div data-guard className="mb-3 p-3 border border-zinc-700 rounded bg-zinc-900 space-y-2">
       <h4 className="text-xs font-medium text-zinc-300">{initial ? 'Edit' : 'Add'} Part Number</h4>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <div>
@@ -1715,7 +1794,7 @@ function DrawingForm({ initial, onSave, onCancel }: {
   };
 
   return (
-    <div className="mb-3 p-3 border border-zinc-700 rounded bg-zinc-900 space-y-2">
+    <div data-guard className="mb-3 p-3 border border-zinc-700 rounded bg-zinc-900 space-y-2">
       <h4 className="text-xs font-medium text-zinc-300">{initial ? 'Edit' : 'Add'} Drawing</h4>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <div>
@@ -1772,7 +1851,7 @@ function PropertyDefForm({ initial, onSave, onCancel }: {
   };
 
   return (
-    <div className="mb-3 p-3 border border-zinc-700 rounded bg-zinc-900 space-y-2">
+    <div data-guard className="mb-3 p-3 border border-zinc-700 rounded bg-zinc-900 space-y-2">
       <h4 className="text-xs font-medium text-zinc-300">{initial ? 'Edit' : 'Add'} Property</h4>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
         <div>

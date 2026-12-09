@@ -204,3 +204,24 @@ test('quote gathers the pump, takes a quantity and is issued as revision 0', asy
   await page.goto('/quotes');
   await expect(page.getByText(projectName).first()).toBeVisible();
 });
+
+test('add to quote from the pump pages, and the Sales view of materials', async ({ page }) => {
+  await page.goto(`${configUrl}/datasheet`);
+  await page.getByRole('button', { name: 'Add to quote' }).click();
+  const menu = page.getByRole('menu', { name: 'Add this pump to a quote' });
+  // The quote issued above already holds this pump
+  await expect(menu.getByRole('menuitem').filter({ hasText: 'this pump is on it' })).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'New quote with this pump' }).click();
+  await page.waitForURL(/\/quotes\/[0-9a-f-]{36}/);
+  await expect(page.getByRole('article').getByText('Draft. Not issued yet.')).toBeVisible();
+  await expect(page.getByRole('article').getByRole('spinbutton', { name: /^Quantity of/ })).toHaveCount(1);
+
+  // Sales view: the construction is one choice and the part-by-part list folds away
+  await page.evaluate(() => localStorage.setItem('magnum-opus.viewMode', 'sales'));
+  await page.goto(`${configUrl}?tab=materials`);
+  await expect(page.getByRole('heading', { name: 'Construction', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Validate materials' })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Customize part by part/ }).click();
+  await expect(page.getByRole('button', { name: 'Validate materials' })).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('magnum-opus.viewMode', 'engineering'));
+});

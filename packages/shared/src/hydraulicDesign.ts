@@ -1,3 +1,4 @@
+import { standardTypeOf } from './pumpTypes.js';
 // Hydraulic design of a radial impeller and its volute: performance predicted
 // from the geometry, design checks against published design guidance, and the
 // effect of shop modifications.
@@ -838,7 +839,7 @@ export function rankSimilarDesigns<T extends DesignCandidate>(candidates: T[], t
 
 /** Pump types whose usual impeller has two eyes. */
 export function isDoubleSuctionType(hiTypeCode: string): boolean {
-  return hiTypeCode === 'BB1';
+  return standardTypeOf(hiTypeCode) === 'BB1';
 }
 
 export interface SizeDesignInput {

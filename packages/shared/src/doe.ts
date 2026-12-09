@@ -1,3 +1,4 @@
+import { standardTypeOf } from './pumpTypes.js';
 // US DOE energy conservation standard for clean water pumps (10 CFR 431 Subpart Y).
 // The app does not calculate PEI: the manufacturer enters the rated values of each
 // basic model. These pure rules decide which equipment class a pump size falls in,
@@ -24,8 +25,9 @@ export const PEI_LIMIT = 1;
  * decided. Only a hint: the manufacturer sets the class (or "not covered") per model.
  */
 export function likelyDoeClass(hiTypeCode: string): DoeClassBase | null {
-  if (hiTypeCode === 'OH1') return 'ESFM';
-  if (['OH3', 'OH4', 'OH5'].includes(hiTypeCode)) return 'IL';
+  const t = standardTypeOf(hiTypeCode);
+  if (t === 'OH1') return 'ESFM';
+  if (t && ['OH3', 'OH4', 'OH5'].includes(t)) return 'IL';
   return null;
 }
 

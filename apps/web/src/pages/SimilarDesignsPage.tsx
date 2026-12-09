@@ -4,6 +4,7 @@ import { NQ_TO_NS_US, headPerStage, rankSimilarDesigns, type SimilarMatch, type 
 import { apiGet } from '../lib/api';
 import { useUnits } from '../lib/units';
 import { UnitInput } from '../components/UnitInput';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 const INPUT = 'w-full px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500';
 const LABEL = 'text-xs text-zinc-400 mb-1 block';
@@ -34,6 +35,7 @@ function oneRowPerHydraulic(designs: SizeDesign[]): Row[] {
  * laws, which shows where its best efficiency flow would land.
  */
 export function SimilarDesignsPage() {
+  useDocumentTitle('Similar designs');
   const u = useUnits();
   const [params, setParams] = useSearchParams();
   const [designs, setDesigns] = useState<SizeDesign[] | null>(null);
