@@ -23,6 +23,7 @@ interface PackPump {
   misc: { description: string; quantity: number; unit: string; part_number: string | null; material: string | null }[];
   open_items: string[];
   requirements: Requirement[];
+  specials?: { category: string; title: string; details: string | null; note: string | null; lead_time_adder_weeks: number | null }[];
   data_sheet_format: string | null;
 }
 interface Pack {
@@ -177,6 +178,21 @@ export function OrderPackPage() {
                 {p.data_sheet_format && <Row label="Data sheet format" value={humanize(p.data_sheet_format)} />}
               </div>
             </div>
+
+            {(p.specials ?? []).length > 0 && (
+              <>
+                <h3 className="mt-3 font-semibold text-zinc-700 text-[12px]">Special requests approved by engineering</h3>
+                <ul className="text-[12px] list-disc pl-5">
+                  {p.specials!.map((x, k) => (
+                    <li key={k}>
+                      <span className="font-medium">{x.title}</span> <span className="text-zinc-500">({humanize(x.category)})</span>
+                      {x.details && <span className="block text-zinc-600">{x.details}</span>}
+                      {x.note && <span className="block text-zinc-600">Engineering: {x.note}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
 
             <h3 className="mt-3 font-semibold text-zinc-700 text-[12px]">Tests and documents</h3>
             <ul className="text-[12px] list-disc pl-5">

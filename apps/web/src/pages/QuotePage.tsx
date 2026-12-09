@@ -86,6 +86,8 @@ interface QuoteData {
   /** The customer link, when it is on */
   customer_link?: { token: string; show_prices: boolean; created_by: string | null; created_at: string; views: number; last_viewed_at: string | null } | null;
   order_pack?: { id: string; number: string; created_at: string } | null;
+  /** Why issuing waits on engineering's answer to special requests */
+  special_requests_waiting?: string | null;
   /** The customer's acceptance through the link */
   acceptance?: { at: string; by: string | null; email: string | null; po: string | null; note: string | null; revision: number | null } | null;
   available: { configuration_id: string; tag: string | null; model_code: string; size: string }[];
@@ -209,7 +211,7 @@ export function QuotePage() {
   const disc = data.discount;
   const lead = quoteLeadTime(snap.lines);
   const liveLead = quoteLeadTime(data.live.lines);
-  const canIssue = snap.lines.length > 0 && (!last || changed > 0) && q.status !== 'won' && q.status !== 'lost' && !disc?.blocked;
+  const canIssue = snap.lines.length > 0 && (!last || changed > 0) && q.status !== 'won' && q.status !== 'lost' && !disc?.blocked && !data.special_requests_waiting;
   const sheetDate = viewingIssued ? issued!.issued_at : new Date();
   const validUntil = new Date(new Date(sheetDate).getTime() + snap.quote.validity_days * 86400000);
   const revisionLabel = viewingIssued ? `Revision ${issued!.revision}` : last ? (changed > 0 ? `Draft of revision ${nextRevision}` : `Revision ${last.revision}`) : 'Draft';
@@ -281,7 +283,7 @@ export function QuotePage() {
         </label>
         {!viewingIssued && (
           <button type="button" onClick={issue} disabled={busy || !canIssue}
-            title={canIssue ? undefined : disc?.blocked ? 'The discount needs an admin\'s approval first' : snap.lines.length === 0 ? 'Add a pump first' : last ? `Nothing has changed since revision ${last.revision}` : undefined}
+            title={canIssue ? undefined : data.special_requests_waiting ? 'A special request is waiting for engineering' : disc?.blocked ? 'The discount needs an admin\'s approval first' : snap.lines.length === 0 ? 'Add a pump first' : last ? `Nothing has changed since revision ${last.revision}` : undefined}
             className="px-4 py-2 text-sm font-medium rounded border border-blue-500 text-blue-300 hover:bg-blue-950 disabled:opacity-40">
             Issue revision {nextRevision}
           </button>
@@ -292,6 +294,11 @@ export function QuotePage() {
       </div>
 
       {error && <p className="print:hidden text-sm text-red-400 mb-3 mx-auto max-w-[820px]" role="alert">{error}</p>}
+      {!viewingIssued && data.special_requests_waiting && (
+        <p className="print:hidden mx-auto max-w-[820px] mb-3 text-sm text-amber-300 border border-amber-800/60 bg-amber-950/30 rounded-lg p-3" role="status">
+          {data.special_requests_waiting} <Link to="/special-requests" className="underline">Open special requests</Link>
+        </p>
+      )}
 
       {viewingIssued ? (
         <p className="print:hidden mx-auto max-w-[820px] mb-4 text-sm text-zinc-400 border border-zinc-800 rounded-lg bg-zinc-900 p-3">

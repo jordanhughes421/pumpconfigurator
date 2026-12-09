@@ -78,12 +78,12 @@ type Tx = Prisma.TransactionClient;
 export async function copyConfiguration(tx: Tx, sourceId: string, projectId: string, tagNumber: string | null): Promise<string> {
   const source = await tx.pumpConfigurationRecord.findUnique({
     where: { id: sourceId },
-    include: { materialSelections: true, propertyValues: true, bearingLubrication: true, miscItems: true },
+    include: { materialSelections: true, propertyValues: true, bearingLubrication: true, miscItems: true, specialRequests: true },
   });
   if (!source) throw new ModelPartError(404, 'Configuration not found');
   const {
     id: _id, createdAt: _createdAt, updatedAt: _updatedAt, projectId: _projectId,
-    materialSelections, propertyValues, bearingLubrication, miscItems, ...fields
+    materialSelections, propertyValues, bearingLubrication, miscItems, specialRequests, ...fields
   } = source;
 
   const created = await tx.pumpConfigurationRecord.create({
@@ -123,6 +123,13 @@ export async function copyConfiguration(tx: Tx, sourceId: string, projectId: str
       data: bearingLubrication.map(({ id: _blId, configurationId: _cfg, ...bl }) => ({
         ...bl, configurationId: created.id,
       })),
+    });
+  }
+  // Special requests come along as they stand, so the copy prices the same; rejected ones stay behind
+  const keep = specialRequests.filter(r => r.status !== 'rejected');
+  if (keep.length > 0) {
+    await tx.specialRequest.createMany({
+      data: keep.map(({ id: _srId, configurationId: _cfg, createdAt: _c, updatedAt: _u, ...sr }) => ({ ...sr, configurationId: created.id })),
     });
   }
   return created.id;

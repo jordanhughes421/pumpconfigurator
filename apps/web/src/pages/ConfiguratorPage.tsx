@@ -9,6 +9,7 @@ import { MaterialsTab } from '../components/MaterialsTab';
 import { MotorTab } from '../components/MotorTab';
 import { BaseplateTab } from '../components/BaseplateTab';
 import { ComplianceTab, SEAL_TYPE_LABELS } from '../components/ComplianceTab';
+import { SpecialRequests } from '../components/SpecialRequests';
 import { useUnits } from '../lib/units';
 import { humanize, count } from '../lib/labels';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
@@ -192,6 +193,8 @@ export function ConfiguratorPage() {
         {activeTab === 'Baseplate' && <BaseplateTab config={config} certs={certs} />}
         {activeTab === 'Compliance' && <ComplianceTab config={config} onFixInMaterials={() => setActiveTab('Materials')} />}
       </div>
+
+      <SpecialRequests configId={configId!} />
 
       {/* Step footer: what this step still needs, and where to go next */}
       <div className="mt-6 pt-4 border-t border-zinc-800 flex flex-wrap items-center gap-3">

@@ -12,6 +12,7 @@ import { ModelPartError } from './modelParts.js';
 import { priceConfiguration, quoteMargin } from './pricing.js';
 import { pinRevision } from './modelRevisions.js';
 import { seesCost } from './auth.js';
+import { issueBlock } from './specialRequests.js';
 
 const marginPct = (price: number, cost: number) => (price > 0 ? Math.round(((price - cost) / price) * 1000) / 10 : null);
 
@@ -473,6 +474,8 @@ export async function getQuote(id: string, role: string | null = null) {
     acceptance: quote.acceptedAt && {
       at: quote.acceptedAt, by: quote.acceptedBy, email: quote.acceptedEmail, po: quote.acceptedPo, note: quote.acceptedNote, revision: quote.acceptedRevision,
     },
+    /** Why the quote cannot be issued while special requests wait for engineering, or null */
+    special_requests_waiting: await issueBlock(quote.lines.map(l => l.configurationId)),
     /** The order pack engineering builds from, once the quote is won and the pack is made */
     order_pack: quote.orderPack && { id: quote.orderPack.id, number: quote.orderPack.number, created_at: quote.orderPack.createdAt },
     /** What has changed since the last issued revision; empty when nothing was issued yet */
@@ -516,6 +519,8 @@ export async function issueRevision(id: string, note: unknown, issuedBy: string 
   const check = discountCheck(Number(quote.discountPct), role, await getDiscountLimits(), quote.discountApprovedPct === null ? null : Number(quote.discountApprovedPct));
   if (check.blocked) throw new ModelPartError(403, `A discount of ${Number(quote.discountPct)} % is over your limit of ${check.limit} %. Ask an admin to approve it, then issue the quote.`);
   if (quote.lines.length === 0) throw new ModelPartError(409, 'Add at least one pump before issuing the quote');
+  const waiting = await issueBlock(quote.lines.map(l => l.configurationId));
+  if (waiting) throw new ModelPartError(409, waiting);
   if (quote.status === 'won' || quote.status === 'lost') throw new ModelPartError(409, `A quote that is ${quote.status} cannot be issued again. Set it back to issued first.`);
   const costs = new Map<string, number | null>();
   const live = await liveSnapshot(quote, costs);

@@ -839,6 +839,7 @@ model PumpConfigurationRecord {
 
   project            Project         @relation(fields: [projectId], references: [id])
   quoteLines         QuoteLine[]
+  specialRequests    SpecialRequest[]
   construction       ModelConstruction? @relation(fields: [constructionId], references: [id], onDelete: SetNull)
   hydraulic          ModelHydraulic? @relation(fields: [hydraulicId], references: [id], onDelete: SetNull)
   pumpSize           PumpSize        @relation(fields: [pumpSizeId], references: [id])
@@ -1377,4 +1378,35 @@ model OrderPack {
   quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
 
   @@map("order_pack")
+}
+
+// Something sales asks for outside the standard options of a pump (a special trim,
+// material, test, paint ...). Engineering approves it with a price adder, an internal
+// cost adder and a lead time adder, which flow into the price build-up and the quote,
+// or rejects it. A quote with a pending request on one of its pumps cannot be issued.
+model SpecialRequest {
+  id                 String    @id @default(uuid())
+  configurationId    String    @map("configuration_id")
+  // trim, material, test, documentation, paint, other
+  category           String    @default("other") @db.VarChar(20)
+  title              String    @db.VarChar(200)
+  details            String?   @db.Text
+  // pending, approved, rejected
+  status             String    @default("pending") @db.VarChar(10)
+  requestedBy        String?   @map("requested_by") @db.VarChar(100)
+  decidedBy          String?   @map("decided_by") @db.VarChar(100)
+  decidedAt          DateTime? @map("decided_at") @db.Timestamptz()
+  decisionNote       String?   @map("decision_note") @db.Text
+  priceAdder         Decimal?  @map("price_adder") @db.Decimal(12, 2)
+  // Internal; only people who see cost receive it
+  costAdder          Decimal?  @map("cost_adder") @db.Decimal(12, 2)
+  leadTimeAdderWeeks Int?      @map("lead_time_adder_weeks")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  configuration PumpConfigurationRecord @relation(fields: [configurationId], references: [id], onDelete: Cascade)
+
+  @@index([configurationId])
+  @@index([status])
+  @@map("special_request")
 }

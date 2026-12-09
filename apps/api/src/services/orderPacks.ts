@@ -117,6 +117,8 @@ export interface PackPump {
   misc: { description: string; quantity: number; unit: string; part_number: string | null; material: string | null }[];
   open_items: string[];
   requirements: Requirement[];
+  /** Approved special requests engineering must build to; absent on packs made before them. No price. */
+  specials?: { category: string; title: string; details: string | null; note: string | null; lead_time_adder_weeks: number | null }[];
   /** The data sheet format to print with the pack; null = chosen from the certifications */
   data_sheet_format: string | null;
 }
@@ -178,6 +180,7 @@ export function changesSincePack(frozen: PackPump[], now: PackPump[]): { where: 
       if (!same(l.documents, n.documents)) out.push({ where, what: `Drawings of ${l.description}`, before: null, after: null });
     }
     for (const n of nowLines.values()) out.push({ where, what: `BOM line added: ${n.description}`, before: null, after: n.part_number ?? n.material });
+    if (was.specials && !same(was.specials, is.specials ?? [])) out.push({ where, what: 'Special requests', before: was.specials.map(x => x.title).join('; ') || null, after: (is.specials ?? []).map(x => x.title).join('; ') || null });
     if (!same(was.misc, is.misc)) out.push({ where, what: 'Miscellaneous items', before: null, after: null });
   }
   return out;
@@ -241,6 +244,8 @@ async function packPump(line: SnapshotLine, project: { certifications: string[];
     open_items: bom.open_items,
     requirements: testRequirements({ certifications: project.certifications, cmtr_level: project.cmtrLevel, npsha_m: npsha, npshr_m: rated?.npshr_m ?? null }),
     data_sheet_format: c.dataSheetFormat,
+    specials: (await prisma.specialRequest.findMany({ where: { configurationId: c.id, status: 'approved' }, orderBy: { createdAt: 'asc' } }))
+      .map(r => ({ category: r.category, title: r.title, details: r.details, note: r.decisionNote, lead_time_adder_weeks: r.leadTimeAdderWeeks })),
   };
 }
 

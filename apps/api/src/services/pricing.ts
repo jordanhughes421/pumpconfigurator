@@ -7,6 +7,7 @@
 //
 // The pure functions at the top hold the rules; the functions below load and save.
 
+import { approvedSpecials, specialPriceItem, withLeadTimeAdders } from './specialRequests.js';
 import { PrismaClient } from '@prisma/client';
 import { SEAL_TYPES } from '@magnum-opus/shared';
 import { ModelPartError } from './modelParts.js';
@@ -76,7 +77,7 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-export type PriceLayer = 'base' | 'construction' | 'materials' | 'driver' | 'mounting' | 'sealing' | 'coupling' | 'miscellaneous';
+export type PriceLayer = 'base' | 'construction' | 'materials' | 'driver' | 'mounting' | 'sealing' | 'coupling' | 'miscellaneous' | 'special';
 
 export interface PriceLine {
   layer: PriceLayer;
@@ -548,5 +549,9 @@ export async function priceConfiguration(configurationId: string, bookId?: strin
     });
   }
 
-  return { book: describeBook(book), ...buildPrice(items) };
+  // Approved special requests: engineering's price and cost adders, and weeks on top
+  const specials = await approvedSpecials(configurationId);
+  for (const sp of specials) items.push(specialPriceItem(sp));
+  const built = buildPrice(items);
+  return { book: describeBook(book), ...built, ...withLeadTimeAdders(built, specials.map(sp => sp.leadTimeAdderWeeks)) };
 }
