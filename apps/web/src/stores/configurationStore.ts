@@ -76,6 +76,10 @@ export interface ConfigurationData {
     speedRpm: number;
     ratedFlowM3h: string | null;
     minFlowM3h?: string | null;
+    /** A size's own DOE basic model and PEI; null uses the model's */
+    doeBasicModel?: string | null;
+    peiCl?: string | null;
+    peiVl?: string | null;
     model: {
       id: string;
       modelCode: string;
@@ -84,6 +88,11 @@ export interface ConfigurationData {
       weightKg?: string | null;
       maxPressureBar?: string | null;
       maxTemperatureC?: string | null;
+      /** US DOE class family or "not_covered", basic model and PEI as entered in model setup */
+      doeClass?: string | null;
+      doeBasicModel?: string | null;
+      peiCl?: string | null;
+      peiVl?: string | null;
       /** Data sheet formats chosen for the model; null = the defaults of the pump type */
       dataSheetFormats?: string[] | null;
       maxImpellerMm: string;

@@ -4,7 +4,8 @@ import { useProjectStore } from '../stores/projectStore';
 import { useSelectionStore } from '../stores/selectionStore';
 import { useConfigurationStore } from '../stores/configurationStore';
 import type { ReactNode } from 'react';
-import type { PumpCandidate, DutyPoint, HITypeCode, SiteConstraints } from '@magnum-opus/shared';
+import { peiText, type PumpCandidate, type DutyPoint, type HITypeCode, type SiteConstraints } from '@magnum-opus/shared';
+import { BADGE_TONE, doeBadge } from '../components/DoeSection';
 import { CurveThumb } from '../components/CurveThumb';
 import { useUnits } from '../lib/units';
 import type { Quantity, UnitFormat } from '../lib/units';
@@ -629,6 +630,16 @@ function ComparePanel({ candidates, npsha, dutyFlow, dutyHead, onSelect, onRemov
               <td className="py-1.5 pr-2 text-zinc-400 sm:whitespace-nowrap">Operating region</td>
               {rows.map((r, i) => <td key={i} className="py-1.5 px-1 sm:px-2 text-right"><RegionBadge region={r.region} /></td>)}
             </tr>
+            {candidates.some(c => doeBadge(c.doe)) && (
+              <tr className="border-t border-zinc-800">
+                <td className="py-1.5 pr-2 text-zinc-400 sm:whitespace-nowrap">DOE PEI</td>
+                {candidates.map(c => (
+                  <td key={c.pump_size_id} className="py-1.5 px-1 sm:px-2 text-right font-mono text-zinc-200">
+                    {c.doe ? (peiText(c.doe) ?? doeBadge(c.doe)?.text ?? '') : ''}
+                  </td>
+                ))}
+              </tr>
+            )}
             {lines.map(l => (
               <tr key={l.label} className="border-t border-zinc-800">
                 <td className="py-1.5 pr-2 text-zinc-400 sm:whitespace-nowrap">{l.label}</td>
@@ -681,6 +692,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
                     <span className="text-zinc-500 mr-2">{rankOf.get(c.pump_size_id)}</span>{c.model_code}
                   </div>
                   <div className="text-xs text-zinc-400 font-mono break-words">{c.size_designation} {'\u00B7'} {c.hi_type_code}</div>
+                  <DoeTag c={c} />
                 </div>
                 <RegionBadge region={v.region} />
               </div>
@@ -752,6 +764,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
                         <div className="text-zinc-100 font-mono text-[13px]">{c.model_code}</div>
                         <div className="text-zinc-400 font-mono text-[11px] whitespace-nowrap">{c.size_designation}</div>
                         <div className="text-zinc-500 font-mono text-[11px] whitespace-nowrap">{c.hi_type_code} {'\u00B7'} {speedText(c)}</div>
+                        <DoeTag c={c} />
                       </td>
                       <td className="px-2 py-2">
                         {v.rated
@@ -871,5 +884,18 @@ function RegionBadge({ region }: { region: string }) {
     <span title={meaning[region] || meaning.outside} className={`px-1.5 py-0.5 text-[10px] font-sans rounded border ${colors[region] || colors.outside}`}>
       {region}
     </span>
+  );
+}
+
+/** DOE class and PEI of a candidate as entered in model setup, or what is missing */
+function DoeTag({ c }: { c: PumpCandidate }) {
+  const b = doeBadge(c.doe);
+  if (!b || !c.doe) return null;
+  const pei = peiText(c.doe);
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]" title={c.doe.note ?? undefined}>
+      <span className={`rounded border px-1.5 py-px ${BADGE_TONE[b.tone]}`}>{b.text}</span>
+      {pei && <span className="font-mono text-zinc-400 whitespace-nowrap">{pei}</span>}
+    </div>
   );
 }

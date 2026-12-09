@@ -1,4 +1,5 @@
 import { PrismaClient, Prisma } from '@prisma/client';
+import { ratingOf } from './doe.js';
 import type {
   DutyPoint, SiteConstraints, PumpCandidate, HITypeCode, FlowRegime,
   CandidateDutyPerformance, ScoreComponent, CurveSet,
@@ -203,6 +204,13 @@ export async function findCandidates(
     speed_rpm: number;
     min_flow_m3h: Prisma.Decimal;
     max_flow_m3h: Prisma.Decimal;
+    doe_class: string | null;
+    model_basic_model: string | null;
+    model_pei_cl: Prisma.Decimal | null;
+    model_pei_vl: Prisma.Decimal | null;
+    size_basic_model: string | null;
+    size_pei_cl: Prisma.Decimal | null;
+    size_pei_vl: Prisma.Decimal | null;
   }
 
   const raw = await prisma.$queryRaw<RawCandidate[]>`
@@ -224,7 +232,14 @@ export async function findCandidates(
       pm.max_impeller_mm,
       ps.speed_rpm,
       ps.min_flow_m3h,
-      ps.max_flow_m3h
+      ps.max_flow_m3h,
+      pm.doe_class,
+      pm.doe_basic_model AS model_basic_model,
+      pm.pei_cl AS model_pei_cl,
+      pm.pei_vl AS model_pei_vl,
+      ps.doe_basic_model AS size_basic_model,
+      ps.pei_cl AS size_pei_cl,
+      ps.pei_vl AS size_pei_vl
     FROM pump_size ps
     JOIN pump_model pm ON ps.model_id = pm.id
     JOIN pump_family pf ON pm.family_id = pf.id
@@ -313,6 +328,9 @@ export async function findCandidates(
       operating_region,
       at_duty: atDuty,
       score_breakdown: breakdown,
+      doe: ratingOf(c.hi_type_code,
+        { doeClass: c.doe_class, doeBasicModel: c.model_basic_model, peiCl: c.model_pei_cl, peiVl: c.model_pei_vl },
+        { speedRpm: c.speed_rpm, doeBasicModel: c.size_basic_model, peiCl: c.size_pei_cl, peiVl: c.size_pei_vl }),
     };
   });
 
