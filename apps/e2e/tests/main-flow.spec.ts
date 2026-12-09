@@ -18,7 +18,9 @@ test('duty point to ranked pumps to a configured pump', async ({ page }) => {
   // Search limited to pump types and a nominal speed
   await page.getByRole('button', { name: 'OH1', exact: true }).click();
   await page.getByRole('button', { name: 'OH2', exact: true }).click();
-  await page.getByLabel('Speed', { exact: true }).selectOption('1800');
+  // A speed that is not in the list can be typed
+  await page.getByLabel('Speed', { exact: true }).selectOption('other');
+  await page.getByLabel('Speed (rpm)').fill('1800');
   // Enter in a field runs the search
   await page.getByLabel(/^Head/).press('Enter');
 
