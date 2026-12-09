@@ -1,3 +1,4 @@
+import type { DoeRating } from './doe.js';
 import type { CertificationCode, CurveType, CurveRepresentation, HITypeCode, FlowRegime, MaterialGroup, ModificationCode } from './constants.js';
 
 export interface DutyPoint {
@@ -44,6 +45,8 @@ export interface PumpCandidate {
   at_duty?: CandidateDutyPerformance | null;
   /** How the score was built, in the order applied. */
   score_breakdown?: ScoreComponent[];
+  /** US DOE class, basic model and PEI as entered for this size or its model, with what is missing */
+  doe?: DoeRating;
 }
 
 export interface CandidateDutyPerformance {

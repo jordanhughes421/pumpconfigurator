@@ -411,11 +411,13 @@ const MODEL_FIELDS: Record<(typeof MODEL_KEYS)[number], string> = {
   max_impeller_mm: 'maxImpellerMm', min_impeller_mm: 'minImpellerMm', rated_speed_rpm: 'ratedSpeedRpm', frame_size: 'frameSize',
   suction_size_mm: 'suctionSizeMm', discharge_size_mm: 'dischargeSizeMm', max_stages: 'maxStages', max_power_kw: 'maxPowerKw',
   max_temperature_c: 'maxTemperatureC', max_pressure_bar: 'maxPressureBar', weight_kg: 'weightKg',
+  doe_class: 'doeClass', doe_basic_model: 'doeBasicModel', pei_cl: 'peiCl', pei_vl: 'peiVl',
 };
 const SIZE_FIELDS: Record<(typeof SIZE_KEYS)[number], string> = {
   impeller_diameter_mm: 'impellerDiameterMm', speed_rpm: 'speedRpm', num_stages: 'numStages', rated_flow_m3h: 'ratedFlowM3h',
   rated_head_m: 'ratedHeadM', rated_efficiency: 'ratedEfficiency', rated_power_kw: 'ratedPowerKw', rated_npshr_m: 'ratedNpshrM',
   min_flow_m3h: 'minFlowM3h', max_flow_m3h: 'maxFlowM3h',
+  size_doe_basic_model: 'doeBasicModel', size_pei_cl: 'peiCl', size_pei_vl: 'peiVl',
 };
 const toFields = (set: Record<string, CellValue>, map: Record<string, string>) =>
   Object.fromEntries(Object.entries(set).filter(([k]) => map[k]).map(([k, v]) => [map[k], v]));

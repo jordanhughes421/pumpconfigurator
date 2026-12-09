@@ -1,7 +1,7 @@
 // Bulk import of the pump catalog: one row per pump size, carrying its model and
 // family. Pure planning only (no database); bulkImport.ts loads and saves.
 
-import { FLOW_REGIMES, HI_TYPE_CODES, ORIENTATIONS, STAGING } from '@magnum-opus/shared';
+import { DOE_SCOPE_CODES, FLOW_REGIMES, HI_TYPE_CODES, ORIENTATIONS, STAGING } from '@magnum-opus/shared';
 import {
   type CellValue, type ColumnDef, type FieldChange, type ParsedRow, type PlannedRow, type RowIssue,
   diffRow, markDuplicates, sameValue,
@@ -33,13 +33,20 @@ export const PUMP_COLUMNS: ColumnDef[] = [
   { key: 'max_temperature_c', header: 'Max temperature (°C)', type: 'number', min: -273, max: 2000, help: 'Highest liquid temperature in degrees Celsius.', example: 120, aliases: ['max temperature'] },
   { key: 'max_pressure_bar', header: 'Max pressure (bar)', type: 'number', min: 0, max: 5000, help: 'Highest working pressure in bar.', example: 16, aliases: ['max pressure'] },
   { key: 'weight_kg', header: 'Weight (kg)', type: 'number', min: 0, max: 1000000, help: 'Bare pump weight in kilograms.', example: 310, aliases: ['weight'] },
+  { key: 'doe_class', header: 'DOE class', type: 'enum', options: DOE_SCOPE_CODES, help: 'US DOE pump equipment class of the model (ESCC, ESFM, IL, RSV, ST), or not_covered. The nominal speed is added per size.', example: 'ESFM', aliases: ['doe equipment class', 'equipment class'] },
+  { key: 'doe_basic_model', header: 'DOE basic model', type: 'text', max: 100, help: 'Basic model number the model is certified to DOE under.', example: 'ES-6x4-13-18', aliases: ['basic model', 'basic model number'] },
+  { key: 'pei_cl', header: 'PEIcl', type: 'number', min: 0.01, max: 9.99, help: 'Constant load PEI of the model, as rated by you. Not calculated by the app.', example: 0.93, aliases: ['pei cl', 'pei constant load'] },
+  { key: 'pei_vl', header: 'PEIvl', type: 'number', min: 0.01, max: 9.99, help: 'Variable load PEI of the model, as rated by you.', example: 0.46, aliases: ['pei vl', 'pei variable load'] },
+  { key: 'size_doe_basic_model', header: 'Size DOE basic model', type: 'text', max: 100, help: 'Only when this size has its own basic model, such as another nominal speed. Blank uses the model value.' },
+  { key: 'size_pei_cl', header: 'Size PEIcl', type: 'number', min: 0.01, max: 9.99, help: 'Only when this size has its own constant load PEI. Blank uses the model value.' },
+  { key: 'size_pei_vl', header: 'Size PEIvl', type: 'number', min: 0.01, max: 9.99, help: 'Only when this size has its own variable load PEI. Blank uses the model value.' },
   { key: 'flow_regime', header: 'Flow regime', type: 'enum', options: FLOW_REGIMES, help: 'For a new family. Left blank, radial.', example: 'radial' },
   { key: 'orientation', header: 'Orientation', type: 'enum', options: ORIENTATIONS, help: 'For a new family. Left blank, it follows the pump type.', example: 'horizontal' },
   { key: 'staging', header: 'Staging', type: 'enum', options: STAGING, help: 'For a new family. Left blank, it follows the model max stages.', example: 'single_stage' },
 ];
 
-export const SIZE_KEYS = ['impeller_diameter_mm', 'speed_rpm', 'num_stages', 'rated_flow_m3h', 'rated_head_m', 'rated_efficiency', 'rated_power_kw', 'rated_npshr_m', 'min_flow_m3h', 'max_flow_m3h'] as const;
-export const MODEL_KEYS = ['max_impeller_mm', 'min_impeller_mm', 'rated_speed_rpm', 'frame_size', 'suction_size_mm', 'discharge_size_mm', 'max_stages', 'max_power_kw', 'max_temperature_c', 'max_pressure_bar', 'weight_kg'] as const;
+export const SIZE_KEYS = ['impeller_diameter_mm', 'speed_rpm', 'num_stages', 'rated_flow_m3h', 'rated_head_m', 'rated_efficiency', 'rated_power_kw', 'rated_npshr_m', 'min_flow_m3h', 'max_flow_m3h', 'size_doe_basic_model', 'size_pei_cl', 'size_pei_vl'] as const;
+export const MODEL_KEYS = ['max_impeller_mm', 'min_impeller_mm', 'rated_speed_rpm', 'frame_size', 'suction_size_mm', 'discharge_size_mm', 'max_stages', 'max_power_kw', 'max_temperature_c', 'max_pressure_bar', 'weight_kg', 'doe_class', 'doe_basic_model', 'pei_cl', 'pei_vl'] as const;
 const FAMILY_KEYS = ['flow_regime', 'orientation', 'staging'] as const;
 
 type Values = Record<string, CellValue>;

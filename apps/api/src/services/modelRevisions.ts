@@ -96,12 +96,14 @@ const MODEL_FIELDS: FieldSpec[] = [
   ['rated_speed_rpm', 'Rated speed'], ['min_stages', 'Fewest stages'], ['max_stages', 'Most stages'],
   ['max_power_kw', 'Largest power', 'power'], ['max_temperature_c', 'Highest temperature', 'temp'],
   ['max_pressure_bar', 'Highest pressure', 'pressure'], ['weight_kg', 'Weight', 'mass'],
+  ['doe_class', 'DOE class'], ['doe_basic_model', 'DOE basic model'], ['pei_cl', 'PEIcl'], ['pei_vl', 'PEIvl'],
 ];
 const SIZE_FIELDS: FieldSpec[] = [
   ['size_designation', 'Size'], ['impeller_diameter_mm', 'Impeller diameter', 'length'], ['num_stages', 'Stages'],
   ['rated_flow_m3h', 'Rated flow', 'flow'], ['rated_head_m', 'Rated head', 'head'], ['rated_efficiency', 'Rated efficiency, %'],
   ['rated_power_kw', 'Rated power', 'power'], ['rated_npshr_m', 'Rated NPSH required', 'head'],
   ['min_flow_m3h', 'Lowest flow', 'flow'], ['max_flow_m3h', 'Highest flow', 'flow'], ['speed_rpm', 'Speed'],
+  ['doe_basic_model', 'DOE basic model'], ['pei_cl', 'PEIcl'], ['pei_vl', 'PEIvl'],
 ];
 const PART_FIELDS: FieldSpec[] = [['usage', 'Use'], ['quantity', 'Quantity per pump'], ['spare_class', 'Spare class']];
 const NUMBER_FIELDS: FieldSpec[] = [['external_number', 'Part number'], ['pattern_number', 'Pattern number'], ['revision', 'Part revision']];
@@ -331,12 +333,14 @@ export async function takeSnapshot(modelId: string, db: Tx = prisma): Promise<Mo
       max_impeller_mm: num(model.maxImpellerMm), min_impeller_mm: num(model.minImpellerMm), rated_speed_rpm: model.ratedSpeedRpm,
       min_stages: model.minStages, max_stages: model.maxStages, max_power_kw: num(model.maxPowerKw),
       max_temperature_c: num(model.maxTemperatureC), max_pressure_bar: num(model.maxPressureBar), weight_kg: num(model.weightKg),
+      doe_class: model.doeClass, doe_basic_model: model.doeBasicModel, pei_cl: num(model.peiCl), pei_vl: num(model.peiVl),
     },
     sizes: model.sizes.map(s => ({
       id: s.id, size_designation: s.sizeDesignation, impeller_diameter_mm: num(s.impellerDiameterMm), num_stages: s.numStages,
       rated_flow_m3h: num(s.ratedFlowM3h), rated_head_m: num(s.ratedHeadM), rated_efficiency: num(s.ratedEfficiency),
       rated_power_kw: num(s.ratedPowerKw), rated_npshr_m: num(s.ratedNpshrM), min_flow_m3h: num(s.minFlowM3h),
       max_flow_m3h: num(s.maxFlowM3h), speed_rpm: s.speedRpm,
+      doe_basic_model: s.doeBasicModel, pei_cl: num(s.peiCl), pei_vl: num(s.peiVl),
     })),
     parts: [...model.parts].sort((a, b) => a.componentDef.displayOrder - b.componentDef.displayOrder).map(p => ({
       id: p.id, component_key: p.componentDef.componentKey, name: p.componentDef.displayName, usage: p.usage, quantity: p.quantity,
@@ -494,6 +498,11 @@ export async function restoreRevision(modelId: string, revision: string, author:
           maxImpellerMm: m.max_impeller_mm as number, minImpellerMm: m.min_impeller_mm as number, ratedSpeedRpm: m.rated_speed_rpm as number,
           minStages: m.min_stages as number, maxStages: m.max_stages as number, maxPowerKw: m.max_power_kw as number | null,
           maxTemperatureC: m.max_temperature_c as number | null, maxPressureBar: m.max_pressure_bar as number | null, weightKg: m.weight_kg as number | null,
+          // Revisions recorded before DOE values existed leave them as they are
+          ...('pei_cl' in m ? {
+            doeClass: m.doe_class as string | null, doeBasicModel: m.doe_basic_model as string | null,
+            peiCl: m.pei_cl as number | null, peiVl: m.pei_vl as number | null,
+          } : {}),
         },
       });
       for (const s of target.sizes) {
@@ -505,6 +514,7 @@ export async function restoreRevision(modelId: string, revision: string, author:
             ratedFlowM3h: s.rated_flow_m3h as number | null, ratedHeadM: s.rated_head_m as number | null, ratedEfficiency: s.rated_efficiency as number | null,
             ratedPowerKw: s.rated_power_kw as number | null, ratedNpshrM: s.rated_npshr_m as number | null,
             minFlowM3h: s.min_flow_m3h as number | null, maxFlowM3h: s.max_flow_m3h as number | null, speedRpm: s.speed_rpm as number,
+            ...('pei_cl' in s ? { doeBasicModel: s.doe_basic_model as string | null, peiCl: s.pei_cl as number | null, peiVl: s.pei_vl as number | null } : {}),
           },
         });
       }

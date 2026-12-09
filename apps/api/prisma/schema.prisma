@@ -52,6 +52,13 @@ model PumpModel {
   scaledFromModelId String?  @map("scaled_from_model_id")
   scaleFactor       Decimal? @map("scale_factor") @db.Decimal(8, 4)
   scaleSpeedRatio   Decimal? @map("scale_speed_ratio") @db.Decimal(8, 4)
+  // US DOE pump standard (10 CFR 431 Subpart Y), entered by the manufacturer, never calculated:
+  // class family (ESCC, ESFM, IL, RSV, ST) or "not_covered"; null = not decided.
+  // The basic model and PEI apply to every size that has none of its own.
+  doeClass        String?  @map("doe_class") @db.VarChar(20)
+  doeBasicModel   String?  @map("doe_basic_model") @db.VarChar(100)
+  peiCl           Decimal? @map("pei_cl") @db.Decimal(4, 2)
+  peiVl           Decimal? @map("pei_vl") @db.Decimal(4, 2)
 
   family     PumpFamily          @relation(fields: [familyId], references: [id])
   scaledFrom     PumpModel?  @relation("ModelScaling", fields: [scaledFromModelId], references: [id], onDelete: SetNull)
@@ -88,6 +95,10 @@ model PumpSize {
   minFlowM3h         Decimal? @map("min_flow_m3h") @db.Decimal(10, 2)
   maxFlowM3h         Decimal? @map("max_flow_m3h") @db.Decimal(10, 2)
   speedRpm           Int      @map("speed_rpm")
+  // A size's own DOE basic model and PEI, when it differs from the model's (another nominal speed, say)
+  doeBasicModel      String?  @map("doe_basic_model") @db.VarChar(100)
+  peiCl              Decimal? @map("pei_cl") @db.Decimal(4, 2)
+  peiVl              Decimal? @map("pei_vl") @db.Decimal(4, 2)
 
   model             PumpModel             @relation(fields: [modelId], references: [id])
   curveSets         PerformanceCurveSet[]
