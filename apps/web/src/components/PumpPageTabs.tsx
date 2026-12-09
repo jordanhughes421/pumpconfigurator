@@ -1,17 +1,18 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-export type PumpPage = 'configure' | 'datasheet' | 'bom' | 'life-cycle';
+export type PumpPage = 'configure' | 'system' | 'datasheet' | 'bom' | 'life-cycle';
 
 const PAGES: { key: PumpPage; label: string; short: string; path: string }[] = [
   { key: 'configure', label: 'Configure', short: 'Configure', path: '' },
+  { key: 'system', label: 'System', short: 'System', path: '/system' },
   { key: 'datasheet', label: 'Data sheet', short: 'Data sheet', path: '/datasheet' },
   { key: 'bom', label: 'Bill of materials', short: 'BOM', path: '/bom' },
   { key: 'life-cycle', label: 'Life cycle cost', short: 'Life cycle', path: '/life-cycle' },
 ];
 
 /**
- * The one way to move between a pump's pages: the configurator and its three
+ * The one way to move between a pump's pages: the configurator and its
  * printable sheets. Page actions (print, CSV, toggles) go in as children and
  * sit on the right. Hidden when printing.
  */

@@ -9,7 +9,8 @@ import { createMiscItem, deleteMiscItem, getPumpMiscItems, setExcludedMiscItems,
 import { assertConstructionChoice } from '../services/constructions.js';
 import { assertHydraulicChoice, defaultHydraulicId, hydraulicMessages } from '../services/hydraulics.js';
 import { ModelPartError } from '../services/modelParts.js';
-import { DATA_SHEET_FORMATS, parseLccInputs, parseLiquidDetails } from '@magnum-opus/shared';
+import { assertDriveChoice, driveMessages } from '../services/drives.js';
+import { DATA_SHEET_FORMATS, parseLccInputs, parseLiquidDetails, parseSystemInputs } from '@magnum-opus/shared';
 import type { CertificationCode } from '@magnum-opus/shared';
 
 const router: Router = Router();
@@ -150,6 +151,7 @@ router.get('/:id', async (req, res, next) => {
         propertyValues: { include: { propertyDef: true } },
         bearingLubrication: true,
         motor: true,
+        drive: true,
         baseplate: true,
         project: true,
       },
@@ -176,7 +178,7 @@ router.put('/:id', async (req, res, next) => {
       baseplate_frame_type, baseplate_material, baseplate_has_drip_rim,
       baseplate_has_drain, baseplate_grout_type, baseplate_domestic,
       lubrication_type, manufactured_in_us, hydraulic_id, construction_id,
-      material_selections, lcc_inputs, data_sheet_format,
+      material_selections, lcc_inputs, data_sheet_format, system_curve, drive_option_id,
     } = req.body;
 
     const liquid = parseLiquidDetails(req.body ?? {});
@@ -188,6 +190,17 @@ router.put('/:id', async (req, res, next) => {
     if (speed_rpm !== undefined) data.speedRpm = speed_rpm;
     if (num_stages !== undefined) data.numStages = num_stages;
     if (motor_option_id !== undefined) data.motorOptionId = motor_option_id;
+    if (drive_option_id !== undefined) {
+      if (drive_option_id !== null) {
+        try {
+          await assertDriveChoice(drive_option_id);
+        } catch (err) {
+          if (err instanceof ModelPartError) { res.status(err.status).json({ error: err.message }); return; }
+          throw err;
+        }
+      }
+      data.driveOptionId = drive_option_id;
+    }
     if (baseplate_id !== undefined) data.baseplateId = baseplate_id;
     if (seal_type !== undefined) data.sealType = seal_type;
     if (seal_plan !== undefined) data.sealPlan = seal_plan;
@@ -249,6 +262,16 @@ router.put('/:id', async (req, res, next) => {
       data.dataSheetFormat = data_sheet_format;
     }
 
+    if (system_curve !== undefined) {
+      if (system_curve === null) {
+        data.systemCurve = Prisma.DbNull;
+      } else {
+        const parsed = parseSystemInputs(system_curve);
+        if ('error' in parsed) { res.status(400).json({ error: parsed.error }); return; }
+        data.systemCurve = parsed.inputs;
+      }
+    }
+
     if (lcc_inputs !== undefined) {
       if (lcc_inputs === null) {
         data.lccInputs = Prisma.DbNull;
@@ -269,6 +292,7 @@ router.put('/:id', async (req, res, next) => {
         materialSelections: { include: { material: true, partNumber: { select: { id: true, partNumber: true } } } },
         bearingLubrication: true,
         motor: true,
+        drive: true,
         baseplate: true,
       },
     });
@@ -315,6 +339,7 @@ router.put('/:id', async (req, res, next) => {
         materialSelections: { include: { material: true, partNumber: { select: { id: true, partNumber: true } } } },
           bearingLubrication: true,
           motor: true,
+          drive: true,
           baseplate: true,
         },
       });
@@ -408,6 +433,8 @@ router.post('/:id/validate', async (req, res, next) => {
       include: {
         pumpSize: { include: { model: { include: { family: true } } } },
         hydraulic: true,
+        motor: true,
+        drive: true,
         materialSelections: true,
         project: true,
       },
@@ -447,6 +474,8 @@ router.post('/:id/validate', async (req, res, next) => {
       { minImpellerMm: Number(model.minImpellerMm), maxImpellerMm: Number(model.maxImpellerMm) },
       config.impellerTrimMm === null ? null : Number(config.impellerTrimMm),
     ));
+
+    messages.push(...driveMessages(config.motor, config.drive));
 
     const summary = {
       hard_blocks: messages.filter(m => m.tier === 'hard_block').length,
@@ -498,7 +527,7 @@ router.post('/:id/duplicate', async (req, res, next) => {
 
     const copy = await prisma.$transaction(async (tx) => {
       const created = await tx.pumpConfigurationRecord.create({
-        data: { ...fields, tagNumber, validationMessages: fields.validationMessages ?? [], excludedMiscItemIds: fields.excludedMiscItemIds ?? [], lccInputs: fields.lccInputs ?? Prisma.DbNull },
+        data: { ...fields, tagNumber, validationMessages: fields.validationMessages ?? [], excludedMiscItemIds: fields.excludedMiscItemIds ?? [], lccInputs: fields.lccInputs ?? Prisma.DbNull, systemCurve: fields.systemCurve ?? Prisma.DbNull },
       });
       if (materialSelections.length > 0) {
         await tx.componentMaterialSelectionRecord.createMany({

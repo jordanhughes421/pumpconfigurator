@@ -4,6 +4,7 @@ import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { confirmDialog } from './ConfirmDialog';
 import { UnitInput } from './UnitInput';
 import { useUnits } from '../lib/units';
+import { humanize } from '../lib/labels';
 
 // Model setup: the model's impellers, its volutes (casings, diffusers), and which
 // pairs of them are valid. Each carries a pattern number and a part number.
@@ -58,6 +59,19 @@ interface HydraulicsData {
   impellers: Impeller[];
   volutes: Volute[];
   hydraulics: Hydraulic[];
+  curve_sets?: CurveSetRow[];
+}
+
+/** A set of performance curves of one of the model's sizes */
+interface CurveSetRow {
+  id: string;
+  size: string;
+  speed_rpm: number;
+  impeller_diameter_mm: number;
+  source: string;
+  is_reference: boolean;
+  hydraulic_id: string | null;
+  complete: boolean;
 }
 
 const KIND_LABELS: Record<string, string> = { volute: 'Volute', casing: 'Casing', diffuser: 'Diffuser' };
@@ -136,6 +150,8 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
     const i = data.impellers.find(x => x.id === id);
     return i ? describe(i, 'Impeller') : 'Removed impeller';
   };
+  const curveSets = data.curve_sets ?? [];
+  const ownSizes = (hydraulicId: string) => [...new Set(curveSets.filter(c => c.hydraulic_id === hydraulicId).map(c => c.size))].join(', ');
   const voluteName = (id: string) => {
     const v = data.volutes.find(x => x.id === id);
     return v ? `${KIND_LABELS[v.kind] ?? 'Volute'} ${describe(v, '')}`.trim() : 'Removed volute';
@@ -222,6 +238,9 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
                 <span className="text-xs text-zinc-300">{impellerName(h.impeller_id)} <span className="text-zinc-600">in</span> {voluteName(h.volute_id)}</span>
                 {h.is_default && <span className="text-[11px] px-1.5 py-0.5 rounded bg-blue-950 text-blue-300">Default</span>}
                 {h.configurations > 0 && <span className="text-[11px] text-zinc-500">used by {h.configurations} configured pump{h.configurations === 1 ? '' : 's'}</span>}
+                {curveSets.some(c => c.hydraulic_id === h.id)
+                  ? <span className="text-[11px] text-emerald-400">own curves for {ownSizes(h.id)}</span>
+                  : <span className="text-[11px] text-zinc-500">uses the size's catalog curves</span>}
               </div>
               <div className="grid gap-x-3 gap-y-2 items-end grid-cols-2 md:grid-cols-[6rem_1fr_7rem_7rem_9rem_auto]">
                 <label className={label}>
@@ -271,6 +290,54 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
           {data.hydraulics.length === 0 && <li className="text-xs text-zinc-500">No combinations yet. Add an impeller and a volute above, then pair them here.</li>}
         </ul>
         <AddHydraulic data={data} busy={busy} impellerName={impellerName} voluteName={voluteName} run={action => run(action)} base={base} />
+      </section>
+
+      <section>
+        <h3 className="text-sm font-semibold text-zinc-100 mb-1">Performance curves</h3>
+        <p className="text-xs text-zinc-500 mb-3 max-w-3xl">
+          Tie each set of curves to the combination it was tested or calculated for. A pump with that combination is then
+          selected, drawn and printed on those curves. A combination without curves of its own uses the size's catalog
+          curves, the ones that belong to no combination, and the configurator says so. Curves are drawn and edited
+          under <Link to="/catalog" state={{ tab: 'Pumps' }} className="text-blue-400 hover:text-blue-300 underline">Catalog, Pumps</Link>.
+        </p>
+        {curveSets.length === 0 ? (
+          <p className="text-xs text-zinc-500">The sizes of this model have no curves yet.</p>
+        ) : (
+          <div className="overflow-x-auto border border-zinc-800 rounded">
+            <table className="w-full text-left text-xs min-w-[560px]">
+              <thead>
+                <tr className="text-zinc-500 border-b border-zinc-800 bg-zinc-900">
+                  <th scope="col" className="px-3 py-2 font-medium">Size</th>
+                  <th scope="col" className="px-3 py-2 font-medium text-right">Impeller</th>
+                  <th scope="col" className="px-3 py-2 font-medium text-right">Speed</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Source</th>
+                  <th scope="col" className="px-3 py-2 font-medium w-64">Belongs to</th>
+                </tr>
+              </thead>
+              <tbody>
+                {curveSets.map(c => (
+                  <tr key={c.id} className="border-b border-zinc-900 last:border-0">
+                    <td className="px-3 py-1.5 text-zinc-200">{c.size}</td>
+                    <td className="px-3 py-1.5 text-right text-zinc-300 tabular-nums">{u.fmt(c.impeller_diameter_mm, 'length')}</td>
+                    <td className="px-3 py-1.5 text-right text-zinc-300 tabular-nums">{c.speed_rpm} rpm</td>
+                    <td className="px-3 py-1.5 text-zinc-400">
+                      {humanize(c.source)}{c.is_reference ? ', reference' : ''}
+                      {!c.complete && <span className="text-amber-400" title="Head, efficiency, power and NPSHr are all needed before a pump can use these curves">, incomplete</span>}
+                    </td>
+                    <td className="px-3 py-1.5">
+                      <select value={c.hydraulic_id ?? ''} disabled={busy || data.hydraulics.length === 0} className={field}
+                        aria-label={`Combination of the ${c.size} curves at ${c.impeller_diameter_mm} mm and ${c.speed_rpm} rpm`}
+                        onChange={e => run(() => apiPut(`/api/pumps/models/${modelId}/curve-sets/${c.id}`, { hydraulic_id: e.target.value || null }))}>
+                        <option value="">No combination (catalog curves of the size)</option>
+                        {data.hydraulics.map(h => <option key={h.id} value={h.id}>{h.name ? `${h.code} (${h.name})` : h.code}</option>)}
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );

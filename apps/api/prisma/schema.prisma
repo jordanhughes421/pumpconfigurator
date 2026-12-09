@@ -136,7 +136,8 @@ model PerformanceCurveSet {
   curves CurveData[]
   testResults GeometryTestResult[]
 
-  @@unique([sizeId, speedRpm, impellerDiameterMm])
+  // One set per size, speed, diameter and combination; the index treats "no combination" as a value (NULLS NOT DISTINCT, set in the migration)
+  @@unique([sizeId, speedRpm, impellerDiameterMm, hydraulicId])
   @@index([sizeId, isReference], map: "idx_curve_set_lookup")
   @@map("performance_curve_set")
 }
@@ -634,6 +635,8 @@ model MotorOption {
   frame                 String   @db.VarChar(20)
   efficiencyClass       String?  @map("efficiency_class") @db.VarChar(10)
   fullLoadEfficiency    Decimal? @map("full_load_efficiency") @db.Decimal(5, 2)
+  // Nameplate full load current at the stated voltage; estimated when null
+  fullLoadAmps          Decimal? @map("full_load_amps") @db.Decimal(8, 1)
   serviceFactor         Decimal  @default(1.15) @map("service_factor") @db.Decimal(4, 2)
   insulationClass       String   @default("F") @map("insulation_class") @db.VarChar(2)
   isInverterDuty        Boolean  @default(false) @map("is_inverter_duty")
@@ -652,6 +655,31 @@ model MotorOption {
 
   @@index([ulListed, fmApproved, hazardousClass, domesticManufactured], map: "idx_motor_cert")
   @@map("motor_option")
+}
+
+// A variable speed drive (VFD). Sized on normal duty output current, since a pump is a variable torque load.
+model DriveOption {
+  id                    String   @id @default(uuid())
+  manufacturer          String?  @db.VarChar(100)
+  modelNumber           String   @map("model_number") @db.VarChar(100)
+  // Nominal motor power at normal duty
+  powerKw               Decimal  @map("power_kw") @db.Decimal(10, 2)
+  outputCurrentA        Decimal  @map("output_current_a") @db.Decimal(8, 1)
+  voltage               String   @db.VarChar(20)
+  phaseIn               Int      @default(3) @map("phase_in")
+  enclosure             String   @db.VarChar(30)
+  hasBypass             Boolean  @default(false) @map("has_bypass")
+  // Line reactor, harmonic filter, 18 pulse, active front end, ...
+  harmonicMitigation    String?  @map("harmonic_mitigation") @db.VarChar(50)
+  efficiencyPct         Decimal? @map("efficiency_pct") @db.Decimal(5, 2)
+  weightKg              Decimal? @map("weight_kg") @db.Decimal(10, 2)
+  ulListed              Boolean  @default(false) @map("ul_listed")
+  domesticManufactured  Boolean  @default(false) @map("domestic_manufactured")
+  notes                 String?  @db.Text
+
+  configurations PumpConfigurationRecord[] @relation("ConfigurationDrive")
+
+  @@map("drive_option")
 }
 
 model BaseplateOption {
@@ -710,6 +738,10 @@ model Project {
   // API 610 material class (I-1 … D-2); required for the API 610 material check
   api610MaterialClass String? @map("api610_material_class") @db.VarChar(10)
   defaultUnits   String   @default("metric") @map("default_units") @db.VarChar(10)
+  // The sample project of the guided tour; removed with everything in it by "Remove demo data"
+  isDemo         Boolean  @default(false) @map("is_demo")
+  // The sample price book the tour put in use because none was active; removed with the demo
+  demoPriceBookId String? @map("demo_price_book_id")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz()
 
   configurations PumpConfigurationRecord[]
@@ -725,6 +757,8 @@ model PumpConfigurationRecord {
   service            String?  @db.VarChar(200)
   pumpSizeId         String   @map("pump_size_id")
   motorOptionId      String?  @map("motor_option_id")
+  // The variable speed drive; null = fixed speed, started across the line
+  driveOptionId      String?  @map("drive_option_id")
   baseplateId        String?  @map("baseplate_id")
   impellerTrimMm     Decimal? @map("impeller_trim_mm") @db.Decimal(8, 2)
   speedRpm           Int?     @map("speed_rpm")
@@ -771,6 +805,8 @@ model PumpConfigurationRecord {
   lccInputs          Json?    @map("lcc_inputs")
   // The data sheet format last chosen for this pump; null = chosen from the project's certifications
   dataSheetFormat    String?  @map("data_sheet_format") @db.VarChar(20)
+  // The piping this pump runs against and how many run together (SystemInputs in the shared package); null = none entered
+  systemCurve        Json?    @map("system_curve")
 
   project            Project         @relation(fields: [projectId], references: [id])
   quoteLines         QuoteLine[]
@@ -778,6 +814,7 @@ model PumpConfigurationRecord {
   hydraulic          ModelHydraulic? @relation(fields: [hydraulicId], references: [id], onDelete: SetNull)
   pumpSize           PumpSize        @relation(fields: [pumpSizeId], references: [id])
   motor              MotorOption?    @relation("ConfigurationMotor", fields: [motorOptionId], references: [id])
+  drive              DriveOption?    @relation("ConfigurationDrive", fields: [driveOptionId], references: [id], onDelete: SetNull)
   baseplate          BaseplateOption? @relation("ConfigurationBaseplate", fields: [baseplateId], references: [id])
   materialSelections  ComponentMaterialSelectionRecord[]
   propertyValues      ComponentPropertyValue[]

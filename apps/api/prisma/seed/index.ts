@@ -10,6 +10,7 @@ import { importMaterialCertifications } from './importers/materialCertifications
 import { samplePerformanceCurves } from './fixtures/performanceCurves.js';
 import { COMPONENT_MATERIAL_MAP } from './fixtures/componentMaterialOptions.js';
 import { sampleMotorOptions, sampleBaseplateOptions } from './fixtures/motorOptions.js';
+import { sampleMotorRange, sampleDriveOptions } from './fixtures/driveOptions.js';
 import { sampleImpellers, sampleVolutes, sampleModifications, sampleTestResults } from './fixtures/geometryData.js';
 import { corePropertyDefs } from './fixtures/componentProperties.js';
 import { lubricationRules } from './fixtures/lubricationRules.js';
@@ -284,6 +285,21 @@ async function seedMotorsAndBaseplates() {
     motorIds.push(created.id);
   }
   console.log(`  Seeded ${motorIds.length} motor options`);
+
+  // A full motor range that is not tied to particular models, and the drives to go with it
+  let rangeAdded = 0;
+  for (const motor of sampleMotorRange) {
+    if (await prisma.motorOption.findFirst({ where: { modelNumber: motor.modelNumber } })) continue;
+    await prisma.motorOption.create({ data: motor });
+    rangeAdded++;
+  }
+  let drivesAdded = 0;
+  for (const drive of sampleDriveOptions) {
+    if (await prisma.driveOption.findFirst({ where: { modelNumber: drive.modelNumber } })) continue;
+    await prisma.driveOption.create({ data: drive });
+    drivesAdded++;
+  }
+  console.log(`  Seeded ${rangeAdded} more motors of the sample range and ${drivesAdded} drives`);
 
   console.log('Seeding baseplate options...');
   const baseplateIds: string[] = [];

@@ -9,7 +9,10 @@ import { useUnits } from '../lib/units';
 import type { UnitFormat } from '../lib/units';
 import { apiGet } from '../lib/api';
 import { trimLimits } from '../lib/trimLimits';
-import { computeFullOperatingPoint } from '@magnum-opus/shared';
+import {
+  computeFullOperatingPoint, defaultSystemInputs, perPumpSystem, readSystemInputs, systemDesignFlow, type SystemInputs,
+} from '@magnum-opus/shared';
+import { arrangementText } from '../lib/systemNotes';
 
 interface HydraulicOption {
   id: string;
@@ -42,8 +45,9 @@ export function HydraulicTab({ config }: Props) {
 
   const {
     referenceCurves, scaledCurves, operatingPoint, dutyPerformance, bepFlow, trimMm, speedRpm,
-    systemHStatic, systemKFriction, loading,
+    loading,
     fetchCurves, setTrim, setSpeed, setSystemCurve,
+    curveSource,
   } = useCurveStore();
   const { updateConfiguration } = useConfigurationStore();
   const u = useUnits();
@@ -73,26 +77,43 @@ export function HydraulicTab({ config }: Props) {
   };
 
   // System curve H = static + k·Q². People know the static lift and the friction
-  // loss at the duty flow, not k, so that is what they type; k is derived.
-  // By default the curve passes through the duty point with half the head static.
+  // loss at the design flow, not k, so that is what they type; k is derived.
+  // The system is saved with the pump and shared with the System page, where pumps
+  // in parallel or series and variable speed are worked out. This chart shows one
+  // pump, so it draws the system as one pump of the set sees it.
   const dutyFlow = Number(config.dutyFlowM3h);
   const dutyHead = Number(config.dutyHeadM);
-  const defaultStatic = Math.round(dutyHead * 5) / 10;
-  const [showSystem, setShowSystem] = useState(systemHStatic !== null);
-  const [staticM, setStaticM] = useState(systemHStatic ?? defaultStatic);
-  const [frictionM, setFrictionM] = useState(
-    systemKFriction != null ? systemKFriction * dutyFlow * dutyFlow : dutyHead - defaultStatic,
-  );
+  const savedSystem = readSystemInputs(config.systemCurve);
+  const [sys, setSys] = useState<SystemInputs>(savedSystem ?? defaultSystemInputs(dutyHead));
+  const [showSystem, setShowSystem] = useState(savedSystem !== null);
+  const staticM = sys.staticHeadM;
+  const frictionM = sys.frictionHeadM;
+  const seriesN = sys.arrangement === 'series' ? sys.pumps : 1;
+  const onePump = perPumpSystem(sys, dutyFlow);
+  const designFlow = systemDesignFlow(sys, dutyFlow);
   const [staticText, setStaticText] = useState('');
   const [frictionText, setFrictionText] = useState('');
   const [rangeText, setRangeText] = useState('');
   useEffect(() => {
     setStaticText(u.num(staticM, 'head'));
     setFrictionText(u.num(frictionM, 'head'));
+    setRangeText(sys.staticRangeM > 0 ? u.num(sys.staticRangeM, 'head') : '');
     // Re-format only when the unit system changes; typing keeps its own text.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [u.system]);
-  const kFor = (frictionHeadM: number) => (dutyFlow > 0 ? Math.max(0, frictionHeadM) / (dutyFlow * dutyFlow) : 0);
+  useEffect(() => {
+    if (showSystem) setSystemCurve(onePump.staticHeadM, onePump.k);
+    else setSystemCurve(null, null);
+  }, [showSystem, onePump.staticHeadM, onePump.k, setSystemCurve]);
+
+  // Debounced save of the system
+  const systemTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const changeSystem = (next: SystemInputs) => {
+    setSys(next);
+    if (systemTimer.current) clearTimeout(systemTimer.current);
+    systemTimer.current = setTimeout(() => { updateConfiguration(config.id, { system_curve: next }); }, 500);
+  };
+  useEffect(() => () => { if (systemTimer.current) clearTimeout(systemTimer.current); }, []);
 
   // Load curves, then persist the trim/speed in effect so every tab (and the
   // saved configuration) agrees with what this chart shows.
@@ -104,14 +125,14 @@ export function HydraulicTab({ config }: Props) {
       Number(config.dutyHeadM),
       minD,
       maxD,
-      { trimMm: savedTrim, speedRpm: config.speedRpm, forceAuto },
+      { trimMm: savedTrim, speedRpm: config.speedRpm, forceAuto, hydraulicId: config.hydraulicId },
     );
     if (result && (result.trimMm !== savedTrim || result.speedRpm !== config.speedRpm)) {
       updateConfiguration(config.id, { impeller_trim_mm: result.trimMm, speed_rpm: result.speedRpm });
     }
     // Saved trim/speed are read once per load on purpose; they are outputs of this effect too.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config.id, config.pumpSizeId, config.dutyFlowM3h, config.dutyHeadM, minD, maxD, fetchCurves, updateConfiguration]);
+  }, [config.id, config.pumpSizeId, config.hydraulicId, config.dutyFlowM3h, config.dutyHeadM, minD, maxD, fetchCurves, updateConfiguration]);
 
   useEffect(() => { loadCurves(false); }, [loadCurves]);
 
@@ -137,39 +158,40 @@ export function HydraulicTab({ config }: Props) {
 
   const handleSystemCurveToggle = (on: boolean) => {
     setShowSystem(on);
-    if (on) {
-      setSystemCurve(staticM, kFor(frictionM));
-    } else {
-      setSystemCurve(null, null);
-    }
+    // Turning it on for the first time saves the assumed system, so the other pages show it too
+    if (on && !savedSystem) changeSystem(sys);
   };
 
   const handleStaticText = (text: string) => {
     setStaticText(text);
     const v = Number(text);
     if (text.trim() === '' || !isFinite(v)) return;
-    const m = u.from(v, 'head');
-    setStaticM(m);
-    if (showSystem) setSystemCurve(m, kFor(frictionM));
+    changeSystem({ ...sys, staticHeadM: u.from(v, 'head') });
   };
 
   const handleFrictionText = (text: string) => {
     setFrictionText(text);
     const v = Number(text);
     if (text.trim() === '' || !isFinite(v) || v < 0) return;
-    const m = u.from(v, 'head');
-    setFrictionM(m);
-    if (showSystem) setSystemCurve(staticM, kFor(m));
+    changeSystem({ ...sys, frictionHeadM: u.from(v, 'head') });
+  };
+
+  const handleRangeText = (text: string) => {
+    setRangeText(text);
+    const v = Number(text);
+    if (text.trim() !== '' && (!isFinite(v) || v < 0)) return;
+    changeSystem({ ...sys, staticRangeM: text.trim() === '' ? 0 : u.from(v, 'head') });
   };
 
   const systemAtDuty = staticM + frictionM;
+  const systemDutyHead = dutyHead * seriesN;
 
   // Where the pump runs at the lowest and highest static head (tank levels, seasons).
-  const rangeM = (() => { const v = Number(rangeText); return rangeText.trim() !== '' && isFinite(v) && v > 0 ? u.from(v, 'head') : 0; })();
+  const rangeM = sys.staticRangeM;
   const rangeEnds = showSystem && rangeM > 0 && scaledCurves
     ? {
-      low: computeFullOperatingPoint(scaledCurves, Math.max(staticM - rangeM, 0), kFor(frictionM), dutyFlow),
-      high: computeFullOperatingPoint(scaledCurves, staticM + rangeM, kFor(frictionM), dutyFlow),
+      low: computeFullOperatingPoint(scaledCurves, Math.max(staticM - rangeM, 0) / seriesN, onePump.k, dutyFlow),
+      high: computeFullOperatingPoint(scaledCurves, (staticM + rangeM) / seriesN, onePump.k, dutyFlow),
     }
     : null;
 
@@ -191,12 +213,12 @@ export function HydraulicTab({ config }: Props) {
           dutyHead={Number(config.dutyHeadM)}
           npshaM={Number(config.npshaM)}
           operatingPoint={operatingPoint}
-          systemHStatic={showSystem ? staticM : null}
-          systemK={showSystem ? kFor(frictionM) : null}
+          systemHStatic={showSystem ? onePump.staticHeadM : null}
+          systemK={showSystem ? onePump.k : null}
           minImpellerMm={minD}
           maxImpellerMm={maxD}
           motorPowerKw={config.motor?.powerKw != null ? Number(config.motor.powerKw) : null}
-          systemStaticRange={showSystem ? rangeM : 0}
+          systemStaticRange={showSystem ? rangeM / seriesN : 0}
         />
       </div>
 
@@ -228,6 +250,14 @@ export function HydraulicTab({ config }: Props) {
                 <span className="text-amber-400"> This combination is obsolete.</span>
               )}
             </p>
+            {curveSource && config.hydraulicId && (
+              <p className={`text-xs mt-1 ${curveSource.match === 'pairing' ? 'text-zinc-500' : 'text-amber-400'}`}>
+                {curveSource.note}.{' '}
+                {curveSource.match !== 'pairing' && (
+                  <Link to={`/catalog/models/${modelId}`} state={{ view: 'hydraulics' }} className="underline">Assign curves</Link>
+                )}
+              </p>
+            )}
           </div>
         )}
 
@@ -374,7 +404,7 @@ export function HydraulicTab({ config }: Props) {
                 </div>
                 <div>
                   <label htmlFor="sys-friction" className="text-xs text-zinc-400 block mb-1">
-                    Friction loss at duty flow ({u.label('head')})
+                    Friction loss at {sys.arrangement === 'parallel' ? u.fmt(designFlow, 'flow', 0) : 'duty flow'} ({u.label('head')})
                   </label>
                   <input
                     id="sys-friction"
@@ -396,7 +426,7 @@ export function HydraulicTab({ config }: Props) {
                   inputMode="decimal"
                   min={0}
                   value={rangeText}
-                  onChange={e => setRangeText(e.target.value)}
+                  onChange={e => handleRangeText(e.target.value)}
                   placeholder="0"
                   className="w-full px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
                 />
@@ -417,11 +447,17 @@ export function HydraulicTab({ config }: Props) {
                 )
               )}
               <p className="text-xs text-zinc-500 mt-2">
-                System needs {u.fmt(systemAtDuty, 'head')} at {u.fmt(dutyFlow, 'flow')}
-                {Math.abs(systemAtDuty - dutyHead) < 0.05
-                  ? ', matching the duty head.'
-                  : `; the duty head is ${u.fmt(dutyHead, 'head')}.`}{' '}
+                System needs {u.fmt(systemAtDuty, 'head')} at {u.fmt(designFlow, 'flow')}
+                {Math.abs(systemAtDuty - systemDutyHead) < 0.05
+                  ? `, matching the duty head${sys.arrangement === 'single' ? '' : ' of the pumps together'}.`
+                  : `; the duty head is ${u.fmt(systemDutyHead, 'head')}${sys.arrangement === 'series' ? ` for the ${sys.pumps} pumps` : ''}.`}{' '}
                 Static head is the lift and pressure difference with no flow. Friction loss grows with the square of flow.
+              </p>
+              <p className="text-xs text-zinc-400 mt-2">
+                {sys.arrangement !== 'single' && `${arrangementText(sys)}: the chart shows one pump with all of them running. `}
+                <Link to={`/projects/${config.projectId}/configure/${config.id}/system`} className="text-blue-400 hover:text-blue-300">
+                  {sys.arrangement === 'single' ? 'Pumps in parallel or series, and variable speed' : 'Open the system'}
+                </Link>
               </p>
             </>
           )}

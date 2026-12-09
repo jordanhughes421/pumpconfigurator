@@ -53,6 +53,35 @@ test('materials import previews each row, reports problems and saves the good ro
   await expect(page.getByRole('button', { name: /nothing to import/i })).toBeDisabled();
 });
 
+test('drives import adds a drive that then shows in the catalog', async ({ page }) => {
+  const model = `E2E-VFD-${Date.now().toString(36).toUpperCase()}`;
+  await page.goto('/catalog');
+  await page.getByRole('button', { name: 'Drives', exact: true }).click();
+  await expect(page.getByText(/\d+ drives?$/)).toBeVisible();
+  await page.getByRole('link', { name: /import from excel/i }).click();
+  await expect(page.getByRole('group', { name: 'What to import' }).getByRole('button', { name: 'Drives' })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByLabel(/choose a file/i).setInputFiles({
+    name: 'drives.csv',
+    mimeType: 'text/csv',
+    buffer: csv([
+      ['Model number', 'Manufacturer', 'Power (kW)', 'Output current (A)', 'Voltage', 'Enclosure', 'Bypass'],
+      [model, 'E2E Drives', '37', '65', '480V', 'NEMA 12', 'yes'],
+      [`${model}-BAD`, 'E2E Drives', '45', '', '480V', 'NEMA 1', 'no'],
+    ]),
+  });
+  await expect(page.getByText(/2 rows read: 1 new, 0 changed, 0 with no change, 1 with problems/)).toBeVisible();
+  await expect(page.getByText('Output current (A) is required for a new drive')).toBeVisible();
+  await page.getByLabel(/leave out the 1 row with problems/i).check();
+  await page.getByRole('button', { name: /^import 1 row$/i }).click();
+  await expect(page.getByText(/Imported: 1 added, 0 updated\. 1 row with problems left out\./)).toBeVisible();
+
+  await page.getByRole('link', { name: 'See the drives' }).click();
+  await page.getByRole('textbox', { name: 'Search drives' }).fill(model);
+  await expect(page.getByText(model).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Bypass', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+});
+
 test('prices import loads a price book from its own download', async ({ page, request }) => {
   const api = process.env.E2E_API_URL || 'http://localhost:3001';
   const name = uniqueName('E2E prices');

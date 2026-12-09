@@ -37,6 +37,7 @@ export interface PublicLine {
   speed_rpm: number | null;
   motor: string | null;
   motor_power_kw: number | null;
+  drive: string | null;
   construction: string | null;
   seal_type: string | null;
   quantity: number;
@@ -67,6 +68,7 @@ export function publicSnapshot(snap: QuoteSnapshot, showPrices: boolean) {
     speed_rpm: l.speed_rpm,
     motor: l.motor,
     motor_power_kw: l.motor_power_kw,
+    drive: l.drive ?? null,
     construction: l.construction,
     seal_type: l.seal_type,
     quantity: l.quantity,

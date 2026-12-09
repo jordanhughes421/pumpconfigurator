@@ -14,6 +14,7 @@ import { CLASH_CHOICES, NumberClashError, generatePartNumbers, updatePartNumber 
 import { createConstruction, deleteConstruction, getConstructions, updateConstruction } from '../services/constructions.js';
 import { addDimension, getDataSheetSetup, removeDimension, setDataSheetFormats, setDimension } from '../services/dimensions.js';
 import { seesCost } from '../services/auth.js';
+import { assignCurveSet } from '../services/curveSets.js';
 import { createMiscItem, deleteMiscItem, listMiscItems, updateMiscItem } from '../services/miscItems.js';
 import { compareModelRevisions, getModelHistory, recordRevision, restoreRevision } from '../services/modelRevisions.js';
 import { searchParts, sharePart, unsharePart, whereUsed } from '../services/sharedParts.js';
@@ -497,6 +498,14 @@ router.get('/models/:id/hydraulics', async (req, res, next) => {
   } catch (err) { sendPartError(err, res, next); }
 });
 
+// PUT /api/pumps/models/:id/curve-sets/:setId — { hydraulic_id } ties curves to a combination, null frees them
+router.put('/models/:id/curve-sets/:setId', async (req, res, next) => {
+  try {
+    await assignCurveSet(req.params.setId, req.body?.hydraulic_id ?? null, req.params.id);
+    res.json(await getHydraulics(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
 // POST /api/pumps/models/:id/hydraulics — Pair an impeller with a volute
 router.post('/models/:id/hydraulics', async (req, res, next) => {
   try {
@@ -513,10 +522,26 @@ router.put('/models/:id/hydraulics/:hydraulicId', async (req, res, next) => {
   } catch (err) { sendPartError(err, res, next); }
 });
 
+// PUT /api/pumps/models/:id/curve-sets/:setId — { hydraulic_id } ties curves to a combination, null frees them
+router.put('/models/:id/curve-sets/:setId', async (req, res, next) => {
+  try {
+    await assignCurveSet(req.params.setId, req.body?.hydraulic_id ?? null, req.params.id);
+    res.json(await getHydraulics(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
 // DELETE /api/pumps/models/:id/hydraulics/:hydraulicId
 router.delete('/models/:id/hydraulics/:hydraulicId', async (req, res, next) => {
   try {
     await deleteHydraulic(req.params.id, req.params.hydraulicId);
+    res.json(await getHydraulics(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// PUT /api/pumps/models/:id/curve-sets/:setId — { hydraulic_id } ties curves to a combination, null frees them
+router.put('/models/:id/curve-sets/:setId', async (req, res, next) => {
+  try {
+    await assignCurveSet(req.params.setId, req.body?.hydraulic_id ?? null, req.params.id);
     res.json(await getHydraulics(req.params.id));
   } catch (err) { sendPartError(err, res, next); }
 });

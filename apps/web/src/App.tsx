@@ -20,6 +20,7 @@ import { GlobalSearch } from './components/GlobalSearch';
 import { AuthGate, UserMenu } from './components/SignIn';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useOpenProblems } from './components/ErrorsPanel';
+import { TourPanel } from './components/Tour';
 
 // Screens off the main pick-configure-print path load when first opened.
 // After a new release the old page may ask for a file that is gone; reload once to pick up the new one.
@@ -40,6 +41,7 @@ function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>
   });
 }
 const LifeCyclePage = lazyPage(() => import('./pages/LifeCyclePage'), 'LifeCyclePage');
+const SystemPage = lazyPage(() => import('./pages/SystemPage'), 'SystemPage');
 const BomPage = lazyPage(() => import('./pages/BomPage'), 'BomPage');
 const GeometryDashboard = lazyPage(() => import('./pages/GeometryDashboard'), 'GeometryDashboard');
 const ModelGeometryPage = lazyPage(() => import('./pages/ModelGeometryPage'), 'ModelGeometryPage');
@@ -149,6 +151,7 @@ function Shell() {
           <Route path="/projects/:projectId/summary" element={<ProjectSummaryPage />} />
           <Route path="/projects/:projectId/configure/:configId" element={<ConfiguratorPage />} />
           <Route path="/projects/:projectId/configure/:configId/datasheet" element={<DataSheetPage />} />
+          <Route path="/projects/:projectId/configure/:configId/system" element={<SystemPage />} />
           <Route path="/projects/:projectId/configure/:configId/bom" element={<BomPage />} />
           <Route path="/projects/:projectId/configure/:configId/life-cycle" element={<LifeCyclePage />} />
           <Route path="/quotes" element={<QuoteListPage />} />
@@ -168,6 +171,7 @@ function Shell() {
         </Suspense>
         </ErrorBoundary>
       </main>
+      <TourPanel />
       <ConfirmHost />
       <NetStatus />
     </div>

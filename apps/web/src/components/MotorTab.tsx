@@ -7,6 +7,7 @@ import { useConfigurationStore, type ConfigurationData } from '../stores/configu
 import type { CertificationCode } from '@magnum-opus/shared';
 import { useUnits } from '../lib/units';
 import { useCurveStore } from '../stores/curveStore';
+import { DriveChoice } from './DriveChoice';
 
 const PREFS_KEY = 'magnum-opus.motorSizing';
 interface Prefs { basis: SizingBasis | null; useServiceFactor: boolean; enclosure: string; vfdOnly: boolean }
@@ -31,6 +32,8 @@ interface Motor {
   efficiencyClass: string;
   fullLoadEfficiency: string;
   serviceFactor: string;
+  fullLoadAmps?: string | null;
+  phase?: number;
   isInverterDuty: boolean;
   domesticManufactured: boolean;
   fmApproved: boolean;
@@ -51,6 +54,8 @@ export function MotorTab({ config, certs }: Props) {
   const u = useUnits();
   const { dutyPerformance, scaledCurves, speedRpm: curveSpeed, fetchCurves } = useCurveStore();
   const [prefs, setPrefsRaw] = useState<Prefs>(loadPrefs);
+  // A motor range is long, so the list starts with the motors that fit
+  const [showAll, setShowAll] = useState(false);
   const setPrefs = (p: Partial<Prefs>) => setPrefsRaw(prev => {
     const next = { ...prev, ...p };
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* keep in memory */ }
@@ -65,7 +70,7 @@ export function MotorTab({ config, certs }: Props) {
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
       trimLimits(config).minD, trimLimits(config).maxD,
-      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm },
+      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.id]);
@@ -115,6 +120,9 @@ export function MotorTab({ config, certs }: Props) {
     return fa - fb || Number(a.powerKw) - Number(b.powerKw);
   });
   const recommended = canSize ? sorted.find(m => fit(m).ok) ?? null : null;
+  const SHORT = 8;
+  const fitting = sorted.filter(m => fit(m).ok || m.id === selectedId);
+  const listed = canSize && !showAll && fitting.length > 0 ? fitting.slice(0, SHORT) : sorted;
   const recommendedId = recommended?.id ?? null;
   const selected = motors.find(m => m.id === selectedId) ?? null;
   const power = (kw: number) => (u.system === 'us' ? u.fmt(kw, 'power', 0) : `${Number(kw.toFixed(2))} ${u.label('power')}`);
@@ -217,7 +225,7 @@ export function MotorTab({ config, certs }: Props) {
             </tr>
           </thead>
           <tbody>
-            {sorted.map(m => {
+            {listed.map(m => {
               const f = fit(m);
               const isSelected = m.id === selectedId;
               return (
@@ -275,12 +283,23 @@ export function MotorTab({ config, certs }: Props) {
           </tbody>
         </table></div>
       </div>
+      {sorted.length > listed.length && (
+        <button type="button" onClick={() => setShowAll(true)} className="mt-2 text-xs text-blue-400 hover:text-blue-300">
+          Show all {sorted.length} motors
+        </button>
+      )}
+      {showAll && canSize && fitting.length > 0 && sorted.length > SHORT && (
+        <button type="button" onClick={() => setShowAll(false)} className="mt-2 text-xs text-blue-400 hover:text-blue-300">
+          Show only the motors that fit
+        </button>
+      )}
       {motors.length > 0 && shown.length === 0 && (
         <p className="text-zinc-500 text-sm mt-4">No motors match the enclosure and VFD choices above.</p>
       )}
       {motors.length === 0 && (
         <p className="text-zinc-500 text-sm mt-4">No motors match the current filters.</p>
       )}
+      <DriveChoice config={config} motor={selected ?? (config.motor as Motor | null)} />
     </div>
   );
 }

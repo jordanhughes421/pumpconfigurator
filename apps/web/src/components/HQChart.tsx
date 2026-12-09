@@ -1,4 +1,5 @@
 import { useRef, useEffect, useCallback, useState } from 'react';
+import { chartWidth, useRedrawForPrint } from '../lib/printChart';
 import * as d3 from 'd3';
 import {
   evaluateCurve, evaluateCurveSet, scaleCurveBySpeed, scaleCurveByTrim,
@@ -227,7 +228,7 @@ export function HQChart({
   const draw = useCallback(() => {
     if (!svgRef.current || !containerRef.current) return;
 
-    const width = containerRef.current.clientWidth;
+    const width = chartWidth(containerRef.current);
     const narrow = width < NARROW_BELOW;
     const MARGIN = narrow ? MARGIN_NARROW : MARGIN_WIDE;
     const xTicks = narrow ? 5 : 8;
@@ -306,7 +307,7 @@ export function HQChart({
     );
 
     const svg = d3.select(svgRef.current);
-    svg.attr('width', width).attr('height', height);
+    svg.attr('width', width).attr('height', height).attr('viewBox', `0 0 ${width} ${height}`);
     svg.selectAll('*').remove();
 
     const uid = `hq-${Math.random().toString(36).slice(2, 8)}`;
@@ -649,6 +650,7 @@ export function HQChart({
     observer.observe(containerRef.current);
     return () => observer.disconnect();
   }, [draw]);
+  useRedrawForPrint(draw);
 
   const summary = dutyPerformance
     ? `Pump performance curves. At the duty flow of ${u.fmt(dutyFlow, 'flow', 0)} the pump delivers `
@@ -731,7 +733,7 @@ export function HQChart({
           </button>
         ))}
       </div>
-      <svg ref={svgRef} className="block" role="img" aria-label={summary} />
+      <svg ref={svgRef} className="block print:w-full print:h-auto" role="img" aria-label={summary} />
       <div
         ref={tipRef}
         className="absolute hidden pointer-events-none min-w-[170px] px-2.5 py-2 rounded border border-zinc-700 bg-zinc-900/95 text-[11px] font-mono text-zinc-300 shadow-lg"

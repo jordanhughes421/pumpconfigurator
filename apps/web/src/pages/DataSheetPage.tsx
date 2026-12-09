@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { DATA_SHEET_FORMATS, availableFormats, chooseFormat, firePumpPoints, type DataSheetFormat } from '@magnum-opus/shared';
+import {
+  DATA_SHEET_FORMATS, motorFullLoadAmps, availableFormats, chooseFormat, firePumpPoints, computeFullOperatingPoint, frictionCoefficient, perPumpSystem,
+  readSystemInputs, solveSystem, speedForFlow, systemDesignFlow, systemDesignHead, type DataSheetFormat,
+} from '@magnum-opus/shared';
+import { arrangementText, REASON_TEXT } from '../lib/systemNotes';
 import { apiGet } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import type { DataSheetSetupData } from '../components/DataSheetSetup';
@@ -39,7 +43,7 @@ export function DataSheetPage() {
   const [picked, setPicked] = useState<DataSheetFormat | null>(null);
   const { activeProject, fetchProject } = useProjectStore();
   const {
-    dutyPerformance, bepFlow, trimMm, speedRpm, fetchCurves, loading: curvesLoading, scaledCurves, referenceCurves,
+    dutyPerformance, bepFlow, trimMm, speedRpm, fetchCurves, loading: curvesLoading, scaledCurves, referenceCurves, curveSource,
   } = useCurveStore();
   const u = useUnits();
 
@@ -54,7 +58,7 @@ export function DataSheetPage() {
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
       trimLimits(config).minD, trimLimits(config).maxD,
-      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm },
+      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId },
     );
     validate(config.id).catch(() => {});
     // Load once per configuration.
@@ -84,6 +88,11 @@ export function DataSheetPage() {
   const warnings = validation ? validation.messages.filter(m => m.tier === 'warning') : [];
   const status = !validation ? 'Not checked' : blocks.length > 0 ? 'Not valid' : warnings.length > 0 ? 'Valid with warnings' : 'Valid';
   const motor = config.motor;
+  const motorAmps = motor ? motorFullLoadAmps({
+    powerKw: Number(motor.powerKw), voltage: motor.voltage, phase: motor.phase,
+    fullLoadEfficiency: motor.fullLoadEfficiency != null ? Number(motor.fullLoadEfficiency) : null,
+    fullLoadAmps: motor.fullLoadAmps != null ? Number(motor.fullLoadAmps) : null,
+  }) : null;
   const today = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
   // Format: the one picked here, else the one saved on the pump, else what the project's certifications point to
@@ -114,6 +123,40 @@ export function DataSheetPage() {
   const listings = certs.filter(c => c === 'NFPA20' || c === 'UL448' || c === 'FM');
   const testing = certs.filter(c => c === 'CMTR_31' || c === 'CMTR_32' || c === 'PMI');
 
+  // The system the pump runs against, when one is saved with it
+  const system = readSystemInputs(config.systemCurve);
+  const systemFlow = system ? systemDesignFlow(system, dutyFlow) : 0;
+  const systemK = system ? frictionCoefficient(system, dutyFlow) : 0;
+  const systemBank = system ? { running: system.pumps, arrangement: system.arrangement } : null;
+  const systemRun = system && systemBank && scaledCurves
+    ? solveSystem(scaledCurves, { ...systemBank, speedRatio: 1 }, { staticHeadM: system.staticHeadM, k: systemK, sg, bepFlowM3h: bepFlow })
+    : null;
+  const systemSpeed = system?.variableSpeed && systemBank && scaledCurves
+    ? speedForFlow(scaledCurves, systemBank, systemFlow, { staticHeadM: system.staticHeadM, k: systemK, sg, bepFlowM3h: bepFlow })
+    : null;
+  const onePump = system ? perPumpSystem(system, dutyFlow) : null;
+  const systemSection = system && format !== 'nfpa20' && (
+    <Section title="System">
+      <Row label="Arrangement" value={`${arrangementText(system)}, ${system.variableSpeed ? 'variable speed' : 'fixed speed'}`} />
+      <Row label="Static head" value={u.fmt(system.staticHeadM, 'head')} />
+      <Row label={`Friction loss at ${u.fmt(systemFlow, 'flow', 0)}`} value={u.fmt(system.frictionHeadM, 'head')} />
+      <Row label="System head at the design flow" value={u.fmt(systemDesignHead(system), 'head')} />
+      {systemRun && (
+        <Row
+          label={system.arrangement === 'single' ? 'Runs at, full speed' : `Runs at, all ${system.pumps} pumps at full speed`}
+          value={systemRun.point
+            ? `${u.fmt(systemRun.point.flow_m3h, 'flow', 0)} at ${u.fmt(systemRun.point.head_m, 'head')}, ${systemRun.point.pct_of_bep.toFixed(0)} % of BEP`
+            : REASON_TEXT[systemRun.reason]}
+        />
+      )}
+      {systemSpeed && systemSpeed.point.speed_pct < 99.5 && (
+        <Row
+          label="Speed for the design flow"
+          value={`${systemSpeed.point.speed_pct.toFixed(0)} % (${systemSpeed.point.speed_rpm} rpm), ${u.fmt(systemSpeed.point.total_power_kw, 'power')}`}
+        />
+      )}
+    </Section>
+  );
   const dutySection = (title: string) => (
     <Section title={title}>
       {format !== 'nfpa20' && <Row label="Flow" value={u.fmt(dutyFlow, 'flow')} />}
@@ -141,6 +184,9 @@ export function DataSheetPage() {
       <Row label="Impeller diameter" value={u.fmt(trimMm || Number(config.impellerTrimMm), 'length')} />
       <Row label={format === 'api610' ? 'Impeller, minimum to maximum' : 'Impeller range'} value={`${u.num(trimLimits(config).minD, 'length')} to ${u.fmt(trimLimits(config).maxD, 'length')}`} />
       {config.hydraulic && <Row label="Impeller and volute" value={hydraulicLabel(config.hydraulic)} />}
+      {config.hydraulic && curveSource && (
+        <Row label="Curve basis" wrap value={curveSource.match === 'pairing' ? `Curves of combination ${curveSource.hydraulic_code}` : curveSource.match === 'size' ? 'Catalog curves of the pump size' : `Curves of combination ${curveSource.hydraulic_code}, not of this combination`} />
+      )}
       <Row label="Speed" value={`${speedRpm || config.speedRpm || ps.speedRpm} rpm`} />
       <Row label="Stages" value={String(config.numStages)} />
       {format !== 'house' && <Row label="Suction nozzle" value={nozzle(ps.model.suctionSizeMm, flange('suction_flange'))} />}
@@ -221,6 +267,22 @@ export function DataSheetPage() {
           <Row label="Enclosure" value={motor.enclosure || dash} />
           <Row label="Frame" value={motor.frame || dash} />
           <Row label="Voltage" value={motor.voltage ? String(motor.voltage) : dash} />
+          {(motor.efficiencyClass || motor.fullLoadEfficiency != null) && (
+            <Row label="Efficiency" value={[motor.efficiencyClass, motor.fullLoadEfficiency != null ? `${Number(motor.fullLoadEfficiency)} % at full load` : null].filter(Boolean).join(', ')} />
+          )}
+          {motorAmps?.amps != null && <Row label="Full load current" value={`${motorAmps.amps} A${motorAmps.estimated ? ' (estimated)' : ''}`} />}
+          <Row
+            label="Speed control"
+            value={config.drive
+              ? `Variable speed drive ${[config.drive.manufacturer, config.drive.modelNumber].filter(Boolean).join(' ')}`
+              : 'Fixed speed, no drive'}
+          />
+          {config.drive && (
+            <Row
+              label="Drive"
+              value={[`${Number(config.drive.outputCurrentA)} A`, config.drive.voltage, config.drive.enclosure, config.drive.hasBypass ? 'with bypass' : null, config.drive.harmonicMitigation].filter(Boolean).join(', ')}
+            />
+          )}
         </>
       ) : (
         <p className="py-1 text-zinc-500">No motor selected.</p>
@@ -298,10 +360,10 @@ export function DataSheetPage() {
           </dl>
         </header>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-8">
-          {format === 'house' && <>{dutySection('Duty conditions')}{pumpSection}{performanceSection}{constructionSection}{driverSection}{certSection}</>}
-          {format === 'hi' && <>{liquidSection}{dutySection('Operating conditions')}{performanceSection}{pumpSection}{constructionSection}{driverSection}</>}
-          {format === 'api610' && <>{dutySection('Operating conditions')}{liquidSection}{performanceSection}{pumpSection}{constructionSection}{driverSection}</>}
+        <div className="sheet-cols grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-8">
+          {format === 'house' && <>{dutySection('Duty conditions')}{pumpSection}{performanceSection}{systemSection}{constructionSection}{driverSection}{certSection}</>}
+          {format === 'hi' && <>{liquidSection}{dutySection('Operating conditions')}{performanceSection}{systemSection}{pumpSection}{constructionSection}{driverSection}</>}
+          {format === 'api610' && <>{dutySection('Operating conditions')}{liquidSection}{performanceSection}{systemSection}{pumpSection}{constructionSection}{driverSection}</>}
           {format === 'nfpa20' && <>{firePumpSection}{pumpSection}{driverSection}{certSection}{constructionSection}{dutySection('Suction conditions')}</>}
         </div>
         {format === 'api610' && certSection}
@@ -326,6 +388,7 @@ export function DataSheetPage() {
         {dimensionsSection}
 
         {scaledCurves && referenceCurves && (
+          <div className="print:break-before-page">
           <Section title="Performance curves">
             {/* Narrower than the page so the fixed-size drawing also fits a printed sheet. */}
             <div className="mx-auto max-w-[640px] pt-2">
@@ -338,15 +401,16 @@ export function DataSheetPage() {
                 dutyFlow={Number(config.dutyFlowM3h)}
                 dutyHead={Number(config.dutyHeadM)}
                 npshaM={npsha}
-                operatingPoint={null}
-                systemHStatic={null}
-                systemK={null}
+                operatingPoint={onePump && format !== 'nfpa20' ? computeFullOperatingPoint(scaledCurves, onePump.staticHeadM, onePump.k, bepFlow ?? undefined) : null}
+                systemHStatic={onePump && format !== 'nfpa20' ? onePump.staticHeadM : null}
+                systemK={onePump && format !== 'nfpa20' ? onePump.k : null}
                 minImpellerMm={trimLimits(config).minD}
                 maxImpellerMm={trimLimits(config).maxD}
                 motorPowerKw={motor?.powerKw != null ? Number(motor.powerKw) : null}
               />
             </div>
           </Section>
+          </div>
         )}
 
         {(blocks.length > 0 || warnings.length > 0) && (

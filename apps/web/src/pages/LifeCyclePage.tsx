@@ -55,7 +55,7 @@ export function LifeCyclePage() {
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
       trimLimits(config).minD, trimLimits(config).maxD,
-      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm },
+      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId },
     );
     // Load once per configuration.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -162,7 +162,7 @@ export function LifeCyclePage() {
           </p>
         ) : (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-8">
+            <div className="sheet-cols grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-8">
               <Section title="Duty point">
                 <Row label="Flow" value={u.fmt(Number(config.dutyFlowM3h), 'flow')} />
                 <Row label="Head" value={u.fmt(Number(config.dutyHeadM), 'head')} />

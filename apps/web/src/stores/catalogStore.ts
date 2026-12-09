@@ -76,6 +76,7 @@ export interface CatalogMotor {
   frame: string;
   efficiencyClass: string | null;
   fullLoadEfficiency: number | null;
+  fullLoadAmps?: number | null;
   serviceFactor: number;
   insulationClass: string;
   isInverterDuty: boolean;
@@ -129,6 +130,9 @@ export interface CurveSetWithData {
   viscosityCst: number;
   source: string;
   isReference: boolean;
+  /** The impeller and volute combination these curves belong to, when tied to one */
+  hydraulicId?: string | null;
+  hydraulic?: { code: string; modelId: string } | null;
   curves: CurveDataRow[];
 }
 

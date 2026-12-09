@@ -8,6 +8,7 @@ import curvesRouter from './routes/curves.js';
 import projectsRouter from './routes/projects.js';
 import configurationsRouter from './routes/configurations.js';
 import motorsRouter from './routes/motors.js';
+import drivesRouter from './routes/drives.js';
 import baseplatesRouter from './routes/baseplates.js';
 import geometryRouter from './routes/geometry.js';
 import numberingRouter from './routes/numbering.js';
@@ -21,6 +22,7 @@ import { requireAuth } from './middleware/auth.js';
 import importRouter from './routes/import.js';
 import errorsRouter from './routes/errors.js';
 import publicRouter from './routes/public.js';
+import demoRouter from './routes/demo.js';
 import { recordError, routePattern } from './services/errorMonitor.js';
 
 const app: Express = express();
@@ -65,6 +67,7 @@ app.use('/api/curves', curvesRouter);
 app.use('/api/projects', projectsRouter);
 app.use('/api/configurations', configurationsRouter);
 app.use('/api/motors', motorsRouter);
+app.use('/api/drives', drivesRouter);
 app.use('/api/baseplates', baseplatesRouter);
 app.use('/api/geometry', geometryRouter);
 app.use('/api/numbering', numberingRouter);
@@ -77,6 +80,7 @@ app.use('/api/documents', documentsRouter);
 app.use('/api/import', importRouter);
 app.use('/api/errors', errorsRouter);
 app.use('/api/public', publicRouter);
+app.use('/api/demo', demoRouter);
 
 // --- Error handling middleware ---
 app.use((err: Error & { status?: number; statusCode?: number; type?: string }, req: express.Request, res: express.Response, _next: express.NextFunction) => {

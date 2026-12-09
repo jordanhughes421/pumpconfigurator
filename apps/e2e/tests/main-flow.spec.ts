@@ -15,7 +15,8 @@ test('duty point to ranked pumps to a configured pump', async ({ page }) => {
   await page.getByRole('button', { name: /^add (pump|the first pump)$/i }).first().click();
   await page.getByLabel(/^Flow/).fill('100');
   await page.getByLabel(/^Head/).fill('50');
-  await page.getByRole('button', { name: /^search pumps$/i }).click();
+  // Enter in a field runs the search
+  await page.getByLabel(/^Head/).press('Enter');
 
   // Ranked results with values at the duty point
   await expect(page.getByText(/\d+ pumps? for 100\.0 m³\/h at 50\.0 m/)).toBeVisible();
@@ -62,8 +63,16 @@ test('materials, motor and baseplate are chosen and kept', async ({ page }) => {
   await expect(summary.getByRole('button', { name: /^Seal/ })).not.toContainText('not chosen');
 
   await page.getByRole('button', { name: /^Motor \(/ }).click();
-  await page.getByRole('button', { name: /^Use recommended/ }).click();
+  await page.getByRole('button', { name: /^Use recommended:/ }).click();
   await expect(summary.getByRole('button', { name: /^Motor/ })).not.toContainText('not chosen');
+
+  // A variable speed drive, sized on the motor's full load current
+  const drive = page.getByRole('region', { name: 'Variable speed drive' });
+  await expect(drive.getByText('Full load current', { exact: true })).toBeVisible();
+  await expect(drive.getByRole('button', { name: 'No drive, selected' })).toBeVisible();
+  await drive.getByRole('button', { name: /^Use recommended drive/ }).click();
+  await expect(summary.getByRole('button', { name: /^Motor/ })).toContainText('with drive');
+  await expect(drive.getByText('Recommended: smallest drive that carries the motor')).toBeVisible();
 
   await page.getByRole('button', { name: /^Baseplate \(/ }).click();
   await page.getByRole('button', { name: /^Fabricated steel/ }).click();
@@ -76,7 +85,7 @@ test('materials, motor and baseplate are chosen and kept', async ({ page }) => {
   // Everything was saved: a fresh load shows the same choices
   await page.reload();
   await expect(summary.getByRole('button', { name: /^Seal/ })).not.toContainText('not chosen');
-  await expect(summary.getByRole('button', { name: /^Motor/ })).not.toContainText('not chosen');
+  await expect(summary.getByRole('button', { name: /^Motor/ })).toContainText('with drive');
   await expect(summary.getByRole('button', { name: /^Baseplate/ })).not.toContainText('not chosen');
 });
 
@@ -92,6 +101,8 @@ test('data sheet shows the configured pump', async ({ page }) => {
   await expect(sheet).toContainText('50.0 m');
   await expect(sheet).toContainText('Single Mechanical');
   await expect(sheet.getByText('No motor selected.')).toHaveCount(0);
+  await expect(sheet).toContainText(/Variable speed drive .*SD-/);
+  await expect(sheet).toContainText('Full load current');
   await expect(sheet.getByRole('heading', { name: /^materials of construction$/i })).toBeVisible();
   await expect(sheet.getByRole('img', { name: /Pump performance curves/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /print or save as pdf/i })).toBeVisible();
@@ -111,10 +122,53 @@ test('bill of materials lists the parts and downloads as CSV', async ({ page }) 
   await expect(sheet.getByRole('columnheader', { name: 'Description' })).toBeVisible();
   await expect(sheet.getByRole('cell', { name: 'Impeller', exact: true })).toBeVisible();
   expect(await sheet.locator('tbody tr').count()).toBeGreaterThan(5);
+  await expect(sheet.getByText('Variable speed drive', { exact: true })).toBeVisible();
 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /download csv/i }).click();
   expect((await download).suggestedFilename()).toMatch(/\.csv$/);
+});
+
+test('system page runs the pump in parallel at variable speed and the data sheet shows it', async ({ page }) => {
+  await page.goto(configUrl);
+  const pumpPages = page.getByRole('navigation', { name: 'Pages for this pump' });
+  await pumpPages.getByRole('link', { name: 'System' }).click();
+  const sheet = page.getByRole('article');
+  await expect(sheet.getByText('System analysis').first()).toBeVisible();
+  // Before anything is typed: one pump on an assumed system through the duty point
+  await expect(page.getByText(/Nothing is saved yet/)).toBeVisible();
+  await expect(sheet.getByRole('img', { name: /System curve and pump curves/ })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: /^operating point, at full speed$/i })).toBeVisible();
+
+  // Two pumps in parallel: the design flow doubles and each number of pumps running gets a row
+  await page.getByRole('group', { name: 'Arrangement' }).getByRole('button', { name: 'In parallel' }).click();
+  await expect(page.getByText(/Saved with this pump/)).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: /^pumps running, at full speed$/i })).toBeVisible();
+  await expect(sheet.getByRole('cell', { name: '1 of 2' })).toBeVisible();
+  await expect(sheet.getByRole('cell', { name: '2 of 2' })).toBeVisible();
+  await expect(sheet).toContainText('2 pumps in parallel');
+  await expect(page.getByLabel(/^Friction loss at 200 m³\/h/)).toBeVisible();
+
+  // A typed static head is saved on leaving the field
+  const staticHead = page.getByLabel(/^Static head \(m\)/);
+  await staticHead.fill('30');
+  await staticHead.blur();
+  await expect(sheet.getByText('30.0 m').first()).toBeVisible();
+
+  await page.getByRole('checkbox', { name: 'Variable speed' }).check();
+  await expect(sheet.getByRole('heading', { name: /^variable speed, 2 pumps running$/i })).toBeVisible();
+  await expect(sheet.getByRole('cell', { name: /^90 %, \d+ rpm$/ })).toBeVisible();
+
+  // Kept after a reload, shown on the Hydraulic step and printed on the data sheet
+  await page.reload();
+  await expect(sheet).toContainText('2 pumps in parallel');
+  await pumpPages.getByRole('link', { name: 'Configure' }).click();
+  await expect(page.getByRole('checkbox', { name: 'System curve' })).toBeChecked();
+  await expect(page.getByText(/2 pumps in parallel: the chart shows one pump/)).toBeVisible();
+  await pumpPages.getByRole('link', { name: 'Data sheet' }).click();
+  const dataSheet = page.getByRole('article');
+  await expect(dataSheet.getByRole('heading', { name: /^system$/i })).toBeVisible();
+  await expect(dataSheet).toContainText('2 pumps in parallel, variable speed');
 });
 
 test('quote gathers the pump, takes a quantity and is issued as revision 0', async ({ page }) => {

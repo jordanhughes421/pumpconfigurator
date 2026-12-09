@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { confirmDialog } from './ConfirmDialog';
 
 // Catalog: price books. A book holds a base price per pump size plus prices for
-// constructions, single parts, motors, baseplates, seals and couplings. Every price
+// constructions, single parts, motors, drives, baseplates, seals and couplings. Every price
 // is optional; the coverage row shows what is still missing.
 
 interface Book {
@@ -38,6 +38,7 @@ const KIND_LABELS: Record<string, string> = {
   construction: 'Constructions (adder)',
   part: 'Single parts (adder)',
   motor: 'Motors',
+  drive: 'Variable speed drives',
   baseplate: 'Baseplates',
   seal_type: 'Seals',
   coupling_type: 'Couplings',

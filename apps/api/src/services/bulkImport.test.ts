@@ -7,6 +7,7 @@ import {
 import { KINDS, planMaterials, planPrices, type MaterialRecord, type PriceableItem } from './bulkImport.js';
 import { defaultOrientation, planPumps, type ExistingCatalog } from './importPumps.js';
 import { planPartNumbers, planPartsList, type ExistingModelPart, type ExistingPart } from './importParts.js';
+import { planDrivers, type DriverRecord } from './importDrivers.js';
 
 describe('parseCsv', () => {
   it('reads quoted cells, doubled quotes and line breaks inside quotes', () => {
@@ -330,5 +331,53 @@ describe('planPartNumbers', () => {
     ], existing);
     expect(plan[0].issues[0].message).toBe('Revision must be 1 to 10 letters or digits');
     expect(plan[1].issues[0].message).toMatch(/no numbered part in BRONZE\. Generate part numbers in Model setup first/);
+  });
+});
+
+describe('planDrivers', () => {
+  const motors: DriverRecord[] = [
+    { model_number: 'EM4115T', manufacturer: 'Baldor', power_kw: 37.3, power_hp: 50, speed_rpm: 1780, voltage: '460V', enclosure: 'TEFC', frame: '326T', full_load_amps: null },
+  ];
+  it('adds a new motor from horsepower and works out kW and poles', () => {
+    const { plan, values } = planDrivers('motor', [
+      row(2, { model_number: 'EM2333T', power_kw: null, power_hp: 15, speed_rpm: 1765, voltage: '460V', enclosure: 'TEFC', frame: '254T' }),
+    ], motors);
+    expect(plan[0].action).toBe('create');
+    expect(values.get(2)).toMatchObject({ power_kw: 11.19, power_hp: 15, poles: 4, frequency_hz: 60 });
+  });
+  it('updates a motor matched on its model number, capitals ignored, and leaves blank cells alone', () => {
+    const { plan } = planDrivers('motor', [row(2, { model_number: 'em4115t', full_load_amps: 60, frame: null })], motors);
+    expect(plan[0].action).toBe('update');
+    expect(plan[0].changes).toEqual([{ column: 'full_load_amps', from: null, to: 60 }]);
+  });
+  it('does not call rounding between kW and hp a change', () => {
+    const same = planDrivers('motor', [row(2, { model_number: 'EM4115T', power_hp: 50 })], motors);
+    expect(same.plan[0].action).toBe('unchanged');
+    const more = planDrivers('motor', [row(2, { model_number: 'EM4115T', power_hp: 60 })], motors);
+    expect(more.plan[0].changes).toEqual([{ column: 'power_kw', from: 37.3, to: 44.76 }, { column: 'power_hp', from: 50, to: 60 }]);
+  });
+  it('says what a new motor still needs', () => {
+    const { plan } = planDrivers('motor', [row(2, { model_number: 'NEW-1', manufacturer: 'X' })], motors);
+    expect(plan[0].action).toBe('error');
+    expect(plan[0].issues.map(i => i.column)).toEqual(['power_kw', 'speed_rpm', 'voltage', 'enclosure', 'frame']);
+  });
+  it('flags a repeated model number and a wrong phase', () => {
+    const { plan } = planDrivers('motor', [
+      row(2, { model_number: 'EM4115T', phase: 2 }),
+      row(3, { model_number: 'em4115t', frame: '326TS' }),
+    ], motors);
+    expect(plan.map(p => p.action)).toEqual(['error', 'error']);
+    expect(plan[1].issues[0].message).toMatch(/Same model number as row 2/);
+  });
+  it('plans drives the same way, needing current, voltage and enclosure when new', () => {
+    const drives: DriverRecord[] = [{ model_number: 'VFD-65', power_kw: 37, output_current_a: 65, voltage: '480V', enclosure: 'NEMA 1', has_bypass: false }];
+    const { plan } = planDrivers('drive', [
+      row(2, { model_number: 'VFD-65', has_bypass: true }),
+      row(3, { model_number: 'VFD-77', power_kw: 45, output_current_a: 77, voltage: '480V', enclosure: 'NEMA 12' }),
+      row(4, { model_number: 'VFD-96', power_kw: 55 }),
+    ], drives);
+    expect(plan.map(p => p.action)).toEqual(['update', 'create', 'error']);
+    expect(plan[0].changes).toEqual([{ column: 'has_bypass', from: false, to: true }]);
+    expect(plan[2].issues.map(i => i.column)).toEqual(['output_current_a', 'voltage', 'enclosure']);
   });
 });

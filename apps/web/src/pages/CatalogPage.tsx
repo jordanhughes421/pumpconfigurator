@@ -12,13 +12,14 @@ import { confirmDialog } from '../components/ConfirmDialog';
 import { NumberingPanel } from '../components/NumberingPanel';
 import { PricesPanel } from '../components/PricesPanel';
 import { ImportPanel } from '../components/ImportPanel';
+import { DrivesPanel } from '../components/DrivesPanel';
 import { useUnits, type UnitFormat } from '../lib/units';
 import { UnitInput } from '../components/UnitInput';
 import { humanize, count } from '../lib/labels';
 
 const CURVE_NAMES: Record<string, string> = { HQ: 'Head', EQ: 'Efficiency', PQ: 'Power', NPSHR: 'NPSH required' };
 
-const SUB_TABS = ['Pumps', 'Materials', 'Motors', 'Components', 'Part numbers', 'Prices', 'Import'] as const;
+const SUB_TABS = ['Pumps', 'Materials', 'Motors', 'Drives', 'Components', 'Part numbers', 'Prices', 'Import'] as const;
 type SubTab = typeof SUB_TABS[number];
 
 export function CatalogPage() {
@@ -51,6 +52,7 @@ export function CatalogPage() {
       {activeTab === 'Pumps' && <PumpsPanel />}
       {activeTab === 'Materials' && <MaterialsPanel />}
       {activeTab === 'Motors' && <MotorsPanel />}
+      {activeTab === 'Drives' && <DrivesPanel />}
       {activeTab === 'Components' && <ComponentsPanel />}
       {activeTab === 'Part numbers' && <NumberingPanel />}
       {activeTab === 'Prices' && <PricesPanel />}
@@ -404,6 +406,12 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
               <span className="text-xs text-zinc-600">{cs.source}</span>
               <span className="text-xs text-zinc-600">{count(cs.curves.length, 'curve')}</span>
             </button>
+            {cs.hydraulic && (
+              <Link to={`/catalog/models/${cs.hydraulic.modelId}`} state={{ view: 'hydraulics' }} title="These curves belong to this impeller and volute combination. Change it in Model setup."
+                className="px-1.5 py-0.5 text-[10px] bg-emerald-950 text-emerald-300 rounded hover:text-emerald-200">
+                Combination {cs.hydraulic.code}
+              </Link>
+            )}
             <div className="flex gap-2">
               <button
                 onClick={async () => { await updateCurveSet(cs.id, { is_reference: !cs.isReference }); }}
@@ -436,7 +444,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
               {testAgainst === cs.id && (
                 <TestCompare
                   source={cs}
-                  onSaveSet={async (data) => { await createCurveSet({ ...data, size_id: sizeId }); }}
+                  onSaveSet={async (data) => { await createCurveSet({ ...data, size_id: sizeId, hydraulic_id: cs.hydraulicId ?? undefined }); }}
                   onCancel={() => setTestAgainst(null)}
                 />
               )}
@@ -445,7 +453,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
                 <CurveGenerate
                   source={cs}
                   onCreate={async (data) => {
-                    const made = await createCurveSet({ ...data, size_id: sizeId });
+                    const made = await createCurveSet({ ...data, size_id: sizeId, hydraulic_id: cs.hydraulicId ?? undefined });
                     setGenerateFrom(null);
                     setExpandedSet(made.id);
                   }}
@@ -1032,9 +1040,14 @@ function MotorsPanel() {
             className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 w-full sm:w-64"
           />
         </div>
-        <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">
-          New motor
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/catalog" state={{ tab: 'Import', importKind: 'motors' }} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:text-white">
+            Import from Excel
+          </Link>
+          <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">
+            New motor
+          </button>
+        </div>
       </div>
 
       {showCreate && (
@@ -1100,6 +1113,8 @@ function MotorsPanel() {
                 <th className="pb-2 pr-4">Voltage</th>
                 <th className="pb-2 pr-4">Frame</th>
                 <th className="pb-2 pr-4">Enclosure</th>
+                <th className="pb-2 pr-4">Efficiency</th>
+                <th className="pb-2 pr-4">Full load</th>
                 <th className="pb-2 pr-4">Flags</th>
                 <th className="pb-2"></th>
               </tr>
@@ -1108,7 +1123,7 @@ function MotorsPanel() {
               {filtered.map(m => (
                 editingId === m.id ? (
                   <tr key={m.id}>
-                    <td colSpan={9} className="py-2">
+                    <td colSpan={11} className="py-2">
                       <div className="whitespace-normal max-lg:sticky max-lg:left-0 max-lg:w-[calc(100vw-1.5rem)] sm:max-lg:w-[calc(100vw-3rem)]">
                       <MotorForm
                         initial={m}
@@ -1127,6 +1142,8 @@ function MotorsPanel() {
                     <td className="py-2 pr-4 text-zinc-400">{m.voltage}</td>
                     <td className="py-2 pr-4 text-zinc-400">{m.frame}</td>
                     <td className="py-2 pr-4 text-zinc-400">{m.enclosure}</td>
+                    <td className="py-2 pr-4 text-zinc-400">{[m.efficiencyClass, m.fullLoadEfficiency != null ? `${Number(m.fullLoadEfficiency)}%` : null].filter(Boolean).join(', ') || '-'}</td>
+                    <td className="py-2 pr-4 text-zinc-400">{m.fullLoadAmps != null ? `${Number(m.fullLoadAmps)} A` : '-'}</td>
                     <td className="py-2 pr-4">
                       <div className="flex gap-1">
                         {m.ulListed && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">UL</span>}
@@ -1167,6 +1184,7 @@ function MotorForm({ initial, onSave, onCancel }: { initial?: CatalogMotor; onSa
   const [efficiencyClass, setEfficiencyClass] = useState(initial?.efficiencyClass || '');
   const [fullLoadEfficiency, setFullLoadEfficiency] = useState(initial?.fullLoadEfficiency?.toString() || '');
   const [serviceFactor, setServiceFactor] = useState(initial?.serviceFactor?.toString() || '1.15');
+  const [fullLoadAmps, setFullLoadAmps] = useState(initial?.fullLoadAmps?.toString() || '');
   const [isInverterDuty, setIsInverterDuty] = useState(initial?.isInverterDuty ?? false);
   const [ulListed, setUlListed] = useState(initial?.ulListed ?? false);
   const [fmApproved, setFmApproved] = useState(initial?.fmApproved ?? false);
@@ -1192,6 +1210,7 @@ function MotorForm({ initial, onSave, onCancel }: { initial?: CatalogMotor; onSa
         efficiency_class: efficiencyClass || null,
         full_load_efficiency: fullLoadEfficiency ? parseFloat(fullLoadEfficiency) : null,
         service_factor: parseFloat(serviceFactor),
+        full_load_amps: fullLoadAmps ? parseFloat(fullLoadAmps) : null,
         is_inverter_duty: isInverterDuty,
         ul_listed: ulListed,
         fm_approved: fmApproved,
@@ -1217,6 +1236,7 @@ function MotorForm({ initial, onSave, onCancel }: { initial?: CatalogMotor; onSa
         <Input label="Frame" value={frame} onChange={setFrame} placeholder="e.g. 256T" />
         <Input label="Efficiency class" value={efficiencyClass} onChange={setEfficiencyClass} placeholder="e.g. IE3" />
         <Input label="Full load efficiency (%)" value={fullLoadEfficiency} onChange={setFullLoadEfficiency} type="number" />
+        <Input label="Full load current (A)" value={fullLoadAmps} onChange={setFullLoadAmps} type="number" placeholder="Estimated when empty" />
         <Input label="Service factor" value={serviceFactor} onChange={setServiceFactor} type="number" />
         <Input label="Hazardous class" value={hazardousClass} onChange={setHazardousClass} placeholder="e.g. Class I Div 1" />
       </div>

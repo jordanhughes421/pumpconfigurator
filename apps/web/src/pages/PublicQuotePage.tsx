@@ -22,6 +22,7 @@ interface PublicLine {
   speed_rpm: number | null;
   motor: string | null;
   motor_power_kw: number | null;
+  drive?: string | null;
   construction: string | null;
   seal_type: string | null;
   quantity: number;
@@ -211,6 +212,7 @@ export function PublicQuotePage() {
                       {[
                         l.construction && `Construction ${l.construction}`,
                         l.motor_power_kw != null && `Motor ${u.fmt(l.motor_power_kw, 'power', u.system === 'us' ? 0 : 1)}${l.motor ? `, ${l.motor}` : ''}`,
+                        l.drive && `Variable speed drive ${l.drive}`,
                         l.seal_type && `Seal: ${humanize(l.seal_type)}`,
                       ].filter(Boolean).join(' · ')}
                     </div>
@@ -227,7 +229,7 @@ export function PublicQuotePage() {
         </div>
 
         {prices && data.totals && data.lines.length > 0 && (
-          <dl className="mt-3 ml-auto max-w-xs text-[13px]">
+          <dl className="mt-3 ml-auto max-w-xs text-[13px] break-inside-avoid">
             {data.totals.discount > 0 && (
               <>
                 <Total label="Subtotal" value={money(data.totals.subtotal, currency)} />

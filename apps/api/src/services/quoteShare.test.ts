@@ -29,6 +29,12 @@ describe('publicSnapshot', () => {
     expect(p.currency).toBe('USD');
   });
 
+  it('names the variable speed drive, and leaves it empty on a revision issued before drives', () => {
+    expect(publicSnapshot(snapshot, true).lines[0].drive).toBeNull();
+    const withDrive = { ...snapshot, lines: [{ ...snapshot.lines[0], drive: 'ABB ACS580, 45 A' }] };
+    expect(publicSnapshot(withDrive, false).lines[0].drive).toBe('ABB ACS580, 45 A');
+  });
+
   it('never carries the price build-up, internal ids, the price book name or cost', () => {
     const text = JSON.stringify(publicSnapshot(snapshot, true));
     for (const secret of ['price_lines', 'Pump 3x2-8', 'config-id', 'model-id', 'project-id', 'List 2026 internal', 'lead_time_item', 'Casing', 'cost', 'margin', 'model_revision', 'unpriced']) {
