@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { constructionState } from '../lib/construction';
+import { useSalesView } from '../stores/viewModeStore';
 import { apiGet, apiPost, apiPut } from '../lib/api';
 import { useUnits, quantityForUnit, type Quantity } from '../lib/units';
 import { useUnitText } from './UnitInput';
@@ -477,6 +478,10 @@ export function MaterialsTab({ config, certs }: Props) {
       : `Applied ${c.name} to ${entries.length} part${entries.length === 1 ? '' : 's'}. Left unchanged because the material is not allowed on this pump: ${skipped.join(', ')}.`);
   };
   const applied = constructionState(config);
+  // Sales view: one construction choice sets every part; the part-by-part list folds behind "Customize".
+  const sales = useSalesView();
+  const [customize, setCustomize] = useState(false);
+  const showDetail = !sales || customize;
 
   const setAllCheapest = () => {
     const newSel: Record<string, string> = {};
@@ -527,6 +532,37 @@ export function MaterialsTab({ config, certs }: Props) {
 
   return (
     <div>
+      {/* Sales view: pick a construction as cards; the details fold away */}
+      {sales && (
+        <section aria-labelledby="construction-cards" className="mb-4 p-3 border border-zinc-800 rounded-lg bg-zinc-900">
+          <h3 id="construction-cards" className="text-xs font-medium text-zinc-400 uppercase tracking-wide">Construction</h3>
+          {constructions.length > 0 ? (
+            <>
+              <p className="text-xs text-zinc-500 mt-1 mb-2">One choice sets the material of every part. Only materials the project certifications allow are used.</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {constructions.map(c => {
+                  const current = config.constructionId === c.id;
+                  return (
+                    <button key={c.id} type="button" aria-pressed={current} onClick={() => applyConstruction(c.id)}
+                      className={`text-left px-3 py-2 rounded border ${current ? 'border-blue-500 bg-blue-950/40' : 'border-zinc-700 bg-zinc-800/60 hover:border-zinc-500'}`}>
+                      <span className="block text-sm text-zinc-100">{c.name}</span>
+                      <span className="block text-xs text-zinc-500"><span className="font-mono">{c.code}</span>{c.is_default ? ' · standard' : ''}</span>
+                      {current && <span className="block text-xs mt-0.5 text-green-400">{applied?.modified ? 'Chosen, some parts changed since' : 'Chosen'}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <p className="text-xs text-zinc-500 mt-1">This model has no named constructions, so each part has its standard material.</p>
+          )}
+          {constructionNote && <p className="text-xs text-zinc-400 mt-2" role="status">{constructionNote}</p>}
+          <button type="button" aria-expanded={customize} onClick={() => setCustomize(v => !v)} className="mt-3 text-xs text-blue-400 hover:text-blue-300">
+            {customize ? 'Hide part-by-part materials, coupling and lubrication' : 'Customize part by part, coupling and lubrication'}
+          </button>
+        </section>
+      )}
+
       {/* Seal & Coupling Configuration */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
         <div className="p-3 border border-zinc-800 rounded-lg bg-zinc-900 space-y-3">
@@ -570,7 +606,7 @@ export function MaterialsTab({ config, certs }: Props) {
           )}
         </div>
 
-        <div className="p-3 border border-zinc-800 rounded-lg bg-zinc-900 space-y-3">
+        {showDetail && <div className="p-3 border border-zinc-800 rounded-lg bg-zinc-900 space-y-3">
           <h3 className="text-xs font-medium text-zinc-400 uppercase tracking-wide">Coupling</h3>
           <SmallSelect
             label="Type"
@@ -579,8 +615,10 @@ export function MaterialsTab({ config, certs }: Props) {
             options={COUPLING_TYPES}
             placeholder="-- Select coupling type --"
           />
-        </div>
+        </div>}
       </div>
+
+      {showDetail && <>
 
       {/* Lubrication Configuration */}
       <div className="p-3 border border-zinc-800 rounded-lg bg-zinc-900 space-y-3 mb-4">
@@ -630,8 +668,8 @@ export function MaterialsTab({ config, certs }: Props) {
         );
       })()}
 
-      {/* Construction: a named material set of this model */}
-      {constructions.length > 0 && (
+      {/* Construction: a named material set of this model (the Sales view shows cards instead) */}
+      {!sales && constructions.length > 0 && (
         <div className="mb-3 p-3 border border-zinc-800 rounded-lg bg-zinc-900">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <label htmlFor="construction-choice" className="text-xs font-medium text-zinc-400 uppercase tracking-wide">Construction</label>
@@ -870,6 +908,7 @@ export function MaterialsTab({ config, certs }: Props) {
           </div>
         )}
       </div>
+      </>}
     </div>
   );
 }

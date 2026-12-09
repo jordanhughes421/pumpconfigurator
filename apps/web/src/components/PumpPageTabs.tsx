@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { AddToQuote } from './AddToQuote';
 
 export type PumpPage = 'configure' | 'system' | 'datasheet' | 'bom' | 'life-cycle' | 'test';
 
@@ -15,7 +16,7 @@ const PAGES: { key: PumpPage; label: string; short: string; path: string }[] = [
 /**
  * The one way to move between a pump's pages: the configurator and its
  * printable sheets. Page actions (print, CSV, toggles) go in as children and
- * sit on the right. Hidden when printing.
+ * sit on the right, with "Add to quote". Hidden when printing.
  */
 export function PumpPageTabs({ projectId, configId, active, children }: {
   projectId: string; configId: string; active: PumpPage; children?: ReactNode;
@@ -38,7 +39,10 @@ export function PumpPageTabs({ projectId, configId, active, children }: {
           </Link>
         ))}
       </nav>
-      {children && <div className="flex flex-wrap items-center gap-3 sm:ml-auto">{children}</div>}
+      <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
+        {children}
+        {active !== 'test' && <AddToQuote projectId={projectId} configId={configId} />}
+      </div>
     </div>
   );
 }
