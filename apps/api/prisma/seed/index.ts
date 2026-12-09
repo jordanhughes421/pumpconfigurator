@@ -16,7 +16,7 @@ import { corePropertyDefs } from './fixtures/componentProperties.js';
 import { lubricationRules } from './fixtures/lubricationRules.js';
 import { v41ComponentDefinitions } from './fixtures/componentDefinitionsV41.js';
 import { expandedMaterials, expandedMaterialCertifications } from './fixtures/materialsExpanded.js';
-import { COMPONENT_MATERIAL_MAP_V41 } from './fixtures/componentMaterialOptionsV41.js';
+import { COMPONENT_MATERIAL_MAP_V41, COMPONENT_MATERIAL_MAP_LEGACY_ADDED } from './fixtures/componentMaterialOptionsV41.js';
 import { expandedPumpFamilies, expandedPerformanceCurves } from './fixtures/pumpFamiliesExpanded.js';
 import { v41PropertyDefs } from './fixtures/componentPropertiesV41.js';
 
@@ -221,7 +221,11 @@ async function seedPerformanceCurves() {
 async function seedComponentMaterialOptions() {
   console.log('Seeding component-material options...');
   let count = 0;
-  for (const [hiTypeCode, components] of Object.entries({ ...COMPONENT_MATERIAL_MAP, ...COMPONENT_MATERIAL_MAP_V41 })) {
+  const materialMap: typeof COMPONENT_MATERIAL_MAP = { ...COMPONENT_MATERIAL_MAP, ...COMPONENT_MATERIAL_MAP_V41 };
+  for (const [hiTypeCode, added] of Object.entries(COMPONENT_MATERIAL_MAP_LEGACY_ADDED)) {
+    materialMap[hiTypeCode] = { ...materialMap[hiTypeCode], ...added };
+  }
+  for (const [hiTypeCode, components] of Object.entries(materialMap)) {
     for (const [componentKey, entry] of Object.entries(components)) {
       const compDef = await prisma.componentDefinition.findUnique({
         where: { hiTypeCode_componentKey: { hiTypeCode, componentKey } },
