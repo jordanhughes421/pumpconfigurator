@@ -10,6 +10,8 @@ interface SelectionState {
   isSearching: boolean;
   /** The duty point of the last completed search; null until one has run. */
   searchedDuty: Partial<DutyPoint> | null;
+  /** The constraints of that search, to tell when the form no longer matches the results. */
+  searchedConstraints: Partial<SiteConstraints> | null;
   error: string | null;
 
   setDutyPoint: (duty: Partial<DutyPoint>) => void;
@@ -26,6 +28,7 @@ export const useSelectionStore = create<SelectionState>((set, get) => ({
   selectedSizeId: null,
   isSearching: false,
   searchedDuty: null,
+  searchedConstraints: null,
   error: null,
 
   setDutyPoint: (duty) => set({ dutyPoint: { ...get().dutyPoint, ...duty } }),
@@ -33,18 +36,19 @@ export const useSelectionStore = create<SelectionState>((set, get) => ({
 
   searchPumps: async (certifications) => {
     const duty = { ...get().dutyPoint };
+    const constraints = { ...get().constraints };
     set({ isSearching: true, error: null, candidates: [] });
     try {
       const candidates = await apiPost<PumpCandidate[]>('/api/pumps/search', {
         duty,
-        constraints: { ...get().constraints, certifications },
+        constraints: { ...constraints, certifications },
       });
-      set({ candidates, isSearching: false, searchedDuty: duty });
+      set({ candidates, isSearching: false, searchedDuty: duty, searchedConstraints: constraints });
     } catch (err: any) {
       set({ error: err.message, isSearching: false });
     }
   },
 
   selectPump: (sizeId) => set({ selectedSizeId: sizeId }),
-  clearSelection: () => set({ candidates: [], selectedSizeId: null, searchedDuty: null }),
+  clearSelection: () => set({ candidates: [], selectedSizeId: null, searchedDuty: null, searchedConstraints: null }),
 }));

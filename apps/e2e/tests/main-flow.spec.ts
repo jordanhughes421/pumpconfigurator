@@ -15,7 +15,8 @@ test('duty point to ranked pumps to a configured pump', async ({ page }) => {
   await page.getByRole('button', { name: /^add (pump|the first pump)$/i }).first().click();
   await page.getByLabel(/^Flow/).fill('100');
   await page.getByLabel(/^Head/).fill('50');
-  await page.getByRole('button', { name: /^search pumps$/i }).click();
+  // Enter in a field runs the search
+  await page.getByLabel(/^Head/).press('Enter');
 
   // Ranked results with values at the duty point
   await expect(page.getByText(/\d+ pumps? for 100\.0 m³\/h at 50\.0 m/)).toBeVisible();
