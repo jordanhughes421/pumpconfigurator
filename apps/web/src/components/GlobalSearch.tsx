@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { apiGet } from '../lib/api';
 
 interface Hit {
-  kind: 'project' | 'pump' | 'model' | 'size' | 'part' | 'material' | 'impeller' | 'casing' | 'quote';
+  kind: 'project' | 'pump' | 'model' | 'size' | 'part' | 'material' | 'impeller' | 'casing' | 'quote' | 'test';
   id: string;
   title: string;
   detail: string;
@@ -15,6 +15,7 @@ const GROUPS: { kinds: Hit['kind'][]; label: string }[] = [
   { kinds: ['project'], label: 'Projects' },
   { kinds: ['pump'], label: 'Configured pumps' },
   { kinds: ['quote'], label: 'Quotes' },
+  { kinds: ['test'], label: 'Pump tests, by serial number' },
   { kinds: ['model', 'size'], label: 'Pump models and sizes' },
   { kinds: ['part'], label: 'Part and pattern numbers' },
   { kinds: ['material'], label: 'Materials' },

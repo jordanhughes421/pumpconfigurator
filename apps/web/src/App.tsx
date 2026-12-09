@@ -42,6 +42,7 @@ function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>
 }
 const LifeCyclePage = lazyPage(() => import('./pages/LifeCyclePage'), 'LifeCyclePage');
 const SystemPage = lazyPage(() => import('./pages/SystemPage'), 'SystemPage');
+const TestPage = lazyPage(() => import('./pages/TestPage'), 'TestPage');
 const BomPage = lazyPage(() => import('./pages/BomPage'), 'BomPage');
 const GeometryDashboard = lazyPage(() => import('./pages/GeometryDashboard'), 'GeometryDashboard');
 const ModelGeometryPage = lazyPage(() => import('./pages/ModelGeometryPage'), 'ModelGeometryPage');
@@ -152,6 +153,7 @@ function Shell() {
           <Route path="/projects/:projectId/configure/:configId" element={<ConfiguratorPage />} />
           <Route path="/projects/:projectId/configure/:configId/datasheet" element={<DataSheetPage />} />
           <Route path="/projects/:projectId/configure/:configId/system" element={<SystemPage />} />
+          <Route path="/projects/:projectId/configure/:configId/test" element={<TestPage />} />
           <Route path="/projects/:projectId/configure/:configId/bom" element={<BomPage />} />
           <Route path="/projects/:projectId/configure/:configId/life-cycle" element={<LifeCyclePage />} />
           <Route path="/quotes" element={<QuoteListPage />} />

@@ -12,3 +12,6 @@ export * from './geometrySketch.js';
 export * from './tour.js';
 export * from './systemCurve.js';
 export * from './driveSizing.js';
+export * from './polyfit.js';
+export * from './testAcceptance.js';
+export * from './pumpTest.js';

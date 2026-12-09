@@ -6,7 +6,7 @@ const prisma = new PrismaClient();
 
 /** One search hit. `path` is the page in the web app; `state` is router state for pages that open on a tab. */
 interface Hit {
-  kind: 'project' | 'pump' | 'model' | 'size' | 'part' | 'material' | 'impeller' | 'casing' | 'quote';
+  kind: 'project' | 'pump' | 'model' | 'size' | 'part' | 'material' | 'impeller' | 'casing' | 'quote' | 'test';
   id: string;
   title: string;
   detail: string;
@@ -25,7 +25,7 @@ router.get('/', async (req, res, next) => {
     const q = String(req.query.q ?? '').trim().slice(0, 80);
     if (q.length < 2) { res.json({ query: q, hits: [] }); return; }
 
-    const [projects, configs, models, sizes, parts, catalogNumbers, materials, impellers, volutes, quotes] = await Promise.all([
+    const [projects, configs, models, sizes, parts, catalogNumbers, materials, impellers, volutes, quotes, tests] = await Promise.all([
       prisma.project.findMany({
         where: { OR: [{ name: has(q) }, { description: has(q) }] },
         orderBy: { createdAt: 'desc' }, take: PER_GROUP,
@@ -68,6 +68,11 @@ router.get('/', async (req, res, next) => {
         where: { OR: [{ number: has(q) }, { customerName: has(q) }, { customerRef: has(q) }] },
         include: { project: true }, orderBy: { number: 'desc' }, take: PER_GROUP,
       }),
+      prisma.pumpTest.findMany({
+        where: { serialNumber: has(q) },
+        include: { configuration: { include: { project: true, pumpSize: { include: { model: true } } } } },
+        orderBy: { createdAt: 'desc' }, take: PER_GROUP,
+      }),
     ]);
 
     const hits: Hit[] = [
@@ -84,6 +89,11 @@ router.get('/', async (req, res, next) => {
         title: c.tagNumber || c.service || c.pumpSize.sizeDesignation,
         detail: join(c.tagNumber && c.service, c.pumpSize.model.modelCode, c.pumpSize.sizeDesignation, c.project.name),
         path: `/projects/${c.projectId}/configure/${c.id}`,
+      })),
+      ...tests.map((t): Hit => ({
+        kind: 'test', id: t.id, title: t.serialNumber ?? 'Pump test',
+        detail: join('Test results', t.configuration.tagNumber, t.configuration.pumpSize.model.modelCode, t.configuration.project.name),
+        path: `/projects/${t.configuration.projectId}/configure/${t.configurationId}/test?test=${t.id}`,
       })),
       ...models.map((m): Hit => ({
         kind: 'model', id: m.id, title: m.modelCode,
