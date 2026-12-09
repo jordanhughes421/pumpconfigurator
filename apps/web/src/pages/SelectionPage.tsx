@@ -20,8 +20,9 @@ const TYPE_GROUPS: { name: string; codes: string[] }[] = [
   { name: 'Between bearings', codes: ['BB1', 'BB2', 'BB3', 'BB4', 'BB5'] },
   { name: 'Vertically suspended', codes: ['VS1', 'VS2', 'VS3', 'VS4', 'VS5', 'VS6', 'VS7'] },
 ];
-/** Nominal motor speeds offered for a fixed speed search, 60 Hz then 50 Hz. */
-const NOMINAL_SPEEDS = [3600, 1800, 1200, 900, 3000, 1500, 1000, 750];
+/** Synchronous motor speeds offered for a fixed speed search, 2 to 24 poles. */
+const SPEEDS_60HZ = [3600, 1800, 1200, 900, 720, 600, 514, 450, 400, 360, 300];
+const SPEEDS_50HZ = [3000, 1500, 1000, 750, 600, 500, 428, 375, 333, 300];
 
 /** The pump types and speed of a search, in a few words. */
 function searchLimits(c: Partial<SiteConstraints> | null): string {
@@ -51,12 +52,17 @@ export function SelectionPage() {
   const [formOpen, setFormOpen] = useState(true);
   const [liquidOpen, setLiquidOpen] = useState(false);
   const [speedError, setSpeedError] = useState('');
+  // A typed fixed speed, for one that is not in the list (kept when coming back to the page).
+  const [speedOther, setSpeedOther] = useState(() => {
+    const n = useSelectionStore.getState().constraints.driver_speed_rpm;
+    return !!n && ![...SPEEDS_60HZ, ...SPEEDS_50HZ].includes(n);
+  });
   const chosenTypes: string[] = constraints.hi_type_codes ?? [];
   // Custom pump types (Catalog, Pump types) that have families get a group of their own
   const pumpTypes = usePumpTypes();
   const customCodes = (pumpTypes?.custom ?? []).filter(t => t.families > 0).map(t => t.code);
   const typeGroups = customCodes.length > 0 ? [...TYPE_GROUPS, { name: 'Custom', codes: customCodes }] : TYPE_GROUPS;
-  const rpmField = (id: string, label: string, key: 'speed_min_rpm' | 'speed_max_rpm') => (
+  const rpmField = (id: string, label: string, key: 'speed_min_rpm' | 'speed_max_rpm' | 'driver_speed_rpm') => (
     <div className="relative">
       <input
         id={id}
@@ -324,20 +330,27 @@ export function SelectionPage() {
                     {rpmField('duty-speed-max', 'Highest speed (rpm)', 'speed_max_rpm')}
                   </div>
                 ) : (
-                  <select
-                    id="duty-speed"
-                    value={constraints.driver_speed_rpm ?? ''}
-                    onChange={e => setConstraints({ driver_speed_rpm: e.target.value ? Number(e.target.value) : undefined })}
-                    className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
-                  >
-                    <option value="">Any speed</option>
-                    <optgroup label="60 Hz">
-                      {NOMINAL_SPEEDS.slice(0, 4).map(n => <option key={n} value={n}>{n} rpm</option>)}
-                    </optgroup>
-                    <optgroup label="50 Hz">
-                      {NOMINAL_SPEEDS.slice(4).map(n => <option key={n} value={n}>{n} rpm</option>)}
-                    </optgroup>
-                  </select>
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      id="duty-speed"
+                      value={speedOther ? 'other' : constraints.driver_speed_rpm ?? ''}
+                      onChange={e => {
+                        setSpeedOther(e.target.value === 'other');
+                        if (e.target.value !== 'other') setConstraints({ driver_speed_rpm: e.target.value ? Number(e.target.value) : undefined });
+                      }}
+                      className={`${speedOther ? '' : 'col-span-2'} w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500`}
+                    >
+                      <option value="">Any speed</option>
+                      <optgroup label="60 Hz">
+                        {SPEEDS_60HZ.map(n => <option key={n} value={n}>{n} rpm</option>)}
+                      </optgroup>
+                      <optgroup label="50 Hz">
+                        {SPEEDS_50HZ.filter(n => !SPEEDS_60HZ.includes(n)).map(n => <option key={n} value={n}>{n} rpm</option>)}
+                      </optgroup>
+                      <option value="other">Other speed</option>
+                    </select>
+                    {speedOther && rpmField('duty-speed-other', 'Speed (rpm)', 'driver_speed_rpm')}
+                  </div>
                 )}
                 {speedError && <p className="mt-1 text-[11px] text-red-400">{speedError}</p>}
                 <p className="mt-1.5 text-[11px] text-zinc-500">

@@ -9,7 +9,7 @@ import {
 
 export const PUMP_COLUMNS: ColumnDef[] = [
   { key: 'family', header: 'Family', type: 'text', required: true, max: 100, help: 'Product family the model belongs to. A new name adds a family.', example: 'End Suction ANSI', aliases: ['family name', 'pump family'] },
-  { key: 'hi_type_code', header: 'Pump type', type: 'text', required: true, help: `Hydraulic Institute type (${HI_TYPE_CODES.join(', ')}) or one of your custom types such as OH1-MAG. It decides the component list of the pump.`, example: 'OH1', aliases: ['hi type', 'hi type code', 'type'] },
+  { key: 'hi_type_code', header: 'Pump type', type: 'text', required: true, options: HI_TYPE_CODES, help: `Hydraulic Institute type (${HI_TYPE_CODES.join(', ')}) or one of your custom types such as OH1-MAG. It decides the component list of the pump.`, example: 'OH1', aliases: ['hi type', 'hi type code', 'type'] },
   { key: 'model_code', header: 'Model', type: 'text', required: true, max: 50, help: 'Model code. Rows with the same model share the model columns.', example: 'ES-6x4-13', aliases: ['model code'] },
   { key: 'size_designation', header: 'Size', type: 'text', required: true, max: 50, help: 'Name of the size within the model. Rows are matched on model and size.', example: '6x4-13/300', aliases: ['size designation', 'size name'] },
   { key: 'impeller_diameter_mm', header: 'Impeller diameter (mm)', type: 'number', min: 1, max: 5000, help: 'Rated impeller diameter of this size in millimetres. Needed for a new size.', example: 300, aliases: ['impeller diameter', 'impeller mm'] },

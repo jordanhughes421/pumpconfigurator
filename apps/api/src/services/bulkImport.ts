@@ -294,10 +294,10 @@ export async function readFileTable(data: Buffer, kind: ImportKind): Promise<unk
     } catch {
       throw new ModelPartError(400, 'The file could not be read as an Excel workbook. Save it as .xlsx or .csv and try again.');
     }
-    // The sheet named for the kind, else the first sheet that is not the instructions
+    // The sheet named for the kind, else the first sheet that is not one the template adds
     const wanted = normalizeHeader(KINDS[kind].label);
     const sheet = wb.worksheets.find(s => normalizeHeader(s.name) === wanted)
-      ?? wb.worksheets.find(s => normalizeHeader(s.name) !== 'instructions');
+      ?? wb.worksheets.find(s => !HELPER_SHEETS.includes(normalizeHeader(s.name)));
     if (!sheet) throw new ModelPartError(400, 'The workbook has no sheet with data.');
     const table: unknown[][] = [];
     sheet.eachRow({ includeEmpty: true }, (row, n) => {
@@ -649,9 +649,131 @@ const HANDLERS: Record<ImportKind, KindHandler> = {
 
 // --- Templates ---------------------------------------------------------------
 
+/** Sheets the template adds beside the data. They are never read as data. */
+const HELPER_SHEETS = ['instructions', 'example', 'lists'];
+
+/**
+ * Choices offered as a pick list in the template, per column key. Fixed choices
+ * come from the column; catalog references (models, materials) are looked up.
+ */
+export type TemplateLists = Record<string, readonly string[]>;
+
+export function columnChoices(columns: ColumnDef[], catalog: TemplateLists = {}): TemplateLists {
+  const lists: TemplateLists = {};
+  for (const c of columns) {
+    const options = catalog[c.key] ?? c.options ?? (c.type === 'boolean' ? ['yes', 'no'] : undefined);
+    if (options && options.length > 0) lists[c.key] = [...new Set(options)];
+  }
+  return lists;
+}
+
+const asCell = (v: CellValue | undefined) => (typeof v === 'boolean' ? (v ? 'yes' : 'no') : v ?? null);
+function excelColumn(n: number): string {
+  let s = '';
+  for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+
+/**
+ * The Excel workbook a user fills in. First sheet: the headings (required ones in
+ * yellow, a note on each), the rows given, and checks on every cell: a pick list
+ * where the column has choices, a number range where it is numeric, a length for
+ * text. Then an Example sheet with one filled-in row, the Instructions, and a
+ * hidden Lists sheet that the pick lists read from. Only the first sheet is read
+ * back on import.
+ */
+export async function writeTemplateWorkbook(info: KindInfo, rows: Array<Record<string, CellValue>>, lists: TemplateLists): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  const sheet = wb.addWorksheet(info.label, { views: [{ state: 'frozen', ySplit: 1 }] });
+  const example = wb.addWorksheet('Example', { views: [{ state: 'frozen', ySplit: 1 }] });
+  const help = wb.addWorksheet('Instructions');
+  const listSheet = wb.addWorksheet('Lists', { state: 'hidden' });
+
+  const widths = () => info.columns.map(c => ({ header: c.header, key: c.key, width: Math.max(14, Math.min(44, c.header.length + 6)) }));
+  sheet.columns = widths();
+  example.columns = widths();
+  for (const r of rows) sheet.addRow(info.columns.map(c => asCell(r[c.key])));
+  example.addRow(info.columns.map(c => c.example ?? null));
+
+  // Each pick list is a column of the Lists sheet, so long lists (every material) work
+  const listRange = new Map<string, string>();
+  Object.entries(lists).forEach(([key, options], i) => {
+    const col = excelColumn(i + 1);
+    listSheet.getCell(`${col}1`).value = info.columns.find(c => c.key === key)?.header ?? key;
+    options.forEach((o, n) => { listSheet.getCell(`${col}${n + 2}`).value = o; });
+    listRange.set(key, `Lists!$${col}$2:$${col}$${options.length + 1}`);
+  });
+
+  for (const s of [sheet, example]) {
+    const header = s.getRow(1);
+    header.font = { bold: true };
+    info.columns.forEach((c, i) => {
+      const cell = header.getCell(i + 1);
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c.required ? 'FFFDE68A' : 'FFE5E7EB' } };
+      cell.note = `${c.required ? 'Required. ' : ''}${c.help}`;
+    });
+  }
+
+  const lastRow = Math.max(rows.length + 1, 500);
+  info.columns.forEach((c, i) => {
+    const range = listRange.get(c.key);
+    const base = { allowBlank: true, showErrorMessage: true, errorStyle: 'stop', errorTitle: c.header } as const;
+    let rule: ExcelJS.DataValidation | null = null;
+    if (range) {
+      rule = { ...base, type: 'list', formulae: [range], error: `Pick ${c.header.toLowerCase()} from the list.` };
+    } else if (c.type === 'number' || c.type === 'integer') {
+      const lo = c.min ?? -1e15;
+      const hi = c.max ?? 1e15;
+      const what = c.type === 'integer' ? 'a whole number' : 'a number';
+      rule = { ...base, type: c.type === 'integer' ? 'whole' : 'decimal', operator: 'between', formulae: [lo, hi],
+        error: `${c.header} must be ${what}${c.min !== undefined || c.max !== undefined ? ` from ${lo} to ${hi}` : ''}.` };
+    } else if (c.type === 'text' && c.max) {
+      rule = { ...base, type: 'textLength', operator: 'lessThanOrEqual', formulae: [c.max], error: `${c.header} holds at most ${c.max} characters.` };
+    }
+    // One rule per column range; setting each cell makes ExcelJS write overlapping ranges Excel rejects
+    const col = excelColumn(i + 1);
+    if (rule) (sheet as unknown as { dataValidations: { add(range: string, rule: ExcelJS.DataValidation): void } }).dataValidations.add(`${col}2:${col}${lastRow}`, rule);
+  });
+
+  help.columns = [{ width: 26 }, { width: 12 }, { width: 70 }, { width: 30 }];
+  help.addRow([`Importing ${info.label.toLowerCase()}`]).font = { bold: true, size: 14 };
+  help.addRow([info.description]);
+  help.addRow([info.matching]);
+  help.addRow([]);
+  help.addRow([`1. Fill in the "${info.label}" sheet, one row per item. Yellow headings are required on a new row.`]);
+  help.addRow(['2. Cells with fixed choices have a pick list. The "Example" sheet shows one filled-in row; it is not imported.']);
+  help.addRow(['3. Save the file and load it under Catalog, Import. You see every change before anything is saved.']);
+  help.addRow(['Importing only adds and updates. Nothing is deleted, and a blank cell leaves the current value as it is. Keep the headings as they are.']);
+  help.addRow([]);
+  help.addRow(['Column', 'Required', 'What goes in it', 'Example']).font = { bold: true };
+  for (const c of info.columns) {
+    const choices = lists[c.key];
+    const note = !choices ? '' : choices.length <= 40 ? ` One of: ${choices.join(', ')}.` : ' Pick from the list in the cell.';
+    help.addRow([c.header, c.required ? 'Yes' : '', `${c.help}${note}`, c.example ?? '']);
+  }
+  help.getColumn(3).alignment = { wrapText: true, vertical: 'top' };
+
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+/** Catalog records a column must name exactly, offered as pick lists. */
+async function catalogLists(kind: ImportKind): Promise<TemplateLists> {
+  const lists: TemplateLists = {};
+  if (kind === 'parts_list' || kind === 'part_numbers') {
+    lists.model_code = (await prisma.pumpModel.findMany({ select: { modelCode: true }, orderBy: { modelCode: 'asc' } })).map(m => m.modelCode);
+  }
+  // Standard and custom pump types that have a parts list
+  if (kind === 'pumps') lists.hi_type_code = (await knownTypeCodes()).sort();
+  if (kind === 'part_numbers') {
+    lists.material_code = (await prisma.material.findMany({ select: { materialCode: true }, orderBy: { materialCode: 'asc' } })).map(m => m.materialCode);
+  }
+  return lists;
+}
+
 /**
  * The file a user fills in: headings only, or with the current data so it can be
- * edited and loaded back. xlsx adds an Instructions sheet; csv is the data alone.
+ * edited and loaded back. xlsx adds pick lists, an example and instructions; csv
+ * is the data alone.
  */
 export async function buildTemplate(kind: ImportKind, format: 'xlsx' | 'csv', filled: boolean, opts: ImportOptions = {}) {
   const info = KINDS[kind];
@@ -659,50 +781,12 @@ export async function buildTemplate(kind: ImportKind, format: 'xlsx' | 'csv', fi
   const data = filled || info.needs_book ? await HANDLERS[kind].current(opts) : [];
   const rows = filled ? data : [];
   const name = `${kind}-${filled ? 'current' : 'template'}`;
-  const table = [info.columns.map(c => c.header), ...rows.map(r => info.columns.map(c => r[c.key] ?? null))];
 
   if (format === 'csv') {
+    const table = [info.columns.map(c => c.header), ...rows.map(r => info.columns.map(c => r[c.key] ?? null))];
     return { filename: `${name}.csv`, contentType: 'text/csv; charset=utf-8', body: Buffer.from(toCsv(table), 'utf8') };
   }
-
-  const wb = new ExcelJS.Workbook();
-  const sheet = wb.addWorksheet(info.label, { views: [{ state: 'frozen', ySplit: 1 }] });
-  sheet.columns = info.columns.map(c => ({ header: c.header, key: c.key, width: Math.max(14, Math.min(44, c.header.length + 6)) }));
-  for (const r of rows) {
-    sheet.addRow(info.columns.map(c => {
-      const v = r[c.key] ?? null;
-      return typeof v === 'boolean' ? (v ? 'yes' : 'no') : v;
-    }));
-  }
-  const header = sheet.getRow(1);
-  header.font = { bold: true };
-  info.columns.forEach((c, i) => {
-    const cell = header.getCell(i + 1);
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c.required ? 'FFFDE68A' : 'FFE5E7EB' } };
-    cell.note = `${c.required ? 'Required. ' : ''}${c.help}${c.options ? ` One of: ${c.options.join(', ')}.` : ''}`;
-    // A pick list where the column has fixed choices
-    if (c.options && c.options.join(',').length < 250) {
-      for (let r = 2; r <= Math.max(rows.length + 1, 500); r++) {
-        sheet.getCell(r, i + 1).dataValidation = { type: 'list', allowBlank: true, formulae: [`"${c.options.join(',')}"`] };
-      }
-    }
-  });
-
-  const help = wb.addWorksheet('Instructions');
-  help.columns = [{ width: 26 }, { width: 12 }, { width: 70 }, { width: 30 }];
-  help.addRow([`Importing ${info.label.toLowerCase()}`]).font = { bold: true, size: 14 };
-  help.addRow([info.description]);
-  help.addRow([info.matching]);
-  help.addRow(['Importing only adds and updates. Nothing is deleted, and a blank cell leaves the current value as it is.']);
-  help.addRow(['Fill in the first sheet, save, and load the file under Catalog, Import. You see every change before anything is saved.']);
-  help.addRow([]);
-  help.addRow(['Column', 'Required', 'What goes in it', 'Example']).font = { bold: true };
-  for (const c of info.columns) {
-    help.addRow([c.header, c.required ? 'Yes' : '', `${c.help}${c.options ? ` One of: ${c.options.join(', ')}.` : ''}`, c.example ?? '']);
-  }
-  help.getColumn(3).alignment = { wrapText: true, vertical: 'top' };
-
-  const body = Buffer.from(await wb.xlsx.writeBuffer());
+  const body = await writeTemplateWorkbook(info, rows, columnChoices(info.columns, await catalogLists(kind)));
   return { filename: `${name}.xlsx`, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body };
 }
 
