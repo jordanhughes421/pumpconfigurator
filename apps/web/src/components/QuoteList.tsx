@@ -1,3 +1,4 @@
+import { SpecialRequestsLink } from './SpecialRequests';
 import { EmptyState, emptyPrimary } from './EmptyState';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -147,7 +148,10 @@ export function QuoteListPage() {
   useDocumentTitle('Quotes');
   return (
     <div>
-      <h2 className="text-xl font-semibold text-zinc-100">Quotes</h2>
+      <div className="flex flex-wrap items-baseline gap-x-4">
+        <h2 className="text-xl font-semibold text-zinc-100">Quotes</h2>
+        <SpecialRequestsLink />
+      </div>
       <p className="text-sm text-zinc-500 mt-1">Every quote, newest first. A new quote is started from its project.</p>
       <QuoteList />
     </div>

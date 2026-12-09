@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-r
 import { installUnsavedGuard } from './lib/unsavedChanges';
 import { QuotePage } from './pages/QuotePage';
 import { OrderPackPage } from './pages/OrderPackPage';
+import { SpecialRequestsPage } from './components/SpecialRequests';
 import { PublicQuotePage } from './pages/PublicQuotePage';
 import { ProjectListPage } from './pages/ProjectListPage';
 import { ProjectDetailPage } from './pages/ProjectDetailPage';
@@ -79,7 +80,7 @@ function Shell() {
   const path = location.pathname;
   const isGeometry = path.startsWith('/geometry');
   const isCatalog = path.startsWith('/catalog');
-  const isQuotes = path.startsWith('/quotes');
+  const isQuotes = path.startsWith('/quotes') || path.startsWith('/special-requests') || path.startsWith('/orders');
   const isSettings = path.startsWith('/settings');
   const isProjects = !isGeometry && !isCatalog && !isQuotes && !isSettings;
   const { system, setSystem } = useUnitStore();
@@ -164,6 +165,7 @@ function Shell() {
           <Route path="/quotes" element={<QuoteListPage />} />
           <Route path="/quotes/:quoteId" element={<QuotePage />} />
           <Route path="/orders/:orderId" element={<OrderPackPage />} />
+          <Route path="/special-requests" element={<SpecialRequestsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/catalog/models/:modelId" element={<ModelSetupPage />} />

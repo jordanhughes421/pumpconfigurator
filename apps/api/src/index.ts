@@ -17,6 +17,7 @@ import priceBooksRouter from './routes/priceBooks.js';
 import searchRouter from './routes/search.js';
 import quotesRouter from './routes/quotes.js';
 import ordersRouter from './routes/orders.js';
+import specialRequestsRouter from './routes/specialRequests.js';
 import settingsRouter from './routes/settings.js';
 import documentsRouter from './routes/documents.js';
 import authRouter from './routes/auth.js';
@@ -78,6 +79,7 @@ app.use('/api/price-books', priceBooksRouter);
 app.use('/api/search', searchRouter);
 app.use('/api/quotes', quotesRouter);
 app.use('/api/orders', ordersRouter);
+app.use('/api/special-requests', specialRequestsRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/documents', documentsRouter);
 // Uploads arrive as application/octet-stream, which the JSON parser leaves alone
