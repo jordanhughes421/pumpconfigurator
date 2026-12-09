@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { doeRating, peiText } from '@magnum-opus/shared';
 import {
   DATA_SHEET_FORMATS, motorFullLoadAmps, availableFormats, chooseFormat, firePumpPoints, computeFullOperatingPoint, frictionCoefficient, perPumpSystem,
   readSystemInputs, solveSystem, speedForFlow, systemDesignFlow, systemDesignHead, type DataSheetFormat,
@@ -185,6 +186,19 @@ export function DataSheetPage() {
       {format === 'api610' && <Row label="Vapor pressure, absolute" value={config.vaporPressureBar != null ? u.fmt(Number(config.vaporPressureBar), 'pressure', u.system === 'us' ? 1 : 3) : notGiven} />}
     </Section>
   );
+  // US DOE rating as entered in model setup; never calculated here
+  const n = (v: string | null | undefined) => (v == null ? null : Number(v));
+  const doe = doeRating(type,
+    { doe_class: ps.model.doeClass ?? null, basic_model: ps.model.doeBasicModel ?? null, pei_cl: n(ps.model.peiCl), pei_vl: n(ps.model.peiVl) },
+    { speed_rpm: ps.speedRpm, basic_model: ps.doeBasicModel ?? null, pei_cl: n(ps.peiCl), pei_vl: n(ps.peiVl) });
+  const doeShown = doe.status === 'rated' || doe.status === 'above_limit' || doe.status === 'missing' || doe.status === 'unset';
+  const doeRows = doeShown && (
+    <>
+      <Row label="US DOE equipment class" value={doe.equipment_class ?? notGiven} />
+      {doe.basic_model && <Row label="DOE basic model" value={doe.basic_model} />}
+      <Row label="Pump energy index (PEI)" value={peiText(doe) ?? notGiven} />
+    </>
+  );
   const pumpSection = (
     <Section title="Pump">
       {format !== 'house' && <Row label="Type" value={`${type}, ${ps.model.family.name}`} />}
@@ -200,6 +214,7 @@ export function DataSheetPage() {
       {format !== 'house' && <Row label="Discharge nozzle" value={nozzle(ps.model.dischargeSizeMm, flange('discharge_flange'))} />}
       {format === 'api610' && <Row label="Maximum allowable working pressure" value={ps.model.maxPressureBar != null ? u.fmt(Number(ps.model.maxPressureBar), 'pressure') : notGiven} />}
       {format === 'api610' && <Row label="Maximum allowable temperature" value={ps.model.maxTemperatureC != null ? u.fmt(Number(ps.model.maxTemperatureC), 'temp') : notGiven} />}
+      {doeRows}
     </Section>
   );
   const performanceSection = (
@@ -435,9 +450,10 @@ export function DataSheetPage() {
           </Section>
         )}
 
-        {(blocks.length > 0 || warnings.length > 0) && (
+        {(blocks.length > 0 || warnings.length > 0 || (doeShown && doe.note)) && (
           <Section title="Open items">
             <ul className="list-disc pl-5 py-1 space-y-0.5">
+              {doeShown && doe.note && <li>US DOE: {doe.note}</li>}
               {[...blocks, ...warnings].slice(0, 12).map((m, i) => (
                 <li key={i}>
                   {m.component_key ? `${humanize(m.component_key)}: ` : ''}{humanizeText(m.message)}

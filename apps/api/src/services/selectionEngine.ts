@@ -1,10 +1,11 @@
 import { PrismaClient, Prisma } from '@prisma/client';
+import { ratingOf } from './doe.js';
 import type {
   DutyPoint, SiteConstraints, PumpCandidate, HITypeCode, FlowRegime,
   CandidateDutyPerformance, ScoreComponent, CurveSet,
 } from '@magnum-opus/shared';
 import {
-  findTrimForDuty, scaleCurveByTrim, findBepFlow, evaluatePerformanceAtFlow, classifyOperatingRegion,
+  findTrimForDuty, scaleCurveByTrim, scaleCurveBySpeed, evaluateCurve, findBepFlow, evaluatePerformanceAtFlow, classifyOperatingRegion,
 } from '@magnum-opus/shared';
 import { getReferenceCurveSet } from './curveEngine.js';
 
@@ -89,18 +90,72 @@ export function evaluateDutyOnCurves(
   };
 }
 
+/** Motor slip: a pump rated up to this far under the nominal speed runs on that motor. */
+const SLIP_ALLOWANCE = 0.05;
+
+/** Does a pump rated at pumpRpm suit a fixed speed driver of nominal wantedRpm (1800 covers 1750 and 1780)? */
+export function speedMatches(pumpRpm: number, wantedRpm: number): boolean {
+  return pumpRpm <= wantedRpm * 1.005 && pumpRpm >= wantedRpm * (1 - SLIP_ALLOWANCE);
+}
+
+/** The speed range of a search with a variable speed drive, or null for a fixed speed search. */
+export function speedRange(c: Pick<SiteConstraints, 'vfd' | 'speed_min_rpm' | 'speed_max_rpm'>): { min: number; max: number } | null {
+  if (!c.vfd || !(Number(c.speed_min_rpm) > 0) || !(Number(c.speed_max_rpm) > 0)) return null;
+  const a = Number(c.speed_min_rpm), b = Number(c.speed_max_rpm);
+  return { min: Math.min(a, b), max: Math.max(a, b) };
+}
+
+/**
+ * The speeds a pump may run at inside a drive's range: never above its catalog
+ * speed. Null when the whole range is above what the pump is rated for.
+ */
+export function usableSpeeds(ratedRpm: number, range: { min: number; max: number }): { low: number; top: number } | null {
+  const top = Math.min(range.max, ratedRpm);
+  return range.min > top ? null : { low: range.min, top };
+}
+
+/**
+ * The speed, inside low..top, at which the reference impeller passes through the
+ * duty point. A pump that is short of head even at the top speed runs at the top;
+ * one with too much head at the lowest speed runs there and is trimmed for the rest.
+ */
+export function speedForDuty(
+  ref: CurveSet, duty: Pick<DutyPoint, 'flow_m3h' | 'head_m'>, low: number, top: number,
+): number {
+  if (ref.HQ.representation !== 'polynomial') return top;
+  const headAt = (rpm: number) => {
+    const hq = scaleCurveBySpeed(ref, rpm).HQ;
+    // Past the end of the slowed curve the pump cannot pass the flow: no head.
+    if (duty.flow_m3h > hq.valid_q_max) return 0;
+    return evaluateCurve(hq, duty.flow_m3h);
+  };
+  if (!(headAt(top) > duty.head_m)) return top;
+  if (headAt(low) >= duty.head_m) return low;
+  let a = low, b = top;
+  for (let i = 0; i < 40 && b - a > 0.5; i++) {
+    const mid = (a + b) / 2;
+    if (headAt(mid) >= duty.head_m) b = mid; else a = mid;
+  }
+  return Math.round(b);
+}
+
 // --- Data access ---------------------------------------------------------------
 
 /** Load the size's reference curves and evaluate the duty on them; null when it has none. */
 async function evaluateAtDuty(
   sizeId: string, duty: DutyPoint, minImpellerMm: number, maxImpellerMm: number,
-): Promise<CandidateDutyPerformance | null> {
+  speeds: { low: number; top: number } | null, ratedRpm: number,
+): Promise<{ atDuty: CandidateDutyPerformance | null; speed: number }> {
   try {
     const ref = await getReferenceCurveSet(sizeId);
-    if (!ref) return null;
-    return evaluateDutyOnCurves(ref, duty, minImpellerMm, maxImpellerMm);
+    // Without curves a pump is judged on its rated values, at the nearest speed it may run at.
+    if (!ref) return { atDuty: null, speed: speeds ? speeds.top : ratedRpm };
+    if (!speeds) return { atDuty: evaluateDutyOnCurves(ref, duty, minImpellerMm, maxImpellerMm), speed: ratedRpm };
+    const speed = speedForDuty(ref, duty, speeds.low, speeds.top);
+    const atSpeed = speed === ref.speed_rpm ? ref : scaleCurveBySpeed(ref, speed);
+    return { atDuty: evaluateDutyOnCurves(atSpeed, duty, minImpellerMm, maxImpellerMm), speed };
   } catch {
-    return null;
+    return { atDuty: null, speed: speeds ? speeds.top : ratedRpm };
   }
 }
 
@@ -122,9 +177,13 @@ export async function findCandidates(
   // Step 1 — Query pump sizes within the operating envelope
   // Using $queryRaw because the compound join + range filter on both flow AND head
   // with multipliers is cleaner in SQL than chained Prisma where clauses across 3 relations.
+  const range = speedRange(constraints);
   const dutyFlow = new Prisma.Decimal(duty.flow_m3h);
   const dutyHeadMin = new Prisma.Decimal(duty.head_m);
   const dutyHeadMax = new Prisma.Decimal(duty.head_m * 1.3);
+  // With a drive a pump may be slowed down, so a larger or higher-head size can
+  // still fit: the envelope is checked per pump at its running speed below.
+  const anyEnvelope = range !== null;
 
   interface RawCandidate {
     size_id: string;
@@ -143,6 +202,15 @@ export async function findCandidates(
     min_impeller_mm: Prisma.Decimal;
     max_impeller_mm: Prisma.Decimal;
     speed_rpm: number;
+    min_flow_m3h: Prisma.Decimal;
+    max_flow_m3h: Prisma.Decimal;
+    doe_class: string | null;
+    model_basic_model: string | null;
+    model_pei_cl: Prisma.Decimal | null;
+    model_pei_vl: Prisma.Decimal | null;
+    size_basic_model: string | null;
+    size_pei_cl: Prisma.Decimal | null;
+    size_pei_vl: Prisma.Decimal | null;
   }
 
   const raw = await prisma.$queryRaw<RawCandidate[]>`
@@ -162,14 +230,22 @@ export async function findCandidates(
       ps.impeller_diameter_mm,
       pm.min_impeller_mm,
       pm.max_impeller_mm,
-      ps.speed_rpm
+      ps.speed_rpm,
+      ps.min_flow_m3h,
+      ps.max_flow_m3h,
+      pm.doe_class,
+      pm.doe_basic_model AS model_basic_model,
+      pm.pei_cl AS model_pei_cl,
+      pm.pei_vl AS model_pei_vl,
+      ps.doe_basic_model AS size_basic_model,
+      ps.pei_cl AS size_pei_cl,
+      ps.pei_vl AS size_pei_vl
     FROM pump_size ps
     JOIN pump_model pm ON ps.model_id = pm.id
     JOIN pump_family pf ON pm.family_id = pf.id
-    WHERE ps.min_flow_m3h <= ${dutyFlow}
-      AND ps.max_flow_m3h >= ${dutyFlow}
+    WHERE ps.max_flow_m3h >= ${dutyFlow}
       AND ps.rated_head_m >= ${dutyHeadMin}
-      AND ps.rated_head_m <= ${dutyHeadMax}
+      AND (${anyEnvelope} OR (ps.min_flow_m3h <= ${dutyFlow} AND ps.rated_head_m <= ${dutyHeadMax}))
   `;
 
   // Step 2 — Filter by constraints
@@ -182,24 +258,47 @@ export async function findCandidates(
     }
   }
 
-  if (constraints.driver_speed_rpm) {
-    candidates = candidates.filter(c => c.speed_rpm === constraints.driver_speed_rpm);
+  if (constraints.hi_type_codes && constraints.hi_type_codes.length > 0) {
+    const wanted = new Set<string>(constraints.hi_type_codes);
+    candidates = candidates.filter(c => wanted.has(c.hi_type_code));
+  }
+
+  const speedsOf = new Map<string, { low: number; top: number }>();
+  if (range) {
+    candidates = candidates.filter(c => {
+      const speeds = usableSpeeds(c.speed_rpm, range);
+      if (!speeds) return false;
+      speedsOf.set(c.size_id, speeds);
+      return true;
+    });
+  } else if (constraints.driver_speed_rpm) {
+    const wanted = constraints.driver_speed_rpm;
+    candidates = candidates.filter(c => speedMatches(c.speed_rpm, wanted));
   }
 
   // Step 3 — Evaluate each candidate at the duty point, then score and rank.
   // Scoring uses performance at the duty flow on the trimmed curve when the size
   // has curves, and falls back to catalog rated values when it does not.
-  const atDutyList = await Promise.all(
-    candidates.map(c => evaluateAtDuty(c.size_id, duty, Number(c.min_impeller_mm), Number(c.max_impeller_mm))),
+  const evaluated = await Promise.all(
+    candidates.map(c => evaluateAtDuty(
+      c.size_id, duty, Number(c.min_impeller_mm), Number(c.max_impeller_mm), speedsOf.get(c.size_id) ?? null, c.speed_rpm,
+    )),
   );
 
-  const scored: PumpCandidate[] = candidates.map((c, i) => {
-    const atDuty = atDutyList[i];
-    const ratedFlow = Number(c.rated_flow_m3h);
-    const ratedHead = Number(c.rated_head_m);
+  const scored: (PumpCandidate | null)[] = candidates.map((c, i) => {
+    const { atDuty, speed } = evaluated[i];
+    // Rated values follow the running speed by the affinity laws.
+    const r = speed / c.speed_rpm;
+    const ratedFlow = Number(c.rated_flow_m3h) * r;
+    const ratedHead = Number(c.rated_head_m) * r * r;
+    if (range) {
+      // The envelope at the running speed, as the fixed speed search checks it in SQL.
+      const inFlow = Number(c.min_flow_m3h) * r <= duty.flow_m3h && Number(c.max_flow_m3h) * r >= duty.flow_m3h;
+      if (!inFlow || ratedHead > duty.head_m * 1.3) return null;
+    }
     const ratedEfficiency = Number(c.rated_efficiency ?? 0);
-    const ratedPower = Number(c.rated_power_kw ?? 0);
-    const ratedNpshr = Number(c.rated_npshr_m ?? 0);
+    const ratedPower = Number(c.rated_power_kw ?? 0) * r * r * r;
+    const ratedNpshr = Number(c.rated_npshr_m ?? 0) * r * r;
 
     const { score, pct_of_bep, operating_region, breakdown } = scoreCandidate(
       duty,
@@ -222,17 +321,21 @@ export async function findCandidates(
       impeller_diameter_mm: Number(c.impeller_diameter_mm),
       min_impeller_mm: Number(c.min_impeller_mm),
       max_impeller_mm: Number(c.max_impeller_mm),
-      speed_rpm: c.speed_rpm,
+      speed_rpm: speed,
+      ...(speed !== c.speed_rpm ? { rated_speed_rpm: c.speed_rpm } : {}),
       score,
       pct_of_bep,
       operating_region,
       at_duty: atDuty,
       score_breakdown: breakdown,
+      doe: ratingOf(c.hi_type_code,
+        { doeClass: c.doe_class, doeBasicModel: c.model_basic_model, peiCl: c.model_pei_cl, peiVl: c.model_pei_vl },
+        { speedRpm: c.speed_rpm, doeBasicModel: c.size_basic_model, peiCl: c.size_pei_cl, peiVl: c.size_pei_vl }),
     };
   });
 
   // Step 4 — Filter out score ≤ 0, sort descending
   return scored
-    .filter(c => c.score > 0)
+    .filter((c): c is PumpCandidate => c !== null && c.score > 0)
     .sort((a, b) => b.score - a.score);
 }

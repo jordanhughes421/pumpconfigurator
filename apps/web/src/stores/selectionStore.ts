@@ -23,7 +23,7 @@ interface SelectionState {
 
 export const useSelectionStore = create<SelectionState>((set, get) => ({
   dutyPoint: { flow_m3h: 100, head_m: 50, npsha_m: 8, fluid_sg: 1.0, fluid_viscosity_cst: 1.0, fluid_temperature_c: 20, fluid_type: 'water' },
-  constraints: { installation_type: 'horizontal', vfd: false },
+  constraints: { hi_type_codes: [], vfd: false },
   candidates: [],
   selectedSizeId: null,
   isSearching: false,
@@ -41,7 +41,14 @@ export const useSelectionStore = create<SelectionState>((set, get) => ({
     try {
       const candidates = await apiPost<PumpCandidate[]>('/api/pumps/search', {
         duty,
-        constraints: { ...constraints, certifications },
+        // Fixed speed sends the one speed, a drive sends the range; never both.
+        constraints: {
+          ...constraints,
+          driver_speed_rpm: constraints.vfd ? undefined : constraints.driver_speed_rpm,
+          speed_min_rpm: constraints.vfd ? constraints.speed_min_rpm : undefined,
+          speed_max_rpm: constraints.vfd ? constraints.speed_max_rpm : undefined,
+          certifications,
+        },
       });
       set({ candidates, isSearching: false, searchedDuty: duty, searchedConstraints: constraints });
     } catch (err: any) {

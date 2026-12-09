@@ -12,6 +12,7 @@ import {
 } from '../services/modelParts.js';
 import { CLASH_CHOICES, NumberClashError, generatePartNumbers, updatePartNumber } from '../services/partNumbering.js';
 import { createConstruction, deleteConstruction, getConstructions, updateConstruction } from '../services/constructions.js';
+import { getDoeSetup, setModelDoe, setSizeDoe } from '../services/doe.js';
 import { addDimension, getDataSheetSetup, removeDimension, setDataSheetFormats, setDimension } from '../services/dimensions.js';
 import { seesCost } from '../services/auth.js';
 import { assignCurveSet } from '../services/curveSets.js';
@@ -453,6 +454,29 @@ router.delete('/models/:id/dimensions/:key', async (req, res, next) => {
   try {
     await removeDimension(req.params.id, req.params.key);
     res.json(await getDataSheetSetup(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// --- US DOE pump ratings: class, basic model and PEI, entered by the manufacturer ---
+
+// GET /api/pumps/models/:id/doe — The model's DOE values, each size's own values and the rating that applies
+router.get('/models/:id/doe', async (req, res, next) => {
+  try { res.json(await getDoeSetup(req.params.id)); } catch (err) { sendPartError(err, res, next); }
+});
+
+// PUT /api/pumps/models/:id/doe — { doe_class?, basic_model?, pei_cl?, pei_vl? } null clears
+router.put('/models/:id/doe', async (req, res, next) => {
+  try {
+    await setModelDoe(req.params.id, req.body ?? {});
+    res.json(await getDoeSetup(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// PUT /api/pumps/models/:id/doe/sizes/:sizeId — { basic_model?, pei_cl?, pei_vl? } a size's own values; null falls back to the model
+router.put('/models/:id/doe/sizes/:sizeId', async (req, res, next) => {
+  try {
+    await setSizeDoe(req.params.id, req.params.sizeId, req.body ?? {});
+    res.json(await getDoeSetup(req.params.id));
   } catch (err) { sendPartError(err, res, next); }
 });
 
