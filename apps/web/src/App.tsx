@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, type ComponentType } from 'react';
 import { Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { installUnsavedGuard } from './lib/unsavedChanges';
 import { QuotePage } from './pages/QuotePage';
+import { OrderPackPage } from './pages/OrderPackPage';
 import { PublicQuotePage } from './pages/PublicQuotePage';
 import { ProjectListPage } from './pages/ProjectListPage';
 import { ProjectDetailPage } from './pages/ProjectDetailPage';
@@ -162,6 +163,7 @@ function Shell() {
           <Route path="/projects/:projectId/configure/:configId/life-cycle" element={<LifeCyclePage />} />
           <Route path="/quotes" element={<QuoteListPage />} />
           <Route path="/quotes/:quoteId" element={<QuotePage />} />
+          <Route path="/orders/:orderId" element={<OrderPackPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/catalog/models/:modelId" element={<ModelSetupPage />} />

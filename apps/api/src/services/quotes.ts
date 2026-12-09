@@ -278,6 +278,7 @@ async function loadQuote(id: string) {
           lines: { include: LINE_INCLUDE, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] },
           revisions: { orderBy: { revision: 'asc' } },
           share: true,
+          orderPack: { select: { id: true, number: true, createdAt: true } },
         },
       })
     : null;
@@ -472,6 +473,8 @@ export async function getQuote(id: string, role: string | null = null) {
     acceptance: quote.acceptedAt && {
       at: quote.acceptedAt, by: quote.acceptedBy, email: quote.acceptedEmail, po: quote.acceptedPo, note: quote.acceptedNote, revision: quote.acceptedRevision,
     },
+    /** The order pack engineering builds from, once the quote is won and the pack is made */
+    order_pack: quote.orderPack && { id: quote.orderPack.id, number: quote.orderPack.number, created_at: quote.orderPack.createdAt },
     /** What has changed since the last issued revision; empty when nothing was issued yet */
     changes_since_issue: changes,
     /** Pumps of the project that are not on the quote */
@@ -565,6 +568,11 @@ export async function compareRevisions(id: string, from: unknown, to: unknown) {
     currency: b.snapshot.price_book?.currency ?? a.snapshot.price_book?.currency ?? null,
     changes: compareSnapshots(a.snapshot, b.snapshot),
   };
+}
+
+/** The quote's pumps as they stand now, priced live; for screens that compare against an issued revision. */
+export async function liveQuoteSnapshot(id: string): Promise<QuoteSnapshot> {
+  return liveSnapshot(await loadQuote(id));
 }
 
 /** Only a quote that was never issued can be deleted; an issued one is a record. */
