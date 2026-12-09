@@ -17,6 +17,7 @@ import { PumpPageTabs } from '../components/PumpPageTabs';
 import { SheetBrand } from '../components/SheetBrand';
 import { SheetFooter } from '../components/SheetFooter';
 import { TestChart } from '../components/TestChart';
+import { useUnsavedChanges } from '../lib/unsavedChanges';
 
 // Shop test results of one built pump: readings typed, pasted or read from a
 // CSV file, corrected to the rated speed and judged at the guarantee point with
@@ -83,6 +84,7 @@ export function TestPage() {
   const [tests, setTests] = useState<SavedTest[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const selectedId = params.get('test');

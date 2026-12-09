@@ -8,9 +8,11 @@ import { useAuth } from '../lib/auth';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { useProjectStore } from '../stores/projectStore';
 import { CERTIFICATION_CODES, type CertificationCode } from '@magnum-opus/shared';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 export function ProjectListPage() {
   const { projects, loading, fetchProjects, createProject } = useProjectStore();
+  useDocumentTitle('Projects');
   const navigate = useNavigate();
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState('');

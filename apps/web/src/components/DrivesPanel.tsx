@@ -229,7 +229,7 @@ function DriveForm({ initial, onSave, onCancel }: { initial?: Drive; onSave: (da
   );
 
   return (
-    <div className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 space-y-3 whitespace-normal">
+    <div data-guard className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 space-y-3 whitespace-normal">
       <h4 className="text-sm font-medium text-zinc-300">{initial ? 'Edit drive' : 'New drive'}</h4>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {text('Manufacturer', 'manufacturer', { autoFocus: true })}

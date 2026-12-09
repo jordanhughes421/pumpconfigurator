@@ -10,6 +10,7 @@ import { ModelHistory } from '../components/ModelHistory';
 import { DataSheetSetup } from '../components/DataSheetSetup';
 import { DoeSection } from '../components/DoeSection';
 import { DocumentLinks, DocumentRef, type DocumentRow } from '../components/DocumentLinks';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 // Parts list of one pump model: which part types of its pump type the model uses,
 // how many, and which materials are allowed for each part.
@@ -88,6 +89,7 @@ export function ModelSetupPage() {
   const { modelId } = useParams<{ modelId: string }>();
   const base = `/api/pumps/models/${modelId}/parts`;
   const [list, setList] = useState<PartsList | null>(null);
+  useDocumentTitle(list ? `Model setup ${list.model.model_code}` : 'Model setup');
   const [allMaterials, setAllMaterials] = useState<CatalogMaterial[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

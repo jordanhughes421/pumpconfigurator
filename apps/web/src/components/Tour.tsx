@@ -50,6 +50,9 @@ export function TourPanel() {
     if (!step) return;
     if (step.search) {
       const s = useSelectionStore.getState();
+      // The search belongs to the project the step opens
+      const project = /^\/projects\/([^/?]+)/.exec(step.path)?.[1];
+      if (project) s.openProject(project);
       s.setDutyPoint(step.search);
       void s.searchPumps([]);
     }

@@ -21,7 +21,7 @@ function SignInScreen() {
 
   return (
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center px-4">
-      <form onSubmit={submit} className="w-full max-w-sm border border-zinc-800 bg-zinc-900 rounded-lg p-6 space-y-4">
+      <form data-no-guard onSubmit={submit} className="w-full max-w-sm border border-zinc-800 bg-zinc-900 rounded-lg p-6 space-y-4">
         <div>
           <h1 className="text-lg font-semibold text-zinc-100 tracking-tight">Magnum Opus</h1>
           <p className="text-sm text-zinc-400 mt-1">Sign in to continue.</p>

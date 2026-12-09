@@ -7,10 +7,16 @@ import { CertificationBar } from '../components/CertificationBar';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { useUnits } from '../lib/units';
 import { useAuth } from '../lib/auth';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
+import { usePersistentState } from '../lib/usePersistentState';
 
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const { activeProject, loading, fetchProject, duplicateProject } = useProjectStore();
+  useDocumentTitle(activeProject?.name ?? 'Project');
+  const [pumpQuery, setPumpQuery] = useState('');
+  const [pumpType, setPumpType] = useState('');
+  const [pumpSort, setPumpSort] = usePersistentState<PumpSort>('mo.pumpSort', 'listed', PUMP_SORTS.map(s => s.key));
   const { can } = useAuth();
   const [copying, setCopying] = useState<{ name: string; includeQuotes: boolean } | null>(null);
   const [copyBusy, setCopyBusy] = useState(false);
@@ -61,6 +67,8 @@ export function ProjectDetailPage() {
   }
 
   const configs = activeProject.configurations || [];
+  const types = [...new Set(configs.map(c => c.pumpSize.model.family.hiTypeCode))].sort();
+  const shown = sortPumps(filterPumps(configs, pumpQuery, pumpType), pumpSort);
 
   return (
     <div>
@@ -147,7 +155,37 @@ export function ProjectDetailPage() {
         activeCerts={activeProject.certifications}
       />
 
-      <h3 className="text-sm font-medium text-zinc-400 mt-6 mb-3">Pumps ({configs.length})</h3>
+      <div className="mt-6 mb-3 flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-medium text-zinc-400 mr-auto">
+          Pumps ({shown.length === configs.length ? configs.length : `${shown.length} of ${configs.length}`})
+        </h3>
+        {configs.length > 1 && (
+          <div role="search" className="flex flex-wrap items-center gap-2 text-xs">
+            <input
+              type="search"
+              aria-label="Find a pump"
+              placeholder="Find tag, service, model..."
+              value={pumpQuery}
+              onChange={e => setPumpQuery(e.target.value)}
+              className="w-44 px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-zinc-100 focus:outline-none focus:border-blue-500"
+            />
+            {types.length > 1 && (
+              <select aria-label="Pump type" value={pumpType} onChange={e => setPumpType(e.target.value)}
+                className="px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-zinc-200">
+                <option value="">All types</option>
+                {types.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            )}
+            <label className="flex items-center gap-1 text-zinc-500">
+              Sort
+              <select aria-label="Sort pumps" value={pumpSort} onChange={e => setPumpSort(e.target.value as PumpSort)}
+                className="px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-zinc-200">
+                {PUMP_SORTS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+              </select>
+            </label>
+          </div>
+        )}
+      </div>
 
       {configs.length === 0 ? (
         <div className="p-5 border border-zinc-800 rounded-lg bg-zinc-900 text-sm">
@@ -166,8 +204,14 @@ export function ProjectDetailPage() {
         </div>
       ) : (
         <>
+        {shown.length === 0 && (
+          <p className="text-sm text-zinc-500">
+            No pump matches.{' '}
+            <button type="button" onClick={() => { setPumpQuery(''); setPumpType(''); }} className="text-blue-400 hover:text-blue-300">Show all pumps</button>
+          </p>
+        )}
         <div className="grid gap-3 lg:grid-cols-2">
-          {configs.map(c => {
+          {shown.map(c => {
             const open = `/projects/${projectId}/configure/${c.id}`;
             return (
               <div key={c.id} className="p-4 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-700 transition-colors">
@@ -225,6 +269,46 @@ export function ProjectDetailPage() {
       <QuoteList projectId={projectId!} canCreate={configs.length > 0} />
     </div>
   );
+}
+
+type PumpSort = 'listed' | 'tag' | 'type' | 'flow' | 'head' | 'updated' | 'status';
+const PUMP_SORTS: { key: PumpSort; label: string }[] = [
+  { key: 'listed', label: 'As added' },
+  { key: 'tag', label: 'Tag' },
+  { key: 'type', label: 'Pump type' },
+  { key: 'flow', label: 'Flow' },
+  { key: 'head', label: 'Head' },
+  { key: 'updated', label: 'Last changed' },
+  { key: 'status', label: 'Needs attention first' },
+];
+
+type ProjectPump = NonNullable<NonNullable<ReturnType<typeof useProjectStore.getState>['activeProject']>['configurations']>[number];
+
+function filterPumps(list: ProjectPump[], query: string, type: string): ProjectPump[] {
+  const q = query.trim().toLowerCase();
+  return list.filter(c => {
+    if (type && c.pumpSize.model.family.hiTypeCode !== type) return false;
+    if (!q) return true;
+    return [c.tagNumber, c.service, c.pumpSize.model.modelCode, c.pumpSize.sizeDesignation, c.pumpSize.model.family.hiTypeCode]
+      .some(v => v && String(v).toLowerCase().includes(q));
+  });
+}
+
+const STATUS_ORDER: Record<string, number> = { invalid: 0, warning: 1, pending: 2, valid: 3 };
+
+function sortPumps(list: ProjectPump[], by: PumpSort): ProjectPump[] {
+  if (by === 'listed') return list;
+  const label = (c: ProjectPump) => (c.tagNumber || c.pumpSize.model.modelCode || '').toString();
+  const num = (v: unknown) => (v == null || v === '' ? -Infinity : Number(v));
+  const cmp: Record<Exclude<PumpSort, 'listed'>, (a: ProjectPump, b: ProjectPump) => number> = {
+    tag: (a, b) => label(a).localeCompare(label(b), undefined, { numeric: true }),
+    type: (a, b) => a.pumpSize.model.family.hiTypeCode.localeCompare(b.pumpSize.model.family.hiTypeCode) || label(a).localeCompare(label(b), undefined, { numeric: true }),
+    flow: (a, b) => num(b.dutyFlowM3h) - num(a.dutyFlowM3h),
+    head: (a, b) => num(b.dutyHeadM) - num(a.dutyHeadM),
+    updated: (a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')),
+    status: (a, b) => (STATUS_ORDER[a.validationStatus] ?? 2) - (STATUS_ORDER[b.validationStatus] ?? 2),
+  };
+  return [...list].sort(cmp[by]);
 }
 
 function Fact({ label, value }: { label: string; value: string }) {

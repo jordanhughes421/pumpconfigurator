@@ -4,6 +4,7 @@ import { useCompanyStore } from '../stores/companyStore';
 import { SheetBrand } from '../components/SheetBrand';
 import { UsersPanel } from '../components/UsersPanel';
 import { ErrorsPanel } from '../components/ErrorsPanel';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 /** Longest side of the stored logo in pixels: sharp in print at the size it is shown, small to store. */
 const MAX_SIDE = 640;
@@ -35,6 +36,7 @@ const inputCls = 'w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded te
 
 export function SettingsPage() {
   const { company, loaded, load, save } = useCompanyStore();
+  useDocumentTitle('Settings');
   const [name, setName] = useState('');
   const [contact, setContact] = useState('');
   const [error, setError] = useState('');

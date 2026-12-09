@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useGeometryStore } from '../stores/geometryStore';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 export function GeometryDashboard() {
   const { modelSummaries, loading, fetchModelSummaries } = useGeometryStore();
+  useDocumentTitle('Geometry');
 
   useEffect(() => { fetchModelSummaries(); }, [fetchModelSummaries]);
 
