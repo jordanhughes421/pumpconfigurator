@@ -6,10 +6,28 @@ import { QuoteList } from '../components/QuoteList';
 import { CertificationBar } from '../components/CertificationBar';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { useUnits } from '../lib/units';
+import { useAuth } from '../lib/auth';
 
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
-  const { activeProject, loading, fetchProject } = useProjectStore();
+  const { activeProject, loading, fetchProject, duplicateProject } = useProjectStore();
+  const { can } = useAuth();
+  const [copying, setCopying] = useState<{ name: string; includeQuotes: boolean } | null>(null);
+  const [copyBusy, setCopyBusy] = useState(false);
+
+  const handleDuplicateJob = async () => {
+    if (!projectId || !copying) return;
+    setCopyBusy(true);
+    try {
+      const copy = await duplicateProject(projectId, { name: copying.name, includeQuotes: copying.includeQuotes });
+      setCopying(null);
+      navigate(`/projects/${copy.id}`);
+    } catch {
+      // The app-wide notice reports the failure.
+    } finally {
+      setCopyBusy(false);
+    }
+  };
   const { deleteConfiguration, duplicateConfiguration } = useConfigurationStore();
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -63,6 +81,15 @@ export function ProjectDetailPage() {
               Pump schedule
             </Link>
           )}
+          {can('projects') && (
+            <button
+              type="button"
+              onClick={() => setCopying(copying ? null : { name: `Copy of ${activeProject.name}`.slice(0, 200), includeQuotes: true })}
+              className="px-4 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition-colors"
+            >
+              Duplicate job
+            </button>
+          )}
           <button
             onClick={() => navigate(`/projects/${projectId}/select`)}
             className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500 transition-colors"
@@ -71,6 +98,49 @@ export function ProjectDetailPage() {
           </button>
         </div>
       </div>
+
+      {copying && (
+        <div className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 text-sm" data-testid="duplicate-job">
+          <h3 className="font-medium text-zinc-200 mb-1">Duplicate this job</h3>
+          <p className="text-zinc-400 mb-3">
+            Makes a new project with the same certifications and a copy of every pump: duty point, selection, trim and speed,
+            materials, motor, drive, baseplate, seal, BOM items and system. Issued revisions, customer links, acceptance and
+            discount approvals are not copied.
+          </p>
+          <label className="block text-xs text-zinc-400 mb-1" htmlFor="duplicate-name">Name of the new project</label>
+          <input
+            id="duplicate-name"
+            value={copying.name}
+            maxLength={200}
+            onChange={e => setCopying({ ...copying, name: e.target.value })}
+            onKeyDown={e => e.key === 'Enter' && handleDuplicateJob()}
+            className="w-full sm:max-w-md px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-zinc-100 focus:outline-none focus:border-blue-500"
+            autoFocus
+          />
+          <label className="mt-3 flex items-start gap-2 text-zinc-300">
+            <input
+              type="checkbox"
+              checked={copying.includeQuotes}
+              onChange={e => setCopying({ ...copying, includeQuotes: e.target.checked })}
+              className="mt-0.5"
+            />
+            <span>Copy the quotes as new drafts (customer, terms, discount and quantities)</span>
+          </label>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={handleDuplicateJob}
+              disabled={copyBusy}
+              className="px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50"
+            >
+              {copyBusy ? 'Duplicating\u2026' : 'Duplicate'}
+            </button>
+            <button type="button" onClick={() => setCopying(null)} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 rounded hover:bg-zinc-700">
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       <CertificationBar
         projectId={projectId!}

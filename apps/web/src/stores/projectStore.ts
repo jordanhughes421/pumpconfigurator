@@ -43,6 +43,8 @@ interface ProjectState {
   fetchProject: (id: string) => Promise<void>;
   createProject: (name: string, certifications: CertificationCode[]) => Promise<ProjectSummary>;
   updateProject: (id: string, data: { name?: string; certifications?: CertificationCode[] }) => Promise<void>;
+  /** Copy a job: its pumps with everything chosen on them, and its quotes as new drafts. */
+  duplicateProject: (id: string, opts: { name?: string; includeQuotes: boolean }) => Promise<{ id: string; pumps: number; quotes: number }>;
 }
 
 export const useProjectStore = create<ProjectState>((set, get) => ({
@@ -75,6 +77,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const project = await apiPost<ProjectSummary>('/api/projects', { name, certifications });
     set({ projects: [project, ...get().projects] });
     return project;
+  },
+
+  duplicateProject: async (id, { name, includeQuotes }) => {
+    const copy = await apiPost<{ id: string; pumps: number; quotes: number }>(`/api/projects/${id}/duplicate`, { name, include_quotes: includeQuotes });
+    return copy;
   },
 
   updateProject: async (id, data) => {
