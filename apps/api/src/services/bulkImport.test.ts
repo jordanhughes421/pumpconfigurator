@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import {
   type ColumnDef, coerceCell, diffRow, mapHeaders, normalizeHeader, parseCsv, parseNumber, readRows, summarize, toCsv,
 } from './importTable.js';
-import { KINDS, planMaterials, planPrices, type MaterialRecord, type PriceableItem } from './bulkImport.js';
+import {
+  IMPORT_KINDS, KINDS, columnChoices, planMaterials, planPrices, readFileTable, writeTemplateWorkbook, type MaterialRecord, type PriceableItem,
+} from './bulkImport.js';
 import { defaultOrientation, planPumps, type ExistingCatalog } from './importPumps.js';
 import { planPartNumbers, planPartsList, type ExistingModelPart, type ExistingPart } from './importParts.js';
 import { planDrivers, type DriverRecord } from './importDrivers.js';
@@ -379,5 +381,39 @@ describe('planDrivers', () => {
     expect(plan.map(p => p.action)).toEqual(['update', 'create', 'error']);
     expect(plan[0].changes).toEqual([{ column: 'has_bypass', from: false, to: true }]);
     expect(plan[2].issues.map(i => i.column)).toEqual(['output_current_a', 'voltage', 'enclosure']);
+  });
+});
+
+describe('Excel templates', () => {
+  it('offers pick lists for fixed choices, yes/no and catalog references', () => {
+    const lists = columnChoices(KINDS.part_numbers.columns, { model_code: ['A', 'B', 'A'] });
+    expect(lists.model_code).toEqual(['A', 'B']);
+    expect(columnChoices(KINDS.materials.columns).is_ferrous).toEqual(['yes', 'no']);
+    expect(columnChoices(KINDS.pumps.columns).hi_type_code).toContain('VS7');
+  });
+
+  for (const kind of IMPORT_KINDS) {
+    it(`${kind}: the blank template reads back with every heading, and the example row passes the checks`, async () => {
+      const info = KINDS[kind];
+      const file = await writeTemplateWorkbook(info, [], columnChoices(info.columns));
+      const blank = readRows(await readFileTable(file, kind), info.columns);
+      expect(blank.header.missing).toEqual([]);
+      expect(blank.header.unknown).toEqual([]);
+      expect(blank.fileProblems).toEqual(['The file has headings but no rows.']);
+
+      // The Example sheet, as if the user copied the row into the data sheet
+      const example = info.columns.map(c => c.example ?? null);
+      const read = readRows([info.columns.map(c => c.header), example], info.columns);
+      expect(read.rows[0].issues).toEqual([]);
+    });
+  }
+
+  it('a filled template reads back as the same values', async () => {
+    const info = KINDS.materials;
+    const row = { material_code: 'SS_CF8M', common_name: '316 (cast)', material_group: 'ss_austenitic', is_ferrous: true, density_kg_m3: 7750 };
+    const file = await writeTemplateWorkbook(info, [row], columnChoices(info.columns));
+    const read = readRows(await readFileTable(file, 'materials'), info.columns);
+    expect(read.fileProblems).toEqual([]);
+    expect(read.rows[0].values).toMatchObject(row);
   });
 });

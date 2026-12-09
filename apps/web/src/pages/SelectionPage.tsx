@@ -4,7 +4,7 @@ import { useProjectStore } from '../stores/projectStore';
 import { useSelectionStore } from '../stores/selectionStore';
 import { useConfigurationStore } from '../stores/configurationStore';
 import type { ReactNode } from 'react';
-import { peiText, LIQUID_KINDS, LIQUID_KIND_LABELS, glycolProperties, isGlycol, type LiquidKind, type PumpCandidate, type DutyPoint } from '@magnum-opus/shared';
+import { peiText, LIQUID_KINDS, LIQUID_KIND_LABELS, glycolProperties, isGlycol, type LiquidKind, type PumpCandidate, type DutyPoint, type HITypeCode, type SiteConstraints } from '@magnum-opus/shared';
 import { BADGE_TONE, doeBadge } from '../components/DoeSection';
 import { CurveThumb } from '../components/CurveThumb';
 import { useUnits } from '../lib/units';
@@ -14,10 +14,23 @@ import { CompareChart, COMPARE_COLORS } from '../components/CompareChart';
 
 const MAX_COMPARE = 3;
 
-const INSTALLATIONS: ['horizontal' | 'vertical' | 'inline', string][] = [
-  ['horizontal', 'Horizontal'], ['vertical', 'Vertical'], ['inline', 'Inline'],
+const TYPE_GROUPS: { name: string; codes: HITypeCode[] }[] = [
+  { name: 'Overhung', codes: ['OH1', 'OH2', 'OH3', 'OH4', 'OH5', 'OH6'] },
+  { name: 'Between bearings', codes: ['BB1', 'BB2', 'BB3', 'BB4', 'BB5'] },
+  { name: 'Vertically suspended', codes: ['VS1', 'VS2', 'VS3', 'VS4', 'VS5', 'VS6', 'VS7'] },
 ];
-const installLabel = (v?: string) => INSTALLATIONS.find(([k]) => k === v)?.[1] ?? 'Horizontal';
+/** Synchronous motor speeds offered for a fixed speed search, 2 to 24 poles. */
+const SPEEDS_60HZ = [3600, 1800, 1200, 900, 720, 600, 514, 450, 400, 360, 300];
+const SPEEDS_50HZ = [3000, 1500, 1000, 750, 600, 500, 428, 375, 333, 300];
+
+/** The pump types and speed of a search, in a few words. */
+function searchLimits(c: Partial<SiteConstraints> | null): string {
+  const types = c?.hi_type_codes?.length ? c.hi_type_codes.join(', ') : 'Any type';
+  const speed = c?.vfd
+    ? `VFD ${c.speed_min_rpm}\u2013${c.speed_max_rpm} rpm`
+    : c?.driver_speed_rpm ? `${c.driver_speed_rpm} rpm` : 'any speed';
+  return `${types} \u00B7 ${speed}`;
+}
 
 export function SelectionPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -37,6 +50,36 @@ export function SelectionPage() {
   // Phones: after a search the form folds into a one-line summary so the results come first.
   const [formOpen, setFormOpen] = useState(true);
   const [liquidOpen, setLiquidOpen] = useState(false);
+  const [speedError, setSpeedError] = useState('');
+  // A typed fixed speed, for one that is not in the list (kept when coming back to the page).
+  const [speedOther, setSpeedOther] = useState(() => {
+    const n = useSelectionStore.getState().constraints.driver_speed_rpm;
+    return !!n && ![...SPEEDS_60HZ, ...SPEEDS_50HZ].includes(n);
+  });
+  const chosenTypes: HITypeCode[] = constraints.hi_type_codes ?? [];
+  const rpmField = (id: string, label: string, key: 'speed_min_rpm' | 'speed_max_rpm' | 'driver_speed_rpm') => (
+    <div className="relative">
+      <input
+        id={id}
+        type="number"
+        step="any"
+        inputMode="numeric"
+        aria-label={label}
+        aria-invalid={!!speedError}
+        value={constraints[key] ?? ''}
+        onFocus={e => e.target.select()}
+        onChange={e => {
+          const v = parseFloat(e.target.value);
+          setConstraints({ [key]: isNaN(v) ? undefined : v });
+          setSpeedError('');
+        }}
+        className={`w-full pl-3 pr-12 py-2 bg-zinc-800 border rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+          speedError ? 'border-red-600' : 'border-zinc-700'
+        }`}
+      />
+      <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">rpm</span>
+    </div>
+  );
   useEffect(() => { setCompare([]); }, [candidates]);
   const toggleCompare = (id: string) => setCompare(prev =>
     prev.includes(id) ? prev.filter(x => x !== id) : prev.length >= MAX_COMPARE ? prev : [...prev, id]);
@@ -53,9 +96,16 @@ export function SelectionPage() {
     if (!(Number(num('head_m')) > 0)) errors.head_m = 'Enter a head greater than 0';
     if (num('npsha_m') === undefined || Number(num('npsha_m')) < 0) errors.npsha_m = 'Enter NPSH available (0 or more)';
     if (num('fluid_sg') !== undefined && !(Number(num('fluid_sg')) > 0)) errors.fluid_sg = 'Must be greater than 0';
+    let speedProblem = '';
+    if (constraints.vfd) {
+      const lo = Number(constraints.speed_min_rpm), hi = Number(constraints.speed_max_rpm);
+      if (!(lo > 0) || !(hi > 0)) speedProblem = 'Enter the lowest and highest speed';
+      else if (lo > hi) speedProblem = 'The lowest speed must not be above the highest';
+    }
+    setSpeedError(speedProblem);
     setFieldErrors(errors);
     if (errors.fluid_sg) setLiquidOpen(true);
-    if (Object.keys(errors).length > 0) { setFormOpen(true); return; }
+    if (Object.keys(errors).length > 0 || speedProblem) { setFormOpen(true); return; }
     await searchPumps(activeProject?.certifications || []);
     // On a phone the results take the place of the form; it stays open when there is nothing to show.
     const after = useSelectionStore.getState();
@@ -134,7 +184,6 @@ export function SelectionPage() {
     dutyPoint.fluid_sg !== undefined ? `SG ${dutyPoint.fluid_sg}` : null,
     dutyPoint.fluid_viscosity_cst !== undefined ? `${dutyPoint.fluid_viscosity_cst} cSt` : null,
     dutyPoint.fluid_temperature_c !== undefined ? u.fmt(dutyPoint.fluid_temperature_c, 'temp') : null,
-    constraints.vfd ? 'VFD' : null,
   ].filter(Boolean).join(' \u00B7 ');
 
   // Built-in liquids: a glycol mixture fills SG and viscosity from its strength and temperature
@@ -201,7 +250,7 @@ export function SelectionPage() {
                   {u.fmt(Number(searchedDuty.flow_m3h), 'flow')} at {u.fmt(Number(searchedDuty.head_m), 'head')}
                 </div>
                 <div className="text-xs text-zinc-400 mt-0.5">
-                  NPSH available {u.fmt(Number(searchedDuty.npsha_m), 'head')} {'\u00B7'} {installLabel(searchedConstraints?.installation_type)}
+                  NPSH available {u.fmt(Number(searchedDuty.npsha_m), 'head')} {'\u00B7'} {searchLimits(searchedConstraints)}
                 </div>
               </div>
               <button
@@ -228,27 +277,113 @@ export function SelectionPage() {
               <div className="mt-3">
                 {numField('NPSH available', 'npsha_m', { q: 'head' })}
               </div>
-              <div className="mt-3">
-                <div id="duty-installation-label" className="text-xs text-zinc-400 mb-1">Installation</div>
-                <div role="radiogroup" aria-labelledby="duty-installation-label" className="grid grid-cols-3 rounded border border-zinc-700 overflow-hidden">
-                  {INSTALLATIONS.map(([value, label]) => {
-                    const on = (constraints.installation_type || 'horizontal') === value;
-                    return (
-                      <button
-                        key={value}
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        onClick={() => setConstraints({ installation_type: value })}
-                        className={`px-2 py-2 text-sm border-l border-zinc-700 first:border-l-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-blue-500 ${
-                          on ? 'bg-blue-600 text-white' : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
-                        }`}
-                      >
-                        {label}
+              <div className="mt-4">
+                <div className="flex items-baseline justify-between gap-2 mb-1.5">
+                  <span id="duty-types-label" className="text-xs text-zinc-400">Pump type</span>
+                  <span className="text-[11px] text-zinc-500">
+                    {chosenTypes.length === 0 ? 'Any type' : `${chosenTypes.length} chosen`}
+                    {chosenTypes.length > 0 && (
+                      <button type="button" onClick={() => setConstraints({ hi_type_codes: [] })} className="ml-2 text-zinc-300 hover:text-zinc-100 underline underline-offset-2">
+                        Clear
                       </button>
+                    )}
+                  </span>
+                </div>
+                <div role="group" aria-labelledby="duty-types-label" className="space-y-2">
+                  {TYPE_GROUPS.map(g => {
+                    const allOn = g.codes.every(c => chosenTypes.includes(c));
+                    return (
+                      <div key={g.name}>
+                        <button
+                          type="button"
+                          aria-pressed={allOn}
+                          onClick={() => setConstraints({
+                            hi_type_codes: allOn ? chosenTypes.filter(c => !g.codes.includes(c)) : [...new Set([...chosenTypes, ...g.codes])],
+                          })}
+                          className={`text-[11px] mb-1 hover:text-zinc-100 ${allOn ? 'text-blue-300' : 'text-zinc-500'}`}
+                          title={allOn ? `Remove every ${g.name.toLowerCase()} type` : `Choose every ${g.name.toLowerCase()} type`}
+                        >
+                          {g.name}
+                        </button>
+                        <div className="grid grid-cols-7 gap-1">
+                          {g.codes.map(code => {
+                            const on = chosenTypes.includes(code);
+                            return (
+                              <button
+                                key={code}
+                                type="button"
+                                aria-pressed={on}
+                                onClick={() => setConstraints({ hi_type_codes: on ? chosenTypes.filter(c => c !== code) : [...chosenTypes, code] })}
+                                className={`py-1.5 rounded border font-mono text-xs focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 ${
+                                  on ? 'border-blue-500 bg-blue-600 text-white' : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:border-zinc-500'
+                                }`}
+                              >
+                                {code}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
+              </div>
+              <div className="mt-4">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label htmlFor={constraints.vfd ? 'duty-speed-min' : 'duty-speed'} className="text-xs text-zinc-400">Speed</label>
+                  <label className="flex items-center gap-1.5 text-xs text-zinc-300">
+                    <input
+                      type="checkbox"
+                      checked={constraints.vfd || false}
+                      onChange={e => {
+                        const top = constraints.speed_max_rpm ?? constraints.driver_speed_rpm ?? 1800;
+                        setConstraints(e.target.checked
+                          ? { vfd: true, speed_max_rpm: top, speed_min_rpm: constraints.speed_min_rpm ?? Math.round(top / 2) }
+                          : { vfd: false });
+                        setSpeedError('');
+                      }}
+                      className="rounded border-zinc-600 bg-zinc-800"
+                    />
+                    Variable speed drive (VFD)
+                  </label>
+                </div>
+                {constraints.vfd ? (
+                  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                    {rpmField('duty-speed-min', 'Lowest speed (rpm)', 'speed_min_rpm')}
+                    <span className="text-xs text-zinc-500">to</span>
+                    {rpmField('duty-speed-max', 'Highest speed (rpm)', 'speed_max_rpm')}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      id="duty-speed"
+                      value={speedOther ? 'other' : constraints.driver_speed_rpm ?? ''}
+                      onChange={e => {
+                        setSpeedOther(e.target.value === 'other');
+                        if (e.target.value !== 'other') setConstraints({ driver_speed_rpm: e.target.value ? Number(e.target.value) : undefined });
+                      }}
+                      className={`${speedOther ? '' : 'col-span-2'} w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500`}
+                    >
+                      <option value="">Any speed</option>
+                      <optgroup label="60 Hz">
+                        {SPEEDS_60HZ.map(n => <option key={n} value={n}>{n} rpm</option>)}
+                      </optgroup>
+                      <optgroup label="50 Hz">
+                        {SPEEDS_50HZ.filter(n => !SPEEDS_60HZ.includes(n)).map(n => <option key={n} value={n}>{n} rpm</option>)}
+                      </optgroup>
+                      <option value="other">Other speed</option>
+                    </select>
+                    {speedOther && rpmField('duty-speed-other', 'Speed (rpm)', 'driver_speed_rpm')}
+                  </div>
+                )}
+                {speedError && <p className="mt-1 text-[11px] text-red-400">{speedError}</p>}
+                <p className="mt-1.5 text-[11px] text-zinc-500">
+                  {constraints.vfd
+                    ? 'Each pump is run at the speed in this range that meets the duty, never above its catalog speed.'
+                    : constraints.driver_speed_rpm
+                      ? `Lists pumps rated ${Math.round(constraints.driver_speed_rpm * 0.95)} to ${constraints.driver_speed_rpm} rpm, which allows for motor slip.`
+                      : 'Pumps of every catalog speed are listed.'}
+                </p>
               </div>
               {(activeProject?.certifications?.length ?? 0) > 0 && (
                 <p className="mt-3 text-xs text-zinc-500">
@@ -267,7 +402,7 @@ export function SelectionPage() {
                 className="w-full flex items-center justify-between gap-3 p-4 text-left"
               >
                 <span className="min-w-0">
-                  <span className="block text-sm font-medium text-zinc-200">Liquid and drive</span>
+                  <span className="block text-sm font-medium text-zinc-200">Liquid</span>
                   {!liquidOpen && <span className="block text-xs text-zinc-500 mt-0.5 truncate">{liquidSummary}</span>}
                 </span>
                 <span aria-hidden="true" className="text-zinc-500 text-xs">{liquidOpen ? '\u25B2' : '\u25BC'}</span>
@@ -313,15 +448,6 @@ export function SelectionPage() {
                   )}
                 </div>
                 {glycolNotes.length > 0 && <p className="mt-2 text-xs text-amber-400" role="alert">{glycolNotes.join(' ')}</p>}
-                <label className="flex items-center gap-2 text-sm text-zinc-300 mt-3">
-                  <input
-                    type="checkbox"
-                    checked={constraints.vfd || false}
-                    onChange={e => setConstraints({ vfd: e.target.checked })}
-                    className="rounded border-zinc-600 bg-zinc-800"
-                  />
-                  Variable frequency drive (VFD)
-                </label>
                 <p className="mt-3 text-xs text-zinc-500">
                   {glycolDuty ? 'Specific gravity and viscosity are typical values for the mixture at the temperature. ' : ''}
                   A viscous liquid is corrected by ANSI/HI 9.6.7: pumps are trimmed and ranked on the corrected curves, and power includes the specific gravity.
@@ -368,7 +494,7 @@ export function SelectionPage() {
                   <span className="font-mono">{u.fmt(Number(searchedDuty.flow_m3h), 'flow')}</span> at{' '}
                   <span className="font-mono">{u.fmt(Number(searchedDuty.head_m), 'head')}</span>
                 </span>
-                Values are at the duty flow with the impeller trimmed for the duty head.
+                Values are at the duty flow with the impeller trimmed for the duty head{searchedConstraints?.vfd ? ', at the speed the drive would run each pump' : ''}.
                 {candidates.length > 1 && compared.length === 0 && ' Tick Compare on up to three pumps to see them side by side.'}
               </p>
               {candidates.length > 1 && (
@@ -446,8 +572,9 @@ export function SelectionPage() {
                 No pumps match {u.fmt(Number(searchedDuty.flow_m3h), 'flow')} at {u.fmt(Number(searchedDuty.head_m), 'head')}.
               </p>
               <p className="text-zinc-400 mt-2">
-                A pump is listed when the duty flow is inside its flow range, its rated head is between 100% and 130% of the
-                duty head, and it suits the chosen installation. Try a different installation type, or check the flow and head units.
+                A pump is listed when the duty flow is inside its flow range and its rated head is between 100% and 130% of the
+                duty head{searchedConstraints?.vfd ? ' at the speed it would run at' : ''}. This search was limited to{' '}
+                {searchLimits(searchedConstraints).replace(' \u00B7 ', ', ')}. Try more pump types or another speed, or check the flow and head units.
               </p>
             </div>
           )}
@@ -474,6 +601,11 @@ function ReadOnlyValue({ label, value }: { label: string; value: string }) {
       <span className="block w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded text-sm font-mono text-zinc-300" title="Looked up for the mixture">{value}</span>
     </div>
   );
+}
+
+/** The running speed, and the catalog speed when a drive slows the pump down. */
+function speedText(c: PumpCandidate): string {
+  return c.rated_speed_rpm && c.rated_speed_rpm !== c.speed_rpm ? `${c.speed_rpm} of ${c.rated_speed_rpm} rpm` : `${c.speed_rpm} rpm`;
 }
 
 /** Reasons a candidate is not a clean fit at the duty point. Empty means recommended. */
@@ -658,7 +790,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
                 <Stat label="NPSH margin" value={u.fmt(v.margin, 'head')} bad={v.margin < 0} />
                 <Stat label="% BEP" value={`${v.pct}%`} />
                 <Stat label="Trim" value={`${v.trim} ${u.label('length')}`} />
-                <Stat label="Speed" value={`${c.speed_rpm} rpm`} />
+                <Stat label="Speed" value={speedText(c)} />
                 <Stat label="Score" value={c.score.toFixed(0)} />
               </div>
               <Issues issues={issues} />
@@ -715,7 +847,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
                       <td className="px-2 py-2.5">
                         <div className="text-zinc-100 font-mono text-[13px]">{c.model_code}</div>
                         <div className="text-zinc-400 font-mono text-[11px] whitespace-nowrap">{c.size_designation}</div>
-                        <div className="text-zinc-500 font-mono text-[11px] whitespace-nowrap">{c.hi_type_code} {'\u00B7'} {c.speed_rpm} rpm</div>
+                        <div className="text-zinc-500 font-mono text-[11px] whitespace-nowrap">{c.hi_type_code} {'\u00B7'} {speedText(c)}</div>
                         <DoeTag c={c} />
                       </td>
                       <td className="px-2 py-2">

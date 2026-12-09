@@ -21,11 +21,15 @@
 
 import type { ComponentMaterialMapEntry } from './componentMaterialOptions.js';
 import { v41ComponentDefinitions } from './componentDefinitionsV41.js';
+import { sampleComponentDefinitions } from './componentDefinitions.js';
+import { COMPONENT_MATERIAL_MAP } from './componentMaterialOptions.js';
 import { expandedMaterialTier } from './materialsExpanded.js';
 
 type ServiceClass = 'water' | 'process' | 'slurry';
 
 export const SERVICE_CLASS: Record<string, ServiceClass> = {
+  OH1: 'water',   // end suction, general service
+  BB1: 'water',   // axially split single-stage, water and general service
   OH2: 'process', // centerline-mounted process pump
   OH3: 'water',   // in-line, HVAC and general circulation
   OH4: 'process', // rigidly coupled in-line, chemical process
@@ -60,7 +64,7 @@ type Role =
   | 'bearing_housing' | 'bearing_rolling' | 'bearing_rolling_or_sleeve' | 'bearing_sleeve_or_rolling'
   | 'bearing_product' | 'bearing_lineshaft' | 'bearing_enclosed'
   | 'fabricated' | 'fabricated_head' | 'flange' | 'structural' | 'motor_adapter'
-  | 'coupling' | 'packing' | 'packing_gland' | 'gear';
+  | 'coupling' | 'packing' | 'packing_gland' | 'gear' | 'seal_or_packing';
 
 /** Material short-lists. First entry is the default. `slurry` falls back to `water`. */
 const ROLE_OPTIONS: Record<Role, { water: string[]; process: string[]; slurry?: string[] }> = {
@@ -214,6 +218,11 @@ const ROLE_OPTIONS: Record<Role, { water: string[]; process: string[]; slurry?: 
     water: ['BRZ_C89833', 'BRZ_C83600', 'CI_A48_CL30', 'SS_CF8M'],
     process: ['SS_CF8M', 'CS_WCB', 'DSS_4A'],
   },
+  // Legacy OH1/BB1 seal rows: the UI shows packing materials when the seal type is packed.
+  seal_or_packing: {
+    water: ['SS_316', 'DSS_2205', 'SDSS_2507', 'NI_C276', 'PKG_GRAPHITE', 'PKG_FOOD_GRADE'],
+    process: ['SS_316', 'DSS_2205', 'SDSS_2507', 'NI_C276', 'PKG_GRAPHITE', 'PKG_FOOD_GRADE'],
+  },
   gear: {
     water: ['AS_4340', 'AS_4140'],
     process: ['AS_4340', 'AS_4140'],
@@ -279,6 +288,11 @@ const ROLE_BY_KEY: Record<string, Role> = {
   motor_adapter: 'motor_adapter',
   coupling: 'coupling', rigid_coupling: 'coupling',
   gear_set: 'gear',
+  // Legacy OH1/BB1 keys (componentDefinitions.ts)
+  mechanical_seal: 'seal_or_packing', mechanical_seal_de: 'seal_or_packing', mechanical_seal_nde: 'seal_or_packing',
+  center_sleeve: 'sleeve', sleeve_nuts: 'fastener_wetted', impeller_key: 'fastener_wetted',
+  casing_drain_plug: 'fastener_wetted', casing_vent_plug: 'fastener_wetted',
+  bearing_radial: 'bearing_rolling', bearing_thrust: 'bearing_rolling',
 };
 
 /** Per-type exceptions to ROLE_BY_KEY. */
@@ -312,4 +326,15 @@ function optionsFor(hiTypeCode: string, componentKey: string): ComponentMaterial
 export const COMPONENT_MATERIAL_MAP_V41: Record<string, Record<string, ComponentMaterialMapEntry>> = {};
 for (const def of v41ComponentDefinitions) {
   (COMPONENT_MATERIAL_MAP_V41[def.hiTypeCode] ??= {})[def.componentKey] = optionsFor(def.hiTypeCode, def.componentKey);
+}
+
+/**
+ * OH1 and BB1 rows that have no hand-written list in COMPONENT_MATERIAL_MAP get
+ * the role lists. Lubrication accessories (oil rings, oilers) carry no material.
+ */
+export const COMPONENT_MATERIAL_MAP_LEGACY_ADDED: Record<string, Record<string, ComponentMaterialMapEntry>> = {};
+for (const def of sampleComponentDefinitions) {
+  if (def.lubricationAdded) continue;
+  if (COMPONENT_MATERIAL_MAP[def.hiTypeCode]?.[def.componentKey]) continue;
+  (COMPONENT_MATERIAL_MAP_LEGACY_ADDED[def.hiTypeCode] ??= {})[def.componentKey] = optionsFor(def.hiTypeCode, def.componentKey);
 }

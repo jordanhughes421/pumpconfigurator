@@ -191,9 +191,10 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs">
                   {config.materialSelections.map(ms => {
                     let label = humanize(ms.componentKey);
-                    if (ms.componentKey === 'mechanical_seal') {
-                      if (config.sealType === 'packed') label = 'Packing';
-                      else if (config.sealType === 'dynamic_expeller') label = 'Dynamic seal / expeller';
+                    if (ms.componentKey === 'mechanical_seal' || ms.componentKey.startsWith('mechanical_seal_')) {
+                      const end = ms.componentKey.endsWith('_nde') ? ' (NDE)' : ms.componentKey.endsWith('_de') ? ' (DE)' : '';
+                      if (config.sealType === 'packed') label = `Packing${end}`;
+                      else if (config.sealType === 'dynamic_expeller') label = `Dynamic seal / expeller${end}`;
                     }
                     return (
                       <div key={ms.componentKey} className="flex justify-between gap-3 py-0.5">

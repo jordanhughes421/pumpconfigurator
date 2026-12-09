@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-export type PumpPage = 'configure' | 'system' | 'datasheet' | 'bom' | 'life-cycle';
+export type PumpPage = 'configure' | 'system' | 'datasheet' | 'bom' | 'life-cycle' | 'test';
 
 const PAGES: { key: PumpPage; label: string; short: string; path: string }[] = [
   { key: 'configure', label: 'Configure', short: 'Configure', path: '' },
@@ -9,6 +9,7 @@ const PAGES: { key: PumpPage; label: string; short: string; path: string }[] = [
   { key: 'datasheet', label: 'Data sheet', short: 'Data sheet', path: '/datasheet' },
   { key: 'bom', label: 'Bill of materials', short: 'BOM', path: '/bom' },
   { key: 'life-cycle', label: 'Life cycle cost', short: 'Life cycle', path: '/life-cycle' },
+  { key: 'test', label: 'Test results', short: 'Test', path: '/test' },
 ];
 
 /**

@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
-import { CERTIFICATION_CODES, type CertificationCode } from '@magnum-opus/shared';
+import { CERTIFICATION_CODES, HI_TYPE_CODES, type CertificationCode } from '@magnum-opus/shared';
 
 interface ValidationError {
   field: string;
@@ -58,6 +58,19 @@ export function validateSearchRequest(req: Request, res: Response, next: NextFun
       field: 'constraints.installation_type',
       message: `Must be one of: ${[...VALID_INSTALLATION_TYPES].join(', ')}`,
     });
+  }
+
+  if (constraints.hi_type_codes !== undefined) {
+    const codes = constraints.hi_type_codes;
+    if (!Array.isArray(codes) || codes.some((c: unknown) => !(HI_TYPE_CODES as readonly unknown[]).includes(c))) {
+      errors.push({ field: 'constraints.hi_type_codes', message: `Must be a list of pump types: ${HI_TYPE_CODES.join(', ')}` });
+    }
+  }
+  for (const key of ['driver_speed_rpm', 'speed_min_rpm', 'speed_max_rpm'] as const) {
+    const v = constraints[key];
+    if (v !== undefined && v !== null && !(typeof v === 'number' && v > 0)) {
+      errors.push({ field: `constraints.${key}`, message: 'Must be a speed in rpm greater than 0' });
+    }
   }
 
   if (constraints.certifications !== undefined) {

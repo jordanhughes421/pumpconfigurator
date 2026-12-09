@@ -18,8 +18,14 @@ export interface DutyPoint {
 
 export interface SiteConstraints {
   installation_type: 'horizontal' | 'vertical' | 'inline' | 'wet_pit' | 'submersible' | 'deep_well';
+  /** Only these pump types; empty or absent means every type. */
+  hi_type_codes?: HITypeCode[];
+  /** Fixed speed: the nominal driver speed. Pumps rated up to 5% under it (motor slip) are listed. */
   driver_speed_rpm?: number;
   vfd: boolean;
+  /** With a variable speed drive: the speed range the pump may run in. */
+  speed_min_rpm?: number;
+  speed_max_rpm?: number;
   certifications: CertificationCode[];
   cmtr_level: 'none' | '3.1' | '3.2' | 'PMI';
 }
@@ -44,6 +50,8 @@ export interface PumpCandidate {
   /** Percent of BEP flow at the duty flow. Measured on the trimmed curve when at_duty is present, otherwise against rated flow. */
   pct_of_bep: number;
   operating_region: 'POR' | 'AOR' | 'outside';
+  /** The size's catalog speed, when the search proposes a different running speed in speed_rpm (variable speed). */
+  rated_speed_rpm?: number;
   /** Performance at the duty flow with the impeller trimmed for the duty head. Null when the size has no usable curves. */
   at_duty?: CandidateDutyPerformance | null;
   /** How the score was built, in the order applied. */

@@ -2,7 +2,8 @@
 // at the duty point and how candidates are scored and ranked.
 import { describe, expect, it } from 'vitest';
 import type { CandidateDutyPerformance } from '@magnum-opus/shared';
-import { evaluateDutyOnCurves, scoreCandidate } from './selectionEngine.js';
+import { scaleCurveBySpeed, evaluateCurve } from '@magnum-opus/shared';
+import { evaluateDutyOnCurves, scoreCandidate, speedForDuty, speedMatches, speedRange, usableSpeeds } from './selectionEngine.js';
 import { REF } from './curveFixture.js';
 
 const RATED = { rated_flow_m3h: 100, rated_head_m: 35, rated_efficiency_pct: 80, rated_npshr_m: 4 };
@@ -99,5 +100,47 @@ describe('evaluateDutyOnCurves on a viscous liquid', () => {
     expect(oil.head_m).toBeGreaterThanOrEqual(28 * 0.97);
     expect(oil.efficiency_pct).toBeLessThan(oil.viscous!.water_efficiency_pct);
     expect(oil.power_kw).toBeGreaterThan(0);
+  });
+});
+
+describe('search by speed', () => {
+  it('a nominal speed covers pumps rated up to 5% under it, and none above', () => {
+    expect(speedMatches(1750, 1800)).toBe(true);
+    expect(speedMatches(1780, 1800)).toBe(true);
+    expect(speedMatches(1800, 1800)).toBe(true);
+    expect(speedMatches(3550, 1800)).toBe(false);
+    expect(speedMatches(1450, 1800)).toBe(false);
+    expect(speedMatches(1780, 1750)).toBe(false);
+  });
+
+  it('a speed range applies only with a drive and both ends given', () => {
+    expect(speedRange({ vfd: true, speed_min_rpm: 900, speed_max_rpm: 1800 })).toEqual({ min: 900, max: 1800 });
+    expect(speedRange({ vfd: true, speed_min_rpm: 1800, speed_max_rpm: 900 })).toEqual({ min: 900, max: 1800 });
+    expect(speedRange({ vfd: false, speed_min_rpm: 900, speed_max_rpm: 1800 })).toBeNull();
+    expect(speedRange({ vfd: true, speed_max_rpm: 1800 })).toBeNull();
+  });
+
+  it('a pump never runs above its catalog speed, and is left out when the range is above it', () => {
+    expect(usableSpeeds(1750, { min: 900, max: 1800 })).toEqual({ low: 900, top: 1750 });
+    expect(usableSpeeds(3550, { min: 900, max: 1800 })).toEqual({ low: 900, top: 1800 });
+    expect(usableSpeeds(1180, { min: 1500, max: 1800 })).toBeNull();
+  });
+
+  it('finds the speed at which the pump passes through the duty point', () => {
+    const q = (REF.HQ.valid_q_min + REF.HQ.valid_q_max) / 2;
+    const fullHead = evaluateCurve(REF.HQ, q);
+    const d = { flow_m3h: q * 0.8, head_m: fullHead * 0.6 };
+    const rpm = speedForDuty(REF, d, REF.speed_rpm * 0.5, REF.speed_rpm);
+    expect(rpm).toBeLessThan(REF.speed_rpm);
+    expect(rpm).toBeGreaterThan(REF.speed_rpm * 0.5);
+    expect(evaluateCurve(scaleCurveBySpeed(REF, rpm).HQ, d.flow_m3h)).toBeCloseTo(d.head_m, 0);
+  });
+
+  it('runs at the top speed when short of head, and at the lowest when there is head to spare', () => {
+    const q = (REF.HQ.valid_q_min + REF.HQ.valid_q_max) / 2;
+    const fullHead = evaluateCurve(REF.HQ, q);
+    expect(speedForDuty(REF, { flow_m3h: q, head_m: fullHead * 1.5 }, 900, REF.speed_rpm)).toBe(REF.speed_rpm);
+    const low = REF.speed_rpm * 0.9;
+    expect(speedForDuty(REF, { flow_m3h: q * 0.5, head_m: fullHead * 0.3 }, low, REF.speed_rpm)).toBe(low);
   });
 });

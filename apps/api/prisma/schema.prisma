@@ -835,6 +835,7 @@ model PumpConfigurationRecord {
   propertyValues      ComponentPropertyValue[]
   bearingLubrication  ConfigurationBearingLubrication[]
   miscItems           MiscItem[]
+  tests               PumpTest[]
 
   @@map("pump_configuration")
 }
@@ -1307,4 +1308,32 @@ model MonitoringSettings {
   updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
   @@map("monitoring_settings")
+}
+
+// A shop performance test of a built pump: readings as measured (metric), the guarantee
+// point it was judged against, frozen with the test, and the acceptance grade.
+model PumpTest {
+  id              String   @id @default(uuid())
+  configurationId String   @map("configuration_id")
+  serialNumber    String?  @map("serial_number") @db.VarChar(60)
+  testDate        DateTime? @map("test_date") @db.Date
+  testedBy        String?  @map("tested_by") @db.VarChar(100)
+  notes           String?
+  // ANSI/HI 14.6 acceptance grade: 1B, 1E, 1U, 2B, 2U, 3B
+  grade           String   @default("2B") @db.VarChar(4)
+  // What is guaranteed besides flow and head: efficiency | power | none
+  also            String   @default("efficiency") @db.VarChar(12)
+  ratedSpeedRpm   Decimal  @map("rated_speed_rpm") @db.Decimal(8, 1)
+  // PumpTestGuarantee in the shared package
+  guarantee       Json
+  // PumpTestPoint[] in the shared package, as measured
+  points          Json
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  configuration   PumpConfigurationRecord @relation(fields: [configurationId], references: [id], onDelete: Cascade)
+
+  @@index([configurationId])
+  @@index([serialNumber])
+  @@map("pump_test")
 }

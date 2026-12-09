@@ -22,6 +22,7 @@ import { PumpPageTabs } from '../components/PumpPageTabs';
 import { SheetFooter } from '../components/SheetFooter';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { SheetBrand } from '../components/SheetBrand';
+import type { SavedTest } from './TestPage';
 import {
   SEAL_TYPE_LABELS, FACE_MATERIAL_LABELS, ELASTOMER_LABELS, COUPLING_LABELS,
 } from '../components/ComplianceTab';
@@ -42,6 +43,12 @@ export function DataSheetPage() {
   const auth = useAuth();
   const [setup, setSetup] = useState<DataSheetSetupData | null>(null);
   const [picked, setPicked] = useState<DataSheetFormat | null>(null);
+  // Shop tests of this pump; the newest is named on the sheet
+  const [tests, setTests] = useState<SavedTest[]>([]);
+  useEffect(() => {
+    setTests([]);
+    if (configId) apiGet<SavedTest[]>(`/api/configurations/${configId}/tests`).then(setTests).catch(() => {});
+  }, [configId]);
   const { activeProject, fetchProject } = useProjectStore();
   const {
     dutyPerformance, bepFlow, trimMm, speedRpm, fetchCurves, loading: curvesLoading, scaledCurves, referenceCurves, curveSource,
@@ -442,6 +449,21 @@ export function DataSheetPage() {
             </div>
           </Section>
           </div>
+        )}
+
+        {tests.length > 0 && (
+          <Section title="Performance test">
+            {tests.slice(0, 3).map(t => (
+              <Row
+                key={t.id}
+                label={[t.serial_number ? `Serial number ${t.serial_number}` : 'Shop test', t.test_date && new Date(`${t.test_date}T12:00:00`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })].filter(Boolean).join(', ')}
+                value={t.pass == null ? `Grade ${t.grade}, no verdict yet` : `${t.pass ? 'Pass' : 'Fail'}, grade ${t.grade} (ANSI/HI 14.6)`}
+              />
+            ))}
+            <p className="print:hidden pt-1 text-[12px]">
+              <Link to={`/projects/${projectId}/configure/${configId}/test`} className="text-blue-700 hover:underline">Open the test results</Link>
+            </p>
+          </Section>
         )}
 
         {(blocks.length > 0 || warnings.length > 0 || (doeShown && doe.note)) && (

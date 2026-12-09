@@ -11,6 +11,7 @@ import { assertHydraulicChoice, defaultHydraulicId, hydraulicMessages } from '..
 import { ModelPartError } from '../services/modelParts.js';
 import { duplicatePump } from '../services/duplicateJob.js';
 import { assertDriveChoice, driveMessages } from '../services/drives.js';
+import { createPumpTest, deletePumpTest, listPumpTests, updatePumpTest } from '../services/pumpTests.js';
 import { DATA_SHEET_FORMATS, glycolLiquidData, parseLccInputs, parseLiquidDetails, parseSystemInputs } from '@magnum-opus/shared';
 import type { CertificationCode } from '@magnum-opus/shared';
 
@@ -517,6 +518,24 @@ router.post('/:id/validate', async (req, res, next) => {
 
     res.json({ status, messages, summary });
   } catch (err) { next(err); }
+});
+
+// Shop performance tests of this pump (services/pumpTests.ts)
+const testError = (err: unknown, res: import('express').Response, next: import('express').NextFunction) => {
+  if (err instanceof ModelPartError) { res.status(err.status).json({ error: err.message }); return; }
+  next(err);
+};
+router.get('/:id/tests', async (req, res, next) => {
+  try { res.json(await listPumpTests(req.params.id)); } catch (err) { testError(err, res, next); }
+});
+router.post('/:id/tests', async (req, res, next) => {
+  try { res.status(201).json(await createPumpTest(req.params.id, req.body)); } catch (err) { testError(err, res, next); }
+});
+router.put('/:id/tests/:testId', async (req, res, next) => {
+  try { res.json(await updatePumpTest(req.params.id, req.params.testId, req.body)); } catch (err) { testError(err, res, next); }
+});
+router.delete('/:id/tests/:testId', async (req, res, next) => {
+  try { await deletePumpTest(req.params.id, req.params.testId); res.status(204).end(); } catch (err) { testError(err, res, next); }
 });
 
 // POST /api/configurations/:id/duplicate — Copy a configuration within its project

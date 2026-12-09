@@ -212,8 +212,10 @@ export function ImportPanel() {
           </button>
         </div>
         <p className="text-xs text-zinc-500 max-w-3xl">
-          The current data is the easiest start: change or add rows in Excel and load the file back. Your own spreadsheet
-          works too, as long as the first row has these column headings. Extra columns are ignored.
+          Fill in the spreadsheet and load it back in step 3. The Excel files have a pick list in every cell with fixed
+          choices (pump types, groups, models, materials, yes or no), number checks, an Example sheet with one filled-in
+          row, and the instructions. The current data is the easiest start: change or add rows and load the file back.
+          Your own spreadsheet works too, as long as the first row has these column headings. Extra columns are ignored.
         </p>
         {showColumns && (
           <div className="overflow-x-auto border border-zinc-800 rounded">
