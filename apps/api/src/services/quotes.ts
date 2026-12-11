@@ -7,7 +7,7 @@
 // The pure functions at the top hold the rules; the functions below load and save.
 
 import { driveLabel } from './drives.js';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { ModelPartError } from './modelParts.js';
 import { priceConfiguration, quoteMargin } from './pricing.js';
 import { pinRevision } from './modelRevisions.js';
@@ -16,7 +16,6 @@ import { issueBlock } from './specialRequests.js';
 
 const marginPct = (price: number, cost: number) => (price > 0 ? Math.round(((price - cost) / price) * 1000) / 10 : null);
 
-const prisma = new PrismaClient();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // --- Pure rules --------------------------------------------------------------

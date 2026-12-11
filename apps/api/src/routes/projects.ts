@@ -1,12 +1,26 @@
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 
 import { isApi610MaterialClass } from '../services/complianceRules.js';
 import { duplicateProject } from '../services/duplicateJob.js';
 import { ModelPartError } from '../services/modelParts.js';
 
 const router: Router = Router();
-const prisma = new PrismaClient();
+
+/** Why the project fields sent cannot be saved, or null. Only fields present are checked. */
+export function projectFieldsProblem(b: Record<string, unknown>, creating: boolean): string | null {
+  if (creating || b.name !== undefined) {
+    if (typeof b.name !== 'string' || !b.name.trim()) return 'Enter a project name';
+  }
+  if (b.description != null && typeof b.description !== 'string') return 'The description must be text';
+  if (b.certifications != null && (!Array.isArray(b.certifications) || !b.certifications.every(c => typeof c === 'string'))) {
+    return 'Certifications must be a list of certification codes';
+  }
+  for (const key of ['cmtr_level', 'default_units'] as const) {
+    if (b[key] != null && typeof b[key] !== 'string') return `${key} must be text`;
+  }
+  return null;
+}
 
 // GET /api/projects — List all projects
 router.get('/', async (_req, res, next) => {
@@ -22,11 +36,9 @@ router.get('/', async (_req, res, next) => {
 // POST /api/projects — Create a project
 router.post('/', async (req, res, next) => {
   try {
-    const { name, description, certifications, cmtr_level, default_units, api610_material_class } = req.body;
-    if (!name || typeof name !== 'string') {
-      res.status(400).json({ error: 'name is required' });
-      return;
-    }
+    const { name, description, certifications, cmtr_level, default_units, api610_material_class } = req.body ?? {};
+    const problem = projectFieldsProblem(req.body ?? {}, true);
+    if (problem) { res.status(400).json({ error: problem }); return; }
     if (api610_material_class != null && !isApi610MaterialClass(api610_material_class)) {
       res.status(400).json({ error: `Invalid API 610 material class: ${api610_material_class}` });
       return;
@@ -82,13 +94,15 @@ router.get('/:id', async (req, res, next) => {
 // PUT /api/projects/:id — Update project
 router.put('/:id', async (req, res, next) => {
   try {
-    const { name, description, certifications, cmtr_level, default_units, api610_material_class } = req.body;
+    const { name, description, certifications, cmtr_level, default_units, api610_material_class } = req.body ?? {};
+    const problem = projectFieldsProblem(req.body ?? {}, false);
+    if (problem) { res.status(400).json({ error: problem }); return; }
     const data: any = {};
     if (name !== undefined) data.name = name;
     if (description !== undefined) data.description = description;
-    if (certifications !== undefined) data.certifications = certifications;
-    if (cmtr_level !== undefined) data.cmtrLevel = cmtr_level;
-    if (default_units !== undefined) data.defaultUnits = default_units;
+    if (certifications !== undefined) data.certifications = certifications ?? [];
+    if (cmtr_level != null) data.cmtrLevel = cmtr_level;
+    if (default_units != null) data.defaultUnits = default_units;
     if (api610_material_class !== undefined) {
       if (api610_material_class !== null && !isApi610MaterialClass(api610_material_class)) {
         res.status(400).json({ error: `Invalid API 610 material class: ${api610_material_class}` });

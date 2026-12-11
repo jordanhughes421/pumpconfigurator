@@ -10,10 +10,9 @@
 // throw: a failure to record an error is logged and swallowed.
 
 import { createHash } from 'node:crypto';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { ModelPartError } from './modelParts.js';
 
-const prisma = new PrismaClient();
 
 // --- Pure rules --------------------------------------------------------------
 
@@ -104,6 +103,24 @@ export function parseClientReport(body: unknown, userAgent?: string | null): Err
     release: text(b.release, 40),
     userAgent: text(userAgent, 300),
   };
+}
+
+/**
+ * A database refusal the client caused, as the status and plain message to answer
+ * with: a record that is not there (P2025), a value that must be unique and is taken
+ * (P2002), or a record still used elsewhere or pointing at one that is gone (P2003).
+ * Anything else is a fault and gives null.
+ */
+export function knownDatabaseError(err: unknown): { status: number; message: string } | null {
+  if (!err || typeof err !== 'object') return null;
+  const { code, name } = err as { code?: unknown; name?: unknown };
+  if (name !== 'PrismaClientKnownRequestError' || typeof code !== 'string') return null;
+  switch (code) {
+    case 'P2025': return { status: 404, message: 'That record was not found. It may have been deleted.' };
+    case 'P2002': return { status: 409, message: 'Something with the same name or number already exists.' };
+    case 'P2003': return { status: 409, message: 'This is still used elsewhere, or refers to something that no longer exists.' };
+    default: return null;
+  }
 }
 
 /** A fixed-window limit per key, so one broken browser cannot flood the table. */

@@ -1,10 +1,9 @@
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { CERTIFICATION_CODES } from '@magnum-opus/shared';
 import { getCertificationConstraints } from '../services/certificationEngine.js';
 
 const router: Router = Router();
-const prisma = new PrismaClient();
 
 // GET /api/certifications — All certifications
 router.get('/', async (_req, res, next) => {

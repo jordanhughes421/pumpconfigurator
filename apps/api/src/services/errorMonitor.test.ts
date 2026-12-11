@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  knownDatabaseError,
   ALERT_GAP_MS, ReportLimiter, alertPayload, fingerprintOf, isNoise, maskWebhook, normalizeMessage, parseClientReport,
   routePattern, shouldAlert, topFrame, webhookProblem,
 } from './errorMonitor.js';
@@ -108,5 +109,22 @@ describe('alerts', () => {
     expect(p.content).toBe(p.text);
     const q = alertPayload({ source: 'web', message: 'crash', location: null, count: 1, release: null }, null);
     expect(q.text).toBe('New problem on the pump configurator (Web app)\ncrash');
+  });
+});
+
+describe('database refusals the client caused', () => {
+  const prismaError = (code: string) => Object.assign(new Error('Invalid `prisma.x.update()` invocation'), { name: 'PrismaClientKnownRequestError', code });
+
+  it('answers a missing record with 404, a taken value or a record in use with 409', () => {
+    expect(knownDatabaseError(prismaError('P2025'))?.status).toBe(404);
+    expect(knownDatabaseError(prismaError('P2002'))?.status).toBe(409);
+    expect(knownDatabaseError(prismaError('P2003'))?.status).toBe(409);
+  });
+
+  it('leaves every other error to be recorded as a fault', () => {
+    expect(knownDatabaseError(prismaError('P1001'))).toBeNull();
+    expect(knownDatabaseError(Object.assign(new Error('x'), { code: 'P2025' }))).toBeNull();
+    expect(knownDatabaseError(new Error('boom'))).toBeNull();
+    expect(knownDatabaseError(null)).toBeNull();
   });
 });

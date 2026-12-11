@@ -3,11 +3,10 @@
 // allowed materials and properties) under its own code, and the parts can then be
 // added, removed and renamed. The pure rules are in the shared package (pumpTypes.ts).
 
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { HI_TYPE_CODES, componentKeyFor, isStandardType, parseCustomTypeInput } from '@magnum-opus/shared';
 import { ModelPartError } from './modelParts.js';
 
-const prisma = new PrismaClient();
 
 /** Codes a family may use: every type with at least one part. */
 export async function knownTypeCodes(): Promise<string[]> {
