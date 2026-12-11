@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
+import { safeHref } from '../lib/safeUrl';
 import { confirmDialog } from './ConfirmDialog';
 
 // Drawings, CAD models and other documents linked to a part (part number), an
@@ -26,7 +27,7 @@ export function DocumentRef({ doc, className = '' }: { doc: DocumentRow; classNa
   const text = `${doc.number || doc.title || DOCUMENT_KIND_LABELS[doc.kind]}${doc.revision ? ` rev ${doc.revision}` : ''}`;
   const title = [DOCUMENT_KIND_LABELS[doc.kind], doc.title].filter(Boolean).join(': ');
   return doc.url
-    ? <a href={doc.url} target="_blank" rel="noopener noreferrer" title={title} className={`underline ${className}`}>{text}</a>
+    ? <a href={safeHref(doc.url)} target="_blank" rel="noopener noreferrer" title={title} className={`underline ${className}`}>{text}</a>
     : <span title={title} className={className}>{text}</span>;
 }
 
@@ -114,7 +115,7 @@ export function DocumentLinks({
             </label>
             <div className="col-span-2 md:col-span-1 flex gap-1">
               {d.url
-                ? <a href={d.url} target="_blank" rel="noopener noreferrer" className="px-2 py-1 bg-zinc-800 rounded text-blue-300 hover:text-blue-200">Open</a>
+                ? <a href={safeHref(d.url)} target="_blank" rel="noopener noreferrer" className="px-2 py-1 bg-zinc-800 rounded text-blue-300 hover:text-blue-200">Open</a>
                 : <span className="px-2 py-1 text-zinc-600">No link</span>}
               <button disabled={busy} className="px-2 py-1 bg-zinc-800 rounded text-red-400 hover:text-red-300 disabled:opacity-40"
                 onClick={async () => {

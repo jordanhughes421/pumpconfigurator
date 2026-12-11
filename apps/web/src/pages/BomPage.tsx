@@ -70,7 +70,9 @@ const SPARE_LABELS: Record<string, string> = { commissioning: 'Commissioning', o
 const dash = '—';
 
 function csvCell(v: string | number | null): string {
-  const t = v === null ? '' : String(v);
+  let t = v === null ? '' : String(v);
+  // Text starting with = + - @ would run as a formula in Excel; numbers stay numbers
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(t) && !/^[-+]?\d+(\.\d+)?$/.test(t)) t = `'${t}`;
   return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 }
 

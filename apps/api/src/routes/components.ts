@@ -1,10 +1,22 @@
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
+import { cleanUrl } from '../services/documentLinks.js';
+import { ModelPartError } from '../services/modelParts.js';
 
 const router: Router = Router();
 const prisma = new PrismaClient();
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A drawing link opens in the browser, so only http and https are accepted (a javascript: link would run script). */
+function drawingUrlOf(v: unknown): { url: string } | { error: string } {
+  try {
+    const url = cleanUrl(v);
+    return url ? { url } : { error: 'drawing_url is required' };
+  } catch (e) {
+    return { error: e instanceof ModelPartError ? e.message : 'The link must start with https:// or http://' };
+  }
+}
 
 // Shared include for nested partNumbers → drawings + propertyDefs
 const componentInclude = {
@@ -113,6 +125,12 @@ router.post('/part-numbers/:pnId/drawings', async (req, res, next) => {
       return;
     }
 
+    const link = drawingUrlOf(drawing_url);
+    if ('error' in link) {
+      res.status(400).json({ error: link.error });
+      return;
+    }
+
     const pn = await prisma.componentPartNumber.findUnique({ where: { id: req.params.pnId } });
     if (!pn) {
       res.status(404).json({ error: 'Part number not found' });
@@ -123,7 +141,7 @@ router.post('/part-numbers/:pnId/drawings', async (req, res, next) => {
       data: {
         partNumberId: req.params.pnId,
         drawingNumber: drawing_number,
-        drawingUrl: drawing_url,
+        drawingUrl: link.url,
         title: title ?? null,
         displayOrder: display_order ?? 0,
       },
@@ -143,7 +161,14 @@ router.put('/drawings/:drawingId', async (req, res, next) => {
     const { drawing_number, drawing_url, title, display_order } = req.body;
     const data: any = {};
     if (drawing_number !== undefined) data.drawingNumber = drawing_number;
-    if (drawing_url !== undefined) data.drawingUrl = drawing_url;
+    if (drawing_url !== undefined) {
+      const link = drawingUrlOf(drawing_url);
+      if ('error' in link) {
+        res.status(400).json({ error: link.error });
+        return;
+      }
+      data.drawingUrl = link.url;
+    }
     if (title !== undefined) data.title = title;
     if (display_order !== undefined) data.displayOrder = display_order;
 

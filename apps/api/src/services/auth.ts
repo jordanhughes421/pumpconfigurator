@@ -39,11 +39,20 @@ const AREA_LABELS: Record<Area, string> = {
 /** POST routes that only calculate or look up, so every signed-in person may call them. */
 const READ_ONLY_POSTS = ['/api/pumps/search', '/api/numbering/preview', '/api/materials/validate', '/api/curves/operating-point'];
 
+/**
+ * The path as Express routes it: Express matches routes without regard to case, so
+ * /API/Price-Books reaches the price book routes. Every check on the path must see it
+ * the same way, or a different spelling slips past the role rules.
+ */
+export function normalizePath(path: string): string {
+  return path.split('?')[0].toLowerCase().replace(/\/+$/, '');
+}
+
 /** The area a request changes, or null when it changes nothing. `path` is the full path, e.g. /api/quotes/1. */
 export function areaOf(method: string, path: string): Area | null {
   const m = method.toUpperCase();
   if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS') return null;
-  const p = path.replace(/\/+$/, '');
+  const p = normalizePath(path);
   // A preview works something out and saves nothing (e.g. /api/geometry/models/:id/scale/preview)
   if (READ_ONLY_POSTS.includes(p) || p.endsWith('/preview')) return null;
   if (p.startsWith('/api/auth/users')) return 'users';
@@ -134,6 +143,8 @@ export class LoginThrottle {
   fail(key: string, now = Date.now()) {
     const f = this.fails.get(key);
     const count = f && f.until > now ? f.count + 1 : 1;
+    // Many different emails must not grow the list without end
+    if (!f && this.fails.size > 10_000) for (const [k, v] of this.fails) if (v.until <= now) this.fails.delete(k);
     this.fails.set(key, { count, until: now + this.waitMs });
   }
   clear(key: string) { this.fails.delete(key); }
@@ -142,6 +153,7 @@ export class LoginThrottle {
 // --- Data access -------------------------------------------------------------
 
 const SESSION_DAYS = 14;
+const DUMMY_HASH = hashPassword(randomBytes(16).toString('hex'));
 const throttle = new LoginThrottle();
 
 export interface SessionUser { id: string; name: string; email: string; role: Role }
@@ -190,7 +202,10 @@ export async function login(emailIn: unknown, password: unknown) {
   const wait = throttle.blockedFor(email);
   if (wait > 0) throw new ModelPartError(429, `Too many attempts. Try again in ${wait} seconds.`);
   const user = email ? await prisma.appUser.findUnique({ where: { email } }) : null;
-  if (!user || !user.active || typeof password !== 'string' || !passwordMatches(password, user.passwordHash)) {
+  // Check a password even when there is no such account, so the answer takes as long
+  // either way and the timing does not tell which email addresses have an account
+  const matches = typeof password === 'string' && passwordMatches(password, user?.passwordHash ?? DUMMY_HASH);
+  if (!user || !user.active || !matches) {
     throttle.fail(email);
     throw new ModelPartError(401, 'The email or password is not right');
   }

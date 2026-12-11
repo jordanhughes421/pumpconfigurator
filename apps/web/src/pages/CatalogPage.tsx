@@ -1,6 +1,7 @@
 import { EmptyState, emptyPrimary } from '../components/EmptyState';
 import { useEffect, useState, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { safeHref } from '../lib/safeUrl';
 import { CurveSetPreview } from '../components/CurveSetPreview';
 import { CurveBuilder } from '../components/CurveBuilder';
 import { CurveGenerate } from '../components/CurveGenerate';
@@ -1671,7 +1672,7 @@ function PartNumberDrawings({ pn, onAddDrawing, onUpdateDrawing, onDeleteDrawing
             <div key={d.id} className="flex flex-wrap items-center gap-3 px-2 py-1.5 bg-zinc-950 rounded border border-zinc-800">
               <span className="text-xs text-zinc-300 font-mono w-28">{d.drawingNumber}</span>
               {d.title && <span className="text-xs text-zinc-400 flex-1">{d.title}</span>}
-              <a href={d.drawingUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-400 hover:text-blue-300 underline">Open</a>
+              <a href={safeHref(d.drawingUrl)} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-400 hover:text-blue-300 underline">Open</a>
               <button onClick={() => setEditingDrawing(d)} className="text-xs text-zinc-400 hover:text-zinc-200">Edit</button>
               <button onClick={async () => { if (await confirmDialog(`Delete drawing "${d.drawingNumber}"?`)) await onDeleteDrawing(d.id); }} className="text-xs text-red-400 hover:text-red-300">Delete</button>
             </div>
