@@ -35,7 +35,7 @@ export function ConfiguratorPage() {
 
   useEffect(() => {
     if (configId) fetchConfiguration(configId);
-    if (projectId && !activeProject) fetchProject(projectId);
+    if (projectId && activeProject?.id !== projectId) fetchProject(projectId);
   }, [configId, projectId, fetchConfiguration, fetchProject, activeProject]);
 
   // Re-validate shortly after anything that can change the outcome: a saved
@@ -95,15 +95,6 @@ export function ConfiguratorPage() {
 
   return (
     <div>
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm text-zinc-500 mb-4">
-        <Link to="/" className="hover:text-zinc-300">Projects</Link>
-        <span>/</span>
-        <Link to={`/projects/${projectId}`} className="hover:text-zinc-300">{activeProject?.name || '...'}</Link>
-        <span>/</span>
-        <span className="text-zinc-100">Configure</span>
-      </div>
-
       <PumpPageTabs projectId={projectId!} configId={configId!} active="configure" />
 
       {/* Header */}

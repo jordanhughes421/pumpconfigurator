@@ -96,7 +96,7 @@ export function UserMenu() {
           <p className="mt-1 text-xs text-zinc-400">Role: {roleLabel}</p>
           <div className="mt-3 flex flex-col gap-1 border-t border-zinc-800 pt-2">
             {user.role === 'admin' && (
-              <Link role="menuitem" to="/settings" state={{ section: 'users' }} onClick={() => setOpen(false)} className="rounded px-2 py-1 text-sm text-zinc-300 hover:bg-zinc-800">Manage users</Link>
+              <Link role="menuitem" to="/settings#users" onClick={() => setOpen(false)} className="rounded px-2 py-1 text-sm text-zinc-300 hover:bg-zinc-800">Manage users</Link>
             )}
             <button role="menuitem" type="button" onClick={() => { setOpen(false); logout(); }} className="rounded px-2 py-1 text-left text-sm text-zinc-300 hover:bg-zinc-800">Sign out</button>
           </div>

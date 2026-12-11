@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Breadcrumbs } from '../components/Breadcrumbs';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { scaleForDuty } from '@magnum-opus/shared';
 import { apiGet, apiPost } from '../lib/api';
 import { useUnits, type Quantity } from '../lib/units';
@@ -154,8 +155,8 @@ export function ScaleModelPage() {
 
   return (
     <div className="space-y-6">
+      <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, { label: source.model_code, to: `/geometry/models/${source.id}` }, { label: 'Scale to a new size' }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <Link to={`/geometry/models/${source.id}`} className="text-zinc-500 hover:text-zinc-300 text-sm">&larr; {source.model_code}</Link>
         <h2 className="text-xl font-semibold text-zinc-100">Scale to a new size</h2>
       </div>
       <p className="text-sm text-zinc-400 max-w-3xl">

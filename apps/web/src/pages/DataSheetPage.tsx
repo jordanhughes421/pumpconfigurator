@@ -376,7 +376,7 @@ export function DataSheetPage() {
         <p className="print:hidden text-xs text-zinc-500 mb-3 max-w-[820px] mx-auto">
           No outline dimensions are entered for {ps.model.modelCode} yet.{' '}
           {auth.can('catalog')
-            ? <Link to={`/catalog/models/${ps.model.id}`} state={{ view: 'datasheets' }} className="text-blue-400 hover:text-blue-300">Add dimensions and choose formats in model setup</Link>
+            ? <Link to={`/catalog/models/${ps.model.id}?tab=datasheets`} className="text-blue-400 hover:text-blue-300">Add dimensions and choose formats in model setup</Link>
             : 'Engineering adds them in model setup.'}
         </p>
       )}

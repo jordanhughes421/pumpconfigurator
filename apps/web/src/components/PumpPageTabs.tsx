@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AddToQuote } from './AddToQuote';
+import { Breadcrumbs } from './Breadcrumbs';
+import { PumpSwitcher, useJob } from './PumpSwitcher';
 
 export type PumpPage = 'configure' | 'system' | 'datasheet' | 'bom' | 'life-cycle' | 'test';
 
@@ -15,14 +17,27 @@ const PAGES: { key: PumpPage; label: string; short: string; path: string }[] = [
 
 /**
  * The one way to move between a pump's pages: the configurator and its
- * printable sheets. Page actions (print, CSV, toggles) go in as children and
- * sit on the right, with "Add to quote". Hidden when printing.
+ * printable sheets. Above the tabs is the trail back to the job, with a
+ * switcher to the job's other pumps. Page actions (print, CSV, toggles) go in
+ * as children and sit on the right, with "Add to quote". Hidden when printing.
  */
 export function PumpPageTabs({ projectId, configId, active, children }: {
   projectId: string; configId: string; active: PumpPage; children?: ReactNode;
 }) {
   const base = `/projects/${projectId}/configure/${configId}`;
+  const job = useJob(projectId);
+  const page = PAGES.find(p => p.key === active)!;
   return (
+    <>
+    <Breadcrumbs
+      className="!mb-3"
+      items={[
+        { label: 'Projects', to: '/' },
+        { label: job?.name ?? 'Project', to: `/projects/${projectId}` },
+        <PumpSwitcher key="pump" job={job} configId={configId} subPath={page.path} />,
+        { label: page.label },
+      ]}
+    />
     <div className="print:hidden flex flex-wrap items-center gap-x-3 gap-y-2 mb-4">
       <nav aria-label="Pages for this pump" className="inline-flex max-w-full overflow-x-auto rounded-md border border-zinc-700 bg-zinc-900 p-0.5 text-sm">
         {PAGES.map(p => (
@@ -44,5 +59,6 @@ export function PumpPageTabs({ projectId, configId, active, children }: {
         {active !== 'test' && <AddToQuote projectId={projectId} configId={configId} />}
       </div>
     </div>
+    </>
   );
 }

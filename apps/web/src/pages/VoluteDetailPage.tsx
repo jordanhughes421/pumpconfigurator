@@ -1,5 +1,6 @@
 import { useEffect, useCallback, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { Breadcrumbs } from '../components/Breadcrumbs';
+import { useParams } from 'react-router-dom';
 import { useUnits, type Quantity } from '../lib/units';
 import { useGeometryStore, type VoluteGeometry } from '../stores/geometryStore';
 import { apiGet } from '../lib/api';
@@ -50,10 +51,8 @@ export function VoluteDetailPage() {
 
   return (
     <div className="space-y-6">
+      <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, ...(modelId ? [{ label: volute.model?.modelCode ?? 'Model', to: `/geometry/models/${modelId}` }] : []), { label: `Casing ${volute.patternNumber}` }]} />
       <div className="flex flex-wrap items-center gap-3">
-        {modelId && (
-          <Link to={`/geometry/models/${modelId}`} className="text-zinc-500 hover:text-zinc-300 text-sm">&larr; Model</Link>
-        )}
         <h2 className="text-xl font-semibold text-zinc-100">
           {volute.patternNumber}
           {volute.voluteType && <span className="text-zinc-500 text-base ml-2">({volute.voluteType})</span>}

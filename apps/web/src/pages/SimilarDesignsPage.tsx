@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import { Link, useSearchParams } from 'react-router-dom';
 import { NQ_TO_NS_US, headPerStage, rankSimilarDesigns, type SimilarMatch, type SizeDesign } from '@magnum-opus/shared';
 import { apiGet } from '../lib/api';
@@ -77,8 +78,8 @@ export function SimilarDesignsPage() {
 
   return (
     <div className="space-y-6">
+      <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, { label: 'Find a similar design' }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <Link to="/geometry" className="text-zinc-500 hover:text-zinc-300 text-sm">&larr; Geometry</Link>
         <h2 className="text-xl font-semibold text-zinc-100">Find a similar design</h2>
       </div>
       <p className="text-sm text-zinc-400 max-w-3xl">

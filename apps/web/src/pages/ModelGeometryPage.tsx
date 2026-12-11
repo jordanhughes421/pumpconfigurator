@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import { useParams, Link, useLocation } from 'react-router-dom';
 import { apiGet } from '../lib/api';
 import { scalingText, type ScalingSource } from './ScaleModelPage';
@@ -39,8 +40,8 @@ export function ModelGeometryPage() {
 
   return (
     <div className="space-y-6">
+      <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, { label: modelCode }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <Link to="/geometry" className="text-zinc-500 hover:text-zinc-300 text-sm">&larr; Dashboard</Link>
         <h2 className="text-xl font-semibold text-zinc-100">{modelCode}</h2>
         <div className="ml-auto flex flex-wrap gap-2">
           <Link to={`/catalog/models/${modelId}`}

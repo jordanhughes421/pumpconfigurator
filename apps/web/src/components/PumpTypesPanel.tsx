@@ -241,7 +241,7 @@ function TypeDetailView({ code, mayEdit }: { code: string; mayEdit: boolean }) {
       )}
 
       <div className="flex flex-wrap items-center gap-3 text-xs">
-        <Link to="/catalog" state={{ tab: 'Pumps' }} className="text-blue-400 hover:text-blue-300">Families in the catalog</Link>
+        <Link to="/catalog?tab=pumps" className="text-blue-400 hover:text-blue-300">Families in the catalog</Link>
         {editable && (
           <button
             onClick={async () => {

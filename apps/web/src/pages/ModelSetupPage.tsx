@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Breadcrumbs } from '../components/Breadcrumbs';
+import { useTabParam } from '../lib/tabParam';
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { humanize, count } from '../lib/labels';
 import { confirmDialog } from '../components/ConfirmDialog';
@@ -95,12 +97,10 @@ export function ModelSetupPage() {
   const [busy, setBusy] = useState(false);
   const [openPart, setOpenPart] = useState<string | null>(null);
   const [openNumbers, setOpenNumbers] = useState<string | null>(null);
-  // Links from the configurator and the BOM open the tab they are about
-  const requested = (useLocation().state as { view?: string } | null)?.view;
   const [clash, setClash] = useState<NumbersResult['needs_choice'] | null>(null);
-  const [view, setView] = useState<'parts' | 'constructions' | 'hydraulics' | 'misc' | 'datasheets' | 'doe' | 'history'>(
-    requested === 'constructions' || requested === 'hydraulics' || requested === 'misc' || requested === 'datasheets' || requested === 'doe' || requested === 'history' ? requested : 'parts',
-  );
+  // The open tab is in the address (?tab=history); links from the configurator and the BOM name the tab they are about.
+  const [view, searchFor] = useTabParam(VIEWS.map(([key]) => key), 'parts', 'view');
+  const navigate = useNavigate();
 
   useEffect(() => {
     setList(null);
@@ -131,7 +131,7 @@ export function ModelSetupPage() {
   if (error && !list) {
     return (
       <div>
-        <BackLink />
+        <ModelTrail />
         <p className="text-sm text-red-400 mt-4">Could not load this model: {error}</p>
       </div>
     );
@@ -151,50 +151,49 @@ export function ModelSetupPage() {
 
   return (
     <div>
-      <BackLink />
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mt-2 mb-1">
+      <ModelTrail modelId={modelId} code={list.model.model_code} view={VIEWS.find(([key]) => key === view)![1]} />
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-1">
         <h2 className="text-xl font-semibold text-zinc-100 font-mono">{list.model.model_code}</h2>
         <span className="text-sm text-zinc-400">Model setup</span>
         <span className="text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">{list.model.hi_type_code}</span>
         {/* The other places this model's data lives. */}
         <nav aria-label="More for this model" className="sm:ml-auto flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          <Link to="/catalog" state={{ tab: 'Pumps', model: modelId }} className="text-blue-400 hover:text-blue-300">Sizes and curves</Link>
+          <Link to="/catalog?tab=pumps" state={{ model: modelId }} className="text-blue-400 hover:text-blue-300">Sizes and curves</Link>
           <Link to={`/geometry/models/${modelId}`} className="text-blue-400 hover:text-blue-300">Geometry</Link>
           <Link to={`/geometry/models/${modelId}/scale`} className="text-blue-400 hover:text-blue-300">Scale to a new size</Link>
-          <Link to="/catalog" state={{ tab: 'Prices' }} className="text-blue-400 hover:text-blue-300">Prices</Link>
+          <Link to="/catalog?tab=prices" className="text-blue-400 hover:text-blue-300">Prices</Link>
         </nav>
       </div>
-      <div className="flex overflow-x-auto border-b border-zinc-800 mb-4" role="tablist">
-        {([['parts', 'Parts and materials'], ['constructions', 'Constructions'], ['hydraulics', 'Impellers and volutes'], ['misc', 'Miscellaneous'], ['datasheets', 'Dimensions and data sheets'], ['doe', 'DOE compliance'], ['history', 'History']] as const).map(([key, text]) => (
-          <button
+      <nav aria-label="Model setup sections" className="flex overflow-x-auto border-b border-zinc-800 mb-4">
+        {VIEWS.map(([key, text]) => (
+          <Link
             key={key}
-            role="tab"
-            aria-selected={view === key}
-            onClick={() => setView(key)}
+            to={{ search: searchFor(key) }}
+            aria-current={view === key ? 'page' : undefined}
             className={`px-3 sm:px-4 py-2 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
               view === key ? 'border-blue-500 text-blue-400' : 'border-transparent text-zinc-500 hover:text-zinc-300'
             }`}
           >
             {text}
-          </button>
+          </Link>
         ))}
-      </div>
+      </nav>
 
       {view === 'hydraulics' && modelId && <HydraulicsSection modelId={modelId} />}
       {view === 'misc' && modelId && <MiscItemsSection modelId={modelId} />}
       {view === 'datasheets' && modelId && <DataSheetSetup modelId={modelId} />}
       {view === 'doe' && modelId && <DoeSection modelId={modelId} />}
       {view === 'history' && modelId && <ModelHistory modelId={modelId} onRestored={() => apiGet<PartsList>(base).then(setList).catch(() => {})} />}
-      {view === 'constructions' && modelId && <ConstructionsSection modelId={modelId} onGoToParts={() => setView('parts')} />}
+      {view === 'constructions' && modelId && <ConstructionsSection modelId={modelId} onGoToParts={() => navigate({ search: searchFor('parts') })} />}
 
       {view === 'parts' && (
         <p className="text-sm text-zinc-500 mb-4 max-w-3xl">
           The parts this model uses, and the materials allowed for each one. A part offers the
           materials of its pump type until you give it a list of its own.{' '}
           Quantities, spare classes and your own part numbers can also be loaded from Excel:{' '}
-          <Link to="/catalog" state={{ tab: 'Import', importKind: 'parts_list' }} className="text-blue-400 hover:text-blue-300">import parts lists</Link>
+          <Link to="/catalog?tab=import" state={{ importKind: 'parts_list' }} className="text-blue-400 hover:text-blue-300">import parts lists</Link>
           {' or '}
-          <Link to="/catalog" state={{ tab: 'Import', importKind: 'part_numbers' }} className="text-blue-400 hover:text-blue-300">import part numbers</Link>.
+          <Link to="/catalog?tab=import" state={{ importKind: 'part_numbers' }} className="text-blue-400 hover:text-blue-300">import part numbers</Link>.
         </p>
       )}
 
@@ -248,7 +247,7 @@ export function ModelSetupPage() {
                 Generate {unnumbered} part number{unnumbered === 1 ? '' : 's'}
               </button>
             )}
-            <Link to="/catalog" state={{ tab: 'Part numbers' }} className="text-xs text-zinc-500 hover:text-zinc-300 underline">
+            <Link to="/catalog?tab=part-numbers" className="text-xs text-zinc-500 hover:text-zinc-300 underline">
               Numbering pattern is set under Catalog, Part numbers
             </Link>
           </div>
@@ -319,8 +318,16 @@ export function ModelSetupPage() {
   );
 }
 
-function BackLink() {
-  return <Link to="/catalog" className="text-xs text-zinc-500 hover:text-zinc-300">&larr; Catalog</Link>;
+const VIEWS = [['parts', 'Parts and materials'], ['constructions', 'Constructions'], ['hydraulics', 'Impellers and volutes'], ['misc', 'Miscellaneous'], ['datasheets', 'Dimensions and data sheets'], ['doe', 'DOE compliance'], ['history', 'History']] as const;
+
+function ModelTrail({ modelId, code, view }: { modelId?: string; code?: string; view?: string }) {
+  return (
+    <Breadcrumbs items={[
+      { label: 'Catalog', to: '/catalog' },
+      { label: 'Pumps', to: '/catalog?tab=pumps', state: modelId ? { model: modelId } : undefined },
+      ...(code ? [{ label: code, to: `/catalog/models/${modelId}` }, { label: view ?? 'Model setup' }] : [{ label: 'Model setup' }]),
+    ]} />
+  );
 }
 
 function PartRow({
