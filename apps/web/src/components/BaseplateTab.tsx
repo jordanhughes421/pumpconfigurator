@@ -67,9 +67,13 @@ export function BaseplateTab({ config, certs }: Props) {
     const params = new URLSearchParams();
     params.set('modelId', config.pumpSize.model.id);
     if (certs.length > 0) params.set('certs', certs.join(','));
+    // Only the answer for the current certifications is shown
+    let live = true;
     apiGet<BaseplatePreset[]>(`/api/baseplates/options?${params}`)
-      .then(setPresets)
-      .finally(() => setLoadingPresets(false));
+      .then(p => { if (live) setPresets(p); })
+      .catch(() => { if (live) setPresets([]); })
+      .finally(() => { if (live) setLoadingPresets(false); });
+    return () => { live = false; };
   }, [config.pumpSize.model.id, certs]);
 
   const save = (updates: Record<string, unknown>) => {

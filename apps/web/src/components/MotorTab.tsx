@@ -52,7 +52,13 @@ export function MotorTab({ config, certs }: Props) {
   const { updateConfiguration } = useConfigurationStore();
   const selectedId = config.motorOptionId;
   const u = useUnits();
-  const { dutyPerformance, scaledCurves, speedRpm: curveSpeed, fetchCurves, viscous } = useCurveStore();
+  const { dutyPerformance: loadedDuty, scaledCurves: loadedCurves, curvesFor, speedRpm: loadedSpeed, fetchCurves, viscous: loadedViscous } = useCurveStore();
+  // The curve store is shared by every page: curves of the pump last opened elsewhere must not size this motor.
+  const own = curvesFor === config.id;
+  const dutyPerformance = own ? loadedDuty : null;
+  const scaledCurves = own ? loadedCurves : null;
+  const curveSpeed = own ? loadedSpeed : 0;
+  const viscous = own ? loadedViscous : null;
   const [prefs, setPrefsRaw] = useState<Prefs>(loadPrefs);
   // A motor range is long, so the list starts with the motors that fit
   const [showAll, setShowAll] = useState(false);
@@ -66,11 +72,11 @@ export function MotorTab({ config, certs }: Props) {
 
   // Duty power comes from the curves; load them if this tab is opened first.
   useEffect(() => {
-    if (dutyPerformance) return;
+    if (own) return;
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
       trimLimits(config).minD, trimLimits(config).maxD,
-      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId, liquid: liquidFor(config) },
+      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId, liquid: liquidFor(config), configId: config.id },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.id]);
@@ -100,9 +106,13 @@ export function MotorTab({ config, certs }: Props) {
     params.set('modelId', config.pumpSize.model.id);
     if (certs.length > 0) params.set('certs', certs.join(','));
 
+    // Only the answer for the current certifications is shown
+    let live = true;
     apiGet<Motor[]>(`/api/motors/options?${params}`)
-      .then(setMotors)
-      .finally(() => setLoading(false));
+      .then(m => { if (live) setMotors(m); })
+      .catch(() => { if (live) setMotors([]); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
   }, [config.pumpSize.model.id, certs]);
 
   const handleSelect = (motorId: string) => {

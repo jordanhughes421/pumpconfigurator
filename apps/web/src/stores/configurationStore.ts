@@ -180,6 +180,8 @@ interface ConfigurationState {
 
 // Only the newest validation response is applied; slower, older ones are dropped.
 let validationSeq = 0;
+// Likewise for loading a configuration: the last one asked for wins.
+let fetchSeq = 0;
 
 export const useConfigurationStore = create<ConfigurationState>((set, get) => ({
   config: null,
@@ -199,12 +201,13 @@ export const useConfigurationStore = create<ConfigurationState>((set, get) => ({
   fetchConfiguration: async (id) => {
     // A result for another configuration must not show against this one.
     if (get().config?.id !== id) { validationSeq++; set({ validation: null, validationError: null, validating: false }); }
+    const seq = ++fetchSeq;
     set({ loading: true, error: null });
     try {
       const config = await apiGet<ConfigurationData>(`/api/configurations/${id}`);
-      set({ config, loading: false });
+      if (seq === fetchSeq) set({ config, loading: false });
     } catch (err: any) {
-      set({ error: err.message, loading: false });
+      if (seq === fetchSeq) set({ error: err.message, loading: false });
     }
   },
 
@@ -212,7 +215,9 @@ export const useConfigurationStore = create<ConfigurationState>((set, get) => ({
     set({ saving: true });
     try {
       const config = await apiPut<ConfigurationData>(`/api/configurations/${id}`, data);
-      set({ config, saving: false });
+      // A save that lands after the person opened another pump must not replace that pump.
+      if (get().config?.id === id) set({ config, saving: false });
+      else set({ saving: false });
     } catch (err: any) {
       set({ error: err.message, saving: false });
     }

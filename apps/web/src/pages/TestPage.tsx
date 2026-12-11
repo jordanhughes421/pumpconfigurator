@@ -75,7 +75,9 @@ export function TestPage() {
   const { projectId, configId } = useParams<{ projectId: string; configId: string }>();
   const [params, setParams] = useSearchParams();
   const { config, loading, fetchConfiguration } = useConfigurationStore();
-  const { activeProject, fetchProject } = useProjectStore();
+  const { activeProject: loadedProject, fetchProject } = useProjectStore();
+  // Not the job opened before while this one loads
+  const activeProject = loadedProject?.id === projectId ? loadedProject : null;
   const { scaledCurves, dutyPerformance, fetchCurves, loading: curvesLoading } = useCurveStore();
   const u = useUnits();
   const auth = useAuth();
@@ -100,7 +102,7 @@ export function TestPage() {
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
       trimLimits(config).minD, trimLimits(config).maxD,
-      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId },
+      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId, liquid: null, configId: config.id },
     );
     // Load once per configuration.
     // eslint-disable-next-line react-hooks/exhaustive-deps

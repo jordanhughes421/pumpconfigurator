@@ -228,9 +228,11 @@ export function MaterialsTab({ config, certs }: Props) {
   // Fetch lubrication constraint rules based on active certifications
   useEffect(() => {
     const certParam = certs.length > 0 ? `?certs=${certs.join(',')}` : '';
+    let live = true;
     apiGet<LubeRulesResponse>(`/api/configurations/lubrication-rules${certParam}`)
-      .then(setLubeRules)
-      .catch(() => setLubeRules(null));
+      .then(r => { if (live) setLubeRules(r); })
+      .catch(() => { if (live) setLubeRules(null); });
+    return () => { live = false; };
   }, [certs]);
 
   // Active lubrication type (for OH/BB, the global; for VS, we use per-group for material filtering)
@@ -304,11 +306,15 @@ export function MaterialsTab({ config, certs }: Props) {
 
   // Load component definitions
   useEffect(() => {
+    let live = true;
     apiGet<ComponentDef[]>(`/api/components/${hiType}`)
       .then(comps => {
+        if (!live) return;
         const sorted = comps.sort((a, b) => a.displayOrder - b.displayOrder);
         setComponents(sorted);
-      });
+      })
+      .catch(() => { /* the app-wide notice reports an unreachable server */ });
+    return () => { live = false; };
   }, [hiType]);
 
   // Initialize selections from config (only once on mount)
@@ -336,8 +342,12 @@ export function MaterialsTab({ config, certs }: Props) {
   }, [config.materialSelections, config.propertyValues]);
 
   // Fetch material options for all components (re-fetch when components/certs/temp/lube change)
+  // Certifications can change while a round of requests is out: only the newest round is applied,
+  // so the lists never offer materials the current certifications rule out.
+  const optionsSeq = useRef(0);
   const fetchAllOptions = useCallback(async () => {
     if (components.length === 0) return;
+    const seq = ++optionsSeq.current;
     const certParam = certs.length > 0 ? `&certs=${certs.join(',')}` : '';
     const tempParam = config.fluidTempC ? `&tempC=${config.fluidTempC}` : '';
     const lubeParam = activeLubeType ? `&lubricationType=${activeLubeType}` : '';
@@ -361,6 +371,7 @@ export function MaterialsTab({ config, certs }: Props) {
       }
     }));
 
+    if (seq !== optionsSeq.current) return;
     setOptionsMap(map);
     setInvalidKeys(newInvalid);
   }, [components, certs, config.fluidTempC, activeLubeType, modelId]);

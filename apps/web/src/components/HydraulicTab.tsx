@@ -114,14 +114,18 @@ export function HydraulicTab({ config }: Props) {
     else setSystemCurve(null, null);
   }, [showSystem, onePump.staticHeadM, onePump.k, setSystemCurve]);
 
-  // Debounced save of the system
+  // Debounced save of the system. Leaving the step (or the page) within the
+  // delay saves at once instead of dropping the change.
   const systemTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSystem = useRef<(() => void) | null>(null);
   const changeSystem = (next: SystemInputs) => {
     setSys(next);
     if (systemTimer.current) clearTimeout(systemTimer.current);
-    systemTimer.current = setTimeout(() => { updateConfiguration(config.id, { system_curve: next }); }, 500);
+    const id = config.id;
+    pendingSystem.current = () => { pendingSystem.current = null; updateConfiguration(id, { system_curve: next }); };
+    systemTimer.current = setTimeout(() => pendingSystem.current?.(), 500);
   };
-  useEffect(() => () => { if (systemTimer.current) clearTimeout(systemTimer.current); }, []);
+  useEffect(() => () => { if (systemTimer.current) clearTimeout(systemTimer.current); pendingSystem.current?.(); }, []);
 
   // Load curves, then persist the trim/speed in effect so every tab (and the
   // saved configuration) agrees with what this chart shows.
@@ -138,7 +142,7 @@ export function HydraulicTab({ config }: Props) {
       Number(config.dutyHeadM),
       minD,
       maxD,
-      { trimMm: savedTrim, speedRpm: config.speedRpm, forceAuto, hydraulicId: config.hydraulicId, liquid: liquidFor(config) },
+      { trimMm: savedTrim, speedRpm: config.speedRpm, forceAuto, hydraulicId: config.hydraulicId, liquid: liquidFor(config), configId: config.id },
     );
     if (result && (result.trimMm !== savedTrim || result.speedRpm !== config.speedRpm)) {
       updateConfiguration(config.id, { impeller_trim_mm: result.trimMm, speed_rpm: result.speedRpm });
@@ -151,13 +155,15 @@ export function HydraulicTab({ config }: Props) {
 
   // Debounced save on trim/speed change
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSave = useRef<(() => void) | null>(null);
   const debouncedSave = useCallback((trimVal: number, speedVal: number) => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      updateConfiguration(config.id, { impeller_trim_mm: trimVal, speed_rpm: speedVal });
-    }, 500);
+    const id = config.id;
+    pendingSave.current = () => { pendingSave.current = null; updateConfiguration(id, { impeller_trim_mm: trimVal, speed_rpm: speedVal }); };
+    saveTimer.current = setTimeout(() => pendingSave.current?.(), 500);
   }, [config.id, updateConfiguration]);
-  useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current); }, []);
+  // Moving to the next step right after a slider change still saves it
+  useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current); pendingSave.current?.(); }, []);
 
   const handleTrimChange = (mm: number) => {
     setTrim(mm);

@@ -36,7 +36,9 @@ const FIELDS: { key: keyof LccInputs; label: string; help: string; step: string;
 export function LifeCyclePage() {
   const { projectId, configId } = useParams<{ projectId: string; configId: string }>();
   const { config, loading, fetchConfiguration, updateConfiguration } = useConfigurationStore();
-  const { activeProject, fetchProject } = useProjectStore();
+  const { activeProject: loadedProject, fetchProject } = useProjectStore();
+  // Not the job opened before while this one loads
+  const activeProject = loadedProject?.id === projectId ? loadedProject : null;
   const { dutyPerformance, fetchCurves, loading: curvesLoading } = useCurveStore();
   const [price, setPrice] = useState<PriceData | null>(null);
   const u = useUnits();
@@ -55,7 +57,7 @@ export function LifeCyclePage() {
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
       trimLimits(config).minD, trimLimits(config).maxD,
-      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId, liquid: liquidFor(config) },
+      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId, liquid: liquidFor(config), configId: config.id },
     );
     // Load once per configuration.
     // eslint-disable-next-line react-hooks/exhaustive-deps
