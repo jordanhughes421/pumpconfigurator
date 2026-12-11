@@ -2,11 +2,11 @@
 // Pure checks at the top, data access below. Sizing rules are in the shared package
 // (driveSizing.ts) so the web app applies the same ones.
 
-import { PrismaClient, type DriveOption } from '@prisma/client';
+import { type DriveOption } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { DRIVE_ISSUE_TEXT, driveFit, parseVoltage } from '@magnum-opus/shared';
 import { ModelPartError } from './modelParts.js';
 
-const prisma = new PrismaClient();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface DriveInput {

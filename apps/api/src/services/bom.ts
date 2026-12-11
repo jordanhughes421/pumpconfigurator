@@ -7,11 +7,10 @@
 
 import { driveLabel } from './drives.js';
 import { documentsFor, type DocumentRow } from './documentLinks.js';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { ModelPartError } from './modelParts.js';
 import { getPumpMiscItems } from './miscItems.js';
 
-const prisma = new PrismaClient();
 
 // --- Pure rules --------------------------------------------------------------
 

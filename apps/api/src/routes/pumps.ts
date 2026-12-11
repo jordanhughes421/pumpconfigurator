@@ -1,7 +1,7 @@
 import { familyTypeProblem } from '@magnum-opus/shared';
 import { knownTypeCodes } from '../services/pumpTypes.js';
 import { Router, type NextFunction, type Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { validateSearchRequest } from '../middleware/validateRequest.js';
 import { findCandidates } from '../services/selectionEngine.js';
 import {
@@ -24,7 +24,6 @@ import { searchParts, sharePart, unsharePart, whereUsed } from '../services/shar
 import { createHydraulic, deleteHydraulic, getHydraulics, searchHydraulicParts, updateHydraulic } from '../services/hydraulics.js';
 
 const router: Router = Router();
-const prisma = new PrismaClient();
 
 // POST /api/pumps/search — Selection engine
 router.post('/search', validateSearchRequest, async (req, res, next) => {

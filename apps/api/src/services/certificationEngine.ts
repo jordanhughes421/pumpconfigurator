@@ -1,12 +1,11 @@
 // Certification Engine — Phase 4
 // Handles certification metadata queries and mutual requirement expansion.
 
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import type { CertificationCode } from '@magnum-opus/shared';
 import { CERTIFICATION_CODES } from '@magnum-opus/shared';
 import { expandMutualRequirements } from './complianceRules.js';
 
-const prisma = new PrismaClient();
 
 export interface CertificationDetail {
   code: string;

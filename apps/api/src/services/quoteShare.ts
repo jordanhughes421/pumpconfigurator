@@ -6,13 +6,12 @@
 // The pure functions at the top hold the rules; the functions below load and save.
 
 import { randomBytes } from 'node:crypto';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { ModelPartError } from './modelParts.js';
 import { recordError, sendNotice } from './errorMonitor.js';
 import { createOrderPack } from './orderPacks.js';
 import type { QuoteSnapshot } from './quotes.js';
 
-const prisma = new PrismaClient();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN = /^[A-Za-z0-9_-]{32}$/;
 

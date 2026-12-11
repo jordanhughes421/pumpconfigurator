@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { assignCurveSet, checkCurveAssignment } from '../services/curveSets.js';
 import { ModelPartError } from '../services/modelParts.js';
 import { getReferenceCurveSet, getScaledCurveSet, solveOperatingPoint } from '../services/curveEngine.js';
@@ -15,7 +15,6 @@ function curveError(err: unknown, res: import('express').Response, next: import(
 }
 
 const router: Router = Router();
-const prisma = new PrismaClient();
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

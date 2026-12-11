@@ -8,14 +8,13 @@
 // The pure functions at the top hold the rules; the functions below load and save.
 
 import { approvedSpecials, specialPriceItem, withLeadTimeAdders } from './specialRequests.js';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { SEAL_TYPES } from '@magnum-opus/shared';
 import { ModelPartError } from './modelParts.js';
 import { presetState } from './constructions.js';
 import { getPumpMiscItems } from './miscItems.js';
 import { driveLabel } from './drives.js';
 
-const prisma = new PrismaClient();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const PRICE_KINDS = ['pump_size', 'construction', 'part', 'motor', 'drive', 'baseplate', 'seal_type', 'coupling_type'] as const;

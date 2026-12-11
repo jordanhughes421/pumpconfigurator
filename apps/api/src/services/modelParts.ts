@@ -3,9 +3,8 @@
 //
 // The pure functions at the top hold the rules; the functions below load and save.
 
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 
-const prisma = new PrismaClient();
 
 export const PART_USAGES = ['standard', 'optional', 'not_used'] as const;
 export type PartUsage = (typeof PART_USAGES)[number];

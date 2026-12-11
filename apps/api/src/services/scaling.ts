@@ -6,7 +6,8 @@
 // The pure functions at the top build the plan; the functions below load and save.
 // The similarity math itself is in @magnum-opus/shared (scaleDesign.ts).
 
-import { PrismaClient, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import {
   IMPELLER_AREA_FIELDS, IMPELLER_LENGTH_FIELDS, VOLUTE_AREA_FIELDS, VOLUTE_LENGTH_FIELDS,
   bestEfficiencyPoint, evaluateCurve, nearestNominalSize, scaleCurves, scaleGeometryFields,
@@ -15,7 +16,6 @@ import {
 } from '@magnum-opus/shared';
 import { ModelPartError } from './modelParts.js';
 
-const prisma = new PrismaClient();
 
 // --- Pure rules --------------------------------------------------------------
 

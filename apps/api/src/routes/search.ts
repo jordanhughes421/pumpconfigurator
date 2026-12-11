@@ -1,8 +1,7 @@
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 
 const router: Router = Router();
-const prisma = new PrismaClient();
 
 /** One search hit. `path` is the page in the web app; `state` is router state for pages that open on a tab. */
 interface Hit {

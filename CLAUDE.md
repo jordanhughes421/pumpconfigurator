@@ -149,6 +149,7 @@ PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION="Yes" pnpm --filter @magnum-opus/api
 
 - **Three-layer pump abstraction:** Universal Pump Interface → Flow-Regime Behaviors → Type-Specific Logic. Adding a new HI type requires one class, one factory registration, and DB entries — no schema changes.
 - **Hybrid configuration engine:** Forward-chaining rule engine for discrete decisions (type selection, material filtering, certification enforcement) + continuous constraint solver for impeller trim, speed, and staging optimization.
+- **One database client.** Import `prisma` from `apps/api/src/lib/prisma.ts`; never `new PrismaClient()` in a route or service (each opens its own connection pool). The last error middleware in `index.ts` answers a service's `ModelPartError` with its message and a missing, duplicate or still-used record (`knownDatabaseError`: P2025, P2002, P2003) with 404 or 409, so only real faults reach the Problems list; a 500 never sends the internal message to the browser.
 - **Four-tier validation:** `hard_block` → `cert_block` → `warning` → `advisory`.
 - **Shared curve math (dual-use):** `curveEngine.ts`, `affinityLaws.ts`, `operatingPoint.ts` in `packages/shared/` — used both server-side (API) and client-side (React frontend) for real-time slider interaction with <16ms response.
 

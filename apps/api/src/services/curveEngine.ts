@@ -1,14 +1,13 @@
 // This service fetches curve data from the DB and delegates math to @magnum-opus/shared.
 // It does NOT duplicate the math — it imports from shared.
 
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { findCurveSet } from './curveSets.js';
 
 export type CurveSource = NonNullable<Awaited<ReturnType<typeof findCurveSet>>>['source'];
 import type { CurveCoefficients, CurveSet, OperatingPoint } from '@magnum-opus/shared';
 import { scaleCurveBySpeed, scaleCurveByTrim, computeFullOperatingPoint } from '@magnum-opus/shared';
 
-const prisma = new PrismaClient();
 
 /** Map a Prisma CurveData row to the shared CurveCoefficients interface */
 function mapCurveData(row: {

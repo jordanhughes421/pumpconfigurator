@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { Prisma, PrismaClient } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { validateMaterialSelection } from '../services/validationEngine.js';
 import { getMutualRequirements } from '../services/certificationEngine.js';
 import { getBom } from '../services/bom.js';
@@ -16,7 +17,6 @@ import { DATA_SHEET_FORMATS, glycolLiquidData, parseLccInputs, parseLiquidDetail
 import type { CertificationCode } from '@magnum-opus/shared';
 
 const router: Router = Router();
-const prisma = new PrismaClient();
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

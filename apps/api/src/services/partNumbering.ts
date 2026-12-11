@@ -3,10 +3,9 @@
 // A scheme is an ordered list of segments joined by a separator. The pure functions
 // at the top hold the rules; the functions below load, save and generate.
 
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { ModelPartError } from './modelParts.js';
 
-const prisma = new PrismaClient();
 
 // --- Pure rules --------------------------------------------------------------
 

@@ -6,7 +6,7 @@
 //
 // The pure functions at the top hold the rules; the functions below load and save.
 
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import type { DutyPoint, PumpCandidate } from '@magnum-opus/shared';
 import { ModelPartError } from './modelParts.js';
 import { findCandidates } from './selectionEngine.js';
@@ -16,7 +16,6 @@ import { issueRevision } from './quotes.js';
 import { setShare } from './quoteShare.js';
 import { seesCost } from './auth.js';
 
-const prisma = new PrismaClient();
 
 // --- Pure rules --------------------------------------------------------------
 

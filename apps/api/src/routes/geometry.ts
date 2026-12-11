@@ -1,12 +1,12 @@
 import { Router, type NextFunction, type Response } from 'express';
-import { PrismaClient, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { designCandidate } from '@magnum-opus/shared';
 import { linearRegression } from '../services/correlationEngine.js';
 import { ModelPartError } from '../services/modelParts.js';
 import { createScaledModel, getScalingSource, previewScaledModel } from '../services/scaling.js';
 
 const router: Router = Router();
-const prisma = new PrismaClient();
 
 // ─── Impeller Geometries ────────────────────────────────────────────
 
