@@ -129,15 +129,25 @@ describe('affinity laws', () => {
       expect(b.power).toBeCloseTo(a.power, 6);
     }
   });
-  it('trim: head with D squared, power with D cubed, efficiency drops slightly', () => {
+  it('trim: head with D squared, efficiency drops slightly, power consistent with both', () => {
     const trimmed = scaleCurveByTrim(REF, 225); // ratio 0.9
     expect(trimmed.impeller_diameter_mm).toBe(225);
     const at = evaluateCurveSet(trimmed, 90);
     expect(at.head).toBeCloseTo(35 * 0.81, 9);
-    expect(at.power).toBeCloseTo(15 * 0.729, 9);
-    expect(at.npshr).toBeCloseTo(4 * 0.81, 9);
     expect(at.efficiency).toBeCloseTo(80 * Math.pow(0.9, 0.1), 9);
     expect(at.efficiency).toBeLessThan(80);
+    // P = rho g Q H / eta: D cubed from flow and head, over the efficiency correction
+    expect(at.power).toBeCloseTo((15 * 0.729) / Math.pow(0.9, 0.1), 9);
+    const ref = evaluateCurveSet(REF, 100);
+    expect(at.power / ref.power).toBeCloseTo((0.9 * 0.81) / (at.efficiency / ref.efficiency), 9);
+  });
+  it('trim: NPSH required does not fall with the outside diameter', () => {
+    // The eye sets NPSHR; a trimmed impeller needs the same NPSH at the same flow.
+    const trimmed = scaleCurveByTrim(REF, 200); // ratio 0.8
+    for (const q of [20, 60, 100]) {
+      expect(evaluateCurve(trimmed.NPSHR, q)).toBeCloseTo(evaluateCurve(REF.NPSHR, q), 9);
+    }
+    expect(trimmed.NPSHR.valid_q_max).toBeCloseTo(trimmed.HQ.valid_q_max, 9);
   });
   it('trim: warns below an 80% trim ratio and not above it', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

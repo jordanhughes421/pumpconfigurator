@@ -8,7 +8,7 @@
 // The pure functions at the top hold the rules; the functions below load and save.
 
 import { PrismaClient } from '@prisma/client';
-import { evaluateCurveSet } from '@magnum-opus/shared';
+import { evaluateCurveSet, correctForViscosity, isDoubleSuctionType } from '@magnum-opus/shared';
 import { ModelPartError } from './modelParts.js';
 import { getBom } from './bom.js';
 import { getScaledCurveSet } from './curveEngine.js';
@@ -195,7 +195,14 @@ async function packPump(line: SnapshotLine, project: { certifications: string[];
   const bom = await getBom(c.id);
   const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
   const flow = Number(c.dutyFlowM3h);
-  const curves = await getScaledCurveSet(c.pumpSizeId, c.speedRpm ?? undefined, num(c.impellerTrimMm) ?? undefined, c.hydraulicId);
+  const water = await getScaledCurveSet(c.pumpSizeId, c.speedRpm ?? undefined, num(c.impellerTrimMm) ?? undefined, c.hydraulicId);
+  // On a viscous liquid the rated point is read from the HI 9.6.7 corrected curves,
+  // as the selection, the configurator and the data sheet do.
+  const viscosity = num(c.fluidViscosityCst);
+  const corrected = water && viscosity && viscosity > 0
+    ? correctForViscosity(water, { viscosityCst: viscosity, stages: c.numStages || 1, doubleSuction: isDoubleSuctionType(bom.configuration.hi_type_code) })
+    : null;
+  const curves = corrected ? corrected.curves : water;
   const at = curves ? evaluateCurveSet(curves, flow) : null;
   const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d;
   const rated = at && Number.isFinite(at.efficiency) && Number.isFinite(at.power)

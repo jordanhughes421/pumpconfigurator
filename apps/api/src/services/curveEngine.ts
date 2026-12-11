@@ -6,7 +6,7 @@ import { findCurveSet } from './curveSets.js';
 
 export type CurveSource = NonNullable<Awaited<ReturnType<typeof findCurveSet>>>['source'];
 import type { CurveCoefficients, CurveSet, OperatingPoint } from '@magnum-opus/shared';
-import { scaleCurveBySpeed, scaleCurveByTrim, computeFullOperatingPoint } from '@magnum-opus/shared';
+import { scaleCurveBySpeed, scaleCurveByTrim, computeFullOperatingPoint, findBepFlow } from '@magnum-opus/shared';
 
 const prisma = new PrismaClient();
 
@@ -133,15 +133,17 @@ export async function solveOperatingPoint(
     curveSet = scaleCurveByTrim(curveSet, diameter);
   }
 
-  const ratedFlow = dbCurveSet.size
-    ? Number(dbCurveSet.size.ratedFlowM3h ?? 0)
-    : undefined;
+  // Percent of BEP on the curves as scaled: the catalog rated flow is at the
+  // size's catalog speed and diameter, so it no longer applies once the curves
+  // have been moved to another speed or trim.
+  const bepFlow = findBepFlow(curveSet);
+  const catalogFlow = dbCurveSet.size ? Number(dbCurveSet.size.ratedFlowM3h ?? 0) : 0;
 
   const operatingPoint = computeFullOperatingPoint(
     curveSet,
     systemHStatic,
     systemK,
-    ratedFlow || undefined
+    bepFlow ?? (catalogFlow || undefined)
   );
 
   return { operatingPoint, curveSet };
