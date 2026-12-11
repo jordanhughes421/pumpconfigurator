@@ -181,6 +181,7 @@ export interface SnapshotChange {
 }
 
 const LINE_FIELDS: [keyof SnapshotLine, string, SnapshotChange['quantity']?][] = [
+  ['tag', 'Tag'],
   ['quantity', 'Quantity'],
   ['model_code', 'Model'],
   ['size', 'Size'],
@@ -199,6 +200,17 @@ const LINE_FIELDS: [keyof SnapshotLine, string, SnapshotChange['quantity']?][] =
 ];
 
 const lineName = (l: SnapshotLine) => l.tag || `${l.model_code} ${l.size}`;
+
+/** A key per price item: layer and description, numbered from the second item of the same name. */
+function priceItemKeys(items: SnapshotLine['price_lines']): [string, SnapshotLine['price_lines'][number]][] {
+  const seen = new Map<string, number>();
+  return items.map(p => {
+    const base = `${p.layer}|${p.description}`;
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    return [n === 1 ? base : `${base}|${n}`, p];
+  });
+}
 
 /** Exactly what differs between two states of a quote, in reading order. */
 export function compareSnapshots(before: QuoteSnapshot, after: QuoteSnapshot): SnapshotChange[] {
@@ -227,11 +239,11 @@ export function compareSnapshots(before: QuoteSnapshot, after: QuoteSnapshot): S
       if (was[key] === undefined || line[key] === undefined) continue;
       if (was[key] !== line[key]) changes.push({ where: lineName(line), what, before: was[key] as string | number | null, after: line[key] as string | number | null, quantity });
     }
-    // Price items that came, went or changed, so a changed unit price can be traced
-    const wasItems = new Map(was.price_lines.map(p => [`${p.layer}|${p.description}`, p]));
+    // Price items that came, went or changed, so a changed unit price can be traced.
+    // Two items may share a description (two gaskets), so the nth of a name is matched with the nth.
+    const wasItems = new Map(priceItemKeys(was.price_lines).map(([k, p]) => [k, p]));
     const nowKeys = new Set<string>();
-    for (const p of line.price_lines) {
-      const k = `${p.layer}|${p.description}`;
+    for (const [k, p] of priceItemKeys(line.price_lines)) {
       nowKeys.add(k);
       const w = wasItems.get(k);
       if (!w) changes.push({ where: lineName(line), what: `Price item added: ${p.description}`, before: null, after: p.extended, quantity: 'money' });

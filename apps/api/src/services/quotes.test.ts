@@ -45,6 +45,20 @@ describe('parseQuoteFields', () => {
 });
 
 describe('compareSnapshots', () => {
+  it('sees a renamed tag, so the quote can be issued again', () => {
+    expect(compareSnapshots(snap([line()]), snap([line({ tag: 'P-101A' })])))
+      .toEqual([{ where: 'P-101A', what: 'Tag', before: 'P-101', after: 'P-101A', quantity: undefined }]);
+  });
+  it('matches price items of the same name one by one', () => {
+    const misc = (a: number, b: number) => line({ price_lines: [
+      { layer: 'base', description: 'Pump', quantity: 1, unit_price: 1000, extended: 1000 },
+      { layer: 'miscellaneous', description: 'Gasket', quantity: 1, unit_price: a, extended: a },
+      { layer: 'miscellaneous', description: 'Gasket', quantity: 1, unit_price: b, extended: b },
+    ] });
+    // The first gasket went from 10 to 20; keyed by name alone, the second gasket (20) hid the change
+    expect(compareSnapshots(snap([misc(10, 20)]), snap([misc(20, 20)])).map(c => c.what)).toEqual(['Price of Gasket']);
+    expect(compareSnapshots(snap([misc(10, 20)]), snap([misc(10, 20)]))).toEqual([]);
+  });
   it('finds nothing between identical states', () => {
     expect(compareSnapshots(snap([line()]), snap([line()]))).toEqual([]);
   });
