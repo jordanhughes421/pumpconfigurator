@@ -244,7 +244,7 @@ export function HydraulicTab({ config }: Props) {
           <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <label htmlFor="hydraulic-choice" className="text-xs text-zinc-400 font-medium">Impeller and volute</label>
-              <Link to={`/catalog/models/${modelId}`} state={{ view: 'hydraulics' }} className="text-[10px] text-blue-400 hover:text-blue-300">
+              <Link to={`/catalog/models/${modelId}?tab=hydraulics`} className="text-[10px] text-blue-400 hover:text-blue-300">
                 Manage
               </Link>
             </div>
@@ -269,7 +269,7 @@ export function HydraulicTab({ config }: Props) {
               <p className={`text-xs mt-1 ${curveSource.match === 'pairing' ? 'text-zinc-500' : 'text-amber-400'}`}>
                 {curveSource.note}.{' '}
                 {curveSource.match !== 'pairing' && (
-                  <Link to={`/catalog/models/${modelId}`} state={{ view: 'hydraulics' }} className="underline">Assign curves</Link>
+                  <Link to={`/catalog/models/${modelId}?tab=hydraulics`} className="underline">Assign curves</Link>
                 )}
               </p>
             )}
@@ -489,7 +489,7 @@ export function HydraulicTab({ config }: Props) {
         )}
         {!sales && <p className="text-xs text-zinc-500 sm:col-span-2 xl:col-span-1 px-1">
           These curves come from the catalog.{' '}
-          <Link to="/catalog" state={{ tab: 'Pumps', size: config.pumpSizeId }} className="text-blue-400 hover:text-blue-300">
+          <Link to="/catalog?tab=pumps" state={{ size: config.pumpSizeId }} className="text-blue-400 hover:text-blue-300">
             Open the curves for {config.pumpSize.sizeDesignation}
           </Link>{' '}
           to reshape them, add trims or check a factory test.

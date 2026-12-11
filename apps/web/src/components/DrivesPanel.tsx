@@ -73,7 +73,7 @@ export function DrivesPanel() {
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link to="/catalog" state={{ tab: 'Import', importKind: 'drives' }} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:text-white">
+          <Link to="/catalog?tab=import" state={{ importKind: 'drives' }} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:text-white">
             Import from Excel
           </Link>
           {mayEdit && (
@@ -83,7 +83,7 @@ export function DrivesPanel() {
       </div>
       <p className="text-xs text-zinc-500 mb-4">
         Variable speed drives (VFDs). A drive is chosen for a pump on its Motor step, where it is sized on output current against the motor's full load current.
-        Their prices are under <Link to="/catalog" state={{ tab: 'Prices' }} className="text-blue-400 hover:text-blue-300">Prices</Link>.
+        Their prices are under <Link to="/catalog?tab=prices" className="text-blue-400 hover:text-blue-300">Prices</Link>.
       </p>
       {error && <p role="alert" className="mb-3 text-sm text-red-400">{error}</p>}
 

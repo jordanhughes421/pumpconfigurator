@@ -106,7 +106,7 @@ export function DriveChoice({ config, motor }: { config: ConfigurationData; moto
         {amps?.estimated && amps.amps !== null && (
           <p className="text-xs text-zinc-500">
             The motor has no full load current in the catalog, so it is estimated from its power, voltage and efficiency.{' '}
-            <Link to="/catalog" state={{ tab: 'Motors' }} className="text-blue-400 hover:text-blue-300">Add it to the motor</Link> to size on the nameplate value.
+            <Link to="/catalog?tab=motors" className="text-blue-400 hover:text-blue-300">Add it to the motor</Link> to size on the nameplate value.
           </p>
         )}
 
@@ -209,7 +209,7 @@ export function DriveChoice({ config, motor }: { config: ConfigurationData; moto
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500">
         {drives === null && <span>Loading drives...</span>}
         {drives !== null && all.length === 0 && (
-          <span>There are no drives in the catalog yet. <Link to="/catalog" state={{ tab: 'Drives' }} className="text-blue-400 hover:text-blue-300">Add drives</Link></span>
+          <span>There are no drives in the catalog yet. <Link to="/catalog?tab=drives" className="text-blue-400 hover:text-blue-300">Add drives</Link></span>
         )}
         {m && sorted.length > short.length && (
           <button type="button" onClick={() => setShowAll(true)} className="text-blue-400 hover:text-blue-300">Show all {sorted.length} drives</button>
@@ -217,7 +217,7 @@ export function DriveChoice({ config, motor }: { config: ConfigurationData; moto
         {m && showAll && sorted.length > 6 && (
           <button type="button" onClick={() => setShowAll(false)} className="text-blue-400 hover:text-blue-300">Show only the ones that fit</button>
         )}
-        {all.length > 0 && <Link to="/catalog" state={{ tab: 'Drives' }} className="hover:text-zinc-300">Manage drives in the catalog</Link>}
+        {all.length > 0 && <Link to="/catalog?tab=drives" className="hover:text-zinc-300">Manage drives in the catalog</Link>}
       </div>
     </section>
   );

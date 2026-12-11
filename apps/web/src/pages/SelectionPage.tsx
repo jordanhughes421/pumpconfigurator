@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useState } from 'react';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useProjectStore } from '../stores/projectStore';
 import { useSelectionStore } from '../stores/selectionStore';
@@ -249,13 +250,11 @@ function SelectionForm() {
 
   return (
     <div>
-      <div className="flex items-center gap-2 text-sm text-zinc-500 mb-4">
-        <Link to="/" className="hover:text-zinc-300">Projects</Link>
-        <span>/</span>
-        <Link to={`/projects/${projectId}`} className="hover:text-zinc-300">{activeProject?.name || '...'}</Link>
-        <span>/</span>
-        <span className="text-zinc-100">Select pump</span>
-      </div>
+      <Breadcrumbs items={[
+        { label: 'Projects', to: '/' },
+        { label: activeProject?.name || 'Project', to: `/projects/${projectId}` },
+        { label: 'Select pump' },
+      ]} />
 
       <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)] gap-4 lg:gap-6 items-start">
         {/* Duty point form */}

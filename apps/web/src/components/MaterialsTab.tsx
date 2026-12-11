@@ -689,7 +689,7 @@ export function MaterialsTab({ config, certs }: Props) {
                 ? <>Current: <span className="text-zinc-200">{applied.label}</span>{applied.modified && <span className="text-amber-400"> (changed since)</span>}</>
                 : 'None applied yet.'}
             </span>
-            <Link to={`/catalog/models/${modelId}`} state={{ view: 'constructions' }} className="sm:ml-auto text-xs text-blue-400 hover:text-blue-300">
+            <Link to={`/catalog/models/${modelId}?tab=constructions`} className="sm:ml-auto text-xs text-blue-400 hover:text-blue-300">
               Manage constructions
             </Link>
           </div>

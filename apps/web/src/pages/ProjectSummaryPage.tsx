@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useProjectStore } from '../stores/projectStore';
 import { useUnits } from '../lib/units';
 import { SheetFooter } from '../components/SheetFooter';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { SheetBrand } from '../components/SheetBrand';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 
 const STATUS_LABELS: Record<string, string> = {
   valid: 'Valid',
@@ -40,9 +41,11 @@ export function ProjectSummaryPage() {
   return (
     <div>
       <div className="print:hidden flex flex-wrap items-center gap-3 mb-4">
-        <Link to={`/projects/${projectId}`} className="text-sm text-zinc-400 hover:text-zinc-200">
-          {'←'} Back to project
-        </Link>
+        <Breadcrumbs className="!mb-0" items={[
+          { label: 'Projects', to: '/' },
+          { label: activeProject.name, to: `/projects/${projectId}` },
+          { label: 'Pump schedule' },
+        ]} />
         <button
           type="button"
           onClick={() => window.print()}

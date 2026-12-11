@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Breadcrumbs } from './Breadcrumbs';
 import { Link } from 'react-router-dom';
 import { apiDelete, apiGet, apiPost } from '../lib/api';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
@@ -222,10 +223,8 @@ export function SpecialRequestsPage() {
   if (!data) return <p className="text-sm text-zinc-500">{error ?? 'Loading special requests...'}</p>;
   return (
     <div className="max-w-4xl">
-      <div className="flex flex-wrap items-baseline gap-3 mb-3">
-        <h1 className="text-xl font-semibold text-zinc-100">Special requests</h1>
-        <Link to="/quotes" className="text-sm text-zinc-400 hover:text-zinc-200">All quotes</Link>
-      </div>
+      <Breadcrumbs className="!mb-2" items={[{ label: 'Quotes', to: '/quotes' }, { label: 'Special requests' }]} />
+      <h1 className="text-xl font-semibold text-zinc-100 mb-3">Special requests</h1>
       <section className="border border-zinc-800 rounded-lg bg-zinc-900 p-4">
         <h2 className="text-sm font-semibold text-zinc-100">Waiting for engineering ({data.pending.length})</h2>
         {data.pending.length === 0

@@ -7,7 +7,7 @@ const csv = (rows: string[][]) => Buffer.from(rows.map(r => r.join(',')).join('\
 test('materials import previews each row, reports problems and saves the good rows', async ({ page }) => {
   const code = `E2E_${Date.now().toString(36).toUpperCase()}`;
   await page.goto('/catalog');
-  await page.getByRole('button', { name: 'Materials', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Catalog sections' }).getByRole('link', { name: 'Materials', exact: true }).click();
   await page.getByRole('link', { name: /import from excel/i }).click();
   await expect(page.getByRole('group', { name: 'What to import' }).getByRole('button', { name: 'Materials' })).toHaveAttribute('aria-pressed', 'true');
 
@@ -56,7 +56,7 @@ test('materials import previews each row, reports problems and saves the good ro
 test('drives import adds a drive that then shows in the catalog', async ({ page }) => {
   const model = `E2E-VFD-${Date.now().toString(36).toUpperCase()}`;
   await page.goto('/catalog');
-  await page.getByRole('button', { name: 'Drives', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Catalog sections' }).getByRole('link', { name: 'Drives', exact: true }).click();
   await expect(page.getByText(/\d+ drives?$/)).toBeVisible();
   await page.getByRole('link', { name: /import from excel/i }).click();
   await expect(page.getByRole('group', { name: 'What to import' }).getByRole('button', { name: 'Drives' })).toHaveAttribute('aria-pressed', 'true');
@@ -90,7 +90,7 @@ test('prices import loads a price book from its own download', async ({ page, re
 
   try {
     await page.goto('/catalog');
-    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Catalog sections' }).getByRole('link', { name: 'Import', exact: true }).click();
     await page.getByRole('group', { name: 'What to import' }).getByRole('button', { name: 'Prices' }).click();
     await page.getByLabel('Price book to load into').selectOption(bookId);
 

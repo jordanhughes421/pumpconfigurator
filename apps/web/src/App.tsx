@@ -108,7 +108,7 @@ function Shell() {
           <Link to="/quotes" className={navClass(isQuotes)}>Quotes</Link>
           <Link to="/catalog" className={navClass(isCatalog)}>Catalog</Link>
           {(mode === 'engineering' || isGeometry) && <Link to="/geometry" className={navClass(isGeometry)}>Geometry</Link>}
-          <Link to="/settings" state={openProblems ? { section: 'problems' } : undefined} className={`${navClass(isSettings)} whitespace-nowrap`}>
+          <Link to={openProblems ? '/settings#problems' : '/settings'} className={`${navClass(isSettings)} whitespace-nowrap`}>
             Settings
             {openProblems > 0 && (
               <span title={`${openProblems} open ${openProblems === 1 ? 'problem' : 'problems'} on the live site`} className="ml-1.5 inline-block rounded-full bg-amber-500/20 px-1.5 text-[11px] text-amber-300">
