@@ -47,6 +47,9 @@ interface ProjectState {
   duplicateProject: (id: string, opts: { name?: string; includeQuotes: boolean }) => Promise<{ id: string; pumps: number; quotes: number }>;
 }
 
+// Only the newest project fetch is applied; an older, slower answer (another project) is dropped.
+let projectSeq = 0;
+
 export const useProjectStore = create<ProjectState>((set, get) => ({
   projects: [],
   activeProject: null,
@@ -64,12 +67,13 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   fetchProject: async (id) => {
+    const seq = ++projectSeq;
     set({ loading: true, error: null });
     try {
       const project = await apiGet<ProjectDetail>(`/api/projects/${id}`);
-      set({ activeProject: project, loading: false });
+      if (seq === projectSeq) set({ activeProject: project, loading: false });
     } catch (err: any) {
-      set({ error: err.message, loading: false });
+      if (seq === projectSeq) set({ error: err.message, loading: false });
     }
   },
 

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useProjectStore } from '../stores/projectStore';
 import { useSelectionStore } from '../stores/selectionStore';
@@ -47,7 +47,9 @@ export function SelectionPage() {
 function SelectionForm() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
-  const { activeProject, fetchProject } = useProjectStore();
+  const { activeProject: loadedProject, fetchProject } = useProjectStore();
+  // The store may still hold the job opened before; its certifications must not filter this search
+  const activeProject = loadedProject?.id === projectId ? loadedProject : null;
   useDocumentTitle(activeProject ? `Select pumps · ${activeProject.name}` : 'Select pumps');
   const { dutyPoint, constraints, candidates, isSearching, searchedDuty, searchedConstraints, error, setDutyPoint, setConstraints, searchPumps } = useSelectionStore();
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof DutyPoint, string>>>({});
@@ -123,34 +125,52 @@ function SelectionForm() {
     setFieldErrors(errors);
     if (errors.fluid_sg) setLiquidOpen(true);
     if (Object.keys(errors).length > 0 || speedProblem) { setFormOpen(true); return; }
-    await searchPumps(activeProject?.certifications || []);
+    // Search with this job's certifications, loading the job first if it has not arrived yet
+    let project = activeProject;
+    if (!project && projectId) {
+      await fetchProject(projectId);
+      const loaded = useProjectStore.getState().activeProject;
+      project = loaded?.id === projectId ? loaded : null;
+    }
+    if (!project) { useSelectionStore.setState({ error: 'The project could not be loaded, so its certifications are unknown. Reload and try again.' }); return; }
+    await searchPumps(project.certifications);
     // On a phone the results take the place of the form; it stays open when there is nothing to show.
     const after = useSelectionStore.getState();
     setFormOpen(!!after.error || after.candidates.length === 0);
   };
 
+  // A second tap while the first pump is being created must not create another one
+  const creating = useRef(false);
   const handleSelect = async (candidate: PumpCandidate) => {
     // Configure for the duty that produced these results, not whatever is in the form now.
-    if (!projectId || !searchedDuty) return;
-    const configId = await createConfiguration({
-      project_id: projectId,
-      pump_size_id: candidate.pump_size_id,
-      tag_number: '',
-      service: '',
-      duty_flow_m3h: Number(searchedDuty.flow_m3h),
-      duty_head_m: Number(searchedDuty.head_m),
-      npsha_m: Number(searchedDuty.npsha_m),
-      fluid_sg: Number(searchedDuty.fluid_sg ?? 1.0),
-      fluid_temp_c: Number(searchedDuty.fluid_temperature_c ?? 20),
-      ...(Number(searchedDuty.fluid_viscosity_cst) > 0 ? { fluid_viscosity_cst: Number(searchedDuty.fluid_viscosity_cst) } : {}),
-      ...((LIQUID_KINDS as readonly string[]).includes(searchedDuty.fluid_type ?? '') ? {
-        liquid_kind: searchedDuty.fluid_type,
-        ...(searchedDuty.fluid_type !== 'other' ? { fluid_name: LIQUID_KIND_LABELS[searchedDuty.fluid_type as LiquidKind] } : {}),
-        ...(isGlycol(searchedDuty.fluid_type) && searchedDuty.glycol_pct != null ? { glycol_pct: searchedDuty.glycol_pct } : {}),
-      } : {}),
-      impeller_trim_mm: candidate.at_duty?.trim_mm ?? candidate.impeller_diameter_mm,
-      speed_rpm: candidate.speed_rpm,
-    });
+    if (!projectId || !searchedDuty || creating.current) return;
+    creating.current = true;
+    let configId: string;
+    try {
+      configId = await createConfiguration({
+        project_id: projectId,
+        pump_size_id: candidate.pump_size_id,
+        tag_number: '',
+        service: '',
+        duty_flow_m3h: Number(searchedDuty.flow_m3h),
+        duty_head_m: Number(searchedDuty.head_m),
+        npsha_m: Number(searchedDuty.npsha_m),
+        fluid_sg: Number(searchedDuty.fluid_sg ?? 1.0),
+        fluid_temp_c: Number(searchedDuty.fluid_temperature_c ?? 20),
+        ...(Number(searchedDuty.fluid_viscosity_cst) > 0 ? { fluid_viscosity_cst: Number(searchedDuty.fluid_viscosity_cst) } : {}),
+        ...((LIQUID_KINDS as readonly string[]).includes(searchedDuty.fluid_type ?? '') ? {
+          liquid_kind: searchedDuty.fluid_type,
+          ...(searchedDuty.fluid_type !== 'other' ? { fluid_name: LIQUID_KIND_LABELS[searchedDuty.fluid_type as LiquidKind] } : {}),
+          ...(isGlycol(searchedDuty.fluid_type) && searchedDuty.glycol_pct != null ? { glycol_pct: searchedDuty.glycol_pct } : {}),
+        } : {}),
+        impeller_trim_mm: candidate.at_duty?.trim_mm ?? candidate.impeller_diameter_mm,
+        speed_rpm: candidate.speed_rpm,
+      });
+    } catch {
+      // The app-wide notice says why the pump was not created
+      creating.current = false;
+      return;
+    }
     navigate(`/projects/${projectId}/configure/${configId}`);
   };
 

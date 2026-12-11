@@ -49,7 +49,9 @@ export function DataSheetPage() {
     setTests([]);
     if (configId) apiGet<SavedTest[]>(`/api/configurations/${configId}/tests`).then(setTests).catch(() => {});
   }, [configId]);
-  const { activeProject, fetchProject } = useProjectStore();
+  const { activeProject: loadedProject, fetchProject } = useProjectStore();
+  // Not the job opened before while this one loads
+  const activeProject = loadedProject?.id === projectId ? loadedProject : null;
   const {
     dutyPerformance, bepFlow, trimMm, speedRpm, fetchCurves, loading: curvesLoading, scaledCurves, referenceCurves, curveSource,
     viscous, waterDutyPerformance, waterCurves, setLiquid,
@@ -67,7 +69,7 @@ export function DataSheetPage() {
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
       trimLimits(config).minD, trimLimits(config).maxD,
-      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId, liquid: liquidFor(config) },
+      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId, liquid: liquidFor(config), configId: config.id },
     );
     validate(config.id).catch(() => {});
     // Load once per configuration.

@@ -163,21 +163,36 @@ export function QuotePage() {
   const rev = params.get('rev');
   const compare = params.get('compare');
 
+  // Each load applies only while it is still the one asked for: moving between quotes or
+  // revisions quickly must never show one revision's figures under another's number.
   useEffect(() => {
+    let live = true;
     setData(null);
-    apiGet<QuoteData>(base).then(setData).catch((e: Error) => setError(e.message));
+    setError(null);
+    apiGet<QuoteData>(base).then(d => { if (live) setData(d); }).catch((e: Error) => { if (live) setError(e.message); });
+    return () => { live = false; };
   }, [base]);
 
   useEffect(() => {
+    let live = true;
     setIssued(null);
-    if (rev !== null) apiGet<typeof issued>(`${base}/revisions/${rev}`).then(setIssued).catch((e: Error) => setError(e.message));
+    if (rev !== null) {
+      apiGet<typeof issued>(`${base}/revisions/${rev}`)
+        .then(d => { if (live) setIssued(d); })
+        .catch((e: Error) => { if (live) setError(e.message); });
+    }
+    return () => { live = false; };
   }, [base, rev]);
 
   useEffect(() => {
+    let live = true;
     setComparison(null);
     if (!compare) return;
     const [from, to] = compare.split('..');
-    apiGet<Comparison>(`${base}/compare?from=${from}&to=${to}`).then(setComparison).catch((e: Error) => setError(e.message));
+    apiGet<Comparison>(`${base}/compare?from=${from}&to=${to}`)
+      .then(d => { if (live) setComparison(d); })
+      .catch((e: Error) => { if (live) setError(e.message); });
+    return () => { live = false; };
     // Reload when the live quote changes, so a comparison with "Current" stays right
   }, [base, compare, data?.quote.updated_at, data?.live.totals.total]);
 

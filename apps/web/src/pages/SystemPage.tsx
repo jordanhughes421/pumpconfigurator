@@ -29,7 +29,9 @@ const REGION: Record<string, { text: string; tone: string }> = {
 export function SystemPage() {
   const { projectId, configId } = useParams<{ projectId: string; configId: string }>();
   const { config, loading, fetchConfiguration, updateConfiguration } = useConfigurationStore();
-  const { activeProject, fetchProject } = useProjectStore();
+  const { activeProject: loadedProject, fetchProject } = useProjectStore();
+  // Not the job opened before while this one loads
+  const activeProject = loadedProject?.id === projectId ? loadedProject : null;
   const { scaledCurves, bepFlow, fetchCurves, loading: curvesLoading } = useCurveStore();
   const u = useUnits();
   // What was just chosen, shown at once while the save is on its way
@@ -46,7 +48,7 @@ export function SystemPage() {
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
       trimLimits(config).minD, trimLimits(config).maxD,
-      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, liquid: liquidFor(config) },
+      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId, liquid: liquidFor(config), configId: config.id },
     );
     // Load once per configuration.
     // eslint-disable-next-line react-hooks/exhaustive-deps
