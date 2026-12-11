@@ -203,8 +203,9 @@ export function HydraulicTab({ config }: Props) {
   const rangeM = sys.staticRangeM;
   const rangeEnds = showSystem && rangeM > 0 && scaledCurves
     ? {
-      low: computeFullOperatingPoint(scaledCurves, Math.max(staticM - rangeM, 0) / seriesN, onePump.k, dutyFlow),
-      high: computeFullOperatingPoint(scaledCurves, (staticM + rangeM) / seriesN, onePump.k, dutyFlow),
+      // Percent of BEP and the operating region are measured against the BEP flow, not the duty flow.
+      low: computeFullOperatingPoint(scaledCurves, Math.max(staticM - rangeM, 0) / seriesN, onePump.k, bepFlow ?? undefined),
+      high: computeFullOperatingPoint(scaledCurves, (staticM + rangeM) / seriesN, onePump.k, bepFlow ?? undefined),
     }
     : null;
 
@@ -379,7 +380,7 @@ export function HydraulicTab({ config }: Props) {
               <Readout label="Flow" value={u.fmt(operatingPoint.flow_m3h, 'flow')} />
               <Readout label="Head" value={u.fmt(operatingPoint.head_m, 'head')} />
               <Readout label="Efficiency" value={`${operatingPoint.efficiency_pct.toFixed(1)}%`} />
-              <Readout label="Power" value={u.fmt(operatingPoint.power_kw, 'power')} />
+              <Readout label="Power" value={u.fmt(operatingPoint.power_kw * sg, 'power')} note={sg !== 1 ? `at SG ${sg}` : undefined} />
               <Readout label="NPSH required" value={u.fmt(operatingPoint.npshr_m, 'head')} />
               <Readout label="BEP %" value={`${operatingPoint.pct_of_bep.toFixed(0)}%`} />
             </div>
