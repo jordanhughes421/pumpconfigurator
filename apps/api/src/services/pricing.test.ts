@@ -88,6 +88,12 @@ describe('quoteMargin', () => {
     expect(m.complete).toBe(false);
   });
 
+  it('nets the discount exactly as the quote total does, to the cent', () => {
+    // 1.10 less 5 %: the quote total is 1.10 - 0.06 = 1.04; netting 1.10 x 0.95 directly gave 1.05
+    expect(quoteMargin([{ quantity: 1, unit_price: 1.1, unit_cost: 0.5 }], 5).net).toBe(1.04);
+    expect(quoteMargin([{ quantity: 1, unit_price: 0.44, unit_cost: 0.2 }], 12.5).net).toBe(0.38);
+  });
+
   it('shows a loss as a negative margin', () => {
     const m = quoteMargin([{ quantity: 1, unit_price: 1000, unit_cost: 900 }], 20);
     expect(m.margin).toBe(-100);

@@ -14,6 +14,7 @@ import { ModelPartError } from './modelParts.js';
 import { presetState } from './constructions.js';
 import { getPumpMiscItems } from './miscItems.js';
 import { driveLabel } from './drives.js';
+import { partAppliesToLubrication } from './bom.js';
 
 const prisma = new PrismaClient();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -217,7 +218,8 @@ export function withoutCost<T extends { lines: { unit_cost: number | null }[]; t
  */
 export function quoteMargin(lines: { quantity: number; unit_price: number; unit_cost: number | null }[], discountPct: number) {
   const subtotal = round2(lines.reduce((s, l) => s + l.unit_price * l.quantity, 0));
-  const net = round2(subtotal * (1 - discountPct / 100));
+  // Same arithmetic as the quote total (quoteTotals), so the margin's net never differs from it by a cent
+  const net = round2(subtotal - round2(subtotal * (discountPct / 100)));
   const complete = lines.length > 0 && lines.every(l => l.unit_cost !== null);
   const cost = complete ? round2(lines.reduce((s, l) => s + (l.unit_cost ?? 0) * l.quantity, 0)) : null;
   const pct = (price: number, c: number | null) => (c === null || price <= 0 ? null : Math.round(((price - c) / price) * 1000) / 10);
@@ -516,6 +518,10 @@ export async function priceConfiguration(configurationId: string, bookId?: strin
     for (const s of offPreset) {
       const part = parts.find(p => p.materialId === s.materialId && p.modelPart.componentDef.componentKey === s.componentKey);
       if (!part) continue;
+      // A selection can outlive its part (lubrication changed, part set to not used): price only what the BOM lists
+      const def = part.modelPart.componentDef;
+      if (part.modelPart.usage === 'not_used') continue;
+      if (!partAppliesToLubrication({ lubrication_types: (def.lubricationTypes as string[] | null) ?? null, lubrication_added: def.lubricationAdded }, config.lubricationType)) continue;
       items.push({
         layer: 'materials',
         description: `${part.modelPart.componentDef.displayName} in ${s.material.commonName}`,
