@@ -29,6 +29,14 @@ import demoRouter from './routes/demo.js';
 import { recordError, routePattern } from './services/errorMonitor.js';
 
 const app: Express = express();
+// Render puts a proxy in front of the service, so every request arrives from the proxy's
+// address. Trusting that one hop makes req.ip the visitor's address, which the rate limits
+// on customer links, error reports and sign-in key on; without it all visitors share one
+// limit. TRUST_PROXY overrides the number of hops (0 when nothing sits in front).
+const trustHops = process.env.TRUST_PROXY !== undefined ? Number(process.env.TRUST_PROXY) : process.env.RENDER ? 1 : 0;
+if (Number.isInteger(trustHops) && trustHops > 0) app.set('trust proxy', trustHops);
+// Do not advertise the framework
+app.disable('x-powered-by');
 const PORT = parseInt(process.env.PORT || process.env.API_PORT || '3001', 10);
 const allowedOrigins = (process.env.WEB_ORIGIN || 'http://localhost:5173')
   .split(',')
@@ -106,7 +114,8 @@ app.use((err: Error & { status?: number; statusCode?: number; type?: string }, r
     userName: req.user?.name ?? null,
   });
   if (res.headersSent) return;
-  res.status(500).json({ error: err.message || 'Internal server error' });
+  // The details (database messages, internal names) are recorded above, not sent to the browser
+  res.status(500).json({ error: 'Something went wrong on the server. It has been recorded.' });
 });
 
 // Failures outside a request: record them, and after an uncaught exception stop so
