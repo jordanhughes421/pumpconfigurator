@@ -1,6 +1,7 @@
 import { useReorder } from '../lib/motion';
 import { Loading } from '../components/Loading';
 import { useEffect, useState, type CSSProperties } from 'react';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useProjectStore } from '../stores/projectStore';
 import { useConfigurationStore } from '../stores/configurationStore';
@@ -77,11 +78,7 @@ export function ProjectDetailPage() {
 
   return (
     <div>
-      <div className="flex items-center gap-2 text-sm text-zinc-500 mb-4">
-        <Link to="/" className="hover:text-zinc-300">Projects</Link>
-        <span>/</span>
-        <span className="text-zinc-100">{activeProject.name}</span>
-      </div>
+      <Breadcrumbs items={[{ label: 'Projects', to: '/' }, { label: activeProject.name }]} />
 
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h2 className="text-xl font-semibold text-zinc-100">{activeProject.name}</h2>

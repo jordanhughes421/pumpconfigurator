@@ -154,7 +154,7 @@ export function PricesPanel() {
           }}>
           {sample ? 'Refresh sample prices' : 'Create sample prices'}
         </button>
-        <Link to="/catalog" state={{ tab: 'Import', importKind: 'prices', bookId: book && !book.is_sample ? book.id : undefined }} className={smallButton}
+        <Link to="/catalog?tab=import" state={{ importKind: 'prices', bookId: book && !book.is_sample ? book.id : undefined }} className={smallButton}
           title="Load prices, costs and lead times for a whole book from a spreadsheet.">
           Import from Excel
         </Link>

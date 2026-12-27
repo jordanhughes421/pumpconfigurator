@@ -225,7 +225,7 @@ function Manage() {
 export function UsersPanel() {
   const { signInRequired, role, roleLabel } = useAuth();
   const location = useLocation();
-  const focus = (location.state as { section?: string } | null)?.section === 'users';
+  const focus = (location.state as { section?: string } | null)?.section === 'users' || location.hash === '#users';
 
   return (
     <section id="users" ref={el => { if (el && focus) el.scrollIntoView({ block: 'start' }); }} className="mt-8 border-t border-zinc-800 pt-6">

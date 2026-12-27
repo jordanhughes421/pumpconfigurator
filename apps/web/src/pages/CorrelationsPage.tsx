@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import * as d3 from 'd3';
 import { useGeometryStore } from '../stores/geometryStore';
 import { useUnits, type Quantity, type UnitFormat } from '../lib/units';
@@ -186,8 +186,8 @@ export function CorrelationsPage() {
 
   return (
     <div className="space-y-6">
+      <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, { label: 'Correlations' }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <Link to="/geometry" className="text-zinc-500 hover:text-zinc-300 text-sm">&larr; Dashboard</Link>
         <h2 className="text-xl font-semibold text-zinc-100">Correlation Analysis</h2>
       </div>
 

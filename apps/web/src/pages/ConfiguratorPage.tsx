@@ -110,15 +110,6 @@ export function ConfiguratorPage() {
 
   return (
     <div>
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm text-zinc-500 mb-4">
-        <Link to="/" className="hover:text-zinc-300">Projects</Link>
-        <span>/</span>
-        <Link to={`/projects/${projectId}`} className="hover:text-zinc-300">{activeProject?.name || '...'}</Link>
-        <span>/</span>
-        <span className="text-zinc-100">Configure</span>
-      </div>
-
       <PumpPageTabs projectId={projectId!} configId={configId!} active="configure" />
 
       {/* Which pump this is: tag and service first, then the model and its duty */}
