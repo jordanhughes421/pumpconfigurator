@@ -35,6 +35,11 @@ export async function assessCertifications(
   hiTypeCode: string, parts: PartChoices[], certs: CertificationCode[],
   certified: CertifiedLookup, api610Class: string | null,
 ): Promise<CertificationFit> {
+  // A type without a parts list (a mistyped code, say) gives nothing to judge: never call that a pass
+  if (parts.length === 0) {
+    const reason = `The catalog has no parts list for pump type ${hiTypeCode}`;
+    return { status: 'check', checks: certs.map(code => ({ code, status: 'check', reason })) };
+  }
   // Parts with nothing to choose from say nothing about a certification
   const known = parts.filter(p => p.materials.length > 0);
   const unknown = parts.filter(p => p.materials.length === 0);
