@@ -1,6 +1,8 @@
+import { useReorder } from '../lib/motion';
+import { Loading } from '../components/Loading';
 import { EmptyState, emptyPrimary } from '../components/EmptyState';
 import { GettingStarted } from '../components/GettingStarted';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { TourButton } from '../components/Tour';
 import { useTourStore } from '../stores/tourStore';
@@ -62,6 +64,7 @@ export function ProjectListPage() {
   const shown = q
     ? projects.filter(p => p.name.toLowerCase().includes(q) || p.certifications.some(c => c.toLowerCase().includes(q)))
     : projects;
+  const list = useReorder<HTMLDivElement>(shown.map(p => p.id).join());
 
   return (
     <div>
@@ -88,7 +91,7 @@ export function ProjectListPage() {
       {!loading && <GettingStarted hasProject={projects.some(p => !p.isDemo)} onNewProject={() => setShowCreate(true)} />}
 
       {showCreate && (
-        <div className="mb-6 p-4 border border-zinc-700 rounded-lg bg-zinc-900">
+        <div className="anim-rise mb-6 p-4 border border-zinc-700 rounded-lg bg-zinc-900">
           <h3 className="text-sm font-medium text-zinc-300 mb-3">Create project</h3>
           <input
             value={name}
@@ -124,7 +127,7 @@ export function ProjectListPage() {
       )}
 
       {loading ? (
-        <p className="text-zinc-500 text-sm">Loading...</p>
+        <Loading>Loading projects...</Loading>
       ) : projects.length === 0 ? (
         <EmptyState
           title="No projects yet."
@@ -134,7 +137,7 @@ export function ProjectListPage() {
           <p>New here? The tour above walks a sample job from duty point to an accepted quote in about two minutes.</p>
         </EmptyState>
       ) : (
-        <div className="grid gap-3">
+        <div ref={list} className="grid gap-3">
           {projects.length > 4 && (
             <input
               type="search"
@@ -151,11 +154,13 @@ export function ProjectListPage() {
               <button type="button" onClick={() => setQuery('')} className="text-blue-400 hover:text-blue-300">Clear search</button>
             </p>
           )}
-          {shown.map(p => (
+          {shown.map((p, i) => (
             <button
               key={p.id}
               onClick={() => navigate(`/projects/${p.id}`)}
-              className="text-left p-4 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-600 transition-colors"
+              data-flip={p.id}
+              style={{ '--i': i } as CSSProperties}
+              className="anim-rise lift text-left p-4 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-600"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium text-zinc-100">

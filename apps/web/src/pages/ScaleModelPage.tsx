@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { scaleForDuty } from '@magnum-opus/shared';
@@ -121,7 +122,7 @@ export function ScaleModelPage() {
   }, [modelId, source, body]);
 
   if (loadError) return <p className="text-red-400 text-sm">{loadError}</p>;
-  if (!source) return <p className="text-zinc-400 text-sm">Loading model...</p>;
+  if (!source) return <Loading>Loading model...</Loading>;
 
   const maxImpeller = source.max_impeller_mm != null && isFinite(k) && k > 0 ? String(Number((source.max_impeller_mm * k).toFixed(2))) : '';
   const size = plan?.sizes[Math.min(sizeIndex, (plan?.sizes.length ?? 1) - 1)];

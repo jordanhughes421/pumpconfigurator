@@ -1,6 +1,8 @@
+import { Loading } from './Loading';
 import { SpecialRequestsLink } from './SpecialRequests';
 import { EmptyState, emptyPrimary } from './EmptyState';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { useReorder } from '../lib/motion';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiGet, apiPost } from '../lib/api';
 import { QUOTE_STATUS_LABELS, type QuoteSummary } from '../pages/QuotePage';
@@ -49,6 +51,7 @@ export function QuoteList({ projectId, canCreate }: { projectId?: string; canCre
   const [status, setStatus] = useState<'' | QuoteSummary['status']>('');
   const [sort, setSort] = usePersistentState<QuoteSort>('mo.quoteSort', 'updated', QUOTE_SORTS.map(s => s.key));
   const shown = quotes ? sortQuotes(filterQuotes(quotes, query, status), sort) : null;
+  const list = useReorder<HTMLUListElement>(shown?.map(q => q.id).join() ?? '');
 
   useEffect(() => {
     setQuotes(null);
@@ -105,7 +108,7 @@ export function QuoteList({ projectId, canCreate }: { projectId?: string; canCre
           </div>
         )}
       </div>
-      {!quotes ? <p className="text-sm text-zinc-500">Loading quotes...</p> : quotes.length === 0 ? (
+      {!quotes ? <Loading>Loading quotes...</Loading> : quotes.length === 0 ? (
         projectId ? (
           <p className="text-sm text-zinc-500">
             No quotes yet. A quote gathers the pumps of this project with prices and terms, and keeps each issued revision.
@@ -123,9 +126,9 @@ export function QuoteList({ projectId, canCreate }: { projectId?: string; canCre
             <button type="button" onClick={() => { setQuery(''); setStatus(''); }} className="text-blue-400 hover:text-blue-300">Show all quotes</button>
           </p>
         ) :
-        <ul className="border border-zinc-800 rounded-lg bg-zinc-900 divide-y divide-zinc-800">
-          {shown!.map(q => (
-            <li key={q.id}>
+        <ul ref={list} className="border border-zinc-800 rounded-lg bg-zinc-900 divide-y divide-zinc-800">
+          {shown!.map((q, i) => (
+            <li key={q.id} data-flip={q.id} style={{ '--i': i } as CSSProperties} className="anim-rise">
               <Link to={`/quotes/${q.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-zinc-800/50">
                 <span className="font-mono text-zinc-100">{q.number}</span>
                 <span className={`px-2 py-0.5 text-xs rounded border ${STATUS_COLORS[q.status]}`}>{QUOTE_STATUS_LABELS[q.status]}</span>

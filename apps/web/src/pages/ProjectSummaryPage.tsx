@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading';
 import { useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useProjectStore } from '../stores/projectStore';
@@ -27,7 +28,7 @@ export function ProjectSummaryPage() {
   useDocumentTitle(activeProject ? `Pump schedule ${activeProject.name}` : null);
 
   if (loading || !activeProject || activeProject.id !== projectId) {
-    return <p className="text-zinc-500 text-sm">Loading summary...</p>;
+    return <Loading>Loading summary...</Loading>;
   }
 
   // Oldest first so item numbers stay stable as pumps are added.

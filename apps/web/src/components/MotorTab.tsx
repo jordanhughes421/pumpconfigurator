@@ -1,3 +1,4 @@
+import { Loading } from './Loading';
 import { useEffect, useMemo, useState } from 'react';
 import { evaluateCurve } from '@magnum-opus/shared';
 import { motorFit, SIZING_LABELS, type SizingBasis } from '../lib/motorSizing';
@@ -114,7 +115,7 @@ export function MotorTab({ config, certs }: Props) {
     updateConfiguration(config.id, { motor_option_id: motorId });
   };
 
-  if (loading) return <p className="text-zinc-500 text-sm">Loading motors...</p>;
+  if (loading) return <Loading>Loading motors...</Loading>;
 
   const enclosures = [...new Set(motors.map(m => m.enclosure))].sort();
   const enclosure = enclosures.includes(prefs.enclosure) ? prefs.enclosure : '';
@@ -136,7 +137,7 @@ export function MotorTab({ config, certs }: Props) {
   return (
     <div>
       {!showList && selected && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-800 bg-blue-950/30 p-4">
+        <div className="anim-rise mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-800 bg-blue-950/30 p-4">
           <div className="min-w-0">
             <p className="font-medium text-zinc-100">{power(Number(selected.powerKw))} motor, {selected.speedRpm} rpm</p>
             <p className="mt-0.5 text-xs text-zinc-400 break-words">{selected.manufacturer} {selected.modelNumber} {'\u00B7'} {selected.enclosure} {'\u00B7'} frame {selected.frame} {'\u00B7'} {selected.efficiencyClass}</p>

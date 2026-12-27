@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -54,7 +55,7 @@ export function SystemPage() {
 
   useDocumentTitle(config ? ['System', config.pumpSize?.model?.modelCode, config.tagNumber].filter(Boolean).join(' ') : null);
 
-  if (loading || !ready || !config) return <p className="text-zinc-500 text-sm">Loading the system...</p>;
+  if (loading || !ready || !config) return <Loading>Loading the system...</Loading>;
 
   const dutyFlow = Number(config.dutyFlowM3h);
   const dutyHead = Number(config.dutyHeadM);

@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { DEFAULT_LCC_INPUTS, ASSUMED_MOTOR_EFFICIENCY_PCT, lifeCycleCost, type LccInputs } from '@magnum-opus/shared';
@@ -63,7 +64,7 @@ export function LifeCyclePage() {
 
   useDocumentTitle(config ? ['Life cycle cost', config.pumpSize?.model?.modelCode, config.tagNumber].filter(Boolean).join(' ') : null);
 
-  if (loading || !ready || !config) return <p className="text-zinc-500 text-sm">Loading life cycle cost...</p>;
+  if (loading || !ready || !config) return <Loading>Loading life cycle cost...</Loading>;
 
   const inputs: LccInputs = { ...DEFAULT_LCC_INPUTS, ...(config.lccInputs ?? {}) };
   const currency = price?.book?.currency ?? 'USD';
@@ -195,7 +196,7 @@ export function LifeCyclePage() {
                   <li key={b.label} className="grid grid-cols-[minmax(0,11rem)_1fr_auto] items-center gap-3">
                     <span className="text-zinc-600">{b.label}</span>
                     <span className="h-3 bg-zinc-100 rounded-sm overflow-hidden" aria-hidden="true">
-                      <span className={`block h-full ${b.color} print:[print-color-adjust:exact]`} style={{ width: `${((b.value ?? 0) / largest) * 100}%` }} />
+                      <span className={`anim-grow block h-full ${b.color} print:[print-color-adjust:exact]`} style={{ width: `${((b.value ?? 0) / largest) * 100}%` }} />
                     </span>
                     <span className="font-medium text-right tabular-nums">{b.value === null ? 'Not priced' : cash(b.value)}</span>
                   </li>

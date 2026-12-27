@@ -1,4 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { Loading } from '../components/Loading';
+import { SlidePill } from '../components/SlidePill';
+import { burst } from '../lib/motion';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { apiGet, apiPost } from '../lib/api';
 import { humanize } from '../lib/labels';
@@ -76,6 +79,14 @@ export function PublicQuotePage() {
     return () => { live = false; };
   }, [token, preview]);
 
+  // The order is in: bring the thank you into view and mark the moment
+  const thanks = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!justAccepted) return;
+    thanks.current?.scrollIntoView({ block: 'center' });
+    burst(thanks.current, 40);
+  }, [justAccepted]);
+
   useDocumentTitle(data ? ['Quotation', data.quote.number, data.company.name].filter(Boolean).join(' · ') : 'Quotation');
 
   if (!data) {
@@ -87,7 +98,7 @@ export function PublicQuotePage() {
               <h1 className="text-lg font-semibold text-zinc-900">This quotation cannot be shown</h1>
               <p className="mt-2 text-sm text-zinc-600" role="alert">{error}</p>
             </>
-          ) : <p className="text-sm text-zinc-500" role="status">Loading quotation...</p>}
+          ) : <div className="flex justify-center"><Loading blocks={0}>Loading quotation...</Loading></div>}
         </div>
       </Page>
     );
@@ -122,11 +133,12 @@ export function PublicQuotePage() {
         <p className="text-sm text-zinc-600 min-w-0">
           {data.company.name ? `${prices ? 'Quotation' : 'Technical offer'} from ${data.company.name}` : prices ? 'Quotation' : 'Technical offer'}
         </p>
-        <div role="group" aria-label="Display units" className="ml-auto flex shrink-0 rounded border border-zinc-300 bg-white overflow-hidden text-xs">
+        <div role="group" aria-label="Display units" className="relative ml-auto flex shrink-0 rounded border border-zinc-300 bg-white overflow-hidden text-xs">
+          <SlidePill id="units" className="bg-zinc-800" />
           {(['metric', 'us'] as const).map(s => (
             <button key={s} type="button" aria-pressed={system === s} onClick={() => setSystem(s)}
               title={s === 'metric' ? 'Metric: m³/h, m, kW, mm' : 'US customary: gpm, ft, hp, in'}
-              className={`px-2.5 py-1.5 ${system === s ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-900'}`}>
+              className={`relative px-2.5 py-1.5 ${system === s ? 'text-white' : 'text-zinc-600 hover:text-zinc-900'}`}>
               {s === 'metric' ? 'SI' : 'US'}
             </button>
           ))}
@@ -143,7 +155,7 @@ export function PublicQuotePage() {
       )}
 
       {data.accepted && (
-        <p className="mx-auto max-w-[820px] mb-4 rounded border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900" role="status">
+        <p ref={thanks} className="mx-auto max-w-[820px] mb-4 rounded border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900" role="status">
           <svg viewBox="0 0 20 20" className="mr-2 inline-block h-5 w-5 align-text-bottom" fill="none" stroke="#16a34a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="10" cy="10" r="8.5" pathLength={1} className="anim-draw" />
             <path d="M6 10.5l3 3 5.5-6.5" pathLength={1} className="anim-draw" style={{ animationDelay: '.45s' }} />

@@ -1,5 +1,6 @@
+import { Loading } from '../components/Loading';
 import { EmptyState, emptyPrimary } from '../components/EmptyState';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, type CSSProperties } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { CurveSetPreview } from '../components/CurveSetPreview';
 import { CurveBuilder } from '../components/CurveBuilder';
@@ -167,7 +168,7 @@ function PumpsPanel() {
       )}
 
       {familiesLoading && families.length === 0 ? (
-        <p className="text-zinc-500 text-sm">Loading...</p>
+        <Loading>Loading...</Loading>
       ) : families.length === 0 && !showCreate ? (
         <EmptyState
           title="No pump families yet."
@@ -183,8 +184,8 @@ function PumpsPanel() {
               <button type="button" onClick={() => setSearch('')} className="text-blue-400 hover:text-blue-300">Clear search</button>
             </p>
           )}
-          {shownFamilies.map(({ f, models }) => (
-            <div key={f.id} className="border border-zinc-800 rounded-lg bg-zinc-900">
+          {shownFamilies.map(({ f, models }, i) => (
+            <div key={f.id} style={{ '--i': i } as CSSProperties} className="anim-rise border border-zinc-800 rounded-lg bg-zinc-900">
               <div className="flex flex-wrap items-center justify-between gap-2 p-4">
                 <button onClick={() => setExpandedFamily(expandedFamily === f.id ? null : f.id)} className="text-left flex-1">
                   <div className="flex flex-wrap items-center gap-3">
@@ -739,7 +740,7 @@ function MaterialsPanel() {
       )}
 
       {materialsLoading && materials.length === 0 ? (
-        <p className="text-zinc-500 text-sm">Loading...</p>
+        <Loading>Loading...</Loading>
       ) : (
         <>
         <div className="md:hidden space-y-2">
@@ -1137,7 +1138,7 @@ function MotorsPanel() {
       )}
 
       {motorsLoading && motors.length === 0 ? (
-        <p className="text-zinc-500 text-sm">Loading...</p>
+        <Loading>Loading...</Loading>
       ) : (
         <>
         <div className="md:hidden space-y-2">

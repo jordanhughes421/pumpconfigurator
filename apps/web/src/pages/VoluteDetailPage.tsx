@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading';
 import { useEffect, useCallback, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useUnits, type Quantity } from '../lib/units';
@@ -43,7 +44,7 @@ export function VoluteDetailPage() {
   }, [voluteId, reload, fetchImpellers]);
 
   if (loading || !volute) {
-    return <p className="text-zinc-400 text-sm">Loading volute...</p>;
+    return <Loading>Loading volute...</Loading>;
   }
 
   const modelId = volute.modelId;

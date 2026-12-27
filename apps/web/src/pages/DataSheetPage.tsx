@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading';
 import { useEffect, useState } from 'react';
 import { doeRating, isGlycol, peiText } from '@magnum-opus/shared';
 import {
@@ -89,7 +90,7 @@ export function DataSheetPage() {
 
   useDocumentTitle(config ? ['Data sheet', config.pumpSize?.model?.modelCode, config.tagNumber].filter(Boolean).join(' ') : null);
 
-  if (loading || !ready || !config) return <p className="text-zinc-500 text-sm">Loading data sheet...</p>;
+  if (loading || !ready || !config) return <Loading>Loading data sheet...</Loading>;
 
   const ps = config.pumpSize;
   const certs: string[] = activeProject?.certifications || [];

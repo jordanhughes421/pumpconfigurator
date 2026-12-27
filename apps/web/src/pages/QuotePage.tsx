@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { confirmDialog } from '../components/ConfirmDialog';
@@ -6,7 +6,9 @@ import { humanize } from '../lib/labels';
 import { money } from '../lib/money';
 import { useUnits, type UnitFormat } from '../lib/units';
 import { SheetFooter } from '../components/SheetFooter';
-import { useFlash } from '../lib/motion';
+import { burst, reducedMotion, useFlash } from '../lib/motion';
+import { Loading } from '../components/Loading';
+import { RollingMoney } from '../components/RollingMoney';
 import { Fold } from '../components/Fold';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { SheetBrand } from '../components/SheetBrand';
@@ -161,6 +163,7 @@ export function QuotePage() {
   const [busy, setBusy] = useState(false);
   const [withPrices, setWithPrices] = useState(true);
   const [po, setPo] = useState('');
+  const [stamp, setStamp] = useState(false); // just issued: the sheet gets its stamp for a moment
   const base = `/api/quotes/${quoteId}`;
   const rev = params.get('rev');
   const compare = params.get('compare');
@@ -198,9 +201,18 @@ export function QuotePage() {
     }
   }, []);
 
+  // Marked won here: a small moment for a won job
+  const order = useRef<HTMLDivElement>(null);
+  const status = data?.quote.status;
+  const lastStatus = useRef(status);
+  useEffect(() => {
+    if (status === 'won' && lastStatus.current && lastStatus.current !== 'won') burst(order.current, 36);
+    lastStatus.current = status;
+  }, [status]);
+
   useDocumentTitle(data ? ['Quotation', data.quote.number, data.quote.customer_name].filter(Boolean).join(' ') : null);
 
-  if (!data) return <p className="text-sm text-zinc-500">{error ? `Could not load this quote: ${error}` : 'Loading quote...'}</p>;
+  if (!data) return error ? <p className="text-sm text-zinc-500">Could not load this quote: {error}</p> : <Loading>Loading quote...</Loading>;
 
   const q = data.quote;
   const viewingIssued = rev !== null;
@@ -250,7 +262,10 @@ export function QuotePage() {
     );
     if (!yes) return;
     const ok = await run(() => apiPost<QuoteData>(`${base}/issue`, {}));
-    if (ok) setParams({ rev: String(nextRevision) });
+    if (ok) {
+      setStamp(!reducedMotion());
+      setParams({ rev: String(nextRevision) });
+    }
   };
 
   const remove = async () => {
@@ -264,7 +279,7 @@ export function QuotePage() {
   };
 
   return (
-    <div>
+    <div ref={order}>
       <div className="print:hidden flex flex-wrap items-center gap-3 mb-4">
         <Link to={`/projects/${q.project_id}`} className="text-sm text-zinc-400 hover:text-zinc-200">{'←'} {snap.project.name}</Link>
         <Link to="/quotes" className="text-sm text-zinc-400 hover:text-zinc-200">All quotes</Link>
@@ -483,7 +498,8 @@ export function QuotePage() {
         )}
       </section>}
 
-      <article className="datasheet mx-auto max-w-[820px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
+      <article className="datasheet relative mx-auto max-w-[820px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
+        {stamp && viewingIssued && <span aria-hidden="true" data-text={`Issued \u00B7 Rev ${issued!.revision}`} className="issue-stamp print:hidden" onAnimationEnd={() => setStamp(false)} />}
         <SheetBrand />
         <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-zinc-900 pb-3">
           <div className="min-w-0">
@@ -617,7 +633,7 @@ export function QuotePage() {
             )}
             <div className="flex justify-between gap-4 border-t-2 border-zinc-900 pt-1 mt-1 text-[15px] font-semibold">
               <dt>{snap.totals.complete ? 'Total' : 'Total of priced items'}</dt>
-              <FlashValue>{money(snap.totals.total, currency)}</FlashValue>
+              <FlashValue key={rev ?? 'live'} value={snap.totals.total} currency={currency} />
             </div>
             {!snap.totals.complete && <p className="text-amber-700 text-right mt-1">Incomplete: some items have no price yet.</p>}
           </dl>
@@ -737,10 +753,10 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** The total lights up briefly when a quantity or discount changes it. */
-function FlashValue({ children }: { children: string }) {
-  const ref = useFlash<HTMLElement>(children);
-  return <dd ref={ref} className="tabular-nums rounded px-1 -mr-1">{children}</dd>;
+/** The total counts to its new value and lights up briefly when a quantity or discount changes it. */
+function FlashValue({ value, currency }: { value: number; currency: string }) {
+  const ref = useFlash<HTMLElement>(value);
+  return <dd ref={ref} className="tabular-nums rounded px-1 -mr-1"><RollingMoney value={value} currency={currency} /></dd>;
 }
 
 function Total({ label, value }: { label: string; value: string }) {

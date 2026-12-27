@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useReorder } from '../lib/motion';
+import { Loading } from '../components/Loading';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useProjectStore } from '../stores/projectStore';
 import { useConfigurationStore } from '../stores/configurationStore';
@@ -62,8 +64,11 @@ export function ProjectDetailPage() {
     if (projectId) fetchProject(projectId);
   }, [projectId, fetchProject]);
 
+  const order = sortPumps(filterPumps(activeProject?.configurations ?? [], pumpQuery, pumpType), pumpSort).map(c => c.id).join();
+  const list = useReorder<HTMLDivElement>(order);
+
   if (!activeProject || activeProject.id !== projectId) {
-    return <p className="text-zinc-500 text-sm">Loading project...</p>;
+    return <Loading>Loading project...</Loading>;
   }
 
   const configs = activeProject.configurations || [];
@@ -106,7 +111,7 @@ export function ProjectDetailPage() {
       </div>
 
       {copying && (
-        <div className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 text-sm" data-testid="duplicate-job">
+        <div className="anim-rise mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 text-sm" data-testid="duplicate-job">
           <h3 className="font-medium text-zinc-200 mb-1">Duplicate this job</h3>
           <p className="text-zinc-400 mb-3">
             Makes a new project with the same certifications and a copy of every pump: duty point, selection, trim and speed,
@@ -208,11 +213,11 @@ export function ProjectDetailPage() {
             <button type="button" onClick={() => { setPumpQuery(''); setPumpType(''); }} className="text-blue-400 hover:text-blue-300">Show all pumps</button>
           </p>
         )}
-        <div className="grid gap-3 lg:grid-cols-2">
-          {shown.map(c => {
+        <div ref={list} className="grid gap-3 lg:grid-cols-2">
+          {shown.map((c, i) => {
             const open = `/projects/${projectId}/configure/${c.id}`;
             return (
-              <div key={c.id} className="p-4 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-700 transition-colors">
+              <div key={c.id} data-flip={c.id} style={{ '--i': i } as CSSProperties} className="anim-rise p-4 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-700 transition-colors">
                 <div className="flex items-start justify-between gap-3">
                   <Link to={open} className="min-w-0 group">
                     <div className="text-zinc-100 font-medium break-words group-hover:text-white">

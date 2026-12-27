@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading';
 import { useEffect, useCallback, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useUnits, type Quantity } from '../lib/units';
@@ -56,7 +57,7 @@ export function ImpellerDetailPage() {
   }, [impellerId, reload, fetchVolutes]);
 
   if (loading || !impeller) {
-    return <p className="text-zinc-400 text-sm">Loading impeller...</p>;
+    return <Loading>Loading impeller...</Loading>;
   }
 
   const modelId = impeller.modelId;
