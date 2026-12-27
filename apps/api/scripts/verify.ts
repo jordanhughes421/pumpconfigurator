@@ -755,17 +755,18 @@ async function verifyPhase5(): Promise<boolean> {
 
     // Test 5: PUT update
     console.log('Testing PUT /api/configurations/:id...');
+    const trim = Number(getData.pumpSize.model.maxImpellerMm);
     const putRes = await fetch(`${API_BASE}/api/configurations/${config.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ impeller_trim_mm: 280 }),
+      body: JSON.stringify({ impeller_trim_mm: trim }),
     });
     if (putRes.ok) {
       const putData = await putRes.json() as any;
-      if (Number(putData.impellerTrimMm) === 280) {
-        console.log('PASS  PUT updated impeller_trim_mm to 280');
+      if (Number(putData.impellerTrimMm) === trim) {
+        console.log(`PASS  PUT updated impeller_trim_mm to ${trim}`);
       } else {
-        console.log(`FAIL  PUT impeller_trim_mm = ${putData.impellerTrimMm} (expected 280)`);
+        console.log(`FAIL  PUT impeller_trim_mm = ${putData.impellerTrimMm} (expected ${trim})`);
         allPassed = false;
       }
     } else {

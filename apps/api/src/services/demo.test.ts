@@ -23,6 +23,7 @@ describe('sample data of the tour', () => {
   it('takes the best ranked pump that reaches the head', () => {
     const short = { id: 'a', at_duty: { meets_head: false } };
     const good = { id: 'b', at_duty: { meets_head: true, npsh_margin_m: 2 } };
+    const cavitates = { id: 'd', at_duty: { meets_head: true, npsh_margin_m: -1 } };
     const noCurves = { id: 'c', at_duty: null };
     expect(chooseCandidate([short, cavitates, good, noCurves] as never[])).toBe(good);
     expect(chooseCandidate([short, noCurves] as never[])).toBe(noCurves);
