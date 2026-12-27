@@ -66,6 +66,22 @@ Settings of the API service:
 - `CLAIM_CODE` (12 characters or more) lets the owner of the data from before accounts existed take it over at `/claim`. It works only while that company has no account; remove it afterwards.
 - `SIGN_IN=off` opens the main company without an account. It is for development and tests only; never set it here.
 
+## Email
+
+The app sends email to confirm a sign-up, reset a forgotten password, confirm an address and invite colleagues. It uses SMTP, so any mail provider works. Set these on the API service in Render, under Environment; the service redeploys by itself:
+
+| Variable | Value |
+| --- | --- |
+| `SMTP_HOST` | The provider's mail server, such as `smtp.gmail.com` |
+| `SMTP_USER` | The user name, usually the email address |
+| `SMTP_PASSWORD` | The password for SMTP. For Gmail this is an app password, which needs 2-step verification |
+| `SMTP_PORT` | Optional, 587 unless the provider says otherwise |
+| `EMAIL_FROM` | The sender address. Needed only when `SMTP_USER` is not an email address |
+
+At start-up the API log says `Email: ready`, or why not. An email that could not be sent goes on the problem list in Settings. Links in emails open the first address of `WEB_ORIGIN`.
+
+Without these settings everything keeps working: a sign-up is not confirmed, and an admin passes on invitation links and sets new passwords. Render's free web services block the SMTP ports, so the API needs a paid plan, as in `render.yaml`.
+
 ## Local development
 
 Root API/database settings are documented in `.env.example`. The frontend API URL is documented in `apps/web/.env.example`.

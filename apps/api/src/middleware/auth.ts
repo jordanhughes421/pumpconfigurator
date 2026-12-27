@@ -17,9 +17,12 @@ export function tokenOf(req: Request): string | null {
   return header.startsWith('Bearer ') ? header.slice(7).trim() : null;
 }
 
-/** Work without a session: signing in and up, invitations, and reporting a crash on those screens. */
-const isOpenPath = (path: string) =>
-  ['/api/auth/status', '/api/auth/login', '/api/auth/setup', '/api/auth/signup', '/api/errors/report'].includes(path) || path.startsWith('/api/auth/join/');
+/** Work without a session: signing in and up, invitations, emailed links, and reporting a crash on those screens. */
+const OPEN_PATHS = [
+  '/api/auth/status', '/api/auth/login', '/api/auth/setup', '/api/auth/signup', '/api/auth/signup/link', '/api/auth/signup/confirm',
+  '/api/auth/password/forgot', '/api/auth/password/reset', '/api/auth/email/confirm', '/api/errors/report',
+];
+const isOpenPath = (path: string) => OPEN_PATHS.includes(path) || path.startsWith('/api/auth/join/');
 
 /**
  * Applied to every /api route. A request needs a valid session, a write needs a role that

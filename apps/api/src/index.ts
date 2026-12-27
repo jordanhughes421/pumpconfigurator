@@ -28,6 +28,7 @@ import publicRouter from './routes/public.js';
 import demoRouter from './routes/demo.js';
 import { knownDatabaseError, recordError, routePattern } from './services/errorMonitor.js';
 import { ModelPartError } from './services/modelParts.js';
+import { checkMail } from './services/email.js';
 import { systemPrisma } from './lib/prisma.js';
 
 const app: Express = express();
@@ -148,6 +149,7 @@ process.on('uncaughtException', err => {
 
 const server = app.listen(PORT, () => {
   console.log(`Magnum Opus API running on port ${PORT}`);
+  void checkMail();
 });
 
 // A deploy stops the old instance with SIGTERM: finish the requests in flight and

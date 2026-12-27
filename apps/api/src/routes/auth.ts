@@ -3,9 +3,11 @@ import { ReportLimiter } from '../services/errorMonitor.js';
 import { tokenOf } from '../middleware/auth.js';
 import { ModelPartError } from '../services/modelParts.js';
 import {
-  AREA_ROLES, ROLE_LABELS, acceptInvite, appIsOpen, claimMainCompany, claimOpen, createInvite, createUser, deleteInvite,
+  AREA_ROLES, ROLE_LABELS, acceptInvite, appIsOpen, claimMainCompany, claimOpen, createUser, deleteInvite,
   getInvite, listUsers, login, logout, signUp, signUpOpen, updateUser, userForToken,
 } from '../services/auth.js';
+import { emailOn } from '../services/email.js';
+import { confirmSignUp, getSignUp, invite, requestReset, requestSignUp, requestVerify, resetPassword, verifyEmail } from '../services/emailLinks.js';
 
 const router: Router = Router();
 // Per address, on top of the per-email wait in login(): stops one machine trying many emails
@@ -32,6 +34,7 @@ router.get('/status', async (req, res, next) => {
       sign_in_required: !(await appIsOpen()),
       sign_up_open: signUpOpen(),
       claim_open: await claimOpen(),
+      email_on: emailOn(),
       user: await userForToken(tokenOf(req)),
       roles: ROLE_LABELS,
       areas: AREA_ROLES,
@@ -39,12 +42,55 @@ router.get('/status', async (req, res, next) => {
   } catch (err) { fail(err, res, next); }
 });
 
-// POST /api/auth/signup — { company, name, email, password } a new company with this person as its admin
+// POST /api/auth/signup — { company, name, email, password } a new company with this person as its admin.
+// Where the server sends email, no password: it answers 202 and sends a link to finish with.
 router.post('/signup', limited, async (req, res, next) => {
   try {
     if (!signUps.allow(req.ip || 'unknown')) { res.status(429).json({ error: 'Too many new accounts from here. Try again in an hour.' }); return; }
+    if (emailOn()) {
+      await requestSignUp(req.body ?? {});
+      res.status(202).json({ email_sent: true });
+      return;
+    }
     res.status(201).json(await signUp(req.body ?? {}));
   } catch (err) { fail(err, res, next); }
+});
+
+// POST /api/auth/signup/link — { token } what was typed when asking for the link
+router.post('/signup/link', limited, async (req, res, next) => {
+  try { res.json(await getSignUp(req.body?.token)); } catch (err) { fail(err, res, next); }
+});
+
+// POST /api/auth/signup/confirm — { token, company, name, password } make the company
+router.post('/signup/confirm', limited, async (req, res, next) => {
+  try { res.status(201).json(await confirmSignUp(req.body ?? {})); } catch (err) { fail(err, res, next); }
+});
+
+// POST /api/auth/password/forgot — { email } answers the same whether or not there is an account
+router.post('/password/forgot', limited, (req, res) => {
+  if (!emailOn()) { res.status(404).json({ error: 'This server does not send email. Ask an admin of your company to set a new password.' }); return; }
+  // sendMail records its own failures; anything else is recorded as an unhandled rejection
+  void requestReset(req.body?.email).catch(err => { if (!(err instanceof ModelPartError)) throw err; });
+  res.status(202).json({ ok: true });
+});
+
+// POST /api/auth/password/reset — { token, password } the new password, and a session
+router.post('/password/reset', limited, async (req, res, next) => {
+  try { res.json(await resetPassword(req.body ?? {})); } catch (err) { fail(err, res, next); }
+});
+
+// POST /api/auth/email/send — Send the signed-in person a link to confirm their address
+router.post('/email/send', limited, async (req, res, next) => {
+  try {
+    if (!req.user) { res.status(401).json({ error: 'Sign in to continue' }); return; }
+    await requestVerify(req.user);
+    res.status(202).json({ ok: true });
+  } catch (err) { fail(err, res, next); }
+});
+
+// POST /api/auth/email/confirm — { token } the address is confirmed
+router.post('/email/confirm', limited, async (req, res, next) => {
+  try { await verifyEmail(req.body?.token); res.json({ ok: true }); } catch (err) { fail(err, res, next); }
 });
 
 // GET /api/auth/join/:token — Who the invitation is for
@@ -92,12 +138,12 @@ router.post('/users', async (req, res, next) => {
   } catch (err) { fail(err, res, next); }
 });
 
-// POST /api/auth/invites — { email, role } (admin). The token is in this answer only.
+// POST /api/auth/invites — { email, role, send_email } (admin). Sent by email, or else the token is in this answer only.
 router.post('/invites', async (req, res, next) => {
   try {
     if (req.user?.role !== 'admin') { res.status(403).json({ error: 'Only an admin can invite people' }); return; }
-    const token = await createInvite(req.body ?? {}, req.user.name);
-    res.status(201).json({ token, ...(await listUsers()) });
+    const made = await invite(req.body ?? {}, req.user.name);
+    res.status(201).json({ ...made, ...(await listUsers()) });
   } catch (err) { fail(err, res, next); }
 });
 

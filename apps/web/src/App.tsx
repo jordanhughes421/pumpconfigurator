@@ -23,7 +23,7 @@ import { Loading } from './components/Loading';
 import { useEnter } from './lib/motion';
 import { AppMenu } from './components/AppMenu';
 import { GlobalSearch } from './components/GlobalSearch';
-import { AuthGate, UserMenu } from './components/SignIn';
+import { AuthGate, ConfirmEmailNotice, UserMenu } from './components/SignIn';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useOpenProblems } from './components/ErrorsPanel';
 import { TourPanel } from './components/Tour';
@@ -129,6 +129,7 @@ function Shell() {
         <AppMenu openProblems={openProblems} />
         <UserMenu />
       </header>
+      <ConfirmEmailNotice />
       <main id="main" tabIndex={-1} className="outline-none max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 print:p-0 print:max-w-none">
         <div ref={page}>
         <ErrorBoundary resetKey={path}>
