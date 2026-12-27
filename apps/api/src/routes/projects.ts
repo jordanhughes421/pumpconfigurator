@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma.js';
 
 import { isApi610MaterialClass } from '../services/complianceRules.js';
 import { duplicateProject } from '../services/duplicateJob.js';
+import { deleteProject, issuedQuoteNumbers } from '../services/projectLifecycle.js';
 import { ModelPartError } from '../services/modelParts.js';
 
 const router: Router = Router();
@@ -19,6 +20,7 @@ export function projectFieldsProblem(b: Record<string, unknown>, creating: boole
   for (const key of ['cmtr_level', 'default_units'] as const) {
     if (b[key] != null && typeof b[key] !== 'string') return `${key} must be text`;
   }
+  if (b.archived !== undefined && typeof b.archived !== 'boolean') return 'archived must be true or false';
   return null;
 }
 
@@ -87,11 +89,12 @@ router.get('/:id', async (req, res, next) => {
       res.status(404).json({ error: 'Project not found' });
       return;
     }
-    res.json(project);
+    // Quotes that went out keep the project from being deleted; the page offers to archive it instead
+    res.json({ ...project, issuedQuotes: await issuedQuoteNumbers(project.id) });
   } catch (err) { next(err); }
 });
 
-// PUT /api/projects/:id — Update project
+// PUT /api/projects/:id — Update project; archived true or false archives or restores it
 router.put('/:id', async (req, res, next) => {
   try {
     const { name, description, certifications, cmtr_level, default_units, api610_material_class } = req.body ?? {};
@@ -110,12 +113,21 @@ router.put('/:id', async (req, res, next) => {
       }
       data.api610MaterialClass = api610_material_class;
     }
+    if (req.body?.archived !== undefined) data.archivedAt = req.body.archived ? new Date() : null;
 
     const project = await prisma.project.update({
       where: { id: req.params.id },
       data,
     });
     res.json(project);
+  } catch (err) { next(err); }
+});
+
+// DELETE /api/projects/:id — Delete a project with its pumps and draft quotes; 409 once a quote was issued
+router.delete('/:id', async (req, res, next) => {
+  try {
+    await deleteProject(req.params.id);
+    res.status(204).send();
   } catch (err) { next(err); }
 });
 

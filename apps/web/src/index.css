@@ -2,6 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Small grey text (text-zinc-400, 500 and 600) reads at 4.5:1 or better on what is
+   behind it: light greys on the dark screens, dark greys on the white sheets. */
+:root, .bg-white :is(.bg-zinc-800, .bg-zinc-900, .bg-zinc-950) {
+  --ink-400: 161 161 170;
+  --ink-500: 154 154 164;
+  --ink-600: 143 143 153;
+}
+.bg-white, .bg-zinc-50, .bg-zinc-100 {
+  --ink-400: 105 105 114;
+  --ink-500: 105 105 114;
+  --ink-600: 82 82 91;
+}
+@media print {
+  :root { --ink-400: 105 105 114; --ink-500: 105 105 114; --ink-600: 82 82 91; }
+}
+
 body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
 }
@@ -41,6 +57,26 @@ body {
       color: #71717a;
     }
   }
+}
+
+/* A wide table on a phone: each row stacks into a block, so nothing is cut off.
+   Name the smaller cells with data-label; data-empty hides a cell with nothing to say;
+   .stack-end is the figure at the right of the first line, .stack-lead a line number.
+   Give the elements their table roles, because a changed display drops them.
+   Print keeps the table. */
+@media screen and (max-width: 639.98px) {
+  .stack-table { display: block; min-width: 0; }
+  .stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stack-table :is(tbody, tfoot) { display: block; }
+  .stack-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .75rem; padding: .5rem 0; }
+  .stack-table tr:has(> .stack-lead) { grid-template-columns: 1.25rem minmax(0, 1fr) auto; }
+  .stack-table td { display: block; padding: 1px 0; text-align: left; overflow-wrap: anywhere; }
+  .stack-table .stack-end { grid-row: 1; grid-column: -2; text-align: right; }
+  .stack-table td[data-label] { position: relative; grid-column: 1 / -1; padding-left: 6.5rem; min-height: 1.25rem; }
+  .stack-table tr:has(> .stack-lead) td[data-label] { grid-column: 2 / -1; }
+  .stack-table td[data-label]::before { content: attr(data-label); position: absolute; left: 0; font: 12px/1.4 'Inter', system-ui, sans-serif; color: rgb(var(--ink-500)); }
+  .stack-table td[data-empty='true'] { display: none; }
+  .stack-table td[colspan] { grid-column: 1 / -2; }
 }
 
 /* Guided tour: a ring around what the current step talks about. */

@@ -54,7 +54,7 @@ const DARK = {
   axis: '#3f3f46',
   grid: '#27272a',
   tick: '#a1a1aa',
-  label: '#71717a',
+  label: '#9a9aa4',
   head: '#3b82f6',
   headAxis: '#60a5fa',
   eff: '#4ade80',

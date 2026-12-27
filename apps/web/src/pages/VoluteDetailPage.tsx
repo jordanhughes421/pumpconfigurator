@@ -54,10 +54,10 @@ export function VoluteDetailPage() {
     <div className="space-y-6">
       <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, ...(modelId ? [{ label: volute.model?.modelCode ?? 'Model', to: `/geometry/models/${modelId}` }] : []), { label: `Casing ${volute.patternNumber}` }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-xl font-semibold text-zinc-100">
+        <h1 className="text-xl font-semibold text-zinc-100">
           {volute.patternNumber}
           {volute.voluteType && <span className="text-zinc-500 text-base ml-2">({volute.voluteType})</span>}
-        </h2>
+        </h1>
         <button onClick={() => setEditing(!editing)}
           className="ml-auto text-xs px-3 py-1.5 border border-zinc-700 text-zinc-300 rounded hover:bg-zinc-800">
           {editing ? 'Cancel Edit' : 'Edit Geometry'}

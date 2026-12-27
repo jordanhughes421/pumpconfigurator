@@ -158,7 +158,7 @@ export function ScaleModelPage() {
     <div className="space-y-6">
       <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, { label: source.model_code, to: `/geometry/models/${source.id}` }, { label: 'Scale to a new size' }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-xl font-semibold text-zinc-100">Scale to a new size</h2>
+        <h1 className="text-xl font-semibold text-zinc-100">Scale to a new size</h1>
       </div>
       <p className="text-sm text-zinc-400 max-w-3xl">
         Makes a new model from <span className="font-mono text-zinc-200">{source.model_code}</span> by the similarity laws:

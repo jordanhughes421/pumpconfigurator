@@ -200,45 +200,45 @@ export function BomPage() {
         )}
 
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[640px]">
-            <thead>
-              <tr className="text-[11px] uppercase tracking-wider text-zinc-500 border-b border-zinc-300">
-                <th scope="col" className="py-1 pr-2 font-semibold w-8">#</th>
-                <th scope="col" className="py-1 pr-2 font-semibold">Description</th>
-                <th scope="col" className="py-1 pr-2 font-semibold text-right w-10">Qty</th>
-                <th scope="col" className="py-1 pr-2 font-semibold">Material</th>
-                <th scope="col" className="py-1 pr-2 font-semibold">Part number</th>
-                <th scope="col" className="py-1 pr-2 font-semibold">Pattern</th>
-                <th scope="col" className="py-1 font-semibold">Spare</th>
+          <table role="table" className="stack-table w-full text-left border-collapse min-w-[640px]">
+            <thead role="rowgroup">
+              <tr role="row" className="text-[11px] uppercase tracking-wider text-zinc-500 border-b border-zinc-300">
+                <th role="columnheader" scope="col" className="py-1 pr-2 font-semibold w-8">#</th>
+                <th role="columnheader" scope="col" className="py-1 pr-2 font-semibold">Description</th>
+                <th role="columnheader" scope="col" className="py-1 pr-2 font-semibold text-right w-10">Qty</th>
+                <th role="columnheader" scope="col" className="py-1 pr-2 font-semibold">Material</th>
+                <th role="columnheader" scope="col" className="py-1 pr-2 font-semibold">Part number</th>
+                <th role="columnheader" scope="col" className="py-1 pr-2 font-semibold">Pattern</th>
+                <th role="columnheader" scope="col" className="py-1 font-semibold">Spare</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {lines.map(l => (
-                <tr key={l.component_key} className="border-b border-zinc-100 align-top break-inside-avoid">
-                  <td className="py-[3px] pr-2 text-zinc-500">{l.line}</td>
-                  <td className="py-[3px] pr-2">
+                <tr role="row" key={l.component_key} className="border-b border-zinc-100 align-top break-inside-avoid">
+                  <td role="cell" className="stack-lead py-[3px] pr-2 text-zinc-500">{l.line}</td>
+                  <td role="cell" className="py-[3px] pr-2">
                     <span className="font-medium">{l.description}</span>
                     {l.item_code && <span className="text-zinc-500 font-mono text-[11px]"> {l.item_code}</span>}
                     {l.usage === 'optional' && <span className="text-zinc-500 text-[11px]"> (optional)</span>}
                   </td>
-                  <td className="py-[3px] pr-2 text-right">{l.quantity}</td>
-                  <td className="py-[3px] pr-2">
+                  <td role="cell" className="stack-end py-[3px] pr-2 text-right"><span className="sm:hidden print:hidden text-zinc-500">Qty </span>{l.quantity}</td>
+                  <td role="cell" data-label="Material" className="py-[3px] pr-2">
                     {l.material_name
                       ? <>{l.material_name} <span className="text-zinc-500 font-mono text-[11px]">{l.material_code}</span></>
                       : <span className="text-amber-700">Not chosen</span>}
                   </td>
-                  <td className="py-[3px] pr-2 font-mono text-[12px]">
+                  <td role="cell" data-label="Part number" data-empty={!l.part_number && !l.documents?.length} className="py-[3px] pr-2 font-mono text-[12px]">
                     {l.part_number ? <>{l.part_number}{l.revision && <span className="text-zinc-500"> rev {l.revision}</span>}</> : dash}
                     {(l.documents ?? []).map(d => (
                       <div key={d.id} className="text-[11px] text-zinc-600">{DOCUMENT_KIND_LABELS[d.kind]} <DocumentRef doc={d} className="text-zinc-800" /></div>
                     ))}
                   </td>
-                  <td className="py-[3px] pr-2 font-mono text-[12px]">{l.pattern_number || dash}</td>
-                  <td className="py-[3px]">{l.spare_class ? (SPARE_LABELS[l.spare_class] ?? humanize(l.spare_class)) : dash}</td>
+                  <td role="cell" data-label="Pattern" data-empty={!l.pattern_number} className="py-[3px] pr-2 font-mono text-[12px]">{l.pattern_number || dash}</td>
+                  <td role="cell" data-label="Spare" data-empty={!l.spare_class} className="py-[3px]">{l.spare_class ? (SPARE_LABELS[l.spare_class] ?? humanize(l.spare_class)) : dash}</td>
                 </tr>
               ))}
               {lines.length === 0 && (
-                <tr><td colSpan={7} className="py-3 text-zinc-500">No parts to show.</td></tr>
+                <tr role="row"><td role="cell" colSpan={7} className="py-3 text-zinc-500">No parts to show.</td></tr>
               )}
             </tbody>
           </table>
@@ -252,27 +252,27 @@ export function BomPage() {
                 <Link to={`/catalog/models/${c.model_id}?tab=misc`} className="underline">set defaults for the model</Link>.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse min-w-[560px]">
-                  <thead>
-                    <tr className="text-[11px] uppercase tracking-wider text-zinc-500 border-b border-zinc-300">
-                      <th scope="col" className="py-1 pr-2 font-semibold">Description</th>
-                      <th scope="col" className="py-1 pr-2 font-semibold text-right w-16">Qty</th>
-                      <th scope="col" className="py-1 pr-2 font-semibold">Material</th>
-                      <th scope="col" className="py-1 pr-2 font-semibold">Part number</th>
-                      <th scope="col" aria-label="Actions" className="py-1 font-semibold print:hidden w-24" />
+                <table role="table" className="stack-table w-full text-left border-collapse min-w-[560px]">
+                  <thead role="rowgroup">
+                    <tr role="row" className="text-[11px] uppercase tracking-wider text-zinc-500 border-b border-zinc-300">
+                      <th role="columnheader" scope="col" className="py-1 pr-2 font-semibold">Description</th>
+                      <th role="columnheader" scope="col" className="py-1 pr-2 font-semibold text-right w-16">Qty</th>
+                      <th role="columnheader" scope="col" className="py-1 pr-2 font-semibold">Material</th>
+                      <th role="columnheader" scope="col" className="py-1 pr-2 font-semibold">Part number</th>
+                      <th role="columnheader" scope="col" aria-label="Actions" className="py-1 font-semibold print:hidden w-24" />
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {bom.misc.map(m => (
-                      <tr key={m.id} className="border-b border-zinc-100 align-top break-inside-avoid">
-                        <td className="py-[3px] pr-2">
+                      <tr role="row" key={m.id} className="border-b border-zinc-100 align-top break-inside-avoid">
+                        <td role="cell" className="py-[3px] pr-2">
                           <span className="font-medium">{m.description}</span>
                           {m.source === 'pump' && <span className="print:hidden text-zinc-500 text-[11px]"> (this pump only)</span>}
                         </td>
-                        <td className="py-[3px] pr-2 text-right whitespace-nowrap">{m.quantity}{m.unit !== 'ea' && ` ${m.unit}`}</td>
-                        <td className="py-[3px] pr-2">{m.material || dash}</td>
-                        <td className="py-[3px] pr-2 font-mono text-[12px]">{m.part_number || dash}</td>
-                        <td className="py-[3px] print:hidden text-right">
+                        <td role="cell" className="stack-end py-[3px] pr-2 text-right whitespace-nowrap"><span className="sm:hidden print:hidden text-zinc-500">Qty </span>{m.quantity}{m.unit !== 'ea' && ` ${m.unit}`}</td>
+                        <td role="cell" data-label="Material" data-empty={!m.material} className="py-[3px] pr-2">{m.material || dash}</td>
+                        <td role="cell" data-label="Part number" data-empty={!m.part_number} className="py-[3px] pr-2 font-mono text-[12px]">{m.part_number || dash}</td>
+                        <td role="cell" className="py-[3px] print:hidden text-right">
                           <button type="button" disabled={busy} className="text-[12px] text-blue-700 hover:underline disabled:opacity-40"
                             onClick={() => m.source === 'pump'
                               ? change(() => apiDelete(`${miscBase}/${m.id}`) as unknown as Promise<Bom>)
@@ -353,35 +353,35 @@ export function BomPage() {
                 </p>
               )}
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm min-w-[480px]">
-                  <thead>
-                    <tr className="text-[11px] uppercase tracking-wide text-zinc-500 border-b border-zinc-800">
-                      <th scope="col" className="py-1 pr-2 font-medium">Item</th>
-                      <th scope="col" className="py-1 pr-2 font-medium text-right w-14">Qty</th>
-                      <th scope="col" className="py-1 pr-2 font-medium text-right w-28">Unit price</th>
-                      <th scope="col" className="py-1 pr-2 font-medium text-right w-28">Total</th>
-                      <th scope="col" className="py-1 font-medium text-right w-24">Lead time</th>
+                <table role="table" className="stack-table w-full text-left text-sm min-w-[480px]">
+                  <thead role="rowgroup">
+                    <tr role="row" className="text-[11px] uppercase tracking-wide text-zinc-500 border-b border-zinc-800">
+                      <th role="columnheader" scope="col" className="py-1 pr-2 font-medium">Item</th>
+                      <th role="columnheader" scope="col" className="py-1 pr-2 font-medium text-right w-14">Qty</th>
+                      <th role="columnheader" scope="col" className="py-1 pr-2 font-medium text-right w-28">Unit price</th>
+                      <th role="columnheader" scope="col" className="py-1 pr-2 font-medium text-right w-28">Total</th>
+                      <th role="columnheader" scope="col" className="py-1 font-medium text-right w-24">Lead time</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {price.lines.map((l, i) => (
-                      <tr key={i} className="border-b border-zinc-800/60">
-                        <td className="py-1 pr-2 text-zinc-200">
+                      <tr role="row" key={i} className="border-b border-zinc-800/60">
+                        <td role="cell" className="py-1 pr-2 text-zinc-200">
                           {humanizeText(l.description)}
                           <span className="text-zinc-500 text-xs"> {humanize(l.layer)}</span>
                         </td>
-                        <td className="py-1 pr-2 text-right text-zinc-300">{l.quantity}</td>
-                        <td className="py-1 pr-2 text-right font-mono text-zinc-300">{l.unpriced ? <span className="text-amber-400 font-sans">Not priced</span> : money(l.unit_price, price.book!.currency)}</td>
-                        <td className="py-1 pr-2 text-right font-mono text-zinc-100">{money(l.extended, price.book!.currency)}</td>
-                        <td className={`py-1 text-right ${l.lead_time_weeks != null && l.lead_time_weeks === price.lead_time_weeks ? 'text-zinc-100 font-medium' : 'text-zinc-400'}`}>{l.lead_time_weeks != null ? weeks(l.lead_time_weeks) : '—'}</td>
+                        <td role="cell" data-label="Qty" className="py-1 pr-2 text-right text-zinc-300">{l.quantity}</td>
+                        <td role="cell" data-label="Unit price" className="py-1 pr-2 text-right font-mono text-zinc-300">{l.unpriced ? <span className="text-amber-400 font-sans">Not priced</span> : money(l.unit_price, price.book!.currency)}</td>
+                        <td role="cell" className="stack-end py-1 pr-2 text-right font-mono text-zinc-100">{money(l.extended, price.book!.currency)}</td>
+                        <td role="cell" data-label="Lead time" data-empty={l.lead_time_weeks == null} className={`py-1 text-right ${l.lead_time_weeks != null && l.lead_time_weeks === price.lead_time_weeks ? 'text-zinc-100 font-medium' : 'text-zinc-400'}`}>{l.lead_time_weeks != null ? weeks(l.lead_time_weeks) : '—'}</td>
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot>
-                    <tr>
-                      <td colSpan={3} className="pt-2 pr-2 text-right text-zinc-400">{price.complete ? 'List price' : 'Total of priced lines'}</td>
-                      <td className="pt-2 pr-2 text-right font-mono font-semibold text-zinc-100">{money(price.total, price.book.currency)}</td>
-                      <td className="pt-2 text-right font-semibold text-zinc-100">{price.lead_time_weeks != null ? weeks(price.lead_time_weeks) : ''}</td>
+                  <tfoot role="rowgroup">
+                    <tr role="row">
+                      <td role="cell" colSpan={3} className="pt-2 pr-2 text-right text-zinc-400">{price.complete ? 'List price' : 'Total of priced lines'}</td>
+                      <td role="cell" className="stack-end pt-2 pr-2 text-right font-mono font-semibold text-zinc-100">{money(price.total, price.book.currency)}</td>
+                      <td role="cell" data-label="Lead time" data-empty={price.lead_time_weeks == null} className="pt-2 text-right font-semibold text-zinc-100">{price.lead_time_weeks != null ? weeks(price.lead_time_weeks) : ''}</td>
                     </tr>
                   </tfoot>
                 </table>

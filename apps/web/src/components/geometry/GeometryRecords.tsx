@@ -557,11 +557,11 @@ function BeforeAfterChart({ curveKey, before, after }: {
 
     g.append('g').attr('transform', `translate(0,${h})`).call(d3.axisBottom(x).ticks(6).tickSize(-h))
       .call(g => g.selectAll('.tick line').attr('stroke', '#27272a'))
-      .call(g => g.selectAll('.tick text').attr('fill', '#71717a').attr('font-size', '10px'))
+      .call(g => g.selectAll('.tick text').attr('fill', '#9a9aa4').attr('font-size', '10px'))
       .call(g => g.select('.domain').attr('stroke', '#3f3f46'));
     g.append('g').call(d3.axisLeft(y).ticks(5).tickSize(-w))
       .call(g => g.selectAll('.tick line').attr('stroke', '#27272a'))
-      .call(g => g.selectAll('.tick text').attr('fill', '#71717a').attr('font-size', '10px'))
+      .call(g => g.selectAll('.tick text').attr('fill', '#9a9aa4').attr('font-size', '10px'))
       .call(g => g.select('.domain').attr('stroke', '#3f3f46'));
 
     const line = d3.line<TestDataPoint>().x(d => x(d.q)).y(d => y(d[curveKey])).curve(d3.curveMonotoneX);
@@ -583,7 +583,7 @@ function BeforeAfterChart({ curveKey, before, after }: {
     svg.append('text').attr('x', margin.left).attr('y', 14).attr('text-anchor', 'start')
       .attr('fill', '#a1a1aa').attr('font-size', '11px').attr('font-weight', '500').text(`${info.label} (${info.unit}) vs Flow`);
     svg.append('text').attr('x', margin.left + w / 2).attr('y', H - 4).attr('text-anchor', 'middle')
-      .attr('fill', '#71717a').attr('font-size', '10px').text(`Q (${flowUnit})`);
+      .attr('fill', '#9a9aa4').attr('font-size', '10px').text(`Q (${flowUnit})`);
 
     // Legend
     const legendY = 11; // on the title line, clear of the data

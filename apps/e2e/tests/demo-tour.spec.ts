@@ -14,7 +14,7 @@ test('the tour walks a sample job and removes its data afterwards', async ({ pag
   const tour = page.getByRole('region', { name: 'Guided tour' });
   await expect(tour.getByRole('heading', { name: 'A sample job' })).toBeVisible();
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole('heading', { name: /^Demo: /, level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Demo: /, level: 1 })).toBeVisible();
   const total = Number((await tour.getByText(/step 1 of \d+/).textContent())!.match(/of (\d+)/)![1]);
   expect(total).toBe(9);
 
