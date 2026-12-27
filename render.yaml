@@ -8,6 +8,18 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
+    # No framing (the customer link's Accept button must not be clickjacked), no type
+    # sniffing, and no full address (customer link tokens) sent to other sites
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
     envVars:
       - key: VITE_API_URL
         value: https://jordanhughes-pumpconfigurator-api.onrender.com

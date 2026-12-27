@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { constructionState } from '../lib/construction';
 import { useSalesView } from '../stores/viewModeStore';
 import { apiGet, apiPost, apiPut } from '../lib/api';
+import { safeHref } from '../lib/safeUrl';
 import { useUnits, quantityForUnit, type Quantity } from '../lib/units';
 import { useUnitText } from './UnitInput';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
@@ -933,7 +934,7 @@ function DrawingsPopover({ drawings }: { drawings: ComponentDrawing[] }) {
           {drawings.map(d => (
             <a
               key={d.id}
-              href={d.drawingUrl}
+              href={safeHref(d.drawingUrl)}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-2 px-2 py-1 text-xs hover:bg-zinc-800 rounded"

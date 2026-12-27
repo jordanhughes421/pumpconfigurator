@@ -26,6 +26,17 @@ describe('areaOf', () => {
     expect(areaOf('POST', '/api/pumps/models/abc/revisions')).toBe('catalog');
     expect(areaOf('DELETE', '/api/documents/abc')).toBe('catalog');
   });
+  it('reads the path without regard to case, as Express routes it', () => {
+    // Express sends /API/Auth/Users to the user routes, so the rule must apply to it too
+    expect(areaOf('POST', '/API/Auth/Users')).toBe('users');
+    expect(areaOf('PUT', '/api/Auth/users/abc')).toBe('users');
+    expect(areaOf('POST', '/api/PRICE-BOOKS/sample')).toBe('prices');
+    expect(areaOf('PUT', '/api/Settings/company')).toBe('settings');
+    expect(areaOf('POST', '/api/Import/Prices/apply')).toBe('prices');
+    expect(areaOf('PUT', '/api/price-books/abc/?x=1')).toBe('prices');
+    expect(refusal('engineering', 'POST', '/API/Auth/Users')).toContain('Admin');
+    expect(refusal('engineering', 'PUT', '/api/Price-Books/abc')).toContain('Admin');
+  });
 });
 
 describe('roles', () => {
