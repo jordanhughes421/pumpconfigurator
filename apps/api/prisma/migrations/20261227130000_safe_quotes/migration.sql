@@ -2,6 +2,9 @@
 ALTER TABLE "quote_revision" ADD COLUMN "override_reason" VARCHAR(500);
 ALTER TABLE "quote_revision" ADD COLUMN "override_blocks" JSONB;
 
+-- These corrections reach the pumps and motors of every company
+SELECT set_config('app.all_companies', 'on', false);
+
 -- The sample 60 Hz motors were listed at 50 Hz speeds
 UPDATE "motor_option" SET "speed_rpm" = 1765
   WHERE "manufacturer" LIKE '[SAMPLE]%' AND "frequency_hz" = 60 AND "speed_rpm" = 1450;
@@ -16,3 +19,5 @@ UPDATE "pump_configuration" c SET "num_stages" = s."num_stages"
       SELECT 1 FROM "quote_line" l JOIN "quote_revision" r ON r."quote_id" = l."quote_id"
       WHERE l."configuration_id" = c."id"
     );
+
+SELECT set_config('app.all_companies', '', false);
