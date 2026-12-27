@@ -18,7 +18,8 @@ import { useProjectStore } from '../stores/projectStore';
 import { useCurveStore, liquidFor } from '../stores/curveStore';
 import { useUnits } from '../lib/units';
 import { HQChart } from '../components/HQChart';
-import { humanize, humanizeText } from '../lib/labels';
+import { humanize } from '../lib/labels';
+import { checkText } from '../lib/pumpChecks';
 import { PumpPageTabs } from '../components/PumpPageTabs';
 import { SheetFooter } from '../components/SheetFooter';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
@@ -475,7 +476,7 @@ export function DataSheetPage() {
               {doeShown && doe.note && <li>US DOE: {doe.note}</li>}
               {[...blocks, ...warnings].slice(0, 12).map((m, i) => (
                 <li key={i}>
-                  {m.component_key ? `${humanize(m.component_key)}: ` : ''}{humanizeText(m.message)}
+                  {m.component_key ? `${humanize(m.component_key)}: ` : ''}{checkText(m, u)}
                 </li>
               ))}
               {blocks.length + warnings.length > 12 && <li>and {blocks.length + warnings.length - 12} more</li>}

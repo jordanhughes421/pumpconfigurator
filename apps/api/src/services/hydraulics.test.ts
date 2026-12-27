@@ -111,19 +111,13 @@ describe('hydraulicChoiceProblem', () => {
 });
 
 describe('hydraulicMessages', () => {
-  const model = { minImpellerMm: 200, maxImpellerMm: 260 };
-  const h = { code: 'A', status: 'released', minTrimMm: 210, maxTrimMm: 250 };
+  const h = { code: 'A', status: 'released' };
   it('says nothing without a hydraulic or when all is well', () => {
-    expect(hydraulicMessages(null, model, 300)).toEqual([]);
-    expect(hydraulicMessages(h, model, 230)).toEqual([]);
-    expect(hydraulicMessages(h, model, null)).toEqual([]);
-  });
-  it('warns when the trim is outside the range', () => {
-    expect(hydraulicMessages(h, model, 205).map(m => m.code)).toEqual(['TRIM_OUTSIDE_HYDRAULIC_RANGE']);
-    expect(hydraulicMessages(h, model, 255)[0].tier).toBe('warning');
+    expect(hydraulicMessages(null)).toEqual([]);
+    expect(hydraulicMessages(h)).toEqual([]);
   });
   it('warns on obsolete and advises on development', () => {
-    expect(hydraulicMessages({ ...h, status: 'obsolete' }, model, 230)[0]).toMatchObject({ tier: 'warning', code: 'HYDRAULIC_OBSOLETE' });
-    expect(hydraulicMessages({ ...h, status: 'development' }, model, 230)[0]).toMatchObject({ tier: 'advisory', code: 'HYDRAULIC_IN_DEVELOPMENT' });
+    expect(hydraulicMessages({ ...h, status: 'obsolete' })[0]).toMatchObject({ tier: 'warning', code: 'HYDRAULIC_OBSOLETE' });
+    expect(hydraulicMessages({ ...h, status: 'development' })[0]).toMatchObject({ tier: 'advisory', code: 'HYDRAULIC_IN_DEVELOPMENT' });
   });
 });

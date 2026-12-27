@@ -12,7 +12,7 @@ import { evaluateCurveSet, correctForViscosity, isDoubleSuctionType } from '@mag
 import { ModelPartError } from './modelParts.js';
 import { getBom } from './bom.js';
 import { getScaledCurveSet } from './curveEngine.js';
-import { compareSnapshots, liveQuoteSnapshot, type QuoteSnapshot, type SnapshotChange, type SnapshotLine } from './quotes.js';
+import { compareSnapshots, liveQuoteSnapshot, printedLeadTime, type QuoteSnapshot, type SnapshotChange, type SnapshotLine } from './quotes.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -290,7 +290,7 @@ export async function createOrderPack(quoteId: string, input: Record<string, unk
   const snapshot: OrderPackSnapshot = {
     quote: {
       id: quote.id, number: quote.number, revision: rev.revision, customer_name: ordered.quote.customer_name, customer_ref: ordered.quote.customer_ref,
-      lead_time: ordered.quote.lead_time, notes: ordered.quote.notes,
+      lead_time: printedLeadTime(ordered), notes: ordered.quote.notes,
     },
     project: { id: quote.project.id, name: quote.project.name, certifications: certsOf(quote.project) },
     order: {
@@ -331,6 +331,11 @@ export async function getOrderPack(id: string) {
   const pack = UUID.test(id) ? await prisma.orderPack.findUnique({ where: { id }, include: { quote: { include: { project: true } } } }) : null;
   if (!pack) throw new ModelPartError(404, 'Order pack not found');
   const snap = pack.snapshot as unknown as OrderPackSnapshot;
+  // Packs made before the worked-out lead time was kept: read it from the revision that was ordered
+  if (!snap.quote.lead_time) {
+    const rev = await prisma.quoteRevision.findUnique({ where: { quoteId_revision: { quoteId: pack.quoteId, revision: pack.quoteRevision } } });
+    if (rev) snap.quote.lead_time = printedLeadTime(rev.snapshot as unknown as QuoteSnapshot);
+  }
   // Pumps deleted since are reported as removed instead of failing the page
   const now: PackPump[] = [];
   for (const p of snap.pumps) {

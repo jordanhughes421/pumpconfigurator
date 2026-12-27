@@ -1,7 +1,6 @@
 import { Loading } from './Loading';
 import { useEffect, useMemo, useState } from 'react';
-import { evaluateCurve } from '@magnum-opus/shared';
-import { motorFit, SIZING_LABELS, type SizingBasis } from '../lib/motorSizing';
+import { evaluateCurve, motorFit, SIZING_LABELS, type SizingBasis } from '@magnum-opus/shared';
 import { trimLimits } from '../lib/trimLimits';
 import { apiGet } from '../lib/api';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';

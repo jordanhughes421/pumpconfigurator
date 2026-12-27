@@ -7,13 +7,14 @@
 // The pure functions at the top hold the rules; the functions below load and save.
 
 import { currentCompanyId, prisma } from '../lib/prisma.js';
-import type { DutyPoint, PumpCandidate } from '@magnum-opus/shared';
+import { SPEED_TOLERANCE, type DutyPoint, type PumpCandidate } from '@magnum-opus/shared';
 import { ModelPartError } from './modelParts.js';
 import { findCandidates } from './selectionEngine.js';
 import { defaultHydraulicId } from './hydraulics.js';
 import { generateSamplePriceBook } from './pricing.js';
 import { issueRevision } from './quotes.js';
 import { setShare } from './quoteShare.js';
+import { saveDefaultMaterials } from './defaultMaterials.js';
 import { seesCost } from './auth.js';
 
 
@@ -33,15 +34,16 @@ export const DEMO_DUTIES: DemoDuty[] = [
   { tag: 'P-301', service: 'High lift to reservoir', flow_m3h: 300, head_m: 80, npsha_m: 10, quantity: 1 },
 ];
 
-/** The best ranked pump that reaches the duty head; the engine has already ordered them. */
+/** The best ranked pump that reaches the duty head without cavitating; the engine has already ordered them. */
 export function chooseCandidate<T extends Pick<PumpCandidate, 'at_duty'>>(candidates: T[]): T | null {
-  return candidates.find(c => !c.at_duty || c.at_duty.meets_head) ?? null;
+  return candidates.find(c => !c.at_duty || (c.at_duty.meets_head && c.at_duty.npsh_margin_m >= 0)) ?? null;
 }
 
-/** The smallest motor with at least 10 % over the power at duty; the largest when none is big enough. */
-export function chooseMotor<T extends { id: string; powerKw: number }>(motors: T[], dutyPowerKw: number): T | null {
-  const sorted = [...motors].sort((a, b) => a.powerKw - b.powerKw);
-  return sorted.find(m => m.powerKw >= dutyPowerKw * 1.1) ?? sorted[sorted.length - 1] ?? null;
+/** The smallest motor of the pump's speed with at least 10 % over the power at duty; null when none fits. */
+export function chooseMotor<T extends { id: string; powerKw: number; speedRpm: number }>(motors: T[], dutyPowerKw: number, pumpSpeedRpm: number): T | null {
+  return motors
+    .filter(m => m.powerKw >= dutyPowerKw * 1.1 && Math.abs(m.speedRpm - pumpSpeedRpm) <= pumpSpeedRpm * SPEED_TOLERANCE)
+    .sort((a, b) => a.powerKw - b.powerKw)[0] ?? null;
 }
 
 // --- Data access -------------------------------------------------------------
@@ -125,8 +127,9 @@ async function buildDemo(role: string | null, userName: string | null): Promise<
   for (const [i, { duty, pick }] of picks.entries()) {
     const size = await prisma.pumpSize.findUnique({ where: { id: pick.pump_size_id }, select: { modelId: true } });
     if (!size) continue;
-    const motors = await prisma.pumpModelMotor.findMany({ where: { modelId: size.modelId }, include: { motor: true } });
-    const motor = chooseMotor(motors.map(m => ({ id: m.motorOptionId, powerKw: Number(m.motor.powerKw) })), pick.at_duty?.power_kw ?? pick.rated_power_kw);
+    // The motors the Motor step offers: those of this model and those of no model
+    const motors = await prisma.motorOption.findMany({ where: { OR: [{ pumpModels: { some: { modelId: size.modelId } } }, { pumpModels: { none: {} } }] } });
+    const motor = chooseMotor(motors.map(m => ({ id: m.id, powerKw: Number(m.powerKw), speedRpm: m.speedRpm })), pick.at_duty?.power_kw ?? pick.rated_power_kw, pick.speed_rpm);
     const config = await prisma.pumpConfigurationRecord.create({
       data: {
         projectId: project.id,
@@ -149,6 +152,7 @@ async function buildDemo(role: string | null, userName: string | null): Promise<
         createdAt: new Date(Date.now() + i),
       },
     });
+    await saveDefaultMaterials(config.id);
     lines.push({ configurationId: config.id, quantity: duty.quantity, sortOrder: i });
   }
 
@@ -163,7 +167,7 @@ async function buildDemo(role: string | null, userName: string | null): Promise<
       lines: { create: lines },
     },
   });
-  await issueRevision(quote.id, 'Sample quote of the guided tour', userName, null, { pin: false });
+  await issueRevision(quote.id, 'Sample quote of the guided tour', userName, null, { pin: false, check: false });
   await setShare(quote.id, {}, userName);
   return getDemo();
 }

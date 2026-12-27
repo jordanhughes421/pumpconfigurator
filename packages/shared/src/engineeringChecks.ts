@@ -1,9 +1,14 @@
-import { evaluateCurve, AOR_LIMITS_PCT, isDoubleSuctionType, standardTypeOf } from '@magnum-opus/shared';
-import type { CurveSet } from '@magnum-opus/shared';
+import { evaluateCurve } from './curveEngine.js';
+import { AOR_LIMITS_PCT } from './operatingPoint.js';
+import { isDoubleSuctionType } from './hydraulicDesign.js';
+import { standardTypeOf } from './pumpTypes.js';
+import type { CurveSet } from './types.js';
 
 /**
  * Engineering checks on a configured pump, worked out from the curves at the
- * selected trim and speed. Pure and metric; the screen formats the numbers.
+ * selected trim and speed. Pure and metric; the screen formats the numbers. The
+ * readiness check (pumpReadiness.ts) reads the same results, so the server and the
+ * screens cannot disagree.
  *
  * Suction energy follows the Hydraulic Institute NPSH margin guideline
  * (ANSI/HI 9.6.1): suction energy = eye diameter (in) x speed (rpm) x suction
@@ -14,7 +19,7 @@ import type { CurveSet } from '@magnum-opus/shared';
  * are starting points to be confirmed against the current standard and the
  * application.
  */
-export type CheckStatus = 'ok' | 'warn' | 'bad' | 'info' | 'na';
+export type EngineeringStatus = 'ok' | 'warn' | 'bad' | 'info' | 'na';
 
 export interface CheckInput {
   curves: CurveSet;
@@ -34,17 +39,17 @@ export interface CheckInput {
   maxPowerKw: number | null;
 }
 
-export interface MinFlowCheck { status: CheckStatus; minFlowM3h: number; fromCatalog: boolean; ratio: number }
+export interface MinFlowCheck { status: EngineeringStatus; minFlowM3h: number; fromCatalog: boolean; ratio: number }
 export interface SuctionEnergyCheck {
-  status: CheckStatus; level: 'low' | 'high' | 'very high';
+  status: EngineeringStatus; level: 'low' | 'high' | 'very high';
   /** Suction energy and the start of "high", both in millions. */
   energyE6: number; highFromE6: number;
   suctionSpecificSpeed: number; eyeDiameterMm: number;
   /** NPSHa / NPSHr at the duty flow, and the suggested minimum. */
   marginRatio: number | null; suggestedRatio: number;
 }
-export interface RatingCheck { status: CheckStatus; value: number | null; limit: number | null }
-export interface ShutoffCheck { status: CheckStatus; shutoffHeadM: number; risePct: number; droops: boolean }
+export interface RatingCheck { status: EngineeringStatus; value: number | null; limit: number | null }
+export interface ShutoffCheck { status: EngineeringStatus; shutoffHeadM: number; risePct: number; droops: boolean }
 
 export interface CheckResults {
   minFlow: MinFlowCheck | null;

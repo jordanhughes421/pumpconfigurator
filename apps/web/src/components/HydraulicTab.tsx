@@ -16,6 +16,7 @@ import { apiGet } from '../lib/api';
 import { trimLimits } from '../lib/trimLimits';
 import {
   computeFullOperatingPoint, defaultSystemInputs, perPumpSystem, readSystemInputs, systemDesignFlow, type SystemInputs,
+  speedLimits,
 } from '@magnum-opus/shared';
 import { arrangementText } from '../lib/systemNotes';
 
@@ -356,14 +357,7 @@ export function HydraulicTab({ config }: Props) {
           )}
           <div className="mt-3 pt-3 border-t border-zinc-800 flex items-center gap-2">
             <h4 className="text-xs text-zinc-400 font-medium mr-1">Speed</h4>
-            <input
-              type="number"
-              aria-label="Speed in rpm"
-              value={speedRpm}
-              onChange={e => handleSpeedChange(Number(e.target.value))}
-              className="w-24 px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
-            />
-            <span className="text-xs text-zinc-400">rpm</span>
+            <SpeedInput value={speedRpm} limits={speedLimits(Math.max(refSpeed, ps.model.ratedSpeedRpm ?? 0))} onChange={handleSpeedChange} />
             {speedRpm !== refSpeed && (
               <button
                 onClick={() => handleSpeedChange(refSpeed)}
@@ -587,5 +581,35 @@ function RegionBadge({ region }: { region: string }) {
     <span className={`px-2 py-1 text-xs rounded border ${styles[region] || styles.outside}`}>
       {labels[region] || region}
     </span>
+  );
+}
+
+/** The running speed. A speed the pump cannot have is said so and not used, so half-typed numbers never reach the curves. */
+function SpeedInput({ value, limits, onChange }: { value: number; limits: { min: number; max: number }; onChange: (rpm: number) => void }) {
+  const [text, setText] = useState(String(value));
+  const last = useRef(value);
+  useEffect(() => {
+    if (value !== last.current) { last.current = value; setText(String(value)); }
+  }, [value]);
+  const ok = (t: string) => { const n = Number(t); return Number.isInteger(n) && n >= limits.min && n <= limits.max; };
+  const wrong = !ok(text);
+  return (
+    <>
+      <input
+        type="number"
+        aria-label="Speed in rpm"
+        aria-invalid={wrong}
+        min={limits.min}
+        max={limits.max}
+        value={text}
+        onChange={e => {
+          setText(e.target.value);
+          if (ok(e.target.value)) { last.current = Number(e.target.value); onChange(last.current); }
+        }}
+        onBlur={() => { if (wrong) setText(String(value)); }}
+        className={`w-24 px-2 py-1 bg-zinc-800 border rounded text-sm font-mono text-zinc-100 focus:outline-none ${wrong ? 'border-amber-500' : 'border-zinc-700 focus:border-blue-500'}`}
+      />
+      <span className="text-xs text-zinc-400" role={wrong ? 'status' : undefined}>{wrong ? `${limits.min} to ${limits.max} rpm` : 'rpm'}</span>
+    </>
   );
 }
