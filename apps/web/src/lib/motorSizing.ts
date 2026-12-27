@@ -5,8 +5,8 @@
  * - endOfCurve: rating covers the highest power anywhere on the selected
  *   impeller's curve (non-overloading), no extra margin.
  * - api610: rating covers the duty power times the API 610 driver margin,
- *   which depends on the motor size: 125% up to 22 kW, 115% up to 55 kW,
- *   110% above.
+ *   which depends on the motor nameplate rating: 125% below 22 kW (30 hp),
+ *   115% from 22 to 55 kW (30 to 75 hp), 110% above 55 kW.
  */
 export type SizingBasis = 'duty' | 'endOfCurve' | 'api610';
 
@@ -21,7 +21,7 @@ export const DUTY_MARGIN = 1.1;
 export const SPEED_TOLERANCE = 0.03;
 
 export function api610Margin(ratingKw: number): number {
-  if (ratingKw <= 22) return 1.25;
+  if (ratingKw < 22) return 1.25;
   if (ratingKw <= 55) return 1.15;
   return 1.1;
 }
