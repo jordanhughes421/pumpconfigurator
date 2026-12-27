@@ -3,14 +3,13 @@
 // rules (which class a size is in, what is missing) are pure in the shared package
 // (doeRating); this file loads and saves.
 
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import {
   DOE_CLASS_BASES, DOE_SCOPE_CODES, doeRating, likelyDoeClass, parsePei,
   type DoeModelValues, type DoeRating,
 } from '@magnum-opus/shared';
 import { ModelPartError } from './modelParts.js';
 
-const prisma = new PrismaClient();
 const num = (v: unknown) => (v == null ? null : Number(v));
 
 // --- Pure rules --------------------------------------------------------------

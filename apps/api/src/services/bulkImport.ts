@@ -10,6 +10,7 @@
 // Pure planning functions are at the top (unit tested); data access is below.
 
 import { PrismaClient, Prisma } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import ExcelJS from 'exceljs';
 import { MATERIAL_GROUPS } from '@magnum-opus/shared';
 import { ModelPartError } from './modelParts.js';
@@ -26,7 +27,6 @@ import {
 
 import { DRIVE_COLUMNS, MOTOR_COLUMNS, planDrivers, type DriverRecord } from './importDrivers.js';
 
-const prisma = new PrismaClient();
 type Tx = Prisma.TransactionClient;
 
 export const IMPORT_KINDS = ['pumps', 'materials', 'motors', 'drives', 'parts_list', 'part_numbers', 'prices'] as const;

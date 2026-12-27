@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { CERTIFICATION_CODES } from '@magnum-opus/shared';
 import type { CertificationCode } from '@magnum-opus/shared';
 import { getFilteredMaterials } from '../services/materialEngine.js';
@@ -8,7 +8,6 @@ import { validateMaterialSelection } from '../services/validationEngine.js';
 import { isApi610MaterialClass } from '../services/complianceRules.js';
 
 const router: Router = Router();
-const prisma = new PrismaClient();
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

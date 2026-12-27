@@ -26,7 +26,9 @@ import importRouter from './routes/import.js';
 import errorsRouter from './routes/errors.js';
 import publicRouter from './routes/public.js';
 import demoRouter from './routes/demo.js';
-import { recordError, routePattern } from './services/errorMonitor.js';
+import { knownDatabaseError, recordError, routePattern } from './services/errorMonitor.js';
+import { ModelPartError } from './services/modelParts.js';
+import { prisma } from './lib/prisma.js';
 
 const app: Express = express();
 const PORT = parseInt(process.env.PORT || process.env.API_PORT || '3001', 10);
@@ -90,6 +92,18 @@ app.use('/api/demo', demoRouter);
 
 // --- Error handling middleware ---
 app.use((err: Error & { status?: number; statusCode?: number; type?: string }, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  // An expected refusal from a service carries its own plain message
+  if (err instanceof ModelPartError) {
+    if (!res.headersSent) res.status(err.status).json({ error: err.message });
+    return;
+  }
+  // A record that is missing, already exists or is still in use is the client's
+  // request, not a fault of the app
+  const known = knownDatabaseError(err);
+  if (known) {
+    if (!res.headersSent) res.status(known.status).json({ error: known.message });
+    return;
+  }
   // A request the client got wrong (bad JSON, body too large) is not a fault of the app
   const clientStatus = err.status ?? err.statusCode;
   if (clientStatus && clientStatus >= 400 && clientStatus < 500) {
@@ -106,7 +120,8 @@ app.use((err: Error & { status?: number; statusCode?: number; type?: string }, r
     userName: req.user?.name ?? null,
   });
   if (res.headersSent) return;
-  res.status(500).json({ error: err.message || 'Internal server error' });
+  // The details (database queries, stack) go to the Problems list, not to the browser
+  res.status(500).json({ error: 'Something went wrong on the server. It has been recorded.' });
 });
 
 // Failures outside a request: record them, and after an uncaught exception stop so
@@ -123,8 +138,15 @@ process.on('uncaughtException', err => {
   void recordError({ source: 'api', message: err.message, stack: err.stack ?? null, location: 'uncaught exception' }).then(exit, exit);
 });
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Magnum Opus API running on port ${PORT}`);
+});
+
+// A deploy stops the old instance with SIGTERM: finish the requests in flight and
+// close the database connections before leaving.
+process.on('SIGTERM', () => {
+  setTimeout(() => process.exit(0), 10_000).unref();
+  server.close(() => { void prisma.$disconnect().finally(() => process.exit(0)); });
 });
 
 export default app;

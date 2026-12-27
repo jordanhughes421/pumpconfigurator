@@ -2,11 +2,11 @@
 // The rules (speed correction, acceptance grades, verdict) are pure and in the
 // shared package (pumpTest.ts, tested in pumpTest.test.ts); this is data access.
 
-import { Prisma, PrismaClient, type PumpTest } from '@prisma/client';
+import { Prisma, type PumpTest } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { evaluatePumpTest, parsePumpTest, type GuaranteeAlso, type PumpTestGuarantee, type PumpTestPoint } from '@magnum-opus/shared';
 import { ModelPartError } from './modelParts.js';
 
-const prisma = new PrismaClient();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A saved test as the web app reads it, with the verdict worked out from what is stored. */

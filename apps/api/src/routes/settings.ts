@@ -1,11 +1,10 @@
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 
 import { ModelPartError } from '../services/modelParts.js';
 import { getDiscountLimits, setDiscountLimits } from '../services/quotes.js';
 
 const router: Router = Router();
-const prisma = new PrismaClient();
 
 const ID = 'company';
 /** About 400 KB of image once decoded; the web app shrinks a logo well below this. */

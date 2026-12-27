@@ -4,10 +4,9 @@
 // catalog curves, and the answer always says which of the two it was.
 // Pure rules on top (unit tested), data access below.
 
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { ModelPartError } from './modelParts.js';
 
-const prisma = new PrismaClient();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // --- Pure rules --------------------------------------------------------------

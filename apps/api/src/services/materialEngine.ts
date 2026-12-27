@@ -1,7 +1,7 @@
 // Material Engine — Phase 4
 // 5-step filtering pipeline: base → temperature → certifications → galvanic → sort
 
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import type { CertificationCode } from '@magnum-opus/shared';
 import {
   annotateBabaOrigin,
@@ -12,7 +12,6 @@ import {
 } from './complianceRules.js';
 import { getModelMaterialOverride } from './modelParts.js';
 
-const prisma = new PrismaClient();
 
 export interface MaterialOption {
   id: string;
