@@ -82,7 +82,7 @@ export interface QuoteSummary {
 interface QuoteData {
   quote: QuoteSummary & { customer_ref: string | null; discount_pct: number; validity_days: number; lead_time: string | null; notes: string | null };
   live: Snapshot;
-  revisions: { revision: number; issued_at: string; issued_by?: string | null; margin_pct?: number | null; note: string | null; total: number; currency: string | null }[];
+  revisions: { revision: number; issued_at: string; issued_by?: string | null; margin_pct?: number | null; override_reason?: string | null; note: string | null; total: number; currency: string | null }[];
   changes_since_issue: Change[];
   /** Where the discount stands against the limit of the person looking */
   discount?: { limit: number | null; over: boolean; approved: boolean; blocked: boolean; approvable: boolean; approved_pct: number | null; approved_by: string | null; approved_at: string | null };
@@ -93,9 +93,18 @@ interface QuoteData {
   order_pack?: { id: string; number: string; created_at: string } | null;
   /** Why issuing waits on engineering's answer to special requests */
   special_requests_waiting?: string | null;
+  /** Why the quote can no longer be edited, once it is won or ordered */
+  locked?: string | null;
   /** The customer's acceptance through the link */
   acceptance?: { at: string; by: string | null; email: string | null; po: string | null; note: string | null; revision: number | null } | null;
   available: { configuration_id: string; tag: string | null; model_code: string; size: string }[];
+}
+
+/** What stops the pumps on the quote from being offered */
+interface QuoteReadiness {
+  ready: boolean;
+  can_override: boolean;
+  pumps: { configuration_id: string; pump: string; blocks: string[] }[];
 }
 
 interface Comparison {
@@ -107,7 +116,7 @@ interface Comparison {
 
 export const QUOTE_STATUS_LABELS: Record<QuoteSummary['status'], string> = { draft: 'Draft', issued: 'Issued', won: 'Won', lost: 'Lost' };
 
-const field = 'bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-sm text-zinc-100 w-full';
+const field = 'bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-sm text-zinc-100 w-full disabled:opacity-60';
 const label = 'flex flex-col gap-0.5 text-[11px] text-zinc-400 min-w-0';
 const day = (d: string | Date) => new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
@@ -164,6 +173,7 @@ export function QuotePage() {
   const [busy, setBusy] = useState(false);
   const [withPrices, setWithPrices] = useState(true);
   const [po, setPo] = useState('');
+  const [readiness, setReadiness] = useState<QuoteReadiness | null>(null);
   const [stamp, setStamp] = useState(false); // just issued: the sheet gets its stamp for a moment
   const base = `/api/quotes/${quoteId}`;
   const rev = params.get('rev');
@@ -201,6 +211,16 @@ export function QuotePage() {
     return () => { live = false; };
     // Reload when the live quote changes, so a comparison with "Current" stays right
   }, [base, compare, data?.quote.updated_at, data?.live.totals.total]);
+
+  // Every pump is checked in full, so this comes after the quote itself. Issuing checks again on the server.
+  const pumpKey = data && !data.locked && data.quote.status !== 'lost' ? data.live.lines.map(l => l.configuration_id).join(',') : '';
+  useEffect(() => {
+    let live = true;
+    setReadiness(null);
+    if (!pumpKey) return;
+    apiGet<QuoteReadiness>(`${base}/readiness`).then(r => { if (live) setReadiness(r); }).catch(() => { /* issuing says why it was refused */ });
+    return () => { live = false; };
+  }, [base, pumpKey]);
 
   // Every change returns the fresh quote
   const run = useCallback(async (action: () => Promise<QuoteData>) => {
@@ -241,7 +261,9 @@ export function QuotePage() {
   const disc = data.discount;
   const lead = quoteLeadTime(snap.lines);
   const liveLead = quoteLeadTime(data.live.lines);
-  const canIssue = snap.lines.length > 0 && (!last || changed > 0) && q.status !== 'won' && q.status !== 'lost' && !disc?.blocked && !data.special_requests_waiting;
+  const locked = data.locked ?? null;
+  const notReady = readiness && !readiness.ready ? readiness.pumps.filter(p => p.blocks.length > 0) : [];
+  const canIssue = notReady.length === 0 && snap.lines.length > 0 && (!last || changed > 0) && q.status !== 'won' && q.status !== 'lost' && !disc?.blocked && !data.special_requests_waiting;
   const sheetDate = viewingIssued ? issued!.issued_at : new Date();
   const validUntil = new Date(new Date(sheetDate).getTime() + snap.quote.validity_days * 86400000);
   const revisionLabel = viewingIssued ? `Revision ${issued!.revision}` : last ? (changed > 0 ? `Draft of revision ${nextRevision}` : `Revision ${last.revision}`) : 'Draft';
@@ -267,17 +289,18 @@ export function QuotePage() {
     if (next !== current) run(() => apiPut<QuoteData>(base, { [key]: next })).then(ok => { if (!ok) e.target.value = String(current); });
   };
 
-  const issue = async () => {
+  const issue = async (overrideReason?: string) => {
     const incomplete = !data.live.totals.complete
       ? ' Some items have no price yet, so the total is incomplete.'
       : '';
     const sample = data.live.price_book?.is_sample ? ' The prices are sample prices, not market prices.' : '';
+    const failing = overrideReason ? ' It has a pump that fails its checks; your reason is kept with the revision.' : '';
     const yes = await confirmDialog(
-      `Issue ${q.number} as revision ${nextRevision}? It is frozen as it stands now and stays on record.${incomplete}${sample}`,
+      `Issue ${q.number} as revision ${nextRevision}? It is frozen as it stands now and stays on record.${incomplete}${sample}${failing}`,
       `Issue revision ${nextRevision}`
     );
     if (!yes) return;
-    const ok = await run(() => apiPost<QuoteData>(`${base}/issue`, {}));
+    const ok = await run(() => apiPost<QuoteData>(`${base}/issue`, overrideReason ? { override_reason: overrideReason } : {}));
     if (ok) {
       setStamp(!reducedMotion());
       setParams({ rev: String(nextRevision) });
@@ -316,8 +339,8 @@ export function QuotePage() {
         </label>
         {/* Nothing to issue: the customer link below is the next step, so the button goes away */}
         {!viewingIssued && q.status !== 'won' && q.status !== 'lost' && (!last || changed > 0) && (
-          <button type="button" onClick={issue} disabled={busy || !canIssue}
-            title={canIssue ? undefined : data.special_requests_waiting ? 'A special request is waiting for engineering' : disc?.blocked ? 'The discount needs an admin\'s approval first' : snap.lines.length === 0 ? 'Add a pump first' : last ? `Nothing has changed since revision ${last.revision}` : undefined}
+          <button type="button" onClick={() => issue()} disabled={busy || !canIssue}
+            title={canIssue ? undefined : notReady.length > 0 ? 'A pump on this quote fails its checks' : data.special_requests_waiting ? 'A special request is waiting for engineering' : disc?.blocked ? 'The discount needs an admin\'s approval first' : snap.lines.length === 0 ? 'Add a pump first' : last ? `Nothing has changed since revision ${last.revision}` : undefined}
             className="px-4 py-2 text-sm font-medium rounded bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-40">
             Issue revision {nextRevision}
           </button>
@@ -334,6 +357,14 @@ export function QuotePage() {
         </p>
       )}
 
+      {!viewingIssued && notReady.length > 0 && (!last || changed > 0) && (
+        <NotReady key={notReady.map(p => p.configuration_id).join(',')} pumps={notReady} projectId={q.project_id} canOverride={!!readiness?.can_override && canEdit} busy={busy}
+          blocked={!!disc?.blocked || !!data.special_requests_waiting} onIssue={issue} />
+      )}
+      {!viewingIssued && locked && (
+        <p className="print:hidden mx-auto max-w-[820px] mb-3 text-sm text-zinc-300 border border-zinc-700 bg-zinc-900 rounded-lg p-3" role="status">{locked}</p>
+      )}
+
       {viewingIssued ? (
         <p className="print:hidden mx-auto max-w-[820px] mb-4 text-sm text-zinc-400 border border-zinc-800 rounded-lg bg-zinc-900 p-3">
           This is revision {issued!.revision} exactly as issued on {day(issued!.issued_at)}. It cannot be changed.{' '}
@@ -348,21 +379,21 @@ export function QuotePage() {
         >
           <div className="grid gap-x-4 gap-y-3 grid-cols-2 md:grid-cols-4">
             <label className={`${label} col-span-2`}>Customer
-              <input key={`c-${q.customer_name}`} defaultValue={q.customer_name ?? ''} maxLength={200} onBlur={saveText('customer_name', q.customer_name)} className={field} />
+              <input key={`c-${q.customer_name}`} defaultValue={q.customer_name ?? ''} maxLength={200} disabled={!!locked} onBlur={saveText('customer_name', q.customer_name)} className={field} />
             </label>
             <label className={`${label} col-span-2`}>Customer reference
-              <input key={`r-${q.customer_ref}`} defaultValue={q.customer_ref ?? ''} maxLength={100} placeholder="Their enquiry or RFQ number" onBlur={saveText('customer_ref', q.customer_ref)} className={field} />
+              <input key={`r-${q.customer_ref}`} defaultValue={q.customer_ref ?? ''} maxLength={100} placeholder="Their enquiry or RFQ number" disabled={!!locked} onBlur={saveText('customer_ref', q.customer_ref)} className={field} />
             </label>
             <label className={label}>Lead time
               <input key={`l-${q.lead_time}`} defaultValue={q.lead_time ?? ''} maxLength={100} placeholder={liveLead.weeks !== null ? `${weeks(liveLead.weeks)}, from the price book` : 'e.g. 12 to 14 weeks'}
                 title="Leave empty to print the lead time worked out from the price book: the slowest item of the slowest pump. Type here to print your own wording instead."
-                onBlur={saveText('lead_time', q.lead_time)} className={field} />
+                disabled={!!locked} onBlur={saveText('lead_time', q.lead_time)} className={field} />
             </label>
             <label className={label}>Valid for (days)
-              <input key={`v-${q.validity_days}`} type="number" min={1} max={365} step={1} defaultValue={q.validity_days} onBlur={saveNumber('validity_days', q.validity_days)} className={field} />
+              <input key={`v-${q.validity_days}`} type="number" min={1} max={365} step={1} defaultValue={q.validity_days} disabled={!!locked} onBlur={saveNumber('validity_days', q.validity_days)} className={field} />
             </label>
             <label className={label}>Discount (%)
-              <input key={`d-${q.discount_pct}`} type="number" min={0} max={100} step={0.5} defaultValue={q.discount_pct} onBlur={saveNumber('discount_pct', q.discount_pct)} className={field} />
+              <input key={`d-${q.discount_pct}`} type="number" min={0} max={100} step={0.5} defaultValue={q.discount_pct} disabled={!!locked} onBlur={saveNumber('discount_pct', q.discount_pct)} className={field} />
             </label>
             <label className={label}>Status
               <select value={q.status} disabled={busy} onChange={e => run(() => apiPut<QuoteData>(base, { status: e.target.value }))} className={field}>
@@ -372,7 +403,7 @@ export function QuotePage() {
               </select>
             </label>
             <label className={`${label} col-span-2 md:col-span-4`}>Notes and terms, printed on the quote
-              <textarea key={`n-${q.notes}`} defaultValue={q.notes ?? ''} rows={2} maxLength={4000} onBlur={saveText('notes', q.notes)} className={field} />
+              <textarea key={`n-${q.notes}`} defaultValue={q.notes ?? ''} rows={2} maxLength={4000} disabled={!!locked} onBlur={saveText('notes', q.notes)} className={field} />
             </label>
           </div>
           {disc?.blocked && (
@@ -398,7 +429,7 @@ export function QuotePage() {
           {disc && isAdmin && !disc.approvable && disc.approved_pct !== null && q.discount_pct > 0 && disc.approved_by && (
             <p className="mt-3 text-xs text-zinc-500">Discount approved up to {disc.approved_pct} % by {disc.approved_by}{disc.approved_at ? ` on ${day(disc.approved_at)}` : ''}.</p>
           )}
-          {data.available.length > 0 && (
+          {!locked && data.available.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
               Add a pump of this project:
               {data.available.map(a => (
@@ -602,19 +633,19 @@ export function QuotePage() {
                       {!viewingIssued && (
                         <div className="print:hidden mt-1 flex flex-wrap gap-x-3 text-[12px] text-blue-700">
                           <Link to={open} className="underline">Open pump</Link>
-                          <button disabled={busy} className="underline text-red-700"
+                          {!locked && <button disabled={busy} className="underline text-red-700"
                             onClick={async () => {
                               if (await confirmDialog(`Take ${l.tag || l.model_code} off quote ${q.number}? The pump itself stays in the project.`, 'Take off')) {
                                 run(async () => { await apiDelete(`${base}/lines/${l.configuration_id}`); return apiGet<QuoteData>(base); });
                               }
                             }}>
                             Remove
-                          </button>
+                          </button>}
                         </div>
                       )}
                     </td>
                     <td className="py-2 pr-2 text-right tabular-nums">
-                      {viewingIssued ? l.quantity : (
+                      {viewingIssued || locked ? l.quantity : (
                         <>
                           <input key={`q-${l.quantity}`} type="number" min={1} max={9999} step={1} defaultValue={l.quantity} aria-label={`Quantity of ${l.tag || l.model_code}`}
                             onBlur={e => {
@@ -729,6 +760,7 @@ export function QuotePage() {
               <span className="text-zinc-400">{day(r.issued_at)}{r.issued_by ? ` by ${r.issued_by}` : ''}</span>
               <span className="text-zinc-300 tabular-nums">{money(r.total, r.currency ?? currency)}</span>
               {r.margin_pct != null && <span className="text-zinc-500" title="Internal margin when issued, admins only">margin {r.margin_pct} %</span>}
+              {r.override_reason && <span className="text-amber-400">Issued although a pump failed its checks: {r.override_reason}</span>}
               {r.note && <span className="text-zinc-500">{r.note}</span>}
               <span className="ml-auto flex gap-3 text-xs">
                 {i > 0 && (
@@ -790,5 +822,37 @@ function Meta({ label, value }: { label: string; value: string }) {
       <dt className="text-zinc-500">{label}</dt>
       <dd className="font-medium break-words">{value}</dd>
     </div>
+  );
+}
+
+/** The pumps that fail their checks, with the way to fix each. Engineering may issue anyway with a reason, which stays on the revision. */
+function NotReady({ pumps, projectId, canOverride, busy, blocked, onIssue }: {
+  pumps: QuoteReadiness['pumps']; projectId: string; canOverride: boolean; busy: boolean; blocked: boolean; onIssue: (reason: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  return (
+    <section aria-label="Not ready to issue" className="print:hidden mx-auto max-w-[820px] mb-3 rounded-lg border border-red-900/70 bg-red-950/30 p-3 text-sm text-red-200">
+      <h2 className="font-semibold">Not ready to issue</h2>
+      <ul className="mt-1 space-y-1">
+        {pumps.map(p => (
+          <li key={p.configuration_id}>
+            <Link to={`/projects/${projectId}/configure/${p.configuration_id}?tab=compliance`} className="font-medium underline">{p.pump}</Link>: {p.blocks[0]}
+            {p.blocks.length > 1 && ` And ${p.blocks.length - 1} more.`}
+          </li>
+        ))}
+      </ul>
+      {!canOverride ? (
+        <p className="mt-2 text-xs text-red-200/80">Open the pump to fix it, or ask engineering to issue the quote.</p>
+      ) : !open ? (
+        <button type="button" onClick={() => setOpen(true)} className="mt-2 text-xs underline text-red-200/80 hover:text-red-100">Issue it anyway, with a reason</button>
+      ) : (
+        <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={e => { e.preventDefault(); onIssue(reason.trim()); }}>
+          <input value={reason} onChange={e => setReason(e.target.value)} minLength={5} maxLength={500} required autoFocus
+            aria-label="Reason for issuing anyway" placeholder="Why this pump may be offered" className={`${field} flex-1 basis-64`} />
+          <button type="submit" disabled={busy || blocked || reason.trim().length < 5} className="px-3 py-1.5 text-sm rounded border border-red-800 text-red-100 hover:bg-red-900/40 disabled:opacity-40">Issue anyway</button>
+        </form>
+      )}
+    </section>
   );
 }

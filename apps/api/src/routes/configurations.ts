@@ -1,20 +1,20 @@
 import { Router } from 'express';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
-import { validateMaterialSelection } from '../services/validationEngine.js';
-import { getMutualRequirements } from '../services/certificationEngine.js';
+import { checkConfiguration, limitsOf } from '../services/readiness.js';
+import { saveDefaultMaterials } from '../services/defaultMaterials.js';
+import { issuedQuotesOf } from '../services/quotes.js';
 import { getBom } from '../services/bom.js';
 import { priceConfiguration, withoutCost } from '../services/pricing.js';
 import { seesCost } from '../services/auth.js';
 import { createMiscItem, deleteMiscItem, getPumpMiscItems, setExcludedMiscItems, updateMiscItem } from '../services/miscItems.js';
 import { assertConstructionChoice } from '../services/constructions.js';
-import { assertHydraulicChoice, defaultHydraulicId, hydraulicMessages } from '../services/hydraulics.js';
+import { assertHydraulicChoice, defaultHydraulicId } from '../services/hydraulics.js';
 import { ModelPartError } from '../services/modelParts.js';
 import { duplicatePump } from '../services/duplicateJob.js';
-import { assertDriveChoice, driveMessages } from '../services/drives.js';
+import { assertDriveChoice } from '../services/drives.js';
 import { createPumpTest, deletePumpTest, listPumpTests, updatePumpTest } from '../services/pumpTests.js';
-import { DATA_SHEET_FORMATS, glycolLiquidData, parseLccInputs, parseLiquidDetails, parseSystemInputs } from '@magnum-opus/shared';
-import type { CertificationCode } from '@magnum-opus/shared';
+import { DATA_SHEET_FORMATS, glycolLiquidData, parseLccInputs, parseLiquidDetails, parseSystemInputs, pumpValueProblem } from '@magnum-opus/shared';
 
 const router: Router = Router();
 
@@ -63,7 +63,7 @@ router.post('/', async (req, res, next) => {
     }
 
     // A new pump starts on the model's default impeller and volute combination.
-    const size = await prisma.pumpSize.findUnique({ where: { id: pump_size_id }, select: { modelId: true } });
+    const size = await prisma.pumpSize.findUnique({ where: { id: pump_size_id }, select: { modelId: true, numStages: true } });
     let hydraulicId: string | null = null;
     if (size) {
       if (hydraulic_id != null) {
@@ -79,6 +79,16 @@ router.post('/', async (req, res, next) => {
       }
     }
 
+    // A new pump needs a duty, and values this pump can have. The search trims within the
+    // model's own range, so a trim outside the default combination's is reported later, not refused.
+    const [own, chosen] = await Promise.all([limitsOf(pump_size_id, null), limitsOf(pump_size_id, hydraulicId)]);
+    if (!own || !chosen) { res.status(400).json({ error: 'That pump size is not in the catalog' }); return; }
+    const problem = pumpValueProblem(
+      { speed_rpm, impeller_trim_mm, num_stages, duty_flow_m3h: duty_flow_m3h ?? 0, duty_head_m: duty_head_m ?? 0, npsha_m },
+      { ...own, minTrimMm: Math.min(own.minTrimMm, chosen.minTrimMm), maxTrimMm: Math.max(own.maxTrimMm, chosen.maxTrimMm) },
+    );
+    if (problem) { res.status(400).json({ error: problem }); return; }
+
     const config = await prisma.pumpConfigurationRecord.create({
       data: {
         projectId: project_id,
@@ -86,8 +96,8 @@ router.post('/', async (req, res, next) => {
         hydraulicId,
         tagNumber: tag_number ?? null,
         service: service ?? null,
-        dutyFlowM3h: duty_flow_m3h ?? 0,
-        dutyHeadM: duty_head_m ?? 0,
+        dutyFlowM3h: duty_flow_m3h,
+        dutyHeadM: duty_head_m,
         npshaM: npsha_m ?? 0,
         fluidSg: fluid_sg ?? 1.0,
         fluidTempC: fluid_temp_c ?? null,
@@ -95,9 +105,11 @@ router.post('/', async (req, res, next) => {
         ...(glycol ?? {}),
         impellerTrimMm: impeller_trim_mm ?? null,
         speedRpm: speed_rpm ?? null,
-        numStages: num_stages ?? 1,
+        numStages: num_stages ?? size?.numStages ?? 1,
       },
     });
+    // Complete from the start, so the pump can be quoted without opening it
+    await saveDefaultMaterials(config.id);
     res.status(201).json(config);
   } catch (err) { next(err); }
 });
@@ -300,6 +312,14 @@ router.put('/:id', async (req, res, next) => {
       }
     }
 
+    if ([impeller_trim_mm, speed_rpm, num_stages].some(v => v !== undefined && v !== null)) {
+      const current = await prisma.pumpConfigurationRecord.findUnique({ where: { id: req.params.id }, select: { pumpSizeId: true, hydraulicId: true } });
+      const limits = current && await limitsOf(current.pumpSizeId, hydraulic_id !== undefined ? hydraulic_id : current.hydraulicId, req.params.id);
+      if (!limits) { res.status(404).json({ error: 'Configuration not found' }); return; }
+      const problem = pumpValueProblem({ impeller_trim_mm, speed_rpm, num_stages }, limits);
+      if (problem) { res.status(400).json({ error: problem }); return; }
+    }
+
     const config = await prisma.pumpConfigurationRecord.update({
       where: { id: req.params.id },
       data,
@@ -446,78 +466,8 @@ router.post('/:id/validate', async (req, res, next) => {
       return;
     }
 
-    const config = await prisma.pumpConfigurationRecord.findUnique({
-      where: { id: req.params.id },
-      include: {
-        pumpSize: { include: { model: { include: { family: true } } } },
-        hydraulic: true,
-        motor: true,
-        drive: true,
-        materialSelections: true,
-        project: true,
-      },
-    });
-
-    if (!config) {
-      res.status(404).json({ error: 'Configuration not found' });
-      return;
-    }
-
-    const hiTypeCode = config.pumpSize.model.family.hiTypeCode;
-    const projectCerts = (config.project.certifications as string[]) || [];
-    const expandedCerts = await getMutualRequirements(projectCerts as CertificationCode[]);
-
-    const selections = config.materialSelections.map(ms => ({
-      component_key: ms.componentKey,
-      material_id: ms.materialId,
-      component_cost: ms.componentCost !== null ? Number(ms.componentCost) : null,
-      is_domestic: ms.isDomestic,
-    }));
-
-    const messages = await validateMaterialSelection(selections, hiTypeCode, expandedCerts, {
-      pump_size_id: config.pumpSizeId,
-      num_stages: config.numStages,
-      manufactured_in_us: config.manufacturedInUs,
-      api610_material_class: config.project.api610MaterialClass,
-    });
-
-    const model = config.pumpSize.model;
-    messages.push(...hydraulicMessages(
-      config.hydraulic && {
-        code: config.hydraulic.code,
-        status: config.hydraulic.status,
-        minTrimMm: config.hydraulic.minTrimMm === null ? null : Number(config.hydraulic.minTrimMm),
-        maxTrimMm: config.hydraulic.maxTrimMm === null ? null : Number(config.hydraulic.maxTrimMm),
-      },
-      { minImpellerMm: Number(model.minImpellerMm), maxImpellerMm: Number(model.maxImpellerMm) },
-      config.impellerTrimMm === null ? null : Number(config.impellerTrimMm),
-    ));
-
-    messages.push(...driveMessages(config.motor, config.drive));
-
-    const summary = {
-      hard_blocks: messages.filter(m => m.tier === 'hard_block').length,
-      cert_blocks: messages.filter(m => m.tier === 'cert_block').length,
-      warnings: messages.filter(m => m.tier === 'warning').length,
-      advisories: messages.filter(m => m.tier === 'advisory').length,
-    };
-
-    let status: string;
-    if (summary.hard_blocks > 0) status = 'invalid';
-    else if (summary.cert_blocks > 0 || summary.warnings > 0) status = 'warning';
-    else status = 'valid';
-
-    // Persist validation result
-    await prisma.pumpConfigurationRecord.update({
-      where: { id: req.params.id },
-      data: {
-        validationStatus: status,
-        validationMessages: messages as any,
-      },
-    });
-
-    res.json({ status, messages, summary });
-  } catch (err) { next(err); }
+    res.json(await checkConfiguration(req.params.id));
+  } catch (err) { sendBomError(err, res, next); }
 });
 
 // Shop performance tests of this pump (services/pumpTests.ts)
@@ -553,6 +503,11 @@ router.delete('/:id', async (req, res, next) => {
   try {
     if (!UUID_RE.test(req.params.id)) {
       res.status(400).json({ error: 'Invalid configuration ID' });
+      return;
+    }
+    const issued = await issuedQuotesOf(req.params.id);
+    if (issued.length > 0) {
+      res.status(409).json({ error: `This pump is on issued quote ${issued.join(', ')} and is kept as a record` });
       return;
     }
     // Cascade: delete material selections first

@@ -22,19 +22,24 @@ describe('sample data of the tour', () => {
   });
   it('takes the best ranked pump that reaches the head', () => {
     const short = { id: 'a', at_duty: { meets_head: false } };
-    const good = { id: 'b', at_duty: { meets_head: true } };
+    const good = { id: 'b', at_duty: { meets_head: true, npsh_margin_m: 2 } };
     const noCurves = { id: 'c', at_duty: null };
-    expect(chooseCandidate([short, good, noCurves] as never[])).toBe(good);
+    expect(chooseCandidate([short, cavitates, good, noCurves] as never[])).toBe(good);
     expect(chooseCandidate([short, noCurves] as never[])).toBe(noCurves);
     expect(chooseCandidate([short] as never[])).toBeNull();
     expect(chooseCandidate([])).toBeNull();
   });
   it('sizes the motor with margin over the power at duty', () => {
-    const motors = [{ id: '30', powerKw: 30 }, { id: '15', powerKw: 15 }, { id: '22', powerKw: 22 }];
-    expect(chooseMotor(motors, 14)?.id).toBe('22');
-    expect(chooseMotor(motors, 13)?.id).toBe('15');
-    expect(chooseMotor(motors, 40)?.id).toBe('30');
-    expect(chooseMotor([], 10)).toBeNull();
+    const motors = [{ id: '30', powerKw: 30, speedRpm: 1765 }, { id: '15', powerKw: 15, speedRpm: 1765 }, { id: '22', powerKw: 22, speedRpm: 1765 }, { id: '22-2P', powerKw: 22, speedRpm: 3530 }];
+    expect(chooseMotor(motors, 14, 1750)?.id).toBe('22');
+    expect(chooseMotor(motors, 13, 1750)?.id).toBe('15');
+    expect(chooseMotor(motors, 14, 3560)?.id).toBe('22-2P');
+    expect(chooseMotor([], 10, 1750)).toBeNull();
+  });
+  it('picks no motor rather than one that is too small or at another speed', () => {
+    const motors = [{ id: '30', powerKw: 30, speedRpm: 1765 }];
+    expect(chooseMotor(motors, 40, 1750)).toBeNull();
+    expect(chooseMotor(motors, 10, 1180)).toBeNull();
   });
   it('is started and removed by people who may change projects', () => {
     expect(areaOf('POST', '/api/demo')).toBe('projects');

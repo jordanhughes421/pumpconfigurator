@@ -117,9 +117,7 @@ export interface HydraulicCheckMessage {
 
 /** Validation messages about the chosen hydraulic of a configured pump. */
 export function hydraulicMessages(
-  hydraulic: { code: string; status: string; minTrimMm: number | null; maxTrimMm: number | null } | null | undefined,
-  model: { minImpellerMm: number; maxImpellerMm: number },
-  trimMm: number | null
+  hydraulic: { code: string; status: string } | null | undefined
 ): HydraulicCheckMessage[] {
   if (!hydraulic) return [];
   const out: HydraulicCheckMessage[] = [];
@@ -135,15 +133,6 @@ export function hydraulicMessages(
       tier: 'advisory',
       code: 'HYDRAULIC_IN_DEVELOPMENT',
       message: `Impeller and volute combination ${hydraulic.code} is still in development and has not been released.`,
-    });
-  }
-  const { min_mm, max_mm } = effectiveTrimLimits(model, hydraulic);
-  if (trimMm !== null && (trimMm < min_mm || trimMm > max_mm)) {
-    out.push({
-      tier: 'warning',
-      code: 'TRIM_OUTSIDE_HYDRAULIC_RANGE',
-      message: `Impeller diameter ${trimMm} mm is outside the ${min_mm} to ${max_mm} mm range of combination ${hydraulic.code}.`,
-      suggestion: 'Use Auto Trim on the Hydraulic tab or choose another combination.',
     });
   }
   return out;

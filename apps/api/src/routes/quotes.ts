@@ -1,7 +1,7 @@
 import { Router, type NextFunction, type Response } from 'express';
 import { ModelPartError } from '../services/modelParts.js';
 import {
-  approveDiscount, compareRevisions, createQuote, deleteQuote, getQuote, getRevision, issueRevision, listQuotes,
+  approveDiscount, compareRevisions, createQuote, deleteQuote, getQuote, getRevision, issueRevision, listQuotes, quoteReadiness,
   removeQuoteLine, setQuoteLine, updateQuote,
 } from '../services/quotes.js';
 import { removeShare, setShare } from '../services/quoteShare.js';
@@ -64,10 +64,15 @@ router.delete('/:id/lines/:configurationId', async (req, res, next) => {
   } catch (err) { fail(err, res, next); }
 });
 
-// POST /api/quotes/:id/issue — { note } freeze the quote as the next revision
+// GET /api/quotes/:id/readiness — What stops the pumps on the quote from being offered
+router.get('/:id/readiness', async (req, res, next) => {
+  try { res.json(await quoteReadiness(req.params.id, req.user?.role ?? null)); } catch (err) { fail(err, res, next); }
+});
+
+// POST /api/quotes/:id/issue — { note, override_reason? } freeze the quote as the next revision
 router.post('/:id/issue', async (req, res, next) => {
   try {
-    const revision = await issueRevision(req.params.id, req.body?.note, req.user?.name ?? null, req.user?.role ?? null);
+    const revision = await issueRevision(req.params.id, req.body?.note, req.user?.name ?? null, req.user?.role ?? null, { override: req.body?.override_reason });
     res.status(201).json({ issued: revision, ...(await getQuote(req.params.id, req.user?.role ?? null)) });
   } catch (err) { fail(err, res, next); }
 });

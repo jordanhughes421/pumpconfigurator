@@ -1,6 +1,7 @@
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 import { useUnits } from '../lib/units';
-import { count, humanize, humanizeText } from '../lib/labels';
+import { humanize, humanizeText } from '../lib/labels';
+import { checkSummary, checkText, type CheckArea } from '../lib/pumpChecks';
 import { useSalesView } from '../stores/viewModeStore';
 import { Fold } from './Fold';
 
@@ -47,10 +48,11 @@ export const COUPLING_LABELS: Record<string, string> = {
 interface Props {
   config: ConfigurationData;
   /** Jump to the Materials tab, where every current validation message is fixed. */
-  onFixInMaterials?: () => void;
+  /** Open the step a message belongs to */
+  onFix?: (area: CheckArea) => void;
 }
 
-export function ComplianceTab({ config, onFixInMaterials }: Props) {
+export function ComplianceTab({ config, onFix }: Props) {
   // Validation runs automatically from the configurator page; this tab reads the shared result.
   const { validate, validation, validating: running, validationError } = useConfigurationStore();
 
@@ -85,7 +87,7 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
       <div className="flex flex-wrap items-center gap-4">
         {validation && (
           <span className={`px-4 py-2 text-base font-semibold rounded border ${statusColor(validation.status)}`}>
-            {statusText(validation.summary)}
+            {checkSummary(validation.summary).text}
           </span>
         )}
         <button
@@ -129,18 +131,18 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
                         {m.component_key && (
                           <span className="font-medium mr-2">{humanize(m.component_key)}:</span>
                         )}
-                        <span>{humanizeText(m.message)}</span>
+                        <span>{checkText(m, u)}</span>
                         {m.suggestion && (
                           <span className="block text-xs text-zinc-400 mt-0.5">{humanizeText(m.suggestion)}</span>
                         )}
                         {!simple && <span className="block text-[10px] font-mono text-zinc-500 mt-1 break-all" title="Rule code">{m.code}</span>}
-                        {onFixInMaterials && (
+                        {onFix && (
                           <button
                             type="button"
-                            onClick={onFixInMaterials}
+                            onClick={() => onFix(m.area ?? 'materials')}
                             className="block text-xs text-blue-400 hover:text-blue-300 mt-1"
                           >
-                            Fix in Materials {'\u2192'}
+                            {t.key === 'warning' || t.key === 'advisory' ? 'Open' : 'Fix in'} {m.area === 'hydraulic' ? 'Hydraulic' : m.area === 'motor' ? 'Motor' : 'Materials'} {'\u2192'}
                           </button>
                         )}
                       </div>
@@ -152,7 +154,7 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
           </div>
 
           {validation.messages.length === 0 && (
-            <p className="text-sm text-zinc-400">Materials, motor and certifications were checked. Nothing needs attention.</p>
+            <p className="text-sm text-zinc-400">The duty point, NPSH, motor, materials and certifications were checked. Nothing needs attention.</p>
           )}
 
           {/* Section 4: Configuration Summary */}
@@ -203,14 +205,6 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
       )}
     </div>
   );
-}
-
-/** The result in words: what to fix first, then what to look at. */
-function statusText(s: { hard_blocks?: number; cert_blocks?: number; warnings?: number }): string {
-  const fix = (s.hard_blocks ?? 0) + (s.cert_blocks ?? 0);
-  if (fix > 0) return `${count(fix, 'problem')} to fix`;
-  if ((s.warnings ?? 0) > 0) return `No problems, ${count(s.warnings!, 'warning')} to review`;
-  return 'No problems found';
 }
 
 function SummaryRow({ label, value }: { label: string; value: string }) {

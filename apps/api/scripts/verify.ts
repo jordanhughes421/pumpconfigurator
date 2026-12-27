@@ -1388,6 +1388,11 @@ async function verifyHydraulics(): Promise<boolean> {
     else fail(`new configuration did not take the default combination (status ${res.status})`);
 
     res = await send(`${API_BASE}/api/configurations/${cfg.id}`, 'PUT', { hydraulic_id: a.id, impeller_trim_mm: 255 });
+    if (res.status === 400) pass('a trim outside the new combination is refused');
+    else fail(`a trim outside the combination returned ${res.status}, expected 400`);
+    // A trim that was fine before the switch stays, and is reported by the checks
+    await send(`${API_BASE}/api/configurations/${cfg.id}`, 'PUT', { impeller_trim_mm: 255 });
+    res = await send(`${API_BASE}/api/configurations/${cfg.id}`, 'PUT', { hydraulic_id: a.id });
     body = await res.json() as any;
     if (res.ok && body.hydraulic?.code === 'A' && body.hydraulic.impeller?.patternNumber === 'D-5727' && body.hydraulic.volute?.patternNumber === 'C02-166782') {
       pass('a configuration can switch combination and returns its pattern numbers');
@@ -1396,7 +1401,7 @@ async function verifyHydraulics(): Promise<boolean> {
     res = await send(`${API_BASE}/api/configurations/${cfg.id}/validate`, 'POST', {});
     body = await res.json() as any;
     const codes = (body.messages ?? []).map((m: any) => m.code);
-    if (res.ok && codes.includes('TRIM_OUTSIDE_HYDRAULIC_RANGE') && codes.includes('HYDRAULIC_IN_DEVELOPMENT')) {
+    if (res.ok && codes.includes('TRIM_OUT_OF_RANGE') && codes.includes('HYDRAULIC_IN_DEVELOPMENT')) {
       pass('validation flags a trim outside the combination range and an unreleased combination');
     } else fail(`validation did not flag the combination (status ${res.status}, codes ${codes.join(',')})`);
 
@@ -1521,7 +1526,7 @@ async function verifyConstructions(): Promise<boolean> {
     });
     body = await res.json() as any;
     if (res.ok && body.construction?.code === 'STD' && body.construction.materials?.[0]?.modelPart?.componentDef?.componentKey === p1.component_key
-      && body.materialSelections?.length === 1) {
+      && body.materialSelections?.find((m: any) => m.componentKey === p1.component_key)?.materialId === p1.materials[1].material_id) {
       pass('a configuration records the construction applied with its materials');
     } else fail(`applying a construction failed (status ${res.status})`);
 
