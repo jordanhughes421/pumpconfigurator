@@ -81,7 +81,7 @@ export function SimilarDesignsPage() {
     <div className="space-y-6">
       <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, { label: 'Find a similar design' }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-xl font-semibold text-zinc-100">Find a similar design</h2>
+        <h1 className="text-xl font-semibold text-zinc-100">Find a similar design</h1>
       </div>
       <p className="text-sm text-zinc-400 max-w-3xl">
         Enter a new duty to see which existing designs are the best starting point. A design with the same specific speed

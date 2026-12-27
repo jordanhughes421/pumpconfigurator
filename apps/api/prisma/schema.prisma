@@ -772,6 +772,8 @@ model Project {
   isDemo         Boolean  @default(false) @map("is_demo")
   // The sample price book the tour put in use because none was active; removed with the demo
   demoPriceBookId String? @map("demo_price_book_id")
+  // Set while the project is archived: out of the project list, everything in it kept
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz()
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz()
 
   configurations PumpConfigurationRecord[]

@@ -25,7 +25,7 @@ export async function createProject(page: Page, name: string): Promise<string> {
   await page.getByPlaceholder('Project name', { exact: true }).fill(name);
   await page.getByRole('button', { name: /^create( project)?$/i }).click();
   await page.waitForURL(/\/projects\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   return page.url().split('/projects/')[1];
 }
 
