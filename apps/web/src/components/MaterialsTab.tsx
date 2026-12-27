@@ -189,7 +189,6 @@ export function MaterialsTab({ config, certs }: Props) {
   const [propValues, setPropValues] = useState<Record<string, string>>({});
   const [invalidKeys, setInvalidKeys] = useState<Set<string>>(new Set());
   const [expandedProps, setExpandedProps] = useState<Set<string>>(new Set());
-  const [validation, setValidation] = useState<ValidationResult | null>(null);
   const { updateConfiguration } = useConfigurationStore();
   const selectionsRef = useRef(selections);
   selectionsRef.current = selections;
@@ -527,19 +526,6 @@ export function MaterialsTab({ config, certs }: Props) {
     if (entries.length > 0) {
       updateConfiguration(config.id, { material_selections: entries });
     }
-  };
-
-  const runValidation = async () => {
-    const selArray = Object.entries(selections).map(([k, v]) => ({
-      component_key: k,
-      material_id: v,
-    }));
-    const result = await apiPost<ValidationResult>('/api/materials/validate', {
-      hi_type_code: hiType,
-      certifications: certs,
-      selections: selArray,
-    });
-    setValidation(result);
   };
 
   return (
@@ -895,31 +881,6 @@ export function MaterialsTab({ config, certs }: Props) {
           );
         })}
       </div>
-
-      {/* Validation section */}
-      <div className="mt-4 flex items-start gap-4">
-        <button
-          onClick={runValidation}
-          className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded border border-zinc-700 hover:bg-zinc-700"
-        >
-          Validate materials
-        </button>
-        {validation && (
-          <div className="flex-1 space-y-1">
-            {validation.messages.map((m, i) => (
-              <div key={i} className={`text-xs px-3 py-1.5 rounded ${tierStyle(m.tier)}`}>
-                <span className="font-medium">{tierIcon(m.tier)} {m.code}</span>
-                {m.component_key && <span className="text-zinc-400"> ({m.component_key})</span>}
-                : {m.message}
-                {m.suggestion && <span className="text-zinc-400 ml-1">— {m.suggestion}</span>}
-              </div>
-            ))}
-            {validation.messages.length === 0 && (
-              <p className="text-xs text-green-400">All material selections are valid.</p>
-            )}
-          </div>
-        )}
-      </div>
       </>}
     </div>
   );
@@ -1011,17 +972,4 @@ function Badge({ text, color }: { text: string; color: string }) {
     ? 'bg-blue-900/40 text-blue-400 border-blue-800'
     : 'bg-amber-900/40 text-amber-400 border-amber-800';
   return <span className={`px-1 py-0 text-[9px] rounded border ${cls}`}>{text}</span>;
-}
-
-function tierIcon(tier: string) {
-  return { hard_block: '\uD83D\uDD34', cert_block: '\uD83D\uDFE0', warning: '\uD83D\uDFE1', advisory: '\uD83D\uDD35' }[tier] || '';
-}
-
-function tierStyle(tier: string) {
-  return {
-    hard_block: 'bg-red-900/30 text-red-300',
-    cert_block: 'bg-amber-900/30 text-amber-300',
-    warning: 'bg-yellow-900/30 text-yellow-300',
-    advisory: 'bg-blue-900/30 text-blue-300',
-  }[tier] || 'bg-zinc-800 text-zinc-300';
 }

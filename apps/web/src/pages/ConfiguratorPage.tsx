@@ -16,6 +16,7 @@ import { burst, reducedMotion, useEnter, usePop } from '../lib/motion';
 import { useUnits } from '../lib/units';
 import { humanize, count } from '../lib/labels';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
+import { blocksIn, checkSummary } from '../lib/pumpChecks';
 import type { CertificationCode } from '@magnum-opus/shared';
 
 const TABS = ['Hydraulic', 'Materials', 'Motor', 'Baseplate', 'Compliance'] as const;
@@ -82,16 +83,21 @@ export function ConfiguratorPage() {
 
   // Step status for the guided tab bar: what is finished and what still needs a choice.
   const missingMaterials = validation ? validation.messages.filter(m => m.code === 'MISSING_MATERIAL').length : null;
-  const blocks = validation ? (validation.summary.hard_blocks ?? 0) + (validation.summary.cert_blocks ?? 0) : null;
+  // Every tick, the chip and the Compliance step read the same check
+  const blocks = blocksIn(validation)?.length ?? null;
+  const hydraulicBlocks = blocksIn(validation, 'hydraulic')?.length ?? 0;
+  const materialBlocks = blocksIn(validation, 'materials', 'certifications')?.length ?? 0;
+  const motorBlocks = blocksIn(validation, 'motor')?.length ?? 0;
+  const toFix = (n: number, hint: string) => (n > 0 ? `${count(n, 'problem')} to fix` : hint);
   const steps: Record<TabName, { done: boolean; hint: string }> = {
-    Hydraulic: { done: !!config.impellerTrimMm, hint: 'Check the duty point on the curve and set trim and speed' },
+    Hydraulic: { done: !!config.impellerTrimMm && hydraulicBlocks === 0, hint: toFix(hydraulicBlocks, 'Check the duty point on the curve and set trim and speed') },
     Materials: {
-      done: missingMaterials === 0 && !!config.sealType && !!config.couplingType,
-      hint: missingMaterials ? `${count(missingMaterials, 'component')} still ${missingMaterials === 1 ? 'needs' : 'need'} a material` : 'Choose seal, coupling, lubrication and materials',
+      done: missingMaterials === 0 && materialBlocks === 0 && !!config.sealType && !!config.couplingType,
+      hint: missingMaterials ? `${count(missingMaterials, 'component')} still ${missingMaterials === 1 ? 'needs' : 'need'} a material` : toFix(materialBlocks, 'Choose seal, coupling, lubrication and materials'),
     },
-    Motor: { done: !!config.motorOptionId, hint: 'Select a motor, and a drive if the pump runs at variable speed' },
+    Motor: { done: !!config.motorOptionId && motorBlocks === 0, hint: toFix(motorBlocks, 'Select a motor, and a drive if the pump runs at variable speed') },
     Baseplate: { done: !!(config.baseplateId || config.baseplateFrameType), hint: 'Choose a baseplate' },
-    Compliance: { done: blocks === 0, hint: blocks ? `${blocks} blocking issue${blocks === 1 ? '' : 's'} to resolve` : 'Review the validation result' },
+    Compliance: { done: blocks === 0, hint: blocks ? `${count(blocks, 'problem')} to fix before this pump can be quoted` : 'Review the validation result' },
   };
   // What was chosen in each step, shown under its name so the steps are also the summary.
   const chosen: Record<TabName, string | null> = {
@@ -101,7 +107,7 @@ export function ConfiguratorPage() {
       ? `${config.motor.powerKw != null ? u.fmt(Number(config.motor.powerKw), 'power', u.system === 'us' ? 0 : 1) : config.motor.modelNumber ?? 'Selected'}${config.drive ? ' with drive' : ''}`
       : null,
     Baseplate: config.baseplateFrameType ? humanize(config.baseplateFrameType) : null,
-    Compliance: blocks === null ? null : blocks > 0 ? `${blocks} to fix` : 'No problems',
+    Compliance: validation ? checkSummary(validation.summary).text : null,
   };
   const tabIndex = TABS.indexOf(activeTab);
   const nextTab = tabIndex < TABS.length - 1 ? TABS[tabIndex + 1] : null;
@@ -174,16 +180,12 @@ export function ConfiguratorPage() {
       <div ref={content} className="mt-4">
         {activeTab === 'Hydraulic' && <HydraulicTab config={config} />}
         {activeTab === 'Materials' && <MaterialsTab config={config} certs={certs} />}
-        {/* A new configuration has no saved materials until the Materials tab applies the
-            defaults. Mount it out of sight so the defaults are saved (and validation is
-            meaningful) whichever tab the person opens first. */}
-        {activeTab !== 'Materials' && config.materialSelections.length === 0 && (
-          <div className="hidden" aria-hidden="true"><MaterialsTab config={config} certs={certs} /></div>
-        )}
         {activeTab === 'Motor' && <MotorTab config={config} certs={certs} />}
         {activeTab === 'Baseplate' && <BaseplateTab config={config} certs={certs} />}
-        {activeTab === 'Compliance' && <ComplianceTab config={config} onFixInMaterials={() => setActiveTab('Materials')} />}
+        {activeTab === 'Compliance' && <ComplianceTab config={config} onFix={area => setActiveTab(area === 'hydraulic' ? 'Hydraulic' : area === 'motor' ? 'Motor' : 'Materials')} />}
       </div>
+
+      {configError && <p role="alert" className="mt-4 text-sm text-amber-300">Not saved: {configError}</p>}
 
       <SpecialRequests configId={configId!} quiet={simple && activeTab !== 'Compliance'} />
 
@@ -280,20 +282,13 @@ function ValidationChip({ validation, validating, error, onClick }: {
   let tone = 'bg-zinc-800 text-zinc-400 border-zinc-700';
   let text = 'Checking\u2026';
   if (validation) {
-    const s = validation.summary;
-    const blocks = (s.hard_blocks ?? 0) + (s.cert_blocks ?? 0);
-    const warnings = s.warnings ?? 0;
-    const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
-    if (blocks > 0) {
-      tone = 'bg-red-900/50 text-red-300 border-red-700';
-      text = plural(blocks, 'block') + (warnings > 0 ? `, ${plural(warnings, 'warning')}` : '');
-    } else if (warnings > 0) {
-      tone = 'bg-amber-900/50 text-amber-300 border-amber-700';
-      text = plural(warnings, 'warning');
-    } else {
-      tone = 'bg-green-900/50 text-green-300 border-green-700';
-      text = 'Valid';
-    }
+    const result = checkSummary(validation.summary);
+    text = result.text;
+    tone = {
+      bad: 'bg-red-900/50 text-red-300 border-red-700',
+      warn: 'bg-amber-900/50 text-amber-300 border-amber-700',
+      good: 'bg-green-900/50 text-green-300 border-green-700',
+    }[result.tone];
   } else if (error && !validating) {
     tone = 'bg-zinc-800 text-amber-300 border-zinc-700';
     text = 'Validation unavailable';
