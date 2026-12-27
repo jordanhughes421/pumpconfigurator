@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
-import { apiGet, apiPost, apiPut } from '../lib/api';
+import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { useAuth, useAuthStore, type Role } from '../lib/auth';
 import { confirmDialog } from './ConfirmDialog';
 
@@ -9,9 +9,9 @@ interface UserRow { id: string; name: string; email: string; role: Role; active:
 const field = 'w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500';
 const label = 'block text-xs text-zinc-400';
 const ROLE_HELP: Record<Role, string> = {
-  sales: 'Projects, pumps and quotes',
-  engineering: 'Projects and quotes, plus the catalog and model data',
-  admin: 'Everything, including prices, company settings and users',
+  sales: 'Configures pumps and makes quotes',
+  engineering: 'Loads the catalog and model data, and can do everything sales does',
+  admin: 'Everything, including prices, company settings and people',
 };
 const ROLE_ORDER: Role[] = ['sales', 'engineering', 'admin'];
 
@@ -24,7 +24,7 @@ function RoleGuide() {
       {ROLE_ORDER.map(r => (
         <div key={r} className="rounded border border-zinc-800 px-3 py-2">
           <dt className="text-zinc-200 font-medium">{labels[r]}</dt>
-          <dd className="text-zinc-500 mt-0.5">May change: {ROLE_HELP[r].charAt(0).toLowerCase() + ROLE_HELP[r].slice(1)}</dd>
+          <dd className="text-zinc-500 mt-0.5">{ROLE_HELP[r]}</dd>
         </div>
       ))}
     </dl>
@@ -161,61 +161,116 @@ function DiscountLimits() {
   );
 }
 
-function Manage() {
-  const me = useAuthStore(s => s.user);
+interface Invite { id: string; email: string; role: Role; created_by: string | null; expires_at: string }
+interface Team { users: UserRow[]; invites: Invite[] }
+
+/** Make an invitation link for a new colleague and list the ones not used yet. */
+function Invitations({ invites, onTeam }: { invites: Invite[]; onTeam: (t: Team) => void }) {
   const labels = useAuthStore(s => s.roleLabels);
-  const [users, setUsers] = useState<UserRow[] | null>(null);
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<Role>('sales');
+  const [link, setLink] = useState<{ email: string; url: string } | null>(null);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'sales' as Role });
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { apiGet<{ users: UserRow[] }>('/api/auth/users').then(r => setUsers(r.users)).catch(err => setError(message(err))); }, []);
-
-  const change = async (id: string, patch: Record<string, unknown>) => {
-    setError('');
-    try { setUsers((await apiPut<{ users: UserRow[] }>(`/api/auth/users/${id}`, patch)).users); return true; }
-    catch (err) { setError(message(err)); return false; }
-  };
-
-  const add = async (e: FormEvent) => {
+  const invite = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError('');
     try {
-      setUsers((await apiPost<{ users: UserRow[] }>('/api/auth/users', form)).users);
-      setForm({ name: '', email: '', password: '', role: 'sales' });
+      const { token, ...team } = await apiPost<Team & { token: string }>('/api/auth/invites', { email, role });
+      onTeam(team);
+      setLink({ email: email.trim(), url: `${window.location.origin}/join/${token}` });
+      setCopied(false);
+      setEmail('');
     } catch (err) { setError(message(err)); }
     setBusy(false);
+  };
+  const copy = async () => {
+    if (!link) return;
+    try { await navigator.clipboard.writeText(link.url); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+    catch { setError('Could not copy. Select the address and copy it yourself.'); }
+  };
+  const withdraw = async (i: Invite) => {
+    if (!(await confirmDialog(`Withdraw the invitation for ${i.email}? The link stops working.`, 'Withdraw'))) return;
+    setError('');
+    try {
+      onTeam(await apiDelete<Team>(`/api/auth/invites/${i.id}`));
+      if (link?.email.toLowerCase() === i.email.toLowerCase()) setLink(null);
+    } catch (err) { setError(message(err)); }
+  };
+
+  return (
+    <div className="mt-6">
+      <h4 className="text-sm font-medium text-zinc-200">Invite someone</h4>
+      <form onSubmit={invite} className="mt-2 grid gap-3 items-end grid-cols-1 sm:grid-cols-[1fr_9rem_auto]">
+        <label className={label}>Email
+          <input required type="email" maxLength={200} autoComplete="off" value={email} onChange={e => setEmail(e.target.value)} className={`${field} mt-1`} />
+        </label>
+        <label className={label}>Role
+          <select value={role} onChange={e => setRole(e.target.value as Role)} className={`${field} mt-1`}>
+            {ROLE_ORDER.map(r => <option key={r} value={r}>{labels[r]}</option>)}
+          </select>
+        </label>
+        <button type="submit" disabled={busy} className="px-3 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 disabled:opacity-50">Create invitation link</button>
+      </form>
+      {link && (
+        <div className="mt-3 rounded-lg border border-zinc-700 p-3" role="status">
+          <label className={label}>Invitation link for {link.email}
+            <span className="mt-1 flex gap-2">
+              <input readOnly value={link.url} onFocus={e => e.target.select()} className={`${field} font-mono`} />
+              <button type="button" onClick={copy} className="px-3 py-2 bg-zinc-800 text-zinc-200 text-sm rounded hover:bg-zinc-700">{copied ? 'Copied' : 'Copy'}</button>
+            </span>
+          </label>
+          <p className="mt-2 text-xs text-zinc-500">Send this link to them yourself: the app does not send email. It works once, for 7 days, and is shown only now.</p>
+        </div>
+      )}
+      {error && <p className="text-xs text-amber-400 mt-2" role="alert">{error}</p>}
+      {invites.length > 0 && (
+        <ul aria-label="Open invitations" className="mt-3 divide-y divide-zinc-800 rounded-lg border border-zinc-800">
+          {invites.map(i => (
+            <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-zinc-300 truncate">{i.email}</p>
+                <p className="text-xs text-zinc-500">{labels[i.role]}, invited{i.created_by ? ` by ${i.created_by}` : ''}, expires {new Date(i.expires_at).toLocaleDateString()}</p>
+              </div>
+              <button type="button" onClick={() => withdraw(i)} aria-label={`Withdraw the invitation for ${i.email}`} className="text-xs text-zinc-400 hover:text-zinc-200">Withdraw</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Manage() {
+  const me = useAuthStore(s => s.user);
+  const [team, setTeam] = useState<Team | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => { apiGet<Team>('/api/auth/users').then(setTeam).catch(err => setError(message(err))); }, []);
+
+  const change = async (id: string, patch: Record<string, unknown>) => {
+    setError('');
+    try { setTeam(await apiPut<Team>(`/api/auth/users/${id}`, patch)); return true; }
+    catch (err) { setError(message(err)); return false; }
   };
 
   return (
     <>
-      <p className="text-xs text-zinc-500 mt-0.5 mb-3">Everyone can see everything. A role decides what a person may change.</p>
+      <p className="text-xs text-zinc-500 mt-0.5 mb-3">
+        Everyone here belongs to {me?.company.name ?? 'your company'} and can see all of its data. Other companies cannot see any of it. A role decides what a person may change.
+      </p>
       <RoleGuide />
-      {users === null && !error && <p className="text-xs text-zinc-500 mt-4">Loading...</p>}
-      {users && (
-        <ul className="mt-4 divide-y divide-zinc-800 rounded-lg border border-zinc-800">
-          {users.map(u => <Row key={`${u.id}:${u.name}`} u={u} self={u.id === me?.id} onChange={patch => change(u.id, patch)} />)}
+      {team === null && !error && <p className="text-xs text-zinc-500 mt-4">Loading...</p>}
+      {team && (
+        <ul aria-label="People" className="mt-4 divide-y divide-zinc-800 rounded-lg border border-zinc-800">
+          {team.users.map(u => <Row key={`${u.id}:${u.name}`} u={u} self={u.id === me?.id} onChange={patch => change(u.id, patch)} />)}
         </ul>
       )}
-      <form onSubmit={add} className="mt-4 grid gap-3 items-end grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_9rem_auto]">
-        <label className={label}>Name
-          <input required maxLength={100} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} className={`${field} mt-1`} />
-        </label>
-        <label className={label}>Email
-          <input required type="email" maxLength={200} autoComplete="off" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} className={`${field} mt-1`} />
-        </label>
-        <label className={label}>First password (10 or more)
-          <input required type="password" minLength={10} maxLength={200} autoComplete="new-password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} className={`${field} mt-1`} />
-        </label>
-        <label className={label}>Role
-          <select value={form.role} onChange={e => setForm({ ...form, role: e.target.value as Role })} className={`${field} mt-1`}>
-            {ROLE_ORDER.map(r => <option key={r} value={r}>{labels[r]}</option>)}
-          </select>
-        </label>
-        <button type="submit" disabled={busy} className="px-3 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 disabled:opacity-50">Add person</button>
-      </form>
       {error && <p className="text-xs text-amber-400 mt-2" role="alert">{error}</p>}
+      {team && <Invitations invites={team.invites} onTeam={setTeam} />}
       <DiscountLimits />
     </>
   );

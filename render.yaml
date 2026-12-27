@@ -32,7 +32,8 @@ services:
     buildCommand: pnpm install --frozen-lockfile && pnpm --filter @magnum-opus/shared build && pnpm --filter @magnum-opus/api exec prisma generate && pnpm --filter @magnum-opus/api build
     # Migrations run before every deploy. The catalog seed is additive (upserts only,
     # never deletes) and runs only while SEED_ON_DEPLOY=true is set on the service.
-    preDeployCommand: pnpm --filter @magnum-opus/api exec prisma migrate deploy && if [ "$SEED_ON_DEPLOY" = "true" ]; then pnpm --filter @magnum-opus/api seed; fi
+    # The sample catalog that new companies start with a copy of is brought up to date each time.
+    preDeployCommand: pnpm --filter @magnum-opus/api exec prisma migrate deploy && if [ "$SEED_ON_DEPLOY" = "true" ]; then pnpm --filter @magnum-opus/api seed; fi && pnpm --filter @magnum-opus/api seed:template
     startCommand: pnpm --filter @magnum-opus/api start
     healthCheckPath: /api/health
     envVars:

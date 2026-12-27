@@ -28,7 +28,7 @@ import publicRouter from './routes/public.js';
 import demoRouter from './routes/demo.js';
 import { knownDatabaseError, recordError, routePattern } from './services/errorMonitor.js';
 import { ModelPartError } from './services/modelParts.js';
-import { prisma } from './lib/prisma.js';
+import { systemPrisma } from './lib/prisma.js';
 
 const app: Express = express();
 // Render puts a proxy in front of the service, so every request arrives from the proxy's
@@ -67,7 +67,7 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// --- Sign-in and roles: open until the first user exists ---
+// --- Sign-in, roles and the company each request works for ---
 app.use('/api', requireAuth);
 app.use('/api/auth', authRouter);
 
@@ -154,7 +154,7 @@ const server = app.listen(PORT, () => {
 // close the database connections before leaving.
 process.on('SIGTERM', () => {
   setTimeout(() => process.exit(0), 10_000).unref();
-  server.close(() => { void prisma.$disconnect().finally(() => process.exit(0)); });
+  server.close(() => { void systemPrisma.$disconnect().finally(() => process.exit(0)); });
 });
 
 export default app;

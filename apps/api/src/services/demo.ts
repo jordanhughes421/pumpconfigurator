@@ -6,7 +6,7 @@
 //
 // The pure functions at the top hold the rules; the functions below load and save.
 
-import { prisma } from '../lib/prisma.js';
+import { currentCompanyId, prisma } from '../lib/prisma.js';
 import { SPEED_TOLERANCE, type DutyPoint, type PumpCandidate } from '@magnum-opus/shared';
 import { ModelPartError } from './modelParts.js';
 import { findCandidates } from './selectionEngine.js';
@@ -88,10 +88,15 @@ export async function getDemo(): Promise<DemoState> {
  */
 export function startDemo(role: string | null, userName: string | null): Promise<DemoState> {
   // Two starts at once (a double click) must not build two sample projects
-  starting ??= buildDemo(role, userName).finally(() => { starting = null; });
-  return starting;
+  const company = currentCompanyId();
+  let running = starting.get(company);
+  if (!running) {
+    running = buildDemo(role, userName).finally(() => { starting.delete(company); });
+    starting.set(company, running);
+  }
+  return running;
 }
-let starting: Promise<DemoState> | null = null;
+const starting = new Map<string, Promise<DemoState>>();
 
 async function buildDemo(role: string | null, userName: string | null): Promise<DemoState> {
   const existing = await getDemo();

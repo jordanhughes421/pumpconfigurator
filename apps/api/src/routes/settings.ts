@@ -1,12 +1,11 @@
 import { Router } from 'express';
-import { prisma } from '../lib/prisma.js';
+import { currentCompanyId, prisma } from '../lib/prisma.js';
 
 import { ModelPartError } from '../services/modelParts.js';
 import { getDiscountLimits, setDiscountLimits } from '../services/quotes.js';
 
 const router: Router = Router();
 
-const ID = 'company';
 /** About 400 KB of image once decoded; the web app shrinks a logo well below this. */
 const MAX_LOGO_CHARS = 550_000;
 const LOGO_RE = /^data:image\/(png|jpeg|svg\+xml|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -20,7 +19,7 @@ const clean = (v: unknown, max: number) => {
 // GET /api/settings/company — company details for printed documents (empty until set)
 router.get('/company', async (_req, res, next) => {
   try {
-    const row = await prisma.companySettings.findUnique({ where: { id: ID } });
+    const row = await prisma.companySettings.findUnique({ where: { id: currentCompanyId() } });
     res.json({ name: row?.name ?? null, contactLine: row?.contactLine ?? null, logoDataUrl: row?.logoDataUrl ?? null });
   } catch (err) { next(err); }
 });
@@ -42,7 +41,9 @@ router.put('/company', async (req, res, next) => {
         return;
       } else data.logoDataUrl = b.logo_data_url;
     }
-    const row = await prisma.companySettings.upsert({ where: { id: ID }, create: { id: ID, ...data }, update: data });
+    const row = await prisma.companySettings.upsert({ where: { id: currentCompanyId() }, create: { id: currentCompanyId(), ...data }, update: data });
+    // The account goes by the name on the company's documents
+    if (row.name) await prisma.company.update({ where: { id: row.id }, data: { name: row.name.slice(0, 100) } });
     res.json({ name: row.name, contactLine: row.contactLine, logoDataUrl: row.logoDataUrl });
   } catch (err) { next(err); }
 });

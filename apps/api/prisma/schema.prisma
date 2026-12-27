@@ -25,7 +25,10 @@ model PumpFamily {
 
   models PumpModel[]
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@index([hiTypeCode, flowRegime], map: "idx_family_hi_type")
+  @@index([companyId])
   @@map("pump_family")
 }
 
@@ -78,7 +81,10 @@ model PumpModel {
   revisions            ModelRevision[]
   dimensions           ModelDimension[]
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([familyId, modelCode])
+  @@index([companyId])
   @@map("pump_model")
 }
 
@@ -107,8 +113,11 @@ model PumpSize {
   configurations    PumpConfigurationRecord[]
   wettedAreas       ComponentWettedArea[]
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([modelId, sizeDesignation])
   @@index([ratedFlowM3h, ratedHeadM, minFlowM3h, maxFlowM3h], map: "idx_size_operating_envelope")
+  @@index([companyId])
   @@map("pump_size")
 }
 
@@ -126,7 +135,10 @@ model ComponentWettedArea {
 
   size PumpSize @relation(fields: [sizeId], references: [id], onDelete: Cascade)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@id([sizeId, componentKey])
+  @@index([companyId])
   @@map("component_wetted_area")
 }
 
@@ -150,8 +162,11 @@ model PerformanceCurveSet {
   testResults GeometryTestResult[]
 
   // One set per size, speed, diameter and combination; the index treats "no combination" as a value (NULLS NOT DISTINCT, set in the migration)
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([sizeId, speedRpm, impellerDiameterMm, hydraulicId])
   @@index([sizeId, isReference], map: "idx_curve_set_lookup")
+  @@index([companyId])
   @@map("performance_curve_set")
 }
 
@@ -172,7 +187,10 @@ model CurveData {
 
   curveSet PerformanceCurveSet @relation(fields: [curveSetId], references: [id])
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([curveSetId, curveType])
+  @@index([companyId])
   @@map("curve_data")
 }
 
@@ -201,7 +219,9 @@ model ComponentDefinition {
   propertyDefs    ComponentPropertyDef[]
   modelParts      ModelPart[]
 
-  @@unique([hiTypeCode, componentKey])
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@unique([companyId, hiTypeCode, componentKey])
   @@index([hiTypeCode, displayOrder], map: "idx_component_def_type")
   @@map("component_definition")
 }
@@ -210,13 +230,16 @@ model ComponentDefinition {
 // component_definition rows with hi_type_code = code, copied from the base type and then
 // edited. Rules that depend on the type follow the base type (standardTypeOf).
 model CustomPumpType {
-  code         String   @id @db.VarChar(10)
+  code         String   @db.VarChar(10)
   baseTypeCode String   @map("base_type_code") @db.VarChar(10)
   name         String   @db.VarChar(100)
   description  String?  @db.Text
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id")
+
+  @@id([companyId, code])
   @@map("custom_pump_type")
 }
 
@@ -235,8 +258,11 @@ model ComponentPartNumber {
   drawings            ComponentDrawing[]
   materialSelections  ComponentMaterialSelectionRecord[]
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([componentDefId, partNumber])
   @@index([modelId], map: "idx_part_number_model")
+  @@index([companyId])
   @@map("component_part_number")
 }
 
@@ -270,7 +296,10 @@ model ModelPart {
   parts        Part[]
   constructionMaterials ModelConstructionMaterial[]
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([modelId, componentDefId])
+  @@index([companyId])
   @@map("model_part")
 }
 
@@ -285,7 +314,10 @@ model ModelPartMaterial {
   modelPart ModelPart @relation(fields: [modelPartId], references: [id], onDelete: Cascade)
   material  Material  @relation(fields: [materialId], references: [id], onDelete: Cascade)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([modelPartId, materialId])
+  @@index([companyId])
   @@map("model_part_material")
 }
 
@@ -307,7 +339,10 @@ model ModelConstruction {
   materials      ModelConstructionMaterial[]
   configurations PumpConfigurationRecord[]
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([modelId, code])
+  @@index([companyId])
   @@map("model_construction")
 }
 
@@ -321,7 +356,10 @@ model ModelConstructionMaterial {
   modelPart    ModelPart         @relation(fields: [modelPartId], references: [id], onDelete: Cascade)
   material     Material          @relation(fields: [materialId], references: [id], onDelete: Cascade)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([constructionId, modelPartId])
+  @@index([companyId])
   @@map("model_construction_material")
 }
 
@@ -345,7 +383,10 @@ model ModelDimension {
 
   model PumpModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([modelId, key])
+  @@index([companyId])
   @@map("model_dimension")
 }
 
@@ -372,8 +413,11 @@ model MiscItem {
   model         PumpModel?               @relation(fields: [modelId], references: [id], onDelete: Cascade)
   configuration PumpConfigurationRecord? @relation(fields: [configurationId], references: [id], onDelete: Cascade)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@index([modelId])
   @@index([configurationId])
+  @@index([companyId])
   @@map("misc_item")
 }
 
@@ -403,8 +447,11 @@ model ModelHydraulic {
   curveSets      PerformanceCurveSet[]
   configurations PumpConfigurationRecord[]
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([modelId, impellerId, voluteId])
   @@unique([modelId, code])
+  @@index([companyId])
   @@map("model_hydraulic")
 }
 
@@ -417,7 +464,7 @@ model Part {
   // Distinguishes parts of one model part and material that differ by hydraulic
   // (impeller and volute pairing) or size; empty when there is only one
   variant         String   @default("") @db.VarChar(20)
-  generatedNumber String   @unique @map("generated_number") @db.VarChar(100)
+  generatedNumber String   @map("generated_number") @db.VarChar(100)
   externalNumber  String?  @map("external_number") @db.VarChar(100)
   // Casting pattern the part is made from (free-form, e.g. D-5727 or C02-166782).
   // One pattern can serve several machined parts, so this is not unique.
@@ -436,7 +483,10 @@ model Part {
   sharedPart Part?     @relation("PartShare", fields: [sharedPartId], references: [id], onDelete: SetNull)
   usedBy     Part[]    @relation("PartShare")
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([modelPartId, materialId, variant])
+  @@unique([companyId, generatedNumber])
   @@index([patternNumber], map: "idx_part_pattern_number")
   @@index([sharedPartId])
   @@map("part")
@@ -447,7 +497,7 @@ model Part {
 // (e.g. "BB1") overrides it for that pump type.
 model NumberingScheme {
   id           String   @id @default(uuid())
-  scope        String   @unique @db.VarChar(20)
+  scope        String   @db.VarChar(20)
   // Ordered segments, e.g. [{"type":"model"},{"type":"item"},{"type":"material"}]
   segments     Json
   separator    String   @default("-") @db.VarChar(3)
@@ -455,6 +505,9 @@ model NumberingScheme {
   nextSequence Int      @default(1) @map("next_sequence")
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@unique([companyId, scope])
   @@map("numbering_scheme")
 }
 
@@ -469,7 +522,10 @@ model ComponentDrawing {
 
   partNumberEntry ComponentPartNumber @relation(fields: [partNumberId], references: [id], onDelete: Cascade)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([partNumberId, drawingNumber])
+  @@index([companyId])
   @@map("component_drawing")
 }
 
@@ -488,7 +544,10 @@ model ComponentPropertyDef {
   componentDef ComponentDefinition      @relation(fields: [componentDefId], references: [id], onDelete: Cascade)
   values       ComponentPropertyValue[]
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([componentDefId, propertyKey])
+  @@index([companyId])
   @@map("component_property_def")
 }
 
@@ -504,7 +563,10 @@ model ComponentPropertyValue {
   configuration PumpConfigurationRecord @relation(fields: [configurationId], references: [id], onDelete: Cascade)
   propertyDef   ComponentPropertyDef    @relation(fields: [propertyDefId], references: [id], onDelete: Cascade)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([configurationId, propertyDefId, componentKey])
+  @@index([companyId])
   @@map("component_property_value")
 }
 
@@ -516,13 +578,16 @@ model ConfigurationBearingLubrication {
 
   configuration PumpConfigurationRecord @relation(fields: [configurationId], references: [id], onDelete: Cascade)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([configurationId, bearingGroup])
+  @@index([companyId])
   @@map("configuration_bearing_lubrication")
 }
 
 model Material {
   id                      String   @id @default(uuid())
-  materialCode            String   @unique @map("material_code") @db.VarChar(30)
+  materialCode            String   @map("material_code") @db.VarChar(30)
   commonName              String   @map("common_name") @db.VarChar(100)
   specification           String?  @db.VarChar(100)
   unsNumber               String?  @map("uns_number") @db.VarChar(10)
@@ -552,6 +617,9 @@ model Material {
   constructionMaterials ModelConstructionMaterial[]
   parts              Part[]
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@unique([companyId, materialCode])
   @@map("material")
 }
 
@@ -569,8 +637,11 @@ model ComponentMaterialOption {
   componentDef ComponentDefinition @relation(fields: [componentDefId], references: [id])
   material     Material            @relation(fields: [materialId], references: [id])
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([componentDefId, materialId, modelId])
   @@index([componentDefId, materialId], map: "idx_component_material")
+  @@index([companyId])
   @@map("component_material_option")
 }
 
@@ -580,7 +651,7 @@ model ComponentMaterialOption {
 
 model Certification {
   id                     String  @id @default(uuid())
-  code                   String  @unique @db.VarChar(30)
+  code                   String  @db.VarChar(30)
   fullName               String  @map("full_name") @db.VarChar(200)
   category               String? @db.VarChar(30)
   description            String? @db.Text
@@ -593,6 +664,9 @@ model Certification {
   motorConstraints           CertificationMotorConstraint[]
   baseplateConstraints       CertificationBaseplateConstraint[]
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@unique([companyId, code])
   @@map("certification")
 }
 
@@ -611,8 +685,11 @@ model MaterialCertification {
   material      Material      @relation(fields: [materialId], references: [id])
   certification Certification @relation(fields: [certificationId], references: [id])
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([materialId, certificationId, componentKey])
   @@index([certificationId, componentKey, isCertified], map: "idx_material_cert_lookup")
+  @@index([companyId])
   @@map("material_certification")
 }
 
@@ -628,6 +705,9 @@ model CertificationMotorConstraint {
 
   description String? @db.Text
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@index([companyId])
   @@map("certification_motor_constraint")
 }
 
@@ -643,6 +723,9 @@ model CertificationBaseplateConstraint {
 
   description String? @db.Text
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@index([companyId])
   @@map("certification_baseplate_constraint")
 }
 
@@ -683,7 +766,10 @@ model MotorOption {
   pumpModels     PumpModelMotor[]
   configurations PumpConfigurationRecord[] @relation("ConfigurationMotor")
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@index([ulListed, fmApproved, hazardousClass, domesticManufactured], map: "idx_motor_cert")
+  @@index([companyId])
   @@map("motor_option")
 }
 
@@ -709,6 +795,9 @@ model DriveOption {
 
   configurations PumpConfigurationRecord[] @relation("ConfigurationDrive")
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@index([companyId])
   @@map("drive_option")
 }
 
@@ -726,6 +815,9 @@ model BaseplateOption {
   pumpModels     PumpModelBaseplate[]
   configurations PumpConfigurationRecord[] @relation("ConfigurationBaseplate")
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@index([companyId])
   @@map("baseplate_option")
 }
 
@@ -739,7 +831,10 @@ model PumpModelMotor {
   model PumpModel   @relation(fields: [modelId], references: [id])
   motor MotorOption @relation(fields: [motorOptionId], references: [id])
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@id([modelId, motorOptionId])
+  @@index([companyId])
   @@map("pump_model_motor")
 }
 
@@ -751,7 +846,10 @@ model PumpModelBaseplate {
   model     PumpModel      @relation(fields: [modelId], references: [id])
   baseplate BaseplateOption @relation(fields: [baseplateId], references: [id])
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@id([modelId, baseplateId])
+  @@index([companyId])
   @@map("pump_model_baseplate")
 }
 
@@ -779,6 +877,9 @@ model Project {
   configurations PumpConfigurationRecord[]
   quotes         Quote[]
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@index([companyId])
   @@map("project")
 }
 
@@ -859,6 +960,9 @@ model PumpConfigurationRecord {
   miscItems           MiscItem[]
   tests               PumpTest[]
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@index([companyId])
   @@map("pump_configuration")
 }
 
@@ -885,7 +989,10 @@ model ComponentMaterialSelectionRecord {
   material      Material                @relation(fields: [materialId], references: [id])
   partNumber    ComponentPartNumber?    @relation(fields: [partNumberId], references: [id], onDelete: SetNull)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([configurationId, componentKey])
+  @@index([companyId])
   @@map("component_material_selection")
 }
 
@@ -901,6 +1008,9 @@ model ConfigurationRule {
   priority           Int     @default(100)
   description        String? @db.Text
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@index([companyId])
   @@map("configuration_rule")
 }
 
@@ -965,6 +1075,9 @@ model ImpellerGeometry {
   testResults   GeometryTestResult[]
   hydraulics    ModelHydraulic[]
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@index([companyId])
   @@map("impeller_geometry")
 }
 
@@ -1004,6 +1117,9 @@ model VoluteGeometry {
   testResults   GeometryTestResult[]
   hydraulics    ModelHydraulic[]
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@index([companyId])
   @@map("volute_geometry")
 }
 
@@ -1027,6 +1143,9 @@ model GeometryModification {
   impellerGeometry ImpellerGeometry? @relation("ImpellerModifications", fields: [impellerGeometryId], references: [id])
   voluteGeometry   VoluteGeometry?   @relation("VoluteModifications", fields: [voluteGeometryId], references: [id])
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@index([companyId])
   @@map("geometry_modification")
 }
 
@@ -1062,9 +1181,12 @@ model GeometryTestResult {
   voluteGeometry   VoluteGeometry      @relation(fields: [voluteGeometryId], references: [id])
   curveSet         PerformanceCurveSet? @relation(fields: [curveSetId], references: [id])
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@index([nsActual], map: "idx_geom_test_ns")
   @@index([areaRatioActual], map: "idx_geom_test_area_ratio")
   @@index([trimRatio], map: "idx_geom_test_trim")
+  @@index([companyId])
   @@map("geometry_test_result")
 }
 
@@ -1085,6 +1207,9 @@ model PriceBook {
 
   entries PriceEntry[]
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@index([companyId])
   @@map("price_book")
 }
 
@@ -1106,7 +1231,10 @@ model PriceEntry {
 
   priceBook PriceBook @relation(fields: [priceBookId], references: [id], onDelete: Cascade)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([priceBookId, kind, refId])
+  @@index([companyId])
   @@map("price_entry")
 }
 
@@ -1116,7 +1244,7 @@ model Quote {
   id           String   @id @default(uuid())
   projectId    String   @map("project_id")
   // Q-0001, Q-0002, ...; unique across the system
-  number       String   @unique @db.VarChar(20)
+  number              String    @db.VarChar(20)
   customerName String?  @map("customer_name") @db.VarChar(200)
   customerRef  String?  @map("customer_ref") @db.VarChar(100)
   // draft, issued, won, lost
@@ -1145,6 +1273,9 @@ model Quote {
   share     QuoteShare?
   orderPack OrderPack?
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@unique([companyId, number])
   @@index([projectId])
   @@map("quote")
 }
@@ -1159,7 +1290,10 @@ model QuoteLine {
   quote         Quote                   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
   configuration PumpConfigurationRecord @relation(fields: [configurationId], references: [id], onDelete: Cascade)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([quoteId, configurationId])
+  @@index([companyId])
   @@map("quote_line")
 }
 
@@ -1183,7 +1317,10 @@ model QuoteRevision {
 
   quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([quoteId, revision])
+  @@index([companyId])
   @@map("quote_revision")
 }
 
@@ -1203,6 +1340,9 @@ model QuoteShare {
 
   quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@index([companyId])
   @@map("quote_share")
 }
 
@@ -1221,14 +1361,17 @@ model ModelRevision {
 
   model PumpModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@unique([modelId, revision])
+  @@index([companyId])
   @@map("model_revision")
 }
 
 // Company details and logo shown on printed documents (data sheet, BOM,
 // pump schedule, quotes). A single row with id "company".
 model CompanySettings {
-  id          String   @id @db.VarChar(20)
+  id                        String   @id
   name        String?  @db.VarChar(200)
   contactLine String?  @map("contact_line") @db.VarChar(300)
   // A small PNG, JPEG or SVG as a data URL; the web app shrinks uploads first.
@@ -1238,6 +1381,9 @@ model CompanySettings {
   maxDiscountEngineeringPct Decimal? @map("max_discount_engineering_pct") @db.Decimal(5, 2)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@index([companyId])
   @@map("company_settings")
 }
 
@@ -1261,7 +1407,10 @@ model DocumentLink {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@index([ownerKind, ownerId])
+  @@index([companyId])
   @@map("document_link")
 }
 
@@ -1279,6 +1428,8 @@ model AppUser {
   lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz()
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz()
 
+  companyId String       @map("company_id")
+  company   Company      @relation(fields: [companyId], references: [id])
   sessions AppSession[]
 
   @@map("app_user")
@@ -1359,8 +1510,11 @@ model PumpTest {
 
   configuration   PumpConfigurationRecord @relation(fields: [configurationId], references: [id], onDelete: Cascade)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@index([configurationId])
   @@index([serialNumber])
+  @@index([companyId])
   @@map("pump_test")
 }
 
@@ -1372,7 +1526,7 @@ model OrderPack {
   id            String   @id @default(uuid())
   quoteId       String   @unique @map("quote_id")
   // O-0001 for quote Q-0001
-  number        String   @unique @db.VarChar(20)
+  number        String   @db.VarChar(20)
   quoteRevision Int      @map("quote_revision")
   customerPo    String?  @map("customer_po") @db.VarChar(50)
   // Who placed the order and how: "link" (accepted online) or "manual"
@@ -1387,6 +1541,9 @@ model OrderPack {
 
   quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@unique([companyId, number])
   @@map("order_pack")
 }
 
@@ -1416,7 +1573,44 @@ model SpecialRequest {
 
   configuration PumpConfigurationRecord @relation(fields: [configurationId], references: [id], onDelete: Cascade)
 
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
   @@index([configurationId])
   @@index([status])
+  @@index([companyId])
   @@map("special_request")
+}
+
+// A company account. Every table with a company_id column holds each company's own rows, and
+// row level security in the database keeps them apart (see src/lib/prisma.ts). kind:
+//   main      the company the data belonged to before accounts existed; also runs the site
+//   template  the sample catalog a new company starts with; nobody signs in to it
+//   customer  every company that signed up
+model Company {
+  id        String   @id @default(uuid())
+  name      String   @db.VarChar(100)
+  kind      String   @default("customer") @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  users   AppUser[]
+  invites AppInvite[]
+
+  @@map("company")
+}
+
+// An invitation to join a company. The link carries the token; only its hash is kept.
+model AppInvite {
+  id        String   @id @default(uuid())
+  companyId String   @map("company_id")
+  tokenHash String   @unique @map("token_hash") @db.VarChar(64)
+  email     String   @db.VarChar(200)
+  role      String   @db.VarChar(20)
+  createdBy String?  @map("created_by") @db.VarChar(100)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz()
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, email])
+  @@map("app_invite")
 }

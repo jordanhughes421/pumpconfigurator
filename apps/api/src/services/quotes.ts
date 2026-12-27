@@ -7,7 +7,7 @@
 // The pure functions at the top hold the rules; the functions below load and save.
 
 import { driveLabel } from './drives.js';
-import { prisma } from '../lib/prisma.js';
+import { currentCompanyId, prisma } from '../lib/prisma.js';
 import { ModelPartError } from './modelParts.js';
 import { priceConfiguration, quoteMargin } from './pricing.js';
 import { pinRevision } from './modelRevisions.js';
@@ -443,7 +443,7 @@ export async function createQuote(projectId: unknown, input?: Record<string, unk
 }
 
 export async function getDiscountLimits(): Promise<DiscountLimits> {
-  const row = await prisma.companySettings.findUnique({ where: { id: 'company' } });
+  const row = await prisma.companySettings.findUnique({ where: { id: currentCompanyId() } });
   const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
   return { sales: n(row?.maxDiscountSalesPct), engineering: n(row?.maxDiscountEngineeringPct) };
 }
@@ -454,7 +454,8 @@ export async function setDiscountLimits(input: Record<string, unknown> | null | 
     ...(parsed.sales !== undefined ? { maxDiscountSalesPct: parsed.sales } : {}),
     ...(parsed.engineering !== undefined ? { maxDiscountEngineeringPct: parsed.engineering } : {}),
   };
-  await prisma.companySettings.upsert({ where: { id: 'company' }, create: { id: 'company', ...data }, update: data });
+  const id = currentCompanyId();
+  await prisma.companySettings.upsert({ where: { id }, create: { id, ...data }, update: data });
   return getDiscountLimits();
 }
 

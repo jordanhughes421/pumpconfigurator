@@ -7,7 +7,7 @@ import {
 
 // Error monitoring. /report takes problems from the web app and is open to everyone,
 // signed in or not, so a crash on the sign-in screen is still recorded. Everything
-// else is for admins (see areaOf in services/auth.ts for writes; reads are checked here).
+// else is for admins of the company that runs the site.
 
 const router: Router = Router();
 const limiter = new ReportLimiter();
@@ -17,9 +17,9 @@ const sendError = (err: unknown, res: Response, next: NextFunction) => {
   next(err);
 };
 
-/** Stack traces can carry data, so only admins read them once sign-in is on. */
-function adminOnly(req: Request, res: Response, next: NextFunction) {
-  if (req.user && req.user.role !== 'admin') { res.status(403).json({ error: 'Only an admin can see the problem list.', code: 'ROLE' }); return; }
+/** Problems come from every company's use of the site, so only admins of the company that runs it see and manage them. */
+function siteAdminOnly(req: Request, res: Response, next: NextFunction) {
+  if (req.user && !(req.user.role === 'admin' && req.user.runs_site)) { res.status(403).json({ error: 'Only an admin of the site can see the problem list.', code: 'ROLE' }); return; }
   next();
 }
 
@@ -36,18 +36,20 @@ router.post('/report', express.json({ limit: '32kb', type: () => true }), async 
   res.status(204).end();
 });
 
+router.use(siteAdminOnly);
+
 // GET /api/errors/summary — open problem count, for the header mark
-router.get('/summary', adminOnly, async (_req, res, next) => {
+router.get('/summary', async (_req, res, next) => {
   try { res.json(await errorSummary()); } catch (err) { sendError(err, res, next); }
 });
 
 // GET /api/errors?status=open|resolved
-router.get('/', adminOnly, async (req, res, next) => {
+router.get('/', async (req, res, next) => {
   try { res.json(await listErrors(req.query.status)); } catch (err) { sendError(err, res, next); }
 });
 
 // GET /api/errors/settings — where alerts go (the address is masked)
-router.get('/settings', adminOnly, async (_req, res, next) => {
+router.get('/settings', async (_req, res, next) => {
   try { res.json(await getMonitoringSettings()); } catch (err) { sendError(err, res, next); }
 });
 

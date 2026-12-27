@@ -1,18 +1,28 @@
 import { create } from 'zustand';
 import { apiGet, apiPost, hasSessionToken, setSessionToken, setSignedOutHandler } from './api';
+import { clearCompanyData, ownCompanyData } from './companyStorage';
 
 // Sign-in and roles on the web side. The server decides what a person may change; this
 // store mirrors its answer so screens can hide controls a role cannot use.
 //
-// Until the first admin account exists the app is open: `signInRequired` is false,
-// `user` is null and `can()` allows everything.
+// Everyone belongs to one company and sees only that company's data. Where sign-in is
+// switched off (local development) `signInRequired` is false, `user` is null and `can()`
+// allows everything.
 
 export type Role = 'admin' | 'engineering' | 'sales';
 export type Area = 'projects' | 'catalog' | 'prices' | 'settings' | 'users';
-export interface SessionUser { id: string; name: string; email: string; role: Role }
+export interface SessionUser {
+  id: string; name: string; email: string; role: Role;
+  company: { id: string; name: string };
+  /** This person's company also runs the site, so its admins see problems on it. */
+  runs_site: boolean;
+}
+export interface Invitation { company: string; email: string; role: Role }
 
 interface Status {
   sign_in_required: boolean;
+  sign_up_open: boolean;
+  claim_open: boolean;
   user: SessionUser | null;
   roles: Record<Role, string>;
   areas: Record<Area, Role[]>;
@@ -24,22 +34,47 @@ interface AuthState {
   /** The server could not be reached for the first check. */
   failed: boolean;
   signInRequired: boolean;
+  /** New companies may create an account. */
+  signUpOpen: boolean;
+  /** The data from before accounts existed waits for its owner. */
+  claimOpen: boolean;
   user: SessionUser | null;
   roleLabels: Record<Role, string>;
   areas: Record<Area, Role[]> | null;
   load: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
-  /** Creates the first admin account, which switches sign-in on. */
-  setup: (fields: { name: string; email: string; password: string }) => Promise<void>;
-  logout: () => Promise<void>;
+  /** Creates a company with its first admin. */
+  signup: (fields: { company: string; name: string; email: string; password: string }) => Promise<void>;
+  /** Accepts an invitation to a company. */
+  join: (token: string, fields: { name: string; password: string }) => Promise<void>;
+  /** Makes the admin who owns the data from before accounts existed. */
+  setup: (fields: { name: string; email: string; password: string; claim_code?: string }) => Promise<void>;
+  /** Signs out and loads the page `to` afresh, so nothing of this company stays behind. */
+  logout: (to?: string) => Promise<void>;
 }
 
 const DEFAULT_LABELS: Record<Role, string> = { admin: 'Admin', engineering: 'Engineering', sales: 'Sales' };
+
+interface Session { token: string; user: SessionUser }
+
+/** Who this tab has loaded data for, so that nobody else is shown what is still in memory. */
+let loadedFor: string | null = null;
+
+function enter({ token, user }: Session, set: (s: Partial<AuthState>) => void, goHome: boolean) {
+  setSessionToken(token);
+  ownCompanyData(user.company.id, false);
+  // A full page load empties every store
+  if (goHome || (loadedFor !== null && loadedFor !== user.id)) { window.location.assign('/'); return; }
+  loadedFor = user.id;
+  set({ signInRequired: true, user });
+}
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   ready: false,
   failed: false,
   signInRequired: false,
+  signUpOpen: false,
+  claimOpen: false,
   user: null,
   roleLabels: DEFAULT_LABELS,
   areas: null,
@@ -47,29 +82,28 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       const s = await apiGet<Status>('/api/auth/status');
       if (!s.user && hasSessionToken()) setSessionToken(null);
-      set({ ready: true, failed: false, signInRequired: s.sign_in_required, user: s.user, roleLabels: s.roles, areas: s.areas });
+      if (s.user && ownCompanyData(s.user.company.id, true)) { window.location.reload(); return; }
+      loadedFor = s.user?.id ?? (s.sign_in_required ? loadedFor : 'everyone');
+      set({ ready: true, failed: false, signInRequired: s.sign_in_required, signUpOpen: s.sign_up_open, claimOpen: s.claim_open, user: s.user, roleLabels: s.roles, areas: s.areas });
     } catch {
       set({ ready: true, failed: !get().ready });
     }
   },
   login: async (email, password) => {
-    const r = await apiPost<{ token: string; user: SessionUser }>('/api/auth/login', { email, password });
-    setSessionToken(r.token);
-    set({ signInRequired: true, user: r.user });
+    enter(await apiPost<Session>('/api/auth/login', { email, password }), set, false);
   },
-  setup: async (fields) => {
-    const r = await apiPost<{ token: string; user: SessionUser }>('/api/auth/setup', fields);
-    setSessionToken(r.token);
-    set({ signInRequired: true, user: r.user });
-  },
-  logout: async () => {
+  signup: async (fields) => { enter(await apiPost<Session>('/api/auth/signup', fields), set, true); },
+  join: async (token, fields) => { enter(await apiPost<Session>(`/api/auth/join/${encodeURIComponent(token)}`, fields), set, true); },
+  setup: async (fields) => { enter(await apiPost<Session>('/api/auth/setup', fields), set, true); },
+  logout: async (to = '/') => {
     try { await apiPost('/api/auth/logout', {}); } catch { /* signed out on this device either way */ }
     setSessionToken(null);
-    set({ user: null });
+    clearCompanyData();
+    window.location.assign(to);
   },
 }));
 
-// The server ended the session (expired, password changed, account switched off, or sign-in was just set up).
+// The server ended the session (expired, password changed or account switched off).
 setSignedOutHandler(() => {
   setSessionToken(null);
   useAuthStore.setState({ user: null, signInRequired: true });
@@ -89,5 +123,8 @@ export function useAuth() {
   };
   /** Internal cost and margin are for admins; nothing is hidden while sign-in is off */
   const seesCost = !signInRequired || role === 'admin';
-  return { user, role, roleLabel: role ? roleLabels[role] : null, signInRequired, can, seesCost };
+  const company = user?.company ?? null;
+  /** Whether this company runs the site and may see what goes wrong on it */
+  const runsSite = !signInRequired || user?.runs_site === true;
+  return { user, company, runsSite, role, roleLabel: role ? roleLabels[role] : null, signInRequired, can, seesCost };
 }
