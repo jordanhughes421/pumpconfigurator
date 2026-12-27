@@ -250,6 +250,17 @@ export function findTrimForViscousDuty(
   ref: CurveSet, dutyFlow: number, dutyHead: number, minD: number, maxD: number, liquid: ViscousLiquid | null | undefined,
 ): number {
   let trim = findTrimForDuty(ref, dutyFlow, dutyHead, minD, maxD);
+  // The factors move a little with the trim, so the settled trim can end a hair short: step up until it is not
+  const notShort = (d: number): number => {
+    for (let i = 0; i < 5 && d < maxD; i++) {
+      const at = scaleCurveByTrim(ref, d);
+      const curves = correctForViscosity(at, liquid)?.curves ?? at;
+      const h = dutyFlow <= curves.HQ.valid_q_max ? evaluateCurve(curves.HQ, dutyFlow) : NaN;
+      if (!(h < dutyHead)) break;
+      d = Math.min(Math.floor(d) + 1, maxD);
+    }
+    return d;
+  };
   if (!liquid || !(liquid.viscosityCst >= VISCOSITY_NEGLIGIBLE_CST)) return trim;
   for (let i = 0; i < 6; i++) {
     const at = trim === ref.impeller_diameter_mm ? ref : scaleCurveByTrim(ref, trim);
@@ -258,8 +269,8 @@ export function findTrimForViscousDuty(
     const qw = dutyFlow / c.cQ;
     const hw = dutyHead / headFactorAt(c, qw);
     const next = findTrimForDuty(ref, qw, hw, minD, maxD);
-    if (Math.abs(next - trim) < 0.5) return next;
+    if (Math.abs(next - trim) < 0.5) return notShort(next);
     trim = next;
   }
-  return trim;
+  return notShort(trim);
 }
