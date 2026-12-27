@@ -287,6 +287,7 @@ function SelectionForm() {
         { label: activeProject?.name || 'Project', to: `/projects/${projectId}` },
         { label: 'Select pump' },
       ]} />
+      <h1 className="sr-only">Select a pump</h1>
 
       <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)] gap-4 lg:gap-6 items-start">
         {/* Duty point form */}

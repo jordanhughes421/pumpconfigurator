@@ -81,7 +81,7 @@ router.get('/', async (req, res, next) => {
         path: `/quotes/${x.id}`,
       })),
       ...projects.map((p): Hit => ({
-        kind: 'project', id: p.id, title: p.name, detail: p.description ?? 'Project', path: `/projects/${p.id}`,
+        kind: 'project', id: p.id, title: p.name, detail: join(p.archivedAt && 'Archived', p.description ?? 'Project'), path: `/projects/${p.id}`,
       })),
       ...configs.map((c): Hit => ({
         kind: 'pump', id: c.id,

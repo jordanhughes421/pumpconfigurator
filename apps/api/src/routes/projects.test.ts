@@ -10,6 +10,13 @@ describe('project fields', () => {
     expect(projectFieldsProblem({ description: 'x' }, false)).toBeNull();
   });
 
+  it('archives with true or false only', () => {
+    expect(projectFieldsProblem({ archived: true }, false)).toBeNull();
+    expect(projectFieldsProblem({ archived: false }, false)).toBeNull();
+    expect(projectFieldsProblem({ archived: 'yes' }, false)).toMatch(/true or false/);
+    expect(projectFieldsProblem({ archived: null }, false)).toMatch(/true or false/);
+  });
+
   it('keeps certifications a list of codes', () => {
     expect(projectFieldsProblem({ certifications: 'NSF61' }, false)).toMatch(/list/);
     expect(projectFieldsProblem({ certifications: [{ code: 'NSF61' }] }, false)).toMatch(/list/);

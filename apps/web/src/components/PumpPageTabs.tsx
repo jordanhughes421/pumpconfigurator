@@ -41,6 +41,8 @@ export function PumpPageTabs({ projectId, configId, active, children }: {
         { label: page.label },
       ]}
     />
+    {/* The printable sheets carry their own main heading */}
+    {active === 'configure' && <h1 className="sr-only">Configure {job?.pumps.find(p => p.id === configId)?.label ?? 'pump'}</h1>}
     <div className="print:hidden flex flex-wrap items-center gap-x-3 gap-y-2 mb-4">
       <nav aria-label="Pages for this pump" className="relative inline-flex flex-wrap max-w-full rounded-md border border-zinc-700 bg-zinc-900 p-0.5 text-sm">
         <SlidePill id="pump-pages" className="rounded bg-zinc-700" />

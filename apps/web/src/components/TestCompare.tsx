@@ -305,7 +305,7 @@ function TestChart({ pub, points, test, g, gradeBands }: {
         ))}
         <line x1={M.left} x2={W - M.right} y1={H - M.bottom} y2={H - M.bottom} stroke="#3f3f46" />
         <line x1={M.left} x2={M.left} y1={M.top} y2={H - M.bottom} stroke="#3f3f46" />
-        <text x={(M.left + W - M.right) / 2} y={H - 6} textAnchor="middle" fontSize="10" fill="#71717a">Flow ({u.label('flow')})</text>
+        <text x={(M.left + W - M.right) / 2} y={H - 6} textAnchor="middle" fontSize="10" fill="#9a9aa4">Flow ({u.label('flow')})</text>
         <text x={12} y={12} fontSize="10" fill="#60a5fa">Head ({u.label('head')})</text>
 
         <path d={line(pubPts) ?? ''} fill="none" stroke="#3b82f6" strokeWidth="2" />

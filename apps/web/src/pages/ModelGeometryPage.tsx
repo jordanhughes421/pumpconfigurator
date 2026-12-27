@@ -42,7 +42,7 @@ export function ModelGeometryPage() {
     <div className="space-y-6">
       <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, { label: modelCode }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-xl font-semibold text-zinc-100">{modelCode}</h2>
+        <h1 className="text-xl font-semibold text-zinc-100">{modelCode}</h1>
         <div className="ml-auto flex flex-wrap gap-2">
           <Link to={`/catalog/models/${modelId}`}
             className="text-xs px-3 py-1.5 border border-zinc-700 text-zinc-300 rounded hover:bg-zinc-800">Model setup</Link>

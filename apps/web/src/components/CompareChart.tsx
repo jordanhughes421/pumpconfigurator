@@ -96,9 +96,9 @@ export function CompareChart({ candidates, dutyFlow, dutyHead }: {
     g.append('g').attr('transform', `translate(${innerW},0)`).call(d3.axisRight(yE).ticks(5)).call(s => style(s, '#71717a'));
     g.append('text').attr('x', -margin.left + 2).attr('y', -9).attr('fill', '#a1a1aa').style('font-size', '10px')
       .text(`Head (${u.label('head')})`);
-    g.append('text').attr('x', innerW + margin.right - 2).attr('y', -9).attr('text-anchor', 'end').attr('fill', '#71717a')
+    g.append('text').attr('x', innerW + margin.right - 2).attr('y', -9).attr('text-anchor', 'end').attr('fill', '#9a9aa4')
       .style('font-size', '10px').text('Efficiency (%)');
-    g.append('text').attr('x', innerW / 2).attr('y', innerH + 32).attr('text-anchor', 'middle').attr('fill', '#71717a')
+    g.append('text').attr('x', innerW / 2).attr('y', innerH + 32).attr('text-anchor', 'middle').attr('fill', '#9a9aa4')
       .style('font-size', '10px').text(`Flow (${u.label('flow')})`);
 
     const plot = g.append('g').attr('clip-path', `url(#${clip})`);

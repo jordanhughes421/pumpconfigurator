@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { apiGet, apiPost, apiPut } from '../lib/api';
+import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import type { CertificationCode } from '@magnum-opus/shared';
 
 export interface ProjectSummary {
@@ -11,11 +11,15 @@ export interface ProjectSummary {
   createdAt: string;
   /** The sample project of the guided tour */
   isDemo?: boolean;
+  /** Set while the project is archived */
+  archivedAt?: string | null;
   _count?: { configurations: number };
 }
 
 export interface ProjectDetail extends ProjectSummary {
   api610MaterialClass?: string | null;
+  /** Numbers of the quotes that went out; a project with any can be archived but not deleted */
+  issuedQuotes?: string[];
   configurations: Array<{
     id: string;
     tagNumber: string | null;
@@ -43,7 +47,9 @@ interface ProjectState {
   fetchProjects: () => Promise<void>;
   fetchProject: (id: string) => Promise<void>;
   createProject: (name: string, certifications: CertificationCode[]) => Promise<ProjectSummary>;
-  updateProject: (id: string, data: { name?: string; certifications?: CertificationCode[] }) => Promise<void>;
+  updateProject: (id: string, data: { name?: string; certifications?: CertificationCode[]; archived?: boolean }) => Promise<void>;
+  /** Delete a project with its pumps and draft quotes. Refused once a quote was issued. */
+  deleteProject: (id: string) => Promise<void>;
   /** Copy a job: its pumps with everything chosen on them, and its quotes as new drafts. */
   duplicateProject: (id: string, opts: { name?: string; includeQuotes: boolean }) => Promise<{ id: string; pumps: number; quotes: number }>;
 }
@@ -87,6 +93,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   duplicateProject: async (id, { name, includeQuotes }) => {
     const copy = await apiPost<{ id: string; pumps: number; quotes: number }>(`/api/projects/${id}/duplicate`, { name, include_quotes: includeQuotes });
     return copy;
+  },
+
+  deleteProject: async (id) => {
+    await apiDelete(`/api/projects/${id}`);
+    set({ projects: get().projects.filter(p => p.id !== id), activeProject: get().activeProject?.id === id ? null : get().activeProject });
   },
 
   updateProject: async (id, data) => {

@@ -16,7 +16,7 @@ import { usePersistentState } from '../lib/usePersistentState';
 
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
-  const { activeProject, loading, fetchProject, duplicateProject } = useProjectStore();
+  const { activeProject, loading, fetchProject, duplicateProject, updateProject, deleteProject } = useProjectStore();
   useDocumentTitle(activeProject?.name ?? 'Project');
   const [pumpQuery, setPumpQuery] = useState('');
   const [pumpType, setPumpType] = useState('');
@@ -24,6 +24,31 @@ export function ProjectDetailPage() {
   const { can } = useAuth();
   const [copying, setCopying] = useState<{ name: string; includeQuotes: boolean } | null>(null);
   const [copyBusy, setCopyBusy] = useState(false);
+  const [cannotDelete, setCannotDelete] = useState(false);
+
+  const setArchived = async (archived: boolean) => {
+    if (!projectId) return;
+    try {
+      await updateProject(projectId, { archived });
+      setCannotDelete(false);
+    } catch {
+      // The app-wide notice reports the failure.
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    if (!projectId || !activeProject) return;
+    if (activeProject.issuedQuotes?.length) { setCannotDelete(true); return; }
+    const pumps = activeProject.configurations.length;
+    const what = pumps ? `, its ${pumps === 1 ? 'pump' : `${pumps} pumps`} with any test results, and its draft quotes` : ' and its draft quotes';
+    if (!(await confirmDialog(`Delete the project "${activeProject.name}"${what}?`, 'Delete project'))) return;
+    try {
+      await deleteProject(projectId);
+      navigate('/');
+    } catch {
+      // The app-wide notice reports the failure.
+    }
+  };
 
   const handleDuplicateJob = async () => {
     if (!projectId || !copying) return;
@@ -81,7 +106,7 @@ export function ProjectDetailPage() {
       <Breadcrumbs items={[{ label: 'Projects', to: '/' }, { label: activeProject.name }]} />
 
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <h2 className="text-xl font-semibold text-zinc-100">{activeProject.name}</h2>
+        <h1 className="text-xl font-semibold text-zinc-100">{activeProject.name}</h1>
         <div className="flex flex-wrap gap-2">
           {configs.length > 0 && (
             <Link
@@ -95,7 +120,14 @@ export function ProjectDetailPage() {
             <MoreMenu
               label="More for this job"
               buttonClassName="px-3 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition-colors"
-              items={[{ label: 'Duplicate job', onClick: () => setCopying(copying ? null : { name: `Copy of ${activeProject.name}`.slice(0, 200), includeQuotes: true }) }]}
+              items={[{ label: 'Duplicate job', onClick: () => setCopying(copying ? null : { name: `Copy of ${activeProject.name}`.slice(0, 200), includeQuotes: true }) },
+                // The tour's sample project has its own "Remove sample data" on the project list
+                ...(activeProject.isDemo ? [] : [
+                  activeProject.archivedAt
+                    ? { label: 'Restore project', onClick: () => setArchived(false) }
+                    : { label: 'Archive project', title: 'Take it out of the project list; everything in it is kept', onClick: () => setArchived(true) },
+                  { label: 'Delete project', danger: true, onClick: handleDeleteProject },
+                ])]}
             />
           )}
           <button
@@ -106,6 +138,23 @@ export function ProjectDetailPage() {
           </button>
         </div>
       </div>
+
+      {activeProject.archivedAt && (
+        <p role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-300">
+          <span className="min-w-0">This project is archived. It is out of the project list, and everything in it is kept.</span>
+          {can('projects') && <button type="button" onClick={() => setArchived(false)} className="text-blue-400 hover:text-blue-300 underline">Restore</button>}
+        </p>
+      )}
+
+      {cannotDelete && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-300">
+          <span className="min-w-0">
+            This project cannot be deleted because {activeProject.issuedQuotes!.length === 1 ? 'a quote was' : 'quotes were'} issued from it: {activeProject.issuedQuotes!.join(', ')}.
+          </span>
+          {!activeProject.archivedAt && <button type="button" onClick={() => setArchived(true)} className="text-blue-400 hover:text-blue-300 underline">Archive it instead</button>}
+          <button type="button" onClick={() => setCannotDelete(false)} className="text-zinc-300 hover:text-zinc-100 underline">Close</button>
+        </div>
+      )}
 
       {copying && (
         <div className="anim-rise mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 text-sm" data-testid="duplicate-job">
