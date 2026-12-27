@@ -10,6 +10,7 @@ import {
   isApi610MaterialClass,
   type BabaOriginStatus,
 } from './complianceRules.js';
+import { checkGalvanicRisk } from './galvanic.js';
 import { getModelMaterialOverride } from './modelParts.js';
 
 
@@ -64,16 +65,6 @@ export interface MaterialContext {
    */
   model_id?: string | null;
 }
-
-// Simplified galvanic compatibility groups (ordered by nobility)
-// TODO: Replace with full galvanic compatibility matrix
-const GALVANIC_GROUPS: Record<string, number> = {
-  'cast_iron': 1, 'ductile_iron': 1, 'carbon_steel': 1,
-  'ss_austenitic': 3, 'ss_martensitic': 2, 'ss_duplex': 3, 'ss_super_duplex': 3,
-  'bronze_tin': 2, 'bronze_aluminum': 2, 'bronze_copper_nickel': 2,
-  'nickel_alloy': 4, 'titanium': 5,
-  'alloy_steel': 2, 'high_chrome_iron': 2,
-};
 
 /**
  * True for aluminum and aluminum alloys. Aluminum bronze ('bronze_aluminum') is a
@@ -199,9 +190,7 @@ export async function getFilteredMaterials(
     for (const mat of materials) {
       const warnings: string[] = [];
       for (const [adjKey, adjGroup] of context.adjacent_materials) {
-        const matGroup = GALVANIC_GROUPS[mat.material_group] ?? 0;
-        const adjGroupNum = GALVANIC_GROUPS[adjGroup] ?? 0;
-        if (matGroup > 0 && adjGroupNum > 0 && Math.abs(matGroup - adjGroupNum) > 1) {
+        if (checkGalvanicRisk(mat.material_group, adjGroup)) {
           warnings.push(`Galvanic risk with ${adjKey} (${adjGroup})`);
         }
       }
@@ -341,17 +330,4 @@ async function filterByCertification(
 
       return { ...m, ...annotations };
     });
-}
-
-/**
- * Check galvanic compatibility between two material groups.
- * Returns a warning string if there's a risk, or null if OK.
- */
-export function checkGalvanicRisk(group1: string, group2: string): string | null {
-  const g1 = GALVANIC_GROUPS[group1] ?? 0;
-  const g2 = GALVANIC_GROUPS[group2] ?? 0;
-  if (g1 > 0 && g2 > 0 && Math.abs(g1 - g2) > 1) {
-    return `Galvanic risk: ${group1} (group ${g1}) vs ${group2} (group ${g2})`;
-  }
-  return null;
 }

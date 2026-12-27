@@ -30,6 +30,8 @@ export interface ModelSnapshot {
     usage: string;
     quantity: number;
     spare_class: string | null;
+    /** BABA origin; absent in revisions recorded before it existed. The part's cost is internal and never recorded here. */
+    is_domestic?: boolean | null;
     materials_customized: boolean;
     materials: { material_id: string; material_code: string; is_default: boolean; is_standard: boolean }[];
     numbers: {
@@ -53,6 +55,8 @@ export interface ModelSnapshot {
   }>;
   /** Outline dimensions with a value; absent in revisions recorded before they existed */
   dimensions?: Array<{ key: string; label: string; kind: string; value_mm: number | null; value_text: string | null; sort_order: number }>;
+  /** Wetted areas per size for NSF 372; absent in older revisions */
+  wetted_areas?: Array<{ size_id: string; size: string; component_key: string; area_cm2: number; source: string }>;
   /** Data sheet formats chosen for the model; null = the defaults of the pump type. Absent in older revisions. */
   data_sheet_formats?: string[] | null;
   curves: Array<{
@@ -97,6 +101,7 @@ const MODEL_FIELDS: FieldSpec[] = [
   ['max_power_kw', 'Largest power', 'power'], ['max_temperature_c', 'Highest temperature', 'temp'],
   ['max_pressure_bar', 'Highest pressure', 'pressure'], ['weight_kg', 'Weight', 'mass'],
   ['doe_class', 'DOE class'], ['doe_basic_model', 'DOE basic model'], ['pei_cl', 'PEIcl'], ['pei_vl', 'PEIvl'],
+  ['manufactured_in_us', 'Made in the US'],
 ];
 const SIZE_FIELDS: FieldSpec[] = [
   ['size_designation', 'Size'], ['impeller_diameter_mm', 'Impeller diameter', 'length'], ['num_stages', 'Stages'],
@@ -105,7 +110,7 @@ const SIZE_FIELDS: FieldSpec[] = [
   ['min_flow_m3h', 'Lowest flow', 'flow'], ['max_flow_m3h', 'Highest flow', 'flow'], ['speed_rpm', 'Speed'],
   ['doe_basic_model', 'DOE basic model'], ['pei_cl', 'PEIcl'], ['pei_vl', 'PEIvl'],
 ];
-const PART_FIELDS: FieldSpec[] = [['usage', 'Use'], ['quantity', 'Quantity per pump'], ['spare_class', 'Spare class']];
+const PART_FIELDS: FieldSpec[] = [['usage', 'Use'], ['quantity', 'Quantity per pump'], ['spare_class', 'Spare class'], ['is_domestic', 'US origin']];
 const NUMBER_FIELDS: FieldSpec[] = [['external_number', 'Part number'], ['pattern_number', 'Pattern number'], ['revision', 'Part revision']];
 const CONSTRUCTION_FIELDS: FieldSpec[] = [['name', 'Name'], ['description', 'Description'], ['is_default', 'Default']];
 const HYDRAULIC_FIELDS: FieldSpec[] = [
@@ -198,6 +203,15 @@ export function compareModelSnapshots(before: ModelSnapshot, after: ModelSnapsho
       });
     },
   });
+
+  if (before.wetted_areas && after.wetted_areas) {
+    const where = (a: { component_key: string; size: string }) => `${a.component_key.replace(/_/g, ' ')}, size ${a.size}`;
+    eachPair(before.wetted_areas, after.wetted_areas, a => `${a.size_id}|${a.component_key}`, {
+      added: a => add('parts', where(a), 'Wetted area', null, `${a.area_cm2} cm²`),
+      removed: a => add('parts', where(a), 'Wetted area', `${a.area_cm2} cm²`, null),
+      both: (a, b) => { if (a.area_cm2 !== b.area_cm2) add('parts', where(b), 'Wetted area', `${a.area_cm2} cm²`, `${b.area_cm2} cm²`); },
+    });
+  }
 
   eachPair(before.constructions, after.constructions, c => c.code, {
     added: c => add('constructions', `Construction ${c.code}`, 'Construction added', null, c.name),
@@ -304,7 +318,7 @@ export async function takeSnapshot(modelId: string, db: Tx = prisma): Promise<Mo
   const model = await db.pumpModel.findUnique({
     where: { id: modelId },
     include: {
-      sizes: { orderBy: { sizeDesignation: 'asc' }, include: { curveSets: { include: { curves: true, hydraulic: true } } } },
+      sizes: { orderBy: { sizeDesignation: 'asc' }, include: { wettedAreas: { orderBy: { componentKey: 'asc' } }, curveSets: { include: { curves: true, hydraulic: true } } } },
       parts: {
         include: {
           componentDef: true,
@@ -334,6 +348,7 @@ export async function takeSnapshot(modelId: string, db: Tx = prisma): Promise<Mo
       min_stages: model.minStages, max_stages: model.maxStages, max_power_kw: num(model.maxPowerKw),
       max_temperature_c: num(model.maxTemperatureC), max_pressure_bar: num(model.maxPressureBar), weight_kg: num(model.weightKg),
       doe_class: model.doeClass, doe_basic_model: model.doeBasicModel, pei_cl: num(model.peiCl), pei_vl: num(model.peiVl),
+      manufactured_in_us: model.manufacturedInUs,
     },
     sizes: model.sizes.map(s => ({
       id: s.id, size_designation: s.sizeDesignation, impeller_diameter_mm: num(s.impellerDiameterMm), num_stages: s.numStages,
@@ -344,7 +359,7 @@ export async function takeSnapshot(modelId: string, db: Tx = prisma): Promise<Mo
     })),
     parts: [...model.parts].sort((a, b) => a.componentDef.displayOrder - b.componentDef.displayOrder).map(p => ({
       id: p.id, component_key: p.componentDef.componentKey, name: p.componentDef.displayName, usage: p.usage, quantity: p.quantity,
-      spare_class: p.spareClass, materials_customized: p.materialsCustomized,
+      spare_class: p.spareClass, is_domestic: p.isDomestic, materials_customized: p.materialsCustomized,
       materials: p.materials
         .map(m => ({ material_id: m.materialId, material_code: m.material.materialCode, is_default: m.isDefault, is_standard: m.isStandard }))
         .sort((a, b) => a.material_code.localeCompare(b.material_code)),
@@ -375,6 +390,9 @@ export async function takeSnapshot(modelId: string, db: Tx = prisma): Promise<Mo
     dimensions: model.dimensions.map(x => ({
       key: x.key, label: x.label, kind: x.kind, value_mm: num(x.valueMm), value_text: x.valueText, sort_order: x.sortOrder,
     })),
+    wetted_areas: model.sizes.flatMap(s => s.wettedAreas.map(a => ({
+      size_id: s.id, size: s.sizeDesignation, component_key: a.componentKey, area_cm2: Number(a.wettedAreaCm2), source: a.source,
+    }))),
     data_sheet_formats: Array.isArray(model.dataSheetFormats) ? (model.dataSheetFormats as string[]) : null,
     curves: model.sizes.flatMap(s => s.curveSets.map(c => ({
       id: c.id, size_id: s.id, size: s.sizeDesignation, speed_rpm: c.speedRpm, impeller_diameter_mm: Number(c.impellerDiameterMm),
@@ -503,6 +521,7 @@ export async function restoreRevision(modelId: string, revision: string, author:
             doeClass: m.doe_class as string | null, doeBasicModel: m.doe_basic_model as string | null,
             peiCl: m.pei_cl as number | null, peiVl: m.pei_vl as number | null,
           } : {}),
+          ...('manufactured_in_us' in m ? { manufacturedInUs: m.manufactured_in_us as boolean | null } : {}),
         },
       });
       for (const s of target.sizes) {
@@ -526,7 +545,7 @@ export async function restoreRevision(modelId: string, revision: string, author:
     if (sections.includes('parts')) {
       for (const p of target.parts) {
         if (!liveParts.has(p.id)) { kept.push(`${p.name} is no longer on the model's parts list and was not recreated`); continue; }
-        await tx.modelPart.update({ where: { id: p.id }, data: { usage: p.usage, quantity: p.quantity, spareClass: p.spare_class, materialsCustomized: p.materials_customized } });
+        await tx.modelPart.update({ where: { id: p.id }, data: { usage: p.usage, quantity: p.quantity, spareClass: p.spare_class, ...(p.is_domestic !== undefined ? { isDomestic: p.is_domestic } : {}), materialsCustomized: p.materials_customized } });
         await tx.modelPartMaterial.deleteMany({ where: { modelPartId: p.id } });
         const rows = p.materials.filter(m => materialIds.has(m.material_id));
         if (rows.length < p.materials.length) kept.push(`${p.name}: a material that no longer exists was left out`);
@@ -535,6 +554,12 @@ export async function restoreRevision(modelId: string, revision: string, author:
         }
       }
       for (const p of live.parts) if (!target.parts.some(x => x.id === p.id)) kept.push(`${p.name} was added later and is kept`);
+      if (target.wetted_areas) {
+        const rows = target.wetted_areas.filter(a => live.sizes.some(s => s.id === a.size_id));
+        // A size added since the revision keeps its areas
+        await tx.componentWettedArea.deleteMany({ where: { sizeId: { in: target.sizes.map(s => s.id) } } });
+        await tx.componentWettedArea.createMany({ data: rows.map(a => ({ sizeId: a.size_id, componentKey: a.component_key, wettedAreaCm2: a.area_cm2, source: a.source })) });
+      }
     }
 
     if (sections.includes('numbers')) {

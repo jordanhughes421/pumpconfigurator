@@ -50,31 +50,35 @@ export const COMPONENT_MATERIAL_MAP: ComponentMaterialMap = {
     },
     shaft: {
       materials: [
-        { code: 'CS_WCB', isDefault: true, costTier: 1 },
-        { code: 'SS_CF8M', isDefault: false, costTier: 3 },
-        { code: 'DSS_4A', isDefault: false, costTier: 4 },
+        { code: 'CS_1045', isDefault: true, costTier: 1 },
+        { code: 'AS_4140', isDefault: false, costTier: 2 },
+        { code: 'SS_410', isDefault: false, costTier: 2 },
+        { code: 'SS_316', isDefault: false, costTier: 3 },
+        { code: 'DSS_2205', isDefault: false, costTier: 4 },
       ],
     },
     shaft_sleeve: {
       materials: [
-        { code: 'SS_CF8M', isDefault: true, costTier: 3 },
-        { code: 'DSS_4A', isDefault: false, costTier: 4 },
+        { code: 'SS_316', isDefault: true, costTier: 3 },
+        { code: 'SS_410', isDefault: false, costTier: 2 },
+        { code: 'NITRONIC_60', isDefault: false, costTier: 4 },
+        { code: 'DSS_2205', isDefault: false, costTier: 4 },
       ],
     },
-    // Non-wetted bearings — limited material choices
+    // Bought-in and wrought parts: what the part is made of, never a casting grade
     bearing_radial_de: {
       materials: [
-        { code: 'CS_WCB', isDefault: true, costTier: 1 },
+        { code: 'BRG_STEEL_52100', isDefault: true, costTier: 1 },
       ],
     },
     bearing_radial_nde: {
       materials: [
-        { code: 'CS_WCB', isDefault: true, costTier: 1 },
+        { code: 'BRG_STEEL_52100', isDefault: true, costTier: 1 },
       ],
     },
     bearing_thrust: {
       materials: [
-        { code: 'CS_WCB', isDefault: true, costTier: 1 },
+        { code: 'BRG_STEEL_52100', isDefault: true, costTier: 1 },
       ],
     },
     bearing_housing: {
@@ -87,8 +91,10 @@ export const COMPONENT_MATERIAL_MAP: ComponentMaterialMap = {
     // Seal-area wetted + pressure boundary components
     mechanical_seal: {
       materials: [
-        { code: 'SS_CF8M', isDefault: true, costTier: 3 },
-        { code: 'DSS_4A', isDefault: false, costTier: 4 },
+        { code: 'SS_316', isDefault: true, costTier: 3 },
+        { code: 'DSS_2205', isDefault: false, costTier: 4 },
+        { code: 'SDSS_2507', isDefault: false, costTier: 5 },
+        { code: 'NI_C276', isDefault: false, costTier: 5 },
         { code: 'PKG_GRAPHITE', isDefault: false, costTier: 1 },
         { code: 'PKG_FOOD_GRADE', isDefault: false, costTier: 2 },
       ],
@@ -103,20 +109,22 @@ export const COMPONENT_MATERIAL_MAP: ComponentMaterialMap = {
     },
     casing_gasket: {
       materials: [
-        { code: 'CS_WCB', isDefault: true, costTier: 1 },
-        { code: 'SS_CF8M', isDefault: false, costTier: 3 },
+        { code: 'GSK_COMPRESSED_FIBER', isDefault: true, costTier: 1 },
+        { code: 'GSK_PTFE_ENVELOPE', isDefault: false, costTier: 2 },
+        { code: 'GSK_SPIRAL_316_GRAPH', isDefault: false, costTier: 3 },
+        { code: 'GSK_GRAPHITE_SHEET', isDefault: false, costTier: 2 },
       ],
     },
     impeller_key: {
       materials: [
-        { code: 'CS_WCB', isDefault: true, costTier: 1 },
-        { code: 'SS_CF8M', isDefault: false, costTier: 3 },
+        { code: 'CS_1045', isDefault: true, costTier: 1 },
+        { code: 'SS_316', isDefault: false, costTier: 3 },
       ],
     },
     impeller_nut: {
       materials: [
-        { code: 'CS_WCB', isDefault: true, costTier: 1 },
-        { code: 'SS_CF8M', isDefault: false, costTier: 3 },
+        { code: 'CS_1045', isDefault: true, costTier: 1 },
+        { code: 'SS_316', isDefault: false, costTier: 3 },
       ],
     },
     casing_drain_plug: {
@@ -138,12 +146,15 @@ export const COMPONENT_MATERIAL_MAP: ComponentMaterialMap = {
     // Non-wetted, non-pressure boundary
     coupling: {
       materials: [
-        { code: 'CS_WCB', isDefault: true, costTier: 1 },
+        { code: 'CS_1045', isDefault: true, costTier: 1 },
+        { code: 'AS_4140', isDefault: false, costTier: 2 },
+        { code: 'SS_316', isDefault: false, costTier: 3 },
       ],
     },
     coupling_guard: {
       materials: [
-        { code: 'CS_WCB', isDefault: true, costTier: 1 },
+        { code: 'CS_A36', isDefault: true, costTier: 1 },
+        { code: 'SS_316', isDefault: false, costTier: 3 },
       ],
     },
   },
@@ -179,9 +190,11 @@ export const COMPONENT_MATERIAL_MAP: ComponentMaterialMap = {
     },
     shaft: {
       materials: [
-        { code: 'CS_WCB', isDefault: true, costTier: 1 },
-        { code: 'SS_CF8M', isDefault: false, costTier: 3 },
-        { code: 'DSS_4A', isDefault: false, costTier: 4 },
+        { code: 'CS_1045', isDefault: true, costTier: 1 },
+        { code: 'AS_4140', isDefault: false, costTier: 2 },
+        { code: 'SS_410', isDefault: false, costTier: 2 },
+        { code: 'SS_316', isDefault: false, costTier: 3 },
+        { code: 'DSS_2205', isDefault: false, costTier: 4 },
       ],
     },
     wear_ring_casing: {

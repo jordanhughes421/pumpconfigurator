@@ -39,7 +39,7 @@ router.get('/:kind/template', async (req, res, next) => {
       return;
     }
     const format = req.query.format === 'csv' ? 'csv' : 'xlsx';
-    const file = await buildTemplate(kind, format, req.query.filled === '1', { book_id: req.query.book_id });
+    const file = await buildTemplate(kind, format, req.query.filled === '1', { book_id: req.query.book_id, sees_cost: seesCost(req.user?.role) });
     res.setHeader('Content-Type', file.contentType);
     res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
     res.send(file.body);
@@ -54,7 +54,7 @@ router.post('/:kind/preview', upload, async (req, res, next) => {
       res.status(403).json({ error: 'A price file is checked against internal costs, so only an admin can load one' });
       return;
     }
-    res.json(await previewImport(kindOf(req.params.kind), fileOf(req.body), { book_id: req.query.book_id }));
+    res.json(await previewImport(kindOf(req.params.kind), fileOf(req.body), { book_id: req.query.book_id, sees_cost: seesCost(req.user?.role) }));
   } catch (err) { sendError(err, res, next); }
 });
 
@@ -63,6 +63,7 @@ router.post('/:kind/apply', upload, async (req, res, next) => {
   try {
     const result = await applyImport(kindOf(req.params.kind), fileOf(req.body), {
       book_id: req.query.book_id,
+      sees_cost: seesCost(req.user?.role),
       skipErrors: req.query.skip_errors === '1',
     });
     res.status(result.applied ? 200 : 422).json(result);
