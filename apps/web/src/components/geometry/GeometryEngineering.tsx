@@ -3,11 +3,14 @@ import { Link } from 'react-router-dom';
 import * as d3 from 'd3';
 import {
   SHOP_MODIFICATIONS, applyCalibration, applyEffectToCurve, calibrate, designChecks, impellerDims, modificationEffect,
-  isDoubleSuctionType, predictPerformance, specificSpeed, voluteDims, NQ_TO_NS_US,
-  type Calibration, type CheckStatus, type CurvePoint, type DesignCheck, type Prediction, type ShopModificationKind,
+  isDoubleSuctionType, predictPerformance, specificSpeed, throatCount, voluteDims, NQ_TO_NS_US,
+  type Calibration, type CheckStatus, type CurvePoint, type DesignCheck, type GeometryChange, type Prediction, type ShopModificationKind,
 } from '@magnum-opus/shared';
 import { apiGet, apiPost } from '../../lib/api';
+import { useMorph } from '../../lib/motion';
 import { useUnits, type UnitFormat } from '../../lib/units';
+import { FlowLab } from './FlowLab';
+import { ImpellerPlanSketch, VolutePlanSketch, type ImpellerSketchDims, type VoluteSketchDims } from './Sketches';
 import { UnitInput } from '../UnitInput';
 import type { GeometryTestResult, ImpellerGeometry, VoluteGeometry } from '../../stores/geometryStore';
 
@@ -112,6 +115,7 @@ export function GeometryEngineering({ focus, impeller, volute, modelId, nextSeq,
     () => (imp && vol && speedRpm > 0 ? predictPerformance(impellerDims(asRecord(imp)), voluteDims(asRecord(vol)), speedRpm, { doubleSuction }) : null),
     [imp, vol, speedRpm, doubleSuction],
   );
+  const flowDims = useMemo(() => (imp && vol ? { imp: impellerDims(asRecord(imp)), vol: voluteDims(asRecord(vol)) } : null), [imp, vol]);
   const calibrated = calibration.n > 0 && useCalibration;
   const prediction = raw?.ok ? (calibrated ? applyCalibration(raw.prediction, calibration) : raw.prediction) : null;
 
@@ -240,6 +244,10 @@ export function GeometryEngineering({ focus, impeller, volute, modelId, nextSeq,
         ) : null}
       </div>
 
+      {prediction && raw?.ok && flowDims && (
+        <FlowLab imp={flowDims.imp} vol={flowDims.vol} prediction={prediction} geometric={raw.prediction} doubleSuction={doubleSuction} />
+      )}
+
       <ChecksCard u={u} checks={checks} duty={duty} doubleSuction={doubleSuction} />
 
       {raw?.ok && imp && vol && (
@@ -297,6 +305,26 @@ function checkBand(c: DesignCheck, u: UnitFormat): string {
   return '';
 }
 
+/** Where the value lies against the usual range (the green part). */
+function CheckGauge({ check: c }: { check: DesignCheck }) {
+  // With one limit only, the other side is open: the green runs to the end of the scale
+  const low = c.low ?? 0;
+  const span = c.high != null ? c.high - low : Math.max(Math.abs(low), Math.abs(c.value - low), 1e-6);
+  const high = c.high ?? low + span;
+  const from = c.low == null ? Math.min(low, c.value) : Math.min(low - span / 2, c.value);
+  const to = c.high == null ? Math.max(high, c.value) : Math.max(high + span / 2, c.value);
+  const at = (v: number) => ((v - from) / (to - from)) * 100;
+  return (
+    <span className="relative block h-3 w-28 self-center" aria-hidden="true">
+      <span className="absolute inset-x-0 top-[5px] h-0.5 rounded bg-zinc-700" />
+      <span className="absolute top-1 h-1 rounded bg-emerald-700" style={{ left: `${at(low)}%`, width: `${at(high) - at(low)}%` }} />
+      <span className="anim-gauge absolute inset-0" style={{ transform: `translateX(${at(c.value)}%)` }}>
+        <span className={`absolute -left-1 top-0.5 h-2 w-2 rounded-full ring-2 ring-zinc-900 ${STATUS_STYLE[c.status].dot}`} />
+      </span>
+    </span>
+  );
+}
+
 function ChecksCard({ u, checks, duty, doubleSuction }: {
   u: UnitFormat; checks: DesignCheck[];
   duty: { speedRpm: number; qBepM3h: number; hBepM: number; source: 'tested' | 'predicted' } | null;
@@ -342,6 +370,7 @@ function ChecksCard({ u, checks, duty, doubleSuction }: {
                       <span className="text-sm font-mono text-zinc-100">{checkValue(c, c.value, u)}</span>
                       {band && <span className="text-xs text-zinc-500">usual {band}</span>}
                       <span className={`text-xs ${s.text} sm:ml-auto`}>{s.word}</span>
+                      {band && <CheckGauge check={c} />}
                     </div>
                     <p className="text-xs text-zinc-400 mt-0.5">{c.note}</p>
                     <p className="text-[11px] text-zinc-600 mt-0.5">{c.basis}</p>
@@ -464,6 +493,7 @@ function WhatIf({ u, focus, imp, vol, speedRpm, doubleSuction, baseline, nextSeq
                 <Tile label="Power" value={pctChange(effect.ratios.power)} />
                 <Tile label="NPSHr at the same flow" value={pctChange(effect.ratios.npshr)} />
               </div>
+              <ModifiedSketch key={kind} focus={focus} imp={imp} vol={vol} changes={effect.changes} />
               {effect.notes.map(note => <p key={note} className="text-xs text-zinc-400">{note}</p>)}
             </div>
             <div className="min-w-0">
@@ -483,6 +513,30 @@ function WhatIf({ u, focus, imp, vol, speedRpm, doubleSuction, baseline, nextSeq
   );
 }
 
+/** The part with the change marked on it in amber, growing from how it is now. */
+function ModifiedSketch({ focus, imp, vol, changes }: { focus: 'impeller' | 'volute'; imp: ImpellerGeometry; vol: VoluteGeometry; changes: GeometryChange[] }) {
+  const after = (field: string) => changes.find(c => c.field === field)?.after;
+  if (focus === 'impeller') {
+    const i = impellerDims(asRecord(imp));
+    const b1 = [i.beta1HubDeg, i.beta1ShroudDeg].filter((b): b is number => b != null);
+    const now: ImpellerSketchDims = {
+      d2: i.d2Mm, b2: i.b2Mm, d1: i.d1Mm, dHub: i.dHubMm, z: i.z, wrap: i.thetaWrapDeg, t2: i.t2Mm, beta2: i.beta2Deg,
+      beta1: b1.length ? b1.reduce((a, b) => a + b, 0) / b1.length : null,
+      d2Marked: i.d2Mm, d1Marked: i.d1Mm,
+    };
+    return (
+      <ImpellerPlanSketch from={now} g={{
+        ...now, t2: after('t2Mm') ?? now.t2, d2Marked: after('d2MaxMm') ?? now.d2, d1Marked: after('d1Mm') ?? now.d1,
+      }} />
+    );
+  }
+  const v = voluteDims(asRecord(vol));
+  const now: VoluteSketchDims = { d3: v.d3Mm, a3: v.a3Mm2, b3: v.b3Mm, throats: throatCount(v), d2: n(imp.d2MaxMm), d3Marked: v.d3Mm };
+  const d3 = after('d3Mm');
+  // Chipping the cutwater leaves the casing wall where it is; opening the throat moves it out
+  return <VolutePlanSketch from={now} g={d3 ? { ...now, d3Marked: d3 } : { ...now, a3: after('a3Mm2') ?? now.a3 }} />;
+}
+
 // --- Chart ------------------------------------------------------------------------
 
 interface ChartPoint { q: number; h: number; eta: number }
@@ -497,6 +551,9 @@ function PredictionChart({ u, predicted, tested, modified, bep, baselineName = '
   baselineName?: string;
 }) {
   const W = 640, H = 300, m = { top: 14, right: 46, bottom: 38, left: 46 };
+  // Curves slide to their new shape; a modified curve sets off from the one it changes
+  const shown = useMorph(predicted);
+  const shownModified = useMorph(modified ?? predicted, { from: predicted });
   const all = [...predicted, ...(tested ?? []), ...(modified ?? [])];
   if (predicted.length < 2) return null;
   const x = d3.scaleLinear().domain([0, (d3.max(all, p => u.to(p.q, 'flow')) ?? 1) * 1.02]).range([m.left, W - m.right]).nice();
@@ -526,17 +583,17 @@ function PredictionChart({ u, predicted, tested, modified, bep, baselineName = '
         <text x={m.left} y={10} fontSize="10" fill={HEAD} textAnchor="middle">{u.label('head')}</text>
         <text x={W - m.right} y={10} fontSize="10" fill={EFF} textAnchor="middle">%</text>
         <text x={(m.left + W - m.right) / 2} y={H - 6} fontSize="10" fill={TICK} textAnchor="middle">Flow ({u.label('flow')})</text>
-        <path d={eff(predicted) ?? ''} fill="none" stroke={EFF} strokeWidth="1.5" strokeDasharray="5 4" />
-        <path d={head(predicted) ?? ''} fill="none" stroke={HEAD} strokeWidth="2" />
-        {modified && <path d={eff(modified) ?? ''} fill="none" stroke={MOD} strokeWidth="1.5" strokeDasharray="5 4" opacity="0.8" />}
-        {modified && <path d={head(modified) ?? ''} fill="none" stroke={MOD} strokeWidth="2" />}
+        <path d={eff(shown) ?? ''} fill="none" stroke={EFF} strokeWidth="1.5" strokeDasharray="5 4" />
+        <path d={head(shown) ?? ''} pathLength={1} className="anim-draw" fill="none" stroke={HEAD} strokeWidth="2" />
+        {modified && <path d={eff(shownModified) ?? ''} fill="none" stroke={MOD} strokeWidth="1.5" strokeDasharray="5 4" opacity="0.8" />}
+        {modified && <path d={head(shownModified) ?? ''} fill="none" stroke={MOD} strokeWidth="2" />}
         {tested?.map((p, k) => (
           <g key={k}>
             <circle cx={x(u.to(p.q, 'flow'))} cy={y(u.to(p.h, 'head'))} r="3" fill="#18181b" stroke="#e4e4e7" strokeWidth="1.5" />
             {p.eta > 0 && <circle cx={x(u.to(p.q, 'flow'))} cy={ye(p.eta)} r="2" fill={EFF} opacity="0.7" />}
           </g>
         ))}
-        {bep && <circle cx={x(u.to(bep.q, 'flow'))} cy={y(u.to(bep.h, 'head'))} r="4.5" fill={HEAD} stroke="#18181b" strokeWidth="1.5" />}
+        {bep && <circle className="anim-dot" cx={x(u.to(bep.q, 'flow'))} cy={y(u.to(bep.h, 'head'))} r="4.5" fill={HEAD} stroke="#18181b" strokeWidth="1.5" />}
       </svg>
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-zinc-400">
         {legend.map(l => (

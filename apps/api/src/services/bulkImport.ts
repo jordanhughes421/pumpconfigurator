@@ -22,14 +22,15 @@ import {
 import { knownTypeCodes } from './pumpTypes.js';
 import { MODEL_KEYS, PUMP_COLUMNS, SIZE_KEYS, planPumps, type ExistingCatalog } from './importPumps.js';
 import {
-  PARTS_LIST_COLUMNS, PART_NUMBER_COLUMNS, planPartNumbers, planPartsList, type ExistingModelPart, type ExistingPart,
+  PARTS_LIST_COLUMNS, PART_NUMBER_COLUMNS, WETTED_AREA_COLUMNS, planPartNumbers, planPartsList, planWettedAreas,
+  type ExistingModelPart, type ExistingPart, type ExistingWettedArea,
 } from './importParts.js';
 
 import { DRIVE_COLUMNS, MOTOR_COLUMNS, planDrivers, type DriverRecord } from './importDrivers.js';
 
 type Tx = Prisma.TransactionClient;
 
-export const IMPORT_KINDS = ['pumps', 'materials', 'motors', 'drives', 'parts_list', 'part_numbers', 'prices'] as const;
+export const IMPORT_KINDS = ['pumps', 'materials', 'motors', 'drives', 'parts_list', 'part_numbers', 'wetted_areas', 'prices'] as const;
 export type ImportKind = (typeof IMPORT_KINDS)[number];
 
 export interface KindInfo {
@@ -238,7 +239,7 @@ export const KINDS: Record<ImportKind, KindInfo> = {
   parts_list: {
     key: 'parts_list',
     label: 'Parts lists',
-    description: 'For each model: which parts it uses, the quantity per pump and the spare class.',
+    description: 'For each model: which parts it uses, the quantity per pump, the spare class, and the origin and cost BABA needs.',
     matching: 'Rows are matched on model and part name. The parts list of a model is first built in Model setup; the import then updates it.',
     columns: PARTS_LIST_COLUMNS,
   },
@@ -248,6 +249,13 @@ export const KINDS: Record<ImportKind, KindInfo> = {
     description: 'Your own part numbers, pattern numbers and revisions for the numbered parts of each model.',
     matching: 'Rows are matched on model, part name and material. Part numbers are first generated in Model setup; the import then fills in your numbers. A part shared between models is updated once, for all of them.',
     columns: PART_NUMBER_COLUMNS,
+  },
+  wetted_areas: {
+    key: 'wetted_areas',
+    label: 'Wetted areas',
+    description: 'The surface of each wetted part per pump size, for the NSF 372 lead average.',
+    matching: 'Rows are matched on model, size and part name. A row with no size applies to every size of the model. The parts list of a model is first built in Model setup.',
+    columns: WETTED_AREA_COLUMNS,
   },
   prices: {
     key: 'prices',
@@ -413,6 +421,7 @@ const MODEL_FIELDS: Record<(typeof MODEL_KEYS)[number], string> = {
   suction_size_mm: 'suctionSizeMm', discharge_size_mm: 'dischargeSizeMm', max_stages: 'maxStages', max_power_kw: 'maxPowerKw',
   max_temperature_c: 'maxTemperatureC', max_pressure_bar: 'maxPressureBar', weight_kg: 'weightKg',
   doe_class: 'doeClass', doe_basic_model: 'doeBasicModel', pei_cl: 'peiCl', pei_vl: 'peiVl',
+  manufactured_in_us: 'manufacturedInUs',
 };
 const SIZE_FIELDS: Record<(typeof SIZE_KEYS)[number], string> = {
   impeller_diameter_mm: 'impellerDiameterMm', speed_rpm: 'speedRpm', num_stages: 'numStages', rated_flow_m3h: 'ratedFlowM3h',
@@ -453,14 +462,39 @@ async function currentCatalog(): Promise<{ catalog: ExistingCatalog; rows: Recor
   return { catalog, rows };
 }
 
-async function currentModelParts(): Promise<ExistingModelPart[]> {
+async function currentModelParts(withCost: boolean): Promise<ExistingModelPart[]> {
   const parts = await prisma.modelPart.findMany({
     include: { model: true, componentDef: true },
     orderBy: [{ model: { modelCode: 'asc' } }, { componentDef: { displayOrder: 'asc' } }],
   });
   return parts.map(p => ({
     id: p.id, model_code: p.model.modelCode, component_key: p.componentDef.componentKey, component_name: p.componentDef.displayName,
-    values: { usage: p.usage, quantity: p.quantity, spare_class: p.spareClass, notes: p.notes },
+    values: {
+      usage: p.usage, quantity: p.quantity, spare_class: p.spareClass, notes: p.notes, is_domestic: p.isDomestic,
+      component_cost: withCost ? num(p.componentCost) : null,
+    },
+  }));
+}
+
+/** Every wetted part a model uses, once per size, with or without an area. */
+async function currentWettedAreas(): Promise<ExistingWettedArea[]> {
+  const models = await prisma.pumpModel.findMany({
+    orderBy: { modelCode: 'asc' },
+    include: {
+      sizes: { orderBy: { impellerDiameterMm: 'asc' }, include: { wettedAreas: true } },
+      parts: {
+        where: { usage: { not: 'not_used' }, componentDef: { isWetted: true } },
+        include: { componentDef: true },
+        orderBy: { componentDef: { displayOrder: 'asc' } },
+      },
+    },
+  });
+  return models.flatMap(m => m.sizes.flatMap(s => {
+    const areas = new Map(s.wettedAreas.map(a => [a.componentKey, Number(a.wettedAreaCm2)]));
+    return m.parts.map(p => ({
+      id: p.id, model_code: m.modelCode, component_key: p.componentDef.componentKey, component_name: p.componentDef.displayName,
+      size_id: s.id, size_designation: s.sizeDesignation, values: { wetted_area_cm2: areas.get(p.componentDef.componentKey) ?? null },
+    }));
   }));
 }
 
@@ -485,6 +519,8 @@ async function currentParts(): Promise<ExistingPart[]> {
 
 export interface ImportOptions {
   book_id?: unknown;
+  /** False when the person may not see or load internal cost. */
+  sees_cost?: boolean;
 }
 
 interface Planned {
@@ -606,11 +642,12 @@ const HANDLERS: Record<ImportKind, KindHandler> = {
   },
 
   parts_list: {
-    async current() {
-      return (await currentModelParts()).map(p => ({ model_code: p.model_code, component: p.component_name, ...p.values, spare_class: p.values.spare_class ?? 'none' }));
+    async current(opts) {
+      return (await currentModelParts(opts.sees_cost !== false)).map(p => ({ model_code: p.model_code, component: p.component_name, ...p.values, spare_class: p.values.spare_class ?? 'none' }));
     },
-    async plan(rows) {
-      const { plan, ops } = planPartsList(rows, await currentModelParts());
+    async plan(rows, opts) {
+      const seesCost = opts.sees_cost !== false;
+      const { plan, ops } = planPartsList(rows, await currentModelParts(seesCost), { seesCost });
       return {
         plan,
         async save(tx, lines) {
@@ -620,8 +657,31 @@ const HANDLERS: Record<ImportKind, KindHandler> = {
             if ('usage' in set) data.usage = set.usage;
             if ('quantity' in set) data.quantity = set.quantity;
             if ('spare_class' in set) data.spareClass = set.spare_class === 'none' ? null : set.spare_class;
+            if ('is_domestic' in set) data.isDomestic = set.is_domestic;
+            if ('component_cost' in set) data.componentCost = set.component_cost;
             if ('notes' in set) data.notes = set.notes;
             await tx.modelPart.update({ where: { id }, data });
+          }
+        },
+      };
+    },
+  },
+
+  wetted_areas: {
+    async current() {
+      return (await currentWettedAreas()).map(a => ({ model_code: a.model_code, size_designation: a.size_designation, component: a.component_name, ...a.values }));
+    },
+    async plan(rows) {
+      const { plan, ops } = planWettedAreas(rows, await currentWettedAreas());
+      return {
+        plan,
+        async save(tx, lines) {
+          for (const { size_id: sizeId, component_key: componentKey, wetted_area_cm2: wettedAreaCm2 } of lines.flatMap(line => ops.get(line)!)) {
+            await tx.componentWettedArea.upsert({
+              where: { sizeId_componentKey: { sizeId, componentKey } },
+              update: { wettedAreaCm2, source: 'import' },
+              create: { sizeId, componentKey, wettedAreaCm2, source: 'import' },
+            });
           }
         },
       };
@@ -759,7 +819,7 @@ export async function writeTemplateWorkbook(info: KindInfo, rows: Array<Record<s
 /** Catalog records a column must name exactly, offered as pick lists. */
 async function catalogLists(kind: ImportKind): Promise<TemplateLists> {
   const lists: TemplateLists = {};
-  if (kind === 'parts_list' || kind === 'part_numbers') {
+  if (kind === 'parts_list' || kind === 'part_numbers' || kind === 'wetted_areas') {
     lists.model_code = (await prisma.pumpModel.findMany({ select: { modelCode: true }, orderBy: { modelCode: 'asc' } })).map(m => m.modelCode);
   }
   // Standard and custom pump types that have a parts list

@@ -8,7 +8,7 @@ import {
   IMPORT_KINDS, KINDS, columnChoices, planMaterials, planPrices, readFileTable, writeTemplateWorkbook, type MaterialRecord, type PriceableItem,
 } from './bulkImport.js';
 import { defaultOrientation, planPumps, type ExistingCatalog } from './importPumps.js';
-import { planPartNumbers, planPartsList, type ExistingModelPart, type ExistingPart } from './importParts.js';
+import { planPartNumbers, planPartsList, planWettedAreas, type ExistingModelPart, type ExistingWettedArea, type ExistingPart } from './importParts.js';
 import { planDrivers, type DriverRecord } from './importDrivers.js';
 
 describe('parseCsv', () => {
@@ -300,6 +300,52 @@ describe('planPartsList', () => {
     expect(plan[0].issues[0].message).toMatch(/Build the parts list in Model setup first/);
     expect(plan[1].issues[0].message).toMatch(/has no part called "Flux capacitor"/);
     expect(plan[2].issues.map(i => i.column)).toEqual(['model_code', 'component']);
+  });
+});
+
+describe('part origin and cost in the parts list', () => {
+  const existing: ExistingModelPart[] = [
+    { id: 'p1', model_code: 'ES-6x4', component_key: 'impeller', component_name: 'Impeller', values: { usage: 'standard', quantity: 1, spare_class: null, notes: null, is_domestic: null, component_cost: null } },
+  ];
+  const rows = () => [row(2, { model_code: 'ES-6x4', component: 'Impeller', is_domestic: false, component_cost: 480 })];
+  it('loads both, a "no" included', () => {
+    expect(planPartsList(rows(), existing).ops.get(2)).toEqual({ id: 'p1', set: { is_domestic: false, component_cost: 480 } });
+  });
+  it('refuses costs from someone who may not see them', () => {
+    const { plan, ops } = planPartsList(rows(), existing, { seesCost: false });
+    expect(plan[0].issues[0]).toMatchObject({ column: 'component_cost', message: expect.stringMatching(/Only an admin/) });
+    expect(ops.size).toBe(0);
+  });
+});
+
+describe('planWettedAreas', () => {
+  const at = (size: string, area: number | null): ExistingWettedArea => ({
+    id: 'p1', model_code: 'ES-6x4', component_key: 'impeller', component_name: 'Impeller', size_id: size, size_designation: size, values: { wetted_area_cm2: area },
+  });
+  const existing = [at('A', null), at('B', 900)];
+  it('adds, changes and leaves areas alone', () => {
+    const { plan, ops } = planWettedAreas([
+      row(2, { model_code: 'ES-6x4', size_designation: 'a', component: 'impeller', wetted_area_cm2: 850.123 }),
+      row(3, { model_code: 'ES-6x4', size_designation: 'B', component: 'Impeller', wetted_area_cm2: 900 }),
+    ], existing);
+    expect(plan.map(p => p.action)).toEqual(['create', 'unchanged']);
+    expect(ops.get(2)).toEqual([{ size_id: 'A', component_key: 'impeller', wetted_area_cm2: 850.12 }]);
+  });
+  it('applies a row without a size to every size, except where a row names the size', () => {
+    const { ops } = planWettedAreas([
+      row(2, { model_code: 'ES-6x4', component: 'Impeller', wetted_area_cm2: 700 }),
+      row(3, { model_code: 'ES-6x4', size_designation: 'B', component: 'Impeller', wetted_area_cm2: 950 }),
+    ], existing);
+    expect(ops.get(2)!.map(o => o.size_id)).toEqual(['A']);
+    expect(ops.get(3)!.map(o => o.size_id)).toEqual(['B']);
+  });
+  it('skips a row without an area and reports an unknown size', () => {
+    const { plan } = planWettedAreas([
+      row(2, { model_code: 'ES-6x4', size_designation: 'A', component: 'Impeller', wetted_area_cm2: null }),
+      row(3, { model_code: 'ES-6x4', size_designation: 'C', component: 'Impeller', wetted_area_cm2: 1 }),
+    ], existing);
+    expect(plan[0].action).toBe('skip');
+    expect(plan[1].issues[0].message).toMatch(/no size called "C"/);
   });
 });
 

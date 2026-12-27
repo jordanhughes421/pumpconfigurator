@@ -37,6 +37,7 @@ export const PUMP_COLUMNS: ColumnDef[] = [
   { key: 'doe_basic_model', header: 'DOE basic model', type: 'text', max: 100, help: 'Basic model number the model is certified to DOE under.', example: 'ES-6x4-13-18', aliases: ['basic model', 'basic model number'] },
   { key: 'pei_cl', header: 'PEIcl', type: 'number', min: 0.01, max: 9.99, help: 'Constant load PEI of the model, as rated by you. Not calculated by the app.', example: 0.93, aliases: ['pei cl', 'pei constant load'] },
   { key: 'pei_vl', header: 'PEIvl', type: 'number', min: 0.01, max: 9.99, help: 'Variable load PEI of the model, as rated by you.', example: 0.46, aliases: ['pei vl', 'pei variable load'] },
+  { key: 'manufactured_in_us', header: 'Made in the US', type: 'boolean', help: 'yes when the bare pump is manufactured in the United States. BABA needs it.', example: 'yes', aliases: ['manufactured in us', 'us made'] },
   { key: 'size_doe_basic_model', header: 'Size DOE basic model', type: 'text', max: 100, help: 'Only when this size has its own basic model, such as another nominal speed. Blank uses the model value.' },
   { key: 'size_pei_cl', header: 'Size PEIcl', type: 'number', min: 0.01, max: 9.99, help: 'Only when this size has its own constant load PEI. Blank uses the model value.' },
   { key: 'size_pei_vl', header: 'Size PEIvl', type: 'number', min: 0.01, max: 9.99, help: 'Only when this size has its own variable load PEI. Blank uses the model value.' },
@@ -46,7 +47,7 @@ export const PUMP_COLUMNS: ColumnDef[] = [
 ];
 
 export const SIZE_KEYS = ['impeller_diameter_mm', 'speed_rpm', 'num_stages', 'rated_flow_m3h', 'rated_head_m', 'rated_efficiency', 'rated_power_kw', 'rated_npshr_m', 'min_flow_m3h', 'max_flow_m3h', 'size_doe_basic_model', 'size_pei_cl', 'size_pei_vl'] as const;
-export const MODEL_KEYS = ['max_impeller_mm', 'min_impeller_mm', 'rated_speed_rpm', 'frame_size', 'suction_size_mm', 'discharge_size_mm', 'max_stages', 'max_power_kw', 'max_temperature_c', 'max_pressure_bar', 'weight_kg', 'doe_class', 'doe_basic_model', 'pei_cl', 'pei_vl'] as const;
+export const MODEL_KEYS = ['max_impeller_mm', 'min_impeller_mm', 'rated_speed_rpm', 'frame_size', 'suction_size_mm', 'discharge_size_mm', 'max_stages', 'max_power_kw', 'max_temperature_c', 'max_pressure_bar', 'weight_kg', 'doe_class', 'doe_basic_model', 'pei_cl', 'pei_vl', 'manufactured_in_us'] as const;
 const FAMILY_KEYS = ['flow_regime', 'orientation', 'staging'] as const;
 
 type Values = Record<string, CellValue>;

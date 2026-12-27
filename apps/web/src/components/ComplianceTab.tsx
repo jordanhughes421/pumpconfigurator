@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 import { useUnits } from '../lib/units';
 import { humanize, humanizeText } from '../lib/labels';
@@ -136,7 +137,12 @@ export function ComplianceTab({ config, onFix }: Props) {
                           <span className="block text-xs text-zinc-400 mt-0.5">{humanizeText(m.suggestion)}</span>
                         )}
                         {!simple && <span className="block text-[10px] font-mono text-zinc-500 mt-1 break-all" title="Rule code">{m.code}</span>}
-                        {onFix && (
+                        {/* "Not evaluated" lacks data of the model, which no choice on this pump can supply */}
+                        {m.code.endsWith('_NOT_EVALUATED') ? (
+                          <Link to={`/catalog/models/${config.pumpSize.model.id}?tab=certification`} className="block text-xs text-blue-400 hover:text-blue-300 mt-1">
+                            Open certification data {'\u2192'}
+                          </Link>
+                        ) : onFix && (
                           <button
                             type="button"
                             onClick={() => onFix(m.area ?? 'materials')}
