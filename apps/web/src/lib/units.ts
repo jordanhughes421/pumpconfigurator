@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { create } from 'zustand';
 
 /**
@@ -108,5 +109,6 @@ export function unitFormat(system: UnitSystem): UnitFormat {
 
 /** Converters and labels for the unit system currently selected in the header. */
 export function useUnits(): UnitFormat {
-  return unitFormat(useUnitStore((s) => s.system));
+  const system = useUnitStore((s) => s.system);
+  return useMemo(() => unitFormat(system), [system]);
 }

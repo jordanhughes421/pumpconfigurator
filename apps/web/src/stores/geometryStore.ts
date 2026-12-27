@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { apiGet, apiPost, apiPut, apiDelete } from '../lib/api';
+import { apiGet, apiPost, apiPutEdit, apiDelete, isEditConflict } from '../lib/api';
 
 export interface ModelSummary {
   id: string;
@@ -268,7 +268,13 @@ export const useGeometryStore = create<GeometryState>((set, get) => ({
   },
 
   updateImpeller: async (id, data) => {
-    const updated = await apiPut<ImpellerGeometry>(`/api/geometry/impellers/${id}`, data);
+    let updated: ImpellerGeometry;
+    try {
+      updated = await apiPutEdit<ImpellerGeometry>(`/api/geometry/impellers/${id}`, data, get().impellers.find(i => i.id === id));
+    } catch (err) {
+      if (isEditConflict(err)) await get().fetchImpellers();
+      throw err;
+    }
     set({ impellers: get().impellers.map(i => i.id === id ? { ...i, ...updated } : i) });
   },
 
@@ -286,7 +292,13 @@ export const useGeometryStore = create<GeometryState>((set, get) => ({
   },
 
   updateVolute: async (id, data) => {
-    const updated = await apiPut<VoluteGeometry>(`/api/geometry/volutes/${id}`, data);
+    let updated: VoluteGeometry;
+    try {
+      updated = await apiPutEdit<VoluteGeometry>(`/api/geometry/volutes/${id}`, data, get().volutes.find(v => v.id === id));
+    } catch (err) {
+      if (isEditConflict(err)) await get().fetchVolutes();
+      throw err;
+    }
     set({ volutes: get().volutes.map(v => v.id === id ? { ...v, ...updated } : v) });
   },
 

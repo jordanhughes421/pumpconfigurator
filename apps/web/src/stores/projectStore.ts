@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
+import { apiDelete, apiGet, apiPost, apiPutEdit, isEditConflict } from '../lib/api';
 import type { CertificationCode } from '@magnum-opus/shared';
 
 export interface ProjectSummary {
@@ -101,7 +101,14 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   updateProject: async (id, data) => {
-    const updated = await apiPut<ProjectDetail>(`/api/projects/${id}`, data);
+    const shown = get().activeProject?.id === id ? get().activeProject : get().projects.find(p => p.id === id);
+    let updated: ProjectDetail;
+    try {
+      updated = await apiPutEdit<ProjectDetail>(`/api/projects/${id}`, data, shown);
+    } catch (err) {
+      if (isEditConflict(err) && get().activeProject?.id === id) await get().fetchProject(id);
+      throw err;
+    }
     // Re-fetch to get full detail with configurations
     if (get().activeProject?.id === id) {
       await get().fetchProject(id);

@@ -26,7 +26,7 @@ import { PrismaClient } from '@prisma/client';
 //
 // Source: Magnum Opus Section 1.8 "Certification Impact on Material Selection" tables.
 
-export async function importMaterialCertifications(prisma: PrismaClient): Promise<number> {
+export async function importMaterialCertifications(_prisma: PrismaClient): Promise<number> {
   console.warn('⚠️  Full material-certification mappings import not yet available — using sample data only');
   console.warn('   Source needed: Magnum Opus Section 1.8 certification constraint tables');
   return 0;

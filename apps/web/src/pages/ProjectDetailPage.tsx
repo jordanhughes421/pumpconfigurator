@@ -16,7 +16,7 @@ import { usePersistentState } from '../lib/usePersistentState';
 
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
-  const { activeProject, loading, fetchProject, duplicateProject, updateProject, deleteProject } = useProjectStore();
+  const { activeProject, fetchProject, duplicateProject, updateProject, deleteProject } = useProjectStore();
   useDocumentTitle(activeProject?.name ?? 'Project');
   const [pumpQuery, setPumpQuery] = useState('');
   const [pumpType, setPumpType] = useState('');

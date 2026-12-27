@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
+import { apiDelete, apiGet, apiPost, apiPut, apiPutEdit, isEditConflict } from '../lib/api';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { humanize } from '../lib/labels';
 import { money } from '../lib/money';
@@ -231,11 +231,13 @@ export function QuotePage() {
       return true;
     } catch (e) {
       setError((e as Error).message);
+      // Show what the other person made of it
+      if (isEditConflict(e)) await apiGet<QuoteData>(base).then(setData, () => {});
       return false;
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [base]);
 
   // Marked won here: a small moment for a won job
   const order = useRef<HTMLDivElement>(null);
@@ -281,12 +283,12 @@ export function QuotePage() {
 
   const saveText = (key: string, current: string | null) => (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const next = e.target.value.trim();
-    if (next !== (current ?? '')) run(() => apiPut<QuoteData>(base, { [key]: next || null }));
+    if (next !== (current ?? '')) run(() => apiPutEdit<QuoteData>(base, { [key]: next || null }, q));
   };
   const saveNumber = (key: string, current: number) => (e: React.FocusEvent<HTMLInputElement>) => {
     const next = Number(e.target.value);
     if (e.target.value.trim() === '' || !Number.isFinite(next)) { e.target.value = String(current); return; }
-    if (next !== current) run(() => apiPut<QuoteData>(base, { [key]: next })).then(ok => { if (!ok) e.target.value = String(current); });
+    if (next !== current) run(() => apiPutEdit<QuoteData>(base, { [key]: next }, q)).then(ok => { if (!ok) e.target.value = String(current); });
   };
 
   const issue = async (overrideReason?: string) => {
@@ -396,7 +398,7 @@ export function QuotePage() {
               <input key={`d-${q.discount_pct}`} type="number" min={0} max={100} step={0.5} defaultValue={q.discount_pct} disabled={!!locked} onBlur={saveNumber('discount_pct', q.discount_pct)} className={field} />
             </label>
             <label className={label}>Status
-              <select value={q.status} disabled={busy} onChange={e => run(() => apiPut<QuoteData>(base, { status: e.target.value }))} className={field}>
+              <select value={q.status} disabled={busy} onChange={e => run(() => apiPutEdit<QuoteData>(base, { status: e.target.value }, q))} className={field}>
                 {Object.entries(QUOTE_STATUS_LABELS).map(([k, text]) => (
                   <option key={k} value={k} disabled={(k === 'draft') !== (data.revisions.length === 0) && k !== q.status}>{text}</option>
                 ))}
@@ -651,7 +653,7 @@ export function QuotePage() {
                             onBlur={e => {
                               const n = Number(e.target.value);
                               if (!Number.isInteger(n) || n < 1) { e.target.value = String(l.quantity); return; }
-                              if (n !== l.quantity) run(() => apiPut<QuoteData>(`${base}/lines`, { configuration_id: l.configuration_id, quantity: n }));
+                              if (n !== l.quantity) run(() => apiPutEdit<QuoteData>(`${base}/lines`, { configuration_id: l.configuration_id, quantity: n }, { quantity: l.quantity }));
                             }}
                             className="print:hidden w-14 border border-zinc-300 rounded px-1 py-0.5 text-right" />
                           <span className="hidden print:inline">{l.quantity}</span>

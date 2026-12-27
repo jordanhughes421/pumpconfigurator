@@ -255,13 +255,12 @@ export function predictPerformance(i: ImpellerDims, v: VoluteDims, speedRpm: num
 
   // Efficiencies depend on specific speed, which depends on head: two passes settle it
   let etaH = 0.88;
-  let nq = 0;
   for (let k = 0; k < 4; k++) {
-    nq = (speedRpm * Math.sqrt(qBep / (double ? 2 : 1))) / Math.pow(etaH * hTheory, 0.75);
+    const nq = (speedRpm * Math.sqrt(qBep / (double ? 2 : 1))) / Math.pow(etaH * hTheory, 0.75);
     etaH = gulichHydraulicEfficiency(qBep / (double ? 2 : 1), nq);
   }
   const hBep = etaH * hTheory;
-  nq = (speedRpm * Math.sqrt(qBep / (double ? 2 : 1))) / Math.pow(hBep, 0.75);
+  const nq = (speedRpm * Math.sqrt(qBep / (double ? 2 : 1))) / Math.pow(hBep, 0.75);
   const eta = Math.min(gulichEfficiency(qBep / (double ? 2 : 1), nq), etaH - 0.01);
   const hShutoff = Math.max(hBep * 1.02, Math.min(hTheory0, (shutoffHeadCoefficient(nq) * u2 * u2) / (2 * G)));
 

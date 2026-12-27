@@ -28,7 +28,6 @@ export function sketchDims(i: { [K in 'd2MaxMm' | 'b2Mm' | 'd1Mm' | 'dHubMm' | '
 }
 
 export function ImpellerDetailPage() {
-  const u = useUnits();
   const { impellerId } = useParams<{ impellerId: string }>();
   const store = useGeometryStore();
   const { modifications, fetchModifications, fetchTestResults, volutes, fetchVolutes } = store;

@@ -1472,7 +1472,6 @@ async function verifyConstructions(): Promise<boolean> {
     data: { familyId: family.id, modelCode: CODE, maxImpellerMm: 330, minImpellerMm: 250, ratedSpeedRpm: 1780 },
   });
   const base = `${API_BASE}/api/pumps/models/${model.id}/constructions`;
-  let otherModelId: string | null = null;
 
   try {
     let res = await send(base, 'POST', { code: 'S6', name: 'All stainless' });
@@ -1579,7 +1578,6 @@ async function verifyConstructions(): Promise<boolean> {
     const other = await prisma.pumpModel.create({
       data: { familyId: family.id, modelCode: `${CODE}2`, maxImpellerMm: 330, minImpellerMm: 250, ratedSpeedRpm: 1780 },
     });
-    otherModelId = other.id;
     await send(`${API_BASE}/api/pumps/models/${model.id}/parts/numbers`, 'POST', {});
     await send(`${API_BASE}/api/pumps/models/${other.id}/parts/build`, 'POST', {});
     await send(`${API_BASE}/api/pumps/models/${other.id}/parts/numbers`, 'POST', {});

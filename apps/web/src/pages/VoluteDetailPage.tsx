@@ -29,7 +29,6 @@ function voluteSketchDims(
 const testedD2 = (v: VoluteGeometry) => Number(v.testResults?.[0]?.impellerGeometry?.d2MaxMm) || null;
 
 export function VoluteDetailPage() {
-  const u = useUnits();
   const { voluteId } = useParams<{ voluteId: string }>();
   const store = useGeometryStore();
   const { modifications, fetchModifications, fetchTestResults, impellers, fetchImpellers } = store;

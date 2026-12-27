@@ -102,6 +102,8 @@ export function ScaleModelPage() {
     apiGet<ScalingSource>(`/api/geometry/models/${modelId}/scaling`)
       .then(s => { setSource(s); setSpeed(String(askedSpeed > 0 ? Math.round(askedSpeed) : s.rated_speed_rpm)); })
       .catch(e => setLoadError(e.message));
+    // The speed in the address only fills the form when the model opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modelId]);
 
   const k = Number(factor);

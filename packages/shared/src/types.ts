@@ -1,5 +1,5 @@
 import type { DoeRating } from './doe.js';
-import type { CertificationCode, CurveType, CurveRepresentation, FlowRegime, MaterialGroup, ModificationCode } from './constants.js';
+import type { CertificationCode, CurveType, CurveRepresentation, FlowRegime, MaterialGroup } from './constants.js';
 
 export interface DutyPoint {
   flow_m3h: number;
