@@ -117,14 +117,18 @@ export function HydraulicTab({ config }: Props) {
     else setSystemCurve(null, null);
   }, [showSystem, onePump.staticHeadM, onePump.k, setSystemCurve]);
 
-  // Debounced save of the system
+  // Debounced save of the system. Leaving the step (or the page) within the
+  // delay saves at once instead of dropping the change.
   const systemTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSystem = useRef<(() => void) | null>(null);
   const changeSystem = (next: SystemInputs) => {
     setSys(next);
     if (systemTimer.current) clearTimeout(systemTimer.current);
-    systemTimer.current = setTimeout(() => { updateConfiguration(config.id, { system_curve: next }); }, 500);
+    const id = config.id;
+    pendingSystem.current = () => { pendingSystem.current = null; updateConfiguration(id, { system_curve: next }); };
+    systemTimer.current = setTimeout(() => pendingSystem.current?.(), 500);
   };
-  useEffect(() => () => { if (systemTimer.current) clearTimeout(systemTimer.current); }, []);
+  useEffect(() => () => { if (systemTimer.current) clearTimeout(systemTimer.current); pendingSystem.current?.(); }, []);
 
   // Load curves, then persist the trim/speed in effect so every tab (and the
   // saved configuration) agrees with what this chart shows.
@@ -141,7 +145,7 @@ export function HydraulicTab({ config }: Props) {
       Number(config.dutyHeadM),
       minD,
       maxD,
-      { trimMm: savedTrim, speedRpm: config.speedRpm, forceAuto, hydraulicId: config.hydraulicId, liquid: liquidFor(config) },
+      { trimMm: savedTrim, speedRpm: config.speedRpm, forceAuto, hydraulicId: config.hydraulicId, liquid: liquidFor(config), configId: config.id },
     );
     // Compared with what is saved now: the slider may have saved since this function was made
     const now = useConfigurationStore.getState().config;
