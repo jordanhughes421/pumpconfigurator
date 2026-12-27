@@ -18,7 +18,7 @@ test('a job is duplicated with its pumps and its quote as a new draft', async ({
   await panel.getByRole('button', { name: /^duplicate$/i }).click();
 
   await page.waitForURL(url => /\/projects\/[0-9a-f-]{36}$/.test(url.pathname) && !url.pathname.endsWith(projectId));
-  await expect(page.getByRole('heading', { name: `${name} phase 2`, level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `${name} phase 2`, level: 1 })).toBeVisible();
   await expect(page.getByText('Pumps (1)')).toBeVisible();
   await expect(page.getByText(/^Draft$/i).first()).toBeVisible();
 });

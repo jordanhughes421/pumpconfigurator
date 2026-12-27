@@ -20,6 +20,7 @@ export function ProjectListPage() {
   const [name, setName] = useState('');
   const [selectedCerts, setSelectedCerts] = useState<CertificationCode[]>([]);
   const [query, setQuery] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
 
   // The list changes when the tour builds or removes its sample project
   const touring = useTourStore(s => s.demo !== null);
@@ -61,15 +62,20 @@ export function ProjectListPage() {
   };
 
   const q = query.trim().toLowerCase();
-  const shown = q
+  const matching = q
     ? projects.filter(p => p.name.toLowerCase().includes(q) || p.certifications.some(c => c.toLowerCase().includes(q)))
     : projects;
+  // Archived projects stay out of the list until asked for, and then come last
+  const archived = matching.filter(p => p.archivedAt);
+  const active = matching.filter(p => !p.archivedAt);
+  const shown = showArchived ? [...active, ...archived] : active;
+  const allArchived = projects.length > 0 && projects.every(p => p.archivedAt);
   const list = useReorder<HTMLDivElement>(shown.map(p => p.id).join());
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
-        <h2 className="text-xl font-semibold text-zinc-100">Projects</h2>
+        <h1 className="text-xl font-semibold text-zinc-100">Projects</h1>
         <div className="flex flex-wrap items-center gap-2">
           {!touring && <TourButton>{hasDemo ? 'Take the tour again' : 'Take the tour'}</TourButton>}
           <button
@@ -148,7 +154,8 @@ export function ProjectListPage() {
               className="w-full sm:max-w-sm px-3 py-2 bg-zinc-900 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
             />
           )}
-          {shown.length === 0 && (
+          {allArchived && !showArchived && !q && <p className="text-sm text-zinc-400">Every project is archived.</p>}
+          {shown.length === 0 && q && (
             <p className="text-sm text-zinc-400">
               No projects match "{query.trim()}".{' '}
               <button type="button" onClick={() => setQuery('')} className="text-blue-400 hover:text-blue-300">Clear search</button>
@@ -166,6 +173,7 @@ export function ProjectListPage() {
                 <span className="font-medium text-zinc-100">
                   {p.name}
                   {p.isDemo && <span className="ml-2 align-middle px-1.5 py-0.5 text-[10px] uppercase tracking-wider rounded bg-blue-500/20 text-blue-300">Demo</span>}
+                  {p.archivedAt && <span className="ml-2 align-middle px-1.5 py-0.5 text-[10px] uppercase tracking-wider rounded bg-zinc-800 text-zinc-400">Archived</span>}
                 </span>
                 <span className="text-xs text-zinc-500">
                   {p._count ? `${p._count.configurations} ${p._count.configurations === 1 ? 'pump' : 'pumps'} \u00B7 ` : ''}
@@ -183,6 +191,12 @@ export function ProjectListPage() {
               )}
             </button>
           ))}
+          {archived.length > 0 && (
+            <button type="button" aria-expanded={showArchived} onClick={() => setShowArchived(s => !s)}
+              className="justify-self-start text-sm text-zinc-400 hover:text-zinc-200 underline underline-offset-2">
+              {showArchived ? 'Hide archived projects' : `Show ${archived.length} archived project${archived.length === 1 ? '' : 's'}`}
+            </button>
+          )}
         </div>
       )}
     </div>

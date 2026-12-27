@@ -3,7 +3,7 @@ import { test, expect, createProject, addPump, uniqueName } from './fixtures';
 
 test('project list, catalog, geometry and quotes open', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /^projects$/i, level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^projects$/i, level: 1 })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Catalog' }).click();
   await expect(page).toHaveURL(/\/catalog/);

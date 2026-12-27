@@ -46,7 +46,7 @@ export function CatalogPage() {
 
   return (
     <div>
-      <h2 className="text-xl font-semibold text-zinc-100 mb-4">Catalog</h2>
+      <h1 className="text-xl font-semibold text-zinc-100 mb-4">Catalog</h1>
       <nav aria-label="Catalog sections" className="flex flex-wrap items-center border-b border-zinc-800 mb-6">
         {shown.map(tab => (
           <Link
