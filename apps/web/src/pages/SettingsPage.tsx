@@ -62,7 +62,7 @@ export function SettingsPage() {
 
   return (
     <div className="max-w-3xl">
-      <h2 className="text-xl font-semibold text-zinc-100">Settings</h2>
+      <h1 className="text-xl font-semibold text-zinc-100">Settings</h1>
       <p className="text-sm text-zinc-400 mt-1 mb-6">
         Your company details appear at the top of every printed document: data sheets, bills of materials, pump schedules and life cycle cost sheets.
       </p>

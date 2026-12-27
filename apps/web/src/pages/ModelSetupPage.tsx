@@ -154,7 +154,7 @@ export function ModelSetupPage() {
     <div>
       <ModelTrail modelId={modelId} code={list.model.model_code} view={VIEWS.find(([key]) => key === view)![1]} />
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-1">
-        <h2 className="text-xl font-semibold text-zinc-100 font-mono">{list.model.model_code}</h2>
+        <h1 className="text-xl font-semibold text-zinc-100 font-mono">{list.model.model_code}</h1>
         <span className="text-sm text-zinc-400">Model setup</span>
         <span className="text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">{list.model.hi_type_code}</span>
         {/* The other places this model's data lives. */}

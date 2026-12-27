@@ -21,7 +21,7 @@ export function GeometryDashboard() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-xl font-semibold text-zinc-100">Geometry Dashboard</h2>
+          <h1 className="text-xl font-semibold text-zinc-100">Geometry Dashboard</h1>
           <p className="text-sm text-zinc-400 mt-1">Impeller & volute geometry data, modifications, and correlations</p>
         </div>
         <div className="flex flex-wrap gap-2">

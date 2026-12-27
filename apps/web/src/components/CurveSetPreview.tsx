@@ -187,7 +187,7 @@ export function CurveSetPreview({ curves, markers, onMarkerDrag }: {
 
     const plotBottom = top - gap;
     svg.append('text').attr('x', margin.left + innerW / 2).attr('y', plotBottom + 30)
-      .attr('text-anchor', 'middle').attr('fill', '#71717a').style('font-size', '10px').text(`Flow (${flowUnit})`);
+      .attr('text-anchor', 'middle').attr('fill', '#9a9aa4').style('font-size', '10px').text(`Flow (${flowUnit})`);
 
     // Crosshair with a readout of every curve at the pointer's flow
     const hover = svg.append('g').style('display', 'none').style('pointer-events', 'none');

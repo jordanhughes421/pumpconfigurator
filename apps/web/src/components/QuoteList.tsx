@@ -152,7 +152,7 @@ export function QuoteListPage() {
   return (
     <div>
       <div className="flex flex-wrap items-baseline gap-x-4">
-        <h2 className="text-xl font-semibold text-zinc-100">Quotes</h2>
+        <h1 className="text-xl font-semibold text-zinc-100">Quotes</h1>
         <SpecialRequestsLink />
       </div>
       <p className="text-sm text-zinc-500 mt-1">Every quote, newest first. A new quote is started from its project.</p>

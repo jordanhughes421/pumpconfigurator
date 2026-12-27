@@ -83,7 +83,7 @@ export function CorrelationsPage() {
     if (correlation.points.length < 2) {
       g.append('text')
         .attr('x', innerW / 2).attr('y', innerH / 2)
-        .attr('text-anchor', 'middle').attr('fill', '#71717a')
+        .attr('text-anchor', 'middle').attr('fill', '#9a9aa4')
         .text('Not enough data points for correlation');
       return;
     }
@@ -172,7 +172,7 @@ export function CorrelationsPage() {
     // would sit on top of the data, so only draw it when there is room.
     if (innerW >= 420) g.append('text')
       .attr('x', innerW - 5).attr('y', 32)
-      .attr('text-anchor', 'end').attr('fill', '#71717a').attr('font-size', '11px')
+      .attr('text-anchor', 'end').attr('fill', '#9a9aa4').attr('font-size', '11px')
       .text(`n = ${correlation.n}  |  y = ${slope.toFixed(2)}x + ${intercept.toFixed(2)}`);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [correlation, u.system]);
@@ -188,7 +188,7 @@ export function CorrelationsPage() {
     <div className="space-y-6">
       <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, { label: 'Correlations' }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-xl font-semibold text-zinc-100">Correlation Analysis</h2>
+        <h1 className="text-xl font-semibold text-zinc-100">Correlation Analysis</h1>
       </div>
 
       {/* Controls */}
