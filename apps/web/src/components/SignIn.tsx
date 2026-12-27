@@ -90,7 +90,7 @@ export function UserMenu() {
         <span className="hidden lg:inline max-w-[10rem] truncate">{user.name}</span>
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 z-40 mt-1 w-56 rounded-lg border border-zinc-700 bg-zinc-900 p-3 shadow-xl">
+        <div role="menu" className="anim-pop absolute right-0 z-40 mt-1 w-56 rounded-lg border border-zinc-700 bg-zinc-900 p-3 shadow-xl">
           <p className="text-sm text-zinc-100 truncate">{user.name}</p>
           <p className="text-xs text-zinc-500 truncate">{user.email}</p>
           <p className="mt-1 text-xs text-zinc-400">Role: {roleLabel}</p>

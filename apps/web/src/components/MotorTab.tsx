@@ -7,6 +7,7 @@ import { useConfigurationStore, type ConfigurationData } from '../stores/configu
 import type { CertificationCode } from '@magnum-opus/shared';
 import { useUnits } from '../lib/units';
 import { useCurveStore, liquidFor } from '../stores/curveStore';
+import { useSalesView } from '../stores/viewModeStore';
 import { DriveChoice } from './DriveChoice';
 
 const PREFS_KEY = 'magnum-opus.motorSizing';
@@ -56,6 +57,9 @@ export function MotorTab({ config, certs }: Props) {
   const [prefs, setPrefsRaw] = useState<Prefs>(loadPrefs);
   // A motor range is long, so the list starts with the motors that fit
   const [showAll, setShowAll] = useState(false);
+  // Simple view: once a motor is chosen the list folds away until someone wants another
+  const simple = useSalesView();
+  const [browse, setBrowse] = useState(false);
   const setPrefs = (p: Partial<Prefs>) => setPrefsRaw(prev => {
     const next = { ...prev, ...p };
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* keep in memory */ }
@@ -106,6 +110,7 @@ export function MotorTab({ config, certs }: Props) {
   }, [config.pumpSize.model.id, certs]);
 
   const handleSelect = (motorId: string) => {
+    setBrowse(false);
     updateConfiguration(config.id, { motor_option_id: motorId });
   };
 
@@ -124,11 +129,21 @@ export function MotorTab({ config, certs }: Props) {
   const fitting = sorted.filter(m => fit(m).ok || m.id === selectedId);
   const listed = canSize && !showAll && fitting.length > 0 ? fitting.slice(0, SHORT) : sorted;
   const recommendedId = recommended?.id ?? null;
+  const showList = !simple || browse || !motors.some(m => m.id === selectedId);
   const selected = motors.find(m => m.id === selectedId) ?? null;
   const power = (kw: number) => (u.system === 'us' ? u.fmt(kw, 'power', 0) : `${Number(kw.toFixed(2))} ${u.label('power')}`);
 
   return (
     <div>
+      {!showList && selected && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-800 bg-blue-950/30 p-4">
+          <div className="min-w-0">
+            <p className="font-medium text-zinc-100">{power(Number(selected.powerKw))} motor, {selected.speedRpm} rpm</p>
+            <p className="mt-0.5 text-xs text-zinc-400 break-words">{selected.manufacturer} {selected.modelNumber} {'\u00B7'} {selected.enclosure} {'\u00B7'} frame {selected.frame} {'\u00B7'} {selected.efficiencyClass}</p>
+          </div>
+          <button type="button" onClick={() => setBrowse(true)} className="px-3 py-1.5 text-sm rounded border border-zinc-600 text-zinc-200 hover:bg-zinc-800">Change motor</button>
+        </div>
+      )}
       <div className="mb-3 p-3 sm:p-4 border border-zinc-800 rounded-lg bg-zinc-900 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
@@ -164,6 +179,7 @@ export function MotorTab({ config, certs }: Props) {
           )}
         </div>
 
+        {showList && <SizingOptions simple={simple}>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-zinc-400">
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Size the motor for">
             <span className="mr-0.5">Size for</span>
@@ -200,6 +216,7 @@ export function MotorTab({ config, certs }: Props) {
           {prefs.vfdOnly && prefs.useServiceFactor ? ' On a VFD the service factor is normally taken as 1.0, so check this with the motor maker.' : ''}
           {' '}The speed must be within 3% of the pump speed.
         </p>
+        </SizingOptions>}
         {!canSize && <p className="text-xs text-amber-400">Power is not available for this pump, so motors are listed without a size check.</p>}
         {canSize && recommendedId === null && shown.length > 0 && (
           <p className="text-xs text-amber-400">No motor in this list meets both the power and the speed. Try another enclosure or sizing rule.</p>
@@ -212,6 +229,7 @@ export function MotorTab({ config, certs }: Props) {
           </p>
         )}
       </div>
+      {showList && <>
       <div className="border border-zinc-800 rounded-lg overflow-hidden">
         <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
           <thead>
@@ -221,12 +239,12 @@ export function MotorTab({ config, certs }: Props) {
               <th className="text-right px-3 py-2 text-zinc-400 font-medium">Load at duty</th>
               <th className="text-right px-3 py-2 text-zinc-400 font-medium">Speed</th>
               <th className="text-left px-3 py-2 text-zinc-400 font-medium">Enclosure</th>
-              <th className="text-left px-3 py-2 text-zinc-400 font-medium">Frame</th>
-              <th className="text-left px-3 py-2 text-zinc-400 font-medium">Class</th>
+              {!simple && <th className="text-left px-3 py-2 text-zinc-400 font-medium">Frame</th>}
+              {!simple && <th className="text-left px-3 py-2 text-zinc-400 font-medium">Class</th>}
               <th className="text-right px-3 py-2 text-zinc-400 font-medium">Eff %</th>
-              <th className="text-right px-3 py-2 text-zinc-400 font-medium">SF</th>
-              <th className="text-center px-3 py-2 text-zinc-400 font-medium">VFD</th>
-              <th className="text-center px-3 py-2 text-zinc-400 font-medium">Domestic</th>
+              {!simple && <th className="text-right px-3 py-2 text-zinc-400 font-medium">SF</th>}
+              {!simple && <th className="text-center px-3 py-2 text-zinc-400 font-medium">VFD</th>}
+              {!simple && <th className="text-center px-3 py-2 text-zinc-400 font-medium">Domestic</th>}
               <th className="px-3 py-2 sticky right-0 bg-zinc-900"></th>
             </tr>
           </thead>
@@ -265,12 +283,12 @@ export function MotorTab({ config, certs }: Props) {
                   </td>
                   <td className="px-3 py-2 font-mono text-right text-zinc-300">{m.speedRpm}</td>
                   <td className="px-3 py-2 text-zinc-300">{m.enclosure}</td>
-                  <td className="px-3 py-2 font-mono text-zinc-400">{m.frame}</td>
-                  <td className="px-3 py-2 text-zinc-400">{m.efficiencyClass}</td>
+                  {!simple && <td className="px-3 py-2 font-mono text-zinc-400">{m.frame}</td>}
+                  {!simple && <td className="px-3 py-2 text-zinc-400">{m.efficiencyClass}</td>}
                   <td className="px-3 py-2 font-mono text-right text-zinc-300">{Number(m.fullLoadEfficiency).toFixed(1)}</td>
-                  <td className="px-3 py-2 font-mono text-right text-zinc-400">{Number(m.serviceFactor).toFixed(2)}</td>
-                  <td className="px-3 py-2 text-center">{m.isInverterDuty ? '\u2713' : ''}</td>
-                  <td className="px-3 py-2 text-center">{m.domesticManufactured ? '\u2713' : ''}</td>
+                  {!simple && <td className="px-3 py-2 font-mono text-right text-zinc-400">{Number(m.serviceFactor).toFixed(2)}</td>}
+                  {!simple && <td className="px-3 py-2 text-center">{m.isInverterDuty ? '\u2713' : ''}</td>}
+                  {!simple && <td className="px-3 py-2 text-center">{m.domesticManufactured ? '\u2713' : ''}</td>}
                   <td className="px-3 py-2 sticky right-0 bg-zinc-950 max-lg:shadow-[-8px_0_8px_-6px_rgba(0,0,0,0.6)]">
                     <button
                       onClick={() => handleSelect(m.id)}
@@ -305,7 +323,19 @@ export function MotorTab({ config, certs }: Props) {
       {motors.length === 0 && (
         <p className="text-zinc-500 text-sm mt-4">No motors match the current filters.</p>
       )}
+      </>}
       <DriveChoice config={config} motor={selected ?? (config.motor as Motor | null)} />
     </div>
+  );
+}
+
+/** The sizing rule and filters: in view in Full detail, one line to open in the Simple view. */
+function SizingOptions({ simple, children }: { simple: boolean; children: React.ReactNode }) {
+  if (!simple) return <>{children}</>;
+  return (
+    <details className="text-xs">
+      <summary className="cursor-pointer select-none text-blue-400 hover:text-blue-300">Sizing rule and filters</summary>
+      <div className="mt-3 space-y-3">{children}</div>
+    </details>
   );
 }

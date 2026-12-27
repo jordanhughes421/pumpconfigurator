@@ -72,8 +72,8 @@ export function CurveThumb({ candidate, dutyFlow, dutyHead }: { candidate: PumpC
           <line x1={x(bep)} x2={x(bep)} y1={PAD} y2={H - PAD} stroke="#22c55e" strokeWidth={0.75} strokeDasharray="2,2" opacity={0.7} />
         </>
       )}
-      <polyline points={pts.map(p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')} fill="none" stroke="#60a5fa" strokeWidth={1.5} />
-      <circle cx={x(dutyFlow)} cy={y(dutyHead)} r={3} fill="#ef4444" stroke="#09090b" strokeWidth={1} />
+      <polyline points={pts.map(p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')} fill="none" stroke="#60a5fa" strokeWidth={1.5} pathLength={1} className="anim-draw" />
+      <circle cx={x(dutyFlow)} cy={y(dutyHead)} r={3} fill="#ef4444" stroke="#09090b" strokeWidth={1} className="anim-dot" />
     </svg>
   );
 }

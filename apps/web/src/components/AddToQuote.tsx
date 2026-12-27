@@ -58,7 +58,7 @@ export function AddToQuote({ projectId, configId }: { projectId: string; configI
       </button>
       {open && (
         <div role="menu" aria-label="Add this pump to a quote"
-          className="absolute right-0 z-30 mt-1 w-72 max-w-[90vw] rounded-md border border-zinc-700 bg-zinc-900 shadow-lg py-1">
+          className="anim-pop absolute right-0 z-30 mt-1 w-72 max-w-[90vw] rounded-md border border-zinc-700 bg-zinc-900 shadow-lg py-1">
           {error && <p role="alert" className="px-3 py-2 text-xs text-red-400">{error}</p>}
           {!quotes && !error && <p className="px-3 py-2 text-xs text-zinc-500">Loading quotes...</p>}
           {quotes?.map(q => {

@@ -20,7 +20,7 @@ export function EngineeringChecks({ config, curves, bepFlow, compact = false }: 
   config: ConfigurationData;
   curves: CurveSet;
   bepFlow: number | null;
-  /** Sales view: the headline and anything that needs attention, the rest folded away. */
+  /** Simple view: the headline and anything that needs attention, the rest folded away. */
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);

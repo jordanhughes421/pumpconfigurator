@@ -19,12 +19,16 @@ import { usePumpTypes } from '../lib/pumpTypes';
 import { useUnits, type UnitFormat } from '../lib/units';
 import { UnitInput } from '../components/UnitInput';
 import { humanize, count } from '../lib/labels';
+import { useSalesView } from '../stores/viewModeStore';
+import { MoreMenu } from '../components/MoreMenu';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 const CURVE_NAMES: Record<string, string> = { HQ: 'Head', EQ: 'Efficiency', PQ: 'Power', NPSHR: 'NPSH required' };
 
 const SUB_TABS = ['Pumps', 'Pump types', 'Materials', 'Motors', 'Drives', 'Components', 'Part numbers', 'Prices', 'Import'] as const;
 type SubTab = typeof SUB_TABS[number];
+// Set-up tabs the Simple view keeps under "More"
+const SETUP_TABS: SubTab[] = ['Pump types', 'Components', 'Part numbers'];
 
 export function CatalogPage() {
   useDocumentTitle('Catalog');
@@ -36,11 +40,15 @@ export function CatalogPage() {
   // Also when the link arrives while the catalog is already open.
   useEffect(() => { if (SUB_TABS.includes(requested as SubTab)) setActiveTab(requested as SubTab); }, [requested]);
 
+  const sales = useSalesView();
+  const shown = SUB_TABS.filter(t => !sales || !SETUP_TABS.includes(t) || t === activeTab);
+  const folded = SUB_TABS.filter(t => !shown.includes(t));
+
   return (
     <div>
       <h2 className="text-xl font-semibold text-zinc-100 mb-4">Catalog</h2>
-      <div className="flex overflow-x-auto border-b border-zinc-800 mb-6">
-        {SUB_TABS.map(tab => (
+      <div className="flex flex-wrap items-center border-b border-zinc-800 mb-6">
+        {shown.map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -53,6 +61,12 @@ export function CatalogPage() {
             {tab}
           </button>
         ))}
+        <MoreMenu
+          label="More catalog tabs"
+          button={<>More <span aria-hidden="true">▾</span></>}
+          buttonClassName="px-3 sm:px-4 py-2 text-sm font-medium whitespace-nowrap text-zinc-500 hover:text-zinc-300"
+          items={folded.map(t => ({ label: t, onClick: () => setActiveTab(t) }))}
+        />
       </div>
       {activeTab === 'Pumps' && <PumpsPanel />}
       {activeTab === 'Pump types' && <PumpTypesPanel />}
@@ -180,10 +194,13 @@ function PumpsPanel() {
                     <span className="text-xs text-zinc-600">{count(f.models?.length || 0, 'model')}</span>
                   </div>
                 </button>
-                <div className="flex gap-2">
-                  <button onClick={() => setEditingFamily(f)} className="px-2 py-1 text-xs text-zinc-400 hover:text-zinc-200 bg-zinc-800 rounded">Edit</button>
-                  <button onClick={async () => { if (await confirmDialog(`Delete family "${f.name}" and all its models?`)) await deleteFamily(f.id); }} className="px-2 py-1 text-xs text-red-400 hover:text-red-300 bg-zinc-800 rounded">Delete</button>
-                </div>
+                <MoreMenu
+                  label={`More for ${f.name}`}
+                  items={[
+                    { label: 'Edit family', onClick: () => setEditingFamily(f) },
+                    { label: 'Delete family', danger: true, onClick: async () => { if (await confirmDialog(`Delete family "${f.name}" and all its models?`)) await deleteFamily(f.id); } },
+                  ]}
+                />
               </div>
 
               {(expandedFamily === f.id || (q && models.length > 0)) && (
@@ -371,8 +388,13 @@ function ModelCard({ model, onEdit, onDelete }: { model: PumpModel; onEdit: () =
         </button>
         <div className="flex gap-2">
           <Link to={`/catalog/models/${model.id}`} className="px-2 py-1 text-xs text-blue-400 hover:text-blue-300 bg-zinc-800 rounded whitespace-nowrap">Parts and materials</Link>
-          <button onClick={onEdit} className="px-2 py-1 text-xs text-zinc-400 hover:text-zinc-200 bg-zinc-800 rounded">Edit</button>
-          <button onClick={onDelete} className="px-2 py-1 text-xs text-red-400 hover:text-red-300 bg-zinc-800 rounded">Delete</button>
+          <MoreMenu
+            label={`More for ${model.modelCode}`}
+            items={[
+              { label: 'Edit model', onClick: onEdit },
+              { label: 'Delete model', danger: true, onClick: onDelete },
+            ]}
+          />
         </div>
       </div>
       {expanded && (

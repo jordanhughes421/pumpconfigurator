@@ -142,7 +142,7 @@ export function RequestItem({ request, onChanged, showPump = false }: { request:
 }
 
 /** The special requests of one pump, with the form to ask for one. On the configurator. */
-export function SpecialRequests({ configId }: { configId: string }) {
+export function SpecialRequests({ configId, quiet = false }: { configId: string; /** Show nothing until the pump has a request */ quiet?: boolean }) {
   const auth = useAuth();
   const [requests, setRequests] = useState<SpecialRequest[] | null>(null);
   const [open, setOpen] = useState(false);
@@ -164,17 +164,18 @@ export function SpecialRequests({ configId }: { configId: string }) {
     } catch (err) { setError((err as Error).message); }
   };
 
+  if (quiet && !requests?.length) return null;
   const pending = requests?.filter(r => r.status === 'pending').length ?? 0;
   return (
     <section aria-label="Special requests" className="mt-6 border border-zinc-800 rounded-lg bg-zinc-900 p-4">
-      <div className="flex flex-wrap items-baseline gap-x-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
         <h2 className="text-sm font-semibold text-zinc-100">Special requests</h2>
-        <p className="text-xs text-zinc-500 min-w-0 flex-1">
+        <p className="text-xs text-zinc-500 max-sm:order-last max-sm:basis-full sm:min-w-0 sm:flex-1">
           Something outside the standard options, such as a special trim, material or test. Engineering approves it with a price and lead time adder that go on the quote.
           {pending > 0 && ' A quote with this pump cannot be issued until engineering has answered.'}
         </p>
         {auth.can('projects') && !open && (
-          <button type="button" onClick={() => setOpen(true)} className="px-3 py-1.5 text-sm rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800">Ask engineering</button>
+          <button type="button" onClick={() => setOpen(true)} className="max-sm:ml-auto px-3 py-1.5 text-sm rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800">Ask engineering</button>
         )}
       </div>
       {open && (

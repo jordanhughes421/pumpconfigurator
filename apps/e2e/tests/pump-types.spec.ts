@@ -7,7 +7,9 @@ test('a custom pump type copies its base parts, takes a new part and is offered 
   const code = `OH1-${suffix}`;
 
   await page.goto('/catalog');
-  await page.getByRole('button', { name: /^pump types$/i }).click();
+  // A set-up tab: under More in the Simple view
+  await page.getByRole('button', { name: /^More ▾|^More$/ }).click();
+  await page.getByRole('menuitem', { name: 'Pump types' }).click();
   await page.getByRole('button', { name: /^new custom type$/i }).click();
   await page.getByLabel('Short code').fill(suffix);
   await page.getByLabel('Name').fill('E2E magnetic drive');

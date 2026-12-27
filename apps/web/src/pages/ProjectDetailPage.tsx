@@ -5,6 +5,7 @@ import { useConfigurationStore } from '../stores/configurationStore';
 import { QuoteList } from '../components/QuoteList';
 import { CertificationBar } from '../components/CertificationBar';
 import { confirmDialog } from '../components/ConfirmDialog';
+import { MoreMenu } from '../components/MoreMenu';
 import { useUnits } from '../lib/units';
 import { useAuth } from '../lib/auth';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
@@ -51,9 +52,8 @@ export function ProjectDetailPage() {
   const navigate = useNavigate();
   const u = useUnits();
 
-  const handleDelete = async (e: React.MouseEvent, configId: string) => {
-    e.stopPropagation();
-    if (!(await confirmDialog('Delete this configuration?'))) return;
+  const handleDelete = async (configId: string) => {
+    if (!(await confirmDialog('Delete this pump?'))) return;
     await deleteConfiguration(configId);
     if (projectId) fetchProject(projectId);
   };
@@ -90,13 +90,11 @@ export function ProjectDetailPage() {
             </Link>
           )}
           {can('projects') && (
-            <button
-              type="button"
-              onClick={() => setCopying(copying ? null : { name: `Copy of ${activeProject.name}`.slice(0, 200), includeQuotes: true })}
-              className="px-4 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition-colors"
-            >
-              Duplicate job
-            </button>
+            <MoreMenu
+              label="More for this job"
+              buttonClassName="px-3 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition-colors"
+              items={[{ label: 'Duplicate job', onClick: () => setCopying(copying ? null : { name: `Copy of ${activeProject.name}`.slice(0, 200), includeQuotes: true }) }]}
+            />
           )}
           <button
             onClick={() => navigate(`/projects/${projectId}/select`)}
@@ -159,7 +157,7 @@ export function ProjectDetailPage() {
         <h3 className="text-sm font-medium text-zinc-400 mr-auto">
           Pumps ({shown.length === configs.length ? configs.length : `${shown.length} of ${configs.length}`})
         </h3>
-        {configs.length > 1 && (
+        {(configs.length > 4 || pumpQuery || pumpType) && (
           <div role="search" className="flex flex-wrap items-center gap-2 text-xs">
             <input
               type="search"
@@ -225,7 +223,7 @@ export function ProjectDetailPage() {
                       {c.pumpSize.sizeDesignation} {'\u00B7'} {c.pumpSize.model.family.hiTypeCode}
                     </div>
                   </Link>
-                  <StatusBadge status={c.validationStatus} />
+                  {['valid', 'warning', 'invalid'].includes(c.validationStatus) && <StatusBadge status={c.validationStatus} />}
                 </div>
                 <dl className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 text-xs">
                   <Fact label="Duty flow" value={c.dutyFlowM3h != null ? u.fmt(Number(c.dutyFlowM3h), 'flow') : '--'} />
@@ -234,30 +232,24 @@ export function ProjectDetailPage() {
                   <Fact label="Motor" value={c.motor ? u.fmt(Number(c.motor.powerKw), 'power', u.system === 'us' ? 0 : 1) : 'Not selected'} />
                 </dl>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <Link to={open} className="px-3 py-1.5 text-xs font-medium rounded bg-blue-600 text-white hover:bg-blue-500">
+                  <Link to={open} className="px-3 py-1.5 text-xs font-medium rounded bg-zinc-700 text-zinc-50 hover:bg-zinc-600">
                     Configure
                   </Link>
                   <Link to={`${open}/datasheet`} className="px-3 py-1.5 text-xs font-medium rounded border border-zinc-700 text-zinc-300 hover:bg-zinc-800">
                     Data sheet
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => handleDuplicate(c.id)}
-                    disabled={busyId === c.id}
-                    title="Copy this pump with its duty, materials, motor and baseplate"
-                    className="px-3 py-1.5 text-xs font-medium rounded border border-zinc-700 text-zinc-300 hover:bg-zinc-800 disabled:opacity-50"
-                  >
-                    {busyId === c.id ? 'Duplicating\u2026' : 'Duplicate'}
-                  </button>
                   {c.updatedAt && (
-                    <span className="text-[11px] text-zinc-500">Updated {new Date(c.updatedAt).toLocaleDateString()}</span>
+                    <span className="max-sm:hidden text-[11px] text-zinc-500">Updated {new Date(c.updatedAt).toLocaleDateString()}</span>
                   )}
-                  <button
-                    onClick={e => handleDelete(e, c.id)}
-                    className="ml-auto px-2.5 py-1.5 text-xs rounded bg-zinc-800 text-red-400 hover:text-red-300"
-                  >
-                    Delete
-                  </button>
+                  <span className="ml-auto">
+                    <MoreMenu
+                      label={`More for ${c.tagNumber || c.pumpSize.sizeDesignation}`}
+                      items={[
+                        { label: busyId === c.id ? 'Duplicating\u2026' : 'Duplicate', disabled: busyId === c.id, title: 'Copy this pump with its duty, materials, motor and baseplate', onClick: () => handleDuplicate(c.id) },
+                        { label: 'Delete', danger: true, onClick: () => handleDelete(c.id) },
+                      ]}
+                    />
+                  </span>
                 </div>
               </div>
             );

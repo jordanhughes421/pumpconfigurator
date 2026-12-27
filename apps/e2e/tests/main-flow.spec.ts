@@ -15,7 +15,8 @@ test('duty point to ranked pumps to a configured pump', async ({ page }) => {
   await page.getByRole('button', { name: /^add (pump|the first pump)$/i }).first().click();
   await page.getByLabel(/^Flow/).fill('100');
   await page.getByLabel(/^Head/).fill('50');
-  // Search limited to pump types and a nominal speed
+  // Search limited to pump types and a nominal speed; the Simple view folds the type buttons away
+  await page.getByRole('button', { name: 'Choose', exact: true }).click();
   await page.getByRole('button', { name: 'OH1', exact: true }).click();
   await page.getByRole('button', { name: 'OH2', exact: true }).click();
   // A speed that is not in the list can be typed
@@ -57,42 +58,51 @@ test('trim slider moves the curve and the head at duty', async ({ page }) => {
   await expect(chart).not.toHaveAttribute('aria-label', before!);
   await page.getByRole('button', { name: /^auto trim$/i }).click();
   await expect(chart).toHaveAttribute('aria-label', before!);
+  // The slider's own save, still waiting when Auto trim was pressed, must not win
+  await page.waitForTimeout(800);
+  await page.reload();
+  await expect(chart).toHaveAttribute('aria-label', before!);
 });
 
 test('materials, motor and baseplate are chosen and kept', async ({ page }) => {
   await page.goto(`${configUrl}?tab=materials`);
   await page.getByRole('combobox', { name: 'Type' }).nth(0).selectOption({ label: 'Single Mechanical' });
+  // The Simple view keeps coupling, lubrication and the parts behind one button
+  await page.getByRole('button', { name: /^Customize part by part/ }).click();
   await page.getByRole('combobox', { name: 'Type' }).nth(1).selectOption({ label: 'Flexible Disc' });
   await page.getByRole('combobox', { name: 'Type' }).nth(2).selectOption({ label: 'Grease Lubricated' });
   await expect(page.getByText(/\d+ of \d+ components have a material/)).toBeVisible();
-  const summary = page.getByRole('group', { name: 'Configuration summary' });
-  await expect(summary.getByRole('button', { name: /^Seal/ })).not.toContainText('not chosen');
+  // Each step carries what was chosen in it
+  const steps = page.getByRole('navigation', { name: 'Configuration steps' });
+  await expect(steps.getByRole('button', { name: /^Materials/ })).not.toContainText('Not chosen');
 
   await page.getByRole('button', { name: /^Motor \(/ }).click();
   await page.getByRole('button', { name: /^Use recommended:/ }).click();
-  await expect(summary.getByRole('button', { name: /^Motor/ })).not.toContainText('not chosen');
+  await expect(steps.getByRole('button', { name: /^Motor/ })).not.toContainText('Not chosen');
 
   // A variable speed drive, sized on the motor's full load current
   const drive = page.getByRole('region', { name: 'Variable speed drive' });
+  await expect(drive.getByText('None. The pump runs at a fixed speed.')).toBeVisible();
+  await drive.getByRole('button', { name: 'Add a drive' }).click();
   await expect(drive.getByText('Full load current', { exact: true })).toBeVisible();
   await expect(drive.getByRole('button', { name: 'No drive, selected' })).toBeVisible();
   await drive.getByRole('button', { name: /^Use recommended drive/ }).click();
-  await expect(summary.getByRole('button', { name: /^Motor/ })).toContainText('with drive');
-  await expect(drive.getByText('Recommended: smallest drive that carries the motor')).toBeVisible();
+  await expect(steps.getByRole('button', { name: /^Motor/ })).toContainText('with drive');
+  await expect(drive.getByRole('button', { name: 'Change drive' })).toBeVisible();
 
   await page.getByRole('button', { name: /^Baseplate \(/ }).click();
   await page.getByRole('button', { name: /^Fabricated steel/ }).click();
-  await expect(summary.getByRole('button', { name: /^Baseplate/ })).not.toContainText('not chosen');
+  await expect(steps.getByRole('button', { name: /^Baseplate/ })).not.toContainText('Not chosen');
 
   await page.getByRole('button', { name: /^Compliance \(/ }).click();
-  await expect(page.getByText(/hard blocks/i)).toBeVisible();
+  await expect(page.getByText(/^(No problems|\d+ problems? to fix)/).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: /^configuration summary$/i })).toBeVisible();
 
   // Everything was saved: a fresh load shows the same choices
   await page.reload();
-  await expect(summary.getByRole('button', { name: /^Seal/ })).not.toContainText('not chosen');
-  await expect(summary.getByRole('button', { name: /^Motor/ })).toContainText('with drive');
-  await expect(summary.getByRole('button', { name: /^Baseplate/ })).not.toContainText('not chosen');
+  await expect(steps.getByRole('button', { name: /^Materials/ })).not.toContainText('Not chosen');
+  await expect(steps.getByRole('button', { name: /^Motor/ })).toContainText('with drive');
+  await expect(steps.getByRole('button', { name: /^Baseplate/ })).not.toContainText('Not chosen');
 });
 
 test('data sheet shows the configured pump', async ({ page }) => {
@@ -138,7 +148,8 @@ test('bill of materials lists the parts and downloads as CSV', async ({ page }) 
 test('system page runs the pump in parallel at variable speed and the data sheet shows it', async ({ page }) => {
   await page.goto(configUrl);
   const pumpPages = page.getByRole('navigation', { name: 'Pages for this pump' });
-  await pumpPages.getByRole('link', { name: 'System' }).click();
+  await pumpPages.getByRole('button', { name: /More/ }).click();
+  await page.getByRole('menu', { name: 'More pages for this pump' }).getByRole('menuitem', { name: 'System' }).click();
   const sheet = page.getByRole('article');
   await expect(sheet.getByText('System analysis').first()).toBeVisible();
   // Before anything is typed: one pump on an assumed system through the duty point
@@ -205,7 +216,7 @@ test('quote gathers the pump, takes a quantity and is issued as revision 0', asy
   await expect(page.getByText(projectName).first()).toBeVisible();
 });
 
-test('add to quote from the pump pages, and the Sales view of materials', async ({ page }) => {
+test('add to quote from the pump pages, and the Simple view of materials', async ({ page }) => {
   await page.goto(`${configUrl}/datasheet`);
   await page.getByRole('button', { name: 'Add to quote' }).click();
   const menu = page.getByRole('menu', { name: 'Add this pump to a quote' });
@@ -216,12 +227,12 @@ test('add to quote from the pump pages, and the Sales view of materials', async 
   await expect(page.getByRole('article').getByText('Draft. Not issued yet.')).toBeVisible();
   await expect(page.getByRole('article').getByRole('spinbutton', { name: /^Quantity of/ })).toHaveCount(1);
 
-  // Sales view: the construction is one choice and the part-by-part list folds away
-  await page.evaluate(() => localStorage.setItem('magnum-opus.viewMode', 'sales'));
+  // Simple view: the construction is one choice and the part-by-part list folds away
+  await page.evaluate(() => localStorage.setItem('magnum-opus.view', 'sales'));
   await page.goto(`${configUrl}?tab=materials`);
   await expect(page.getByRole('heading', { name: 'Construction', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Validate materials' })).toHaveCount(0);
   await page.getByRole('button', { name: /^Customize part by part/ }).click();
   await expect(page.getByRole('button', { name: 'Validate materials' })).toBeVisible();
-  await page.evaluate(() => localStorage.setItem('magnum-opus.viewMode', 'engineering'));
+  await page.evaluate(() => localStorage.setItem('magnum-opus.view', 'engineering'));
 });

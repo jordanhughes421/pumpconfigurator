@@ -6,6 +6,7 @@ import { AddMiscItemForm, type MiscItem } from '../components/MiscItems';
 import { useUnits } from '../lib/units';
 import { humanize, humanizeText } from '../lib/labels';
 import { money } from '../lib/money';
+import { Fold } from '../components/Fold';
 import { PumpPageTabs } from '../components/PumpPageTabs';
 import { SheetFooter } from '../components/SheetFooter';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
@@ -142,15 +143,15 @@ export function BomPage() {
     <div>
       <PumpPageTabs projectId={projectId!} configId={configId!} active="bom">
         <Link to={`/catalog/models/${c.model_id}`} className="text-sm text-zinc-400 hover:text-zinc-200">Model setup</Link>
-        <label className="flex items-center gap-2 text-sm text-zinc-300" title={hasSpares ? undefined : 'No part of this model has a spare class yet'}>
-          <input type="checkbox" checked={sparesOnly} disabled={!hasSpares} onChange={e => setSparesOnly(e.target.checked)}
+        {hasSpares && <label className="flex items-center gap-2 text-sm text-zinc-300">
+          <input type="checkbox" checked={sparesOnly} onChange={e => setSparesOnly(e.target.checked)}
             className="rounded border-zinc-600 bg-zinc-800" />
           Spare parts only
-        </label>
+        </label>}
         <button type="button" onClick={downloadCsv} className="px-4 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800">
           Download CSV
         </button>
-        <button type="button" onClick={() => window.print()} className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500">
+        <button type="button" onClick={() => window.print()} className="px-4 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800">
           Print or save as PDF
         </button>
       </PumpPageTabs>
@@ -318,21 +319,24 @@ export function BomPage() {
 
       {!sparesOnly && (
         <div className="print:hidden mx-auto max-w-[980px] mt-4">
-          <h2 className="text-sm font-semibold text-zinc-100 mb-1">Add a miscellaneous item to this pump</h2>
+          <Fold title="Add another item" note="Hardware or anything else only this pump needs">
           <p className="text-xs text-zinc-500 mb-2">For hardware and other items only this pump needs. Items every pump of the model needs belong in{' '}
             <Link to={`/catalog/models/${c.model_id}`} state={{ view: 'misc' }} className="text-blue-400 hover:text-blue-300 underline">model setup</Link>.
           </p>
           <AddMiscItemForm busy={busy} add={body => change(() => apiPost<Bom>(miscBase, body))} submitText="Add to this pump" />
+          </Fold>
         </div>
       )}
 
       {!sparesOnly && price && (
-        <section className="print:hidden mx-auto max-w-[980px] mt-6 border border-zinc-800 rounded-lg bg-zinc-900 p-4">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-2">
-            <h2 className="text-sm font-semibold text-zinc-100">Price build-up</h2>
-            <span className="text-xs text-zinc-500">Internal. Not printed on the bill of materials.</span>
-            {price.book && <span className="text-xs text-zinc-400 sm:ml-auto">Price book: {price.book.name}</span>}
-          </div>
+        <Fold
+          title="Price build-up"
+          className="mx-auto max-w-[980px] mt-4"
+          note={price.book
+            ? <>{price.complete ? 'List price' : 'Priced so far'} <span className="font-medium text-zinc-100">{money(price.total, price.book.currency)}</span>{price.book.is_sample ? ', sample prices' : ''}. Internal, not printed.</>
+            : 'No price book is in use'}
+        >
+          {price.book && <p className="text-xs text-zinc-500 mb-2">Price book: {price.book.name}</p>}
           {!price.book ? (
             <p className="text-sm text-zinc-400">
               No price book is in use yet. Set one up under <Link to="/catalog" state={{ tab: 'Prices' }} className="text-blue-400 hover:text-blue-300 underline">Catalog, Prices</Link>.
@@ -389,7 +393,7 @@ export function BomPage() {
               </p>
             </>
           )}
-        </section>
+        </Fold>
       )}
     </div>
   );
