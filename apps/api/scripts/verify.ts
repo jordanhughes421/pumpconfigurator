@@ -1,3 +1,4 @@
+import { rankCandidates } from '@magnum-opus/shared';
 import { MAIN_COMPANY, TEMPLATE_COMPANY, prisma, runInCompany, systemPrisma } from '../src/lib/prisma.js';
 import { deleteCompany } from '../src/services/companies.js';
 
@@ -148,18 +149,12 @@ async function verifyPhase2(): Promise<boolean> {
           console.log('PASS  PumpCandidate shape is correct (all fields present)');
         }
 
-        // Verify sorted by score descending
-        let sorted = true;
-        for (let i = 1; i < candidates.length; i++) {
-          if (candidates[i].score > candidates[i - 1].score) {
-            sorted = false;
-            break;
-          }
-        }
-        if (sorted) {
-          console.log('PASS  Results sorted by score descending');
+        // Verify the ranking: pumps that work, then marginal ones, then those short of NPSH
+        const ranked = rankCandidates(candidates, searchBody.duty.npsha_m);
+        if (ranked.every((c, i) => c.pump_size_id === candidates[i].pump_size_id)) {
+          console.log('PASS  Results ranked by fit, then score');
         } else {
-          console.log('FAIL  Results NOT sorted by score descending');
+          console.log('FAIL  Results NOT ranked by fit, then score');
           allPassed = false;
         }
 

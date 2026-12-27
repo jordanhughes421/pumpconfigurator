@@ -17,6 +17,7 @@ export interface ProjectSummary {
 }
 
 export interface ProjectDetail extends ProjectSummary {
+  api610MaterialClass?: string | null;
   /** Numbers of the quotes that went out; a project with any can be archived but not deleted */
   issuedQuotes?: string[];
   configurations: Array<{

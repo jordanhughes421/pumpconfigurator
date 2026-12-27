@@ -7,7 +7,7 @@ import { useConfigurationStore } from '../stores/configurationStore';
 import type { CSSProperties, ReactNode } from 'react';
 import { ImpellerSpinner, SearchingPumps } from '../components/Impeller';
 import { useReorder } from '../lib/motion';
-import { peiText, LIQUID_KINDS, LIQUID_KIND_LABELS, glycolProperties, isGlycol, type LiquidKind, type PumpCandidate, type DutyPoint, type SiteConstraints } from '@magnum-opus/shared';
+import { peiText, LIQUID_KINDS, LIQUID_KIND_LABELS, glycolProperties, isGlycol, candidateFit, candidateNpshMargin, hasThinNpshMargin, rankCandidates, type LiquidKind, type PumpCandidate, type DutyPoint, type SiteConstraints } from '@magnum-opus/shared';
 import { usePumpTypes } from '../lib/pumpTypes';
 import { BADGE_TONE, doeBadge } from '../components/DoeSection';
 import { CurveThumb } from '../components/CurveThumb';
@@ -141,7 +141,7 @@ function SelectionForm() {
       project = loaded?.id === projectId ? loaded : null;
     }
     if (!project) { useSelectionStore.setState({ error: 'The project could not be loaded, so its certifications are unknown. Reload and try again.' }); return; }
-    await searchPumps(project.certifications);
+    await searchPumps(project.certifications, project.api610MaterialClass);
     // On a phone the results take the place of the form; it stays open when there is nothing to show.
     const after = useSelectionStore.getState();
     setFormOpen(!!after.error || after.candidates.length === 0);
@@ -222,7 +222,12 @@ function SelectionForm() {
   const collapsed = !formOpen && !!searchedDuty;
   const sameValues = (a: object, b: object | null) =>
     JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
-  const stale = !!searchedDuty && !(sameValues(dutyPoint, searchedDuty) && sameValues(constraints, searchedConstraints));
+  // The certifications of the job may have changed since the search answered them
+  const wantedCerts: string[] = activeProject?.certifications ?? [];
+  const checkedCerts: string[] = candidates[0]?.certification_fit?.checks.map(k => k.code) ?? [];
+  const certsChanged = !!activeProject && candidates.length > 0 && (wantedCerts.some(c => !checkedCerts.includes(c))
+    || checkedCerts.some(c => !wantedCerts.includes(c) && !(c === 'NSF372' && wantedCerts.includes('NSF61'))));
+  const stale = !!searchedDuty && (certsChanged || !(sameValues(dutyPoint, searchedDuty) && sameValues(constraints, searchedConstraints)));
   const liquidSummary = [
     (LIQUID_KIND_LABELS[dutyPoint.fluid_type as LiquidKind] ?? dutyPoint.fluid_type ?? 'Water')
       + (isGlycol(dutyPoint.fluid_type) && dutyPoint.glycol_pct != null ? ` ${dutyPoint.glycol_pct} %` : ''),
@@ -255,25 +260,25 @@ function SelectionForm() {
   const outsideMethod = viscousResults.some(c => c.at_duty?.viscous?.status === 'outside');
 
   const npsha = Number(searchedDuty?.npsha_m ?? 0);
-  // Match rank: recommended pumps first, each group in the engine's order. Sorting
-  // and filtering below only change what is shown, never this rank.
-  const allGood = candidates.filter(c => fitIssues(c, npsha).length === 0);
-  const allMarginal = candidates.filter(c => fitIssues(c, npsha).length > 0);
-  const rankOf = new Map<string, number>([...allGood, ...allMarginal].map((c, i) => [c.pump_size_id, i + 1]));
+  // Match rank: pumps that work first, then those with an issue, then those short of
+  // NPSH. Sorting and filtering below only change what is shown, never this rank.
+  const ranked = rankCandidates(candidates, npsha);
+  const rankOf = new Map<string, number>(ranked.map((c, i) => [c.pump_size_id, i + 1]));
   const types: string[] = [...new Set(candidates.map(c => c.hi_type_code as string))].sort();
   const activeType = types.includes(typeFilter) ? typeFilter : '';
   const sortValue = (c: PumpCandidate): number => {
     const d = c.at_duty;
     if (sortBy === 'efficiency') return -(d ? d.efficiency_pct : c.rated_efficiency_pct);
     if (sortBy === 'power') return d ? d.power_kw : c.rated_power_kw;
-    if (sortBy === 'npsh') return -(d ? d.npsh_margin_m : npsha - c.npshr_at_bep_m);
+    if (sortBy === 'npsh') return -(candidateNpshMargin(c, npsha) ?? -Infinity);
     return rankOf.get(c.pump_size_id) ?? 0;
   };
   const view = (list: PumpCandidate[]) => list
     .filter(c => !activeType || c.hi_type_code === activeType)
     .sort((a, b) => sortValue(a) - sortValue(b));
-  const good = view(allGood);
-  const marginal = view(allMarginal);
+  const good = view(ranked.filter(c => candidateFit(c, npsha) === 'good'));
+  const marginal = view(ranked.filter(c => candidateFit(c, npsha) === 'marginal'));
+  const npshShort = view(ranked.filter(c => candidateFit(c, npsha) === 'npsh_short'));
 
   return (
     <div>
@@ -436,7 +441,7 @@ function SelectionForm() {
               </div>
               {(activeProject?.certifications?.length ?? 0) > 0 && (
                 <p className="mt-3 text-xs text-zinc-500">
-                  Project certifications applied:{' '}
+                  Each result says whether it can meet the project's certifications:{' '}
                   <Link to={`/projects/${projectId}`} className="text-zinc-300 hover:text-zinc-100">{activeProject!.certifications.join(', ')}</Link>
                 </p>
               )}
@@ -601,8 +606,22 @@ function SelectionForm() {
               {marginal.length > 0 && (
                 <ResultGroup
                   title="Marginal fits"
-                  note="These meet the search limits but have an issue at the duty point."
+                  note="These give the flow and head but have an issue, shown under each pump."
                   candidates={marginal}
+                  rankOf={rankOf}
+                  npsha={npsha}
+                  dutyFlow={Number(searchedDuty.flow_m3h)}
+                  dutyHead={Number(searchedDuty.head_m)}
+                  onSelect={handleSelect}
+                  compare={compare}
+                  onToggleCompare={toggleCompare}
+                />
+              )}
+              {npshShort.length > 0 && (
+                <ResultGroup
+                  title="Not enough NPSH"
+                  note={`These need more than the ${u.fmt(npsha, 'head')} of NPSH available, so they would cavitate at the duty point.`}
+                  candidates={npshShort}
                   rankOf={rankOf}
                   npsha={npsha}
                   dutyFlow={Number(searchedDuty.flow_m3h)}
@@ -621,8 +640,8 @@ function SelectionForm() {
                 No pumps match {u.fmt(Number(searchedDuty.flow_m3h), 'flow')} at {u.fmt(Number(searchedDuty.head_m), 'head')}.
               </p>
               <p className="text-zinc-400 mt-2">
-                A pump is listed when the duty flow is inside its flow range and its rated head is between 100% and 130% of the
-                duty head{searchedConstraints?.vfd ? ' at the speed it would run at' : ''}. This search was limited to{' '}
+                A pump is listed when the duty flow is inside its flow range and it can be trimmed to give the duty head at that
+                flow{searchedConstraints?.vfd ? ' at the speed it would run at' : ''}. This search was limited to{' '}
                 {searchLimits(searchedConstraints).replace(' \u00B7 ', ', ')}. Try more pump types or another speed, or check the flow and head units.
               </p>
             </div>
@@ -665,8 +684,13 @@ function fitIssues(c: PumpCandidate, npsha: number, u?: UnitFormat): string[] {
   const region = c.at_duty?.operating_region ?? c.operating_region;
   if (region === 'outside') issues.push(`Duty flow is ${pct.toFixed(0)}% of BEP, outside the allowable 70\u2013120%`);
   if (c.at_duty && !c.at_duty.meets_head) issues.push(`Reaches only ${head(c.at_duty.head_m)} at full impeller diameter`);
-  const margin = c.at_duty ? c.at_duty.npsh_margin_m : npsha - c.npshr_at_bep_m;
-  if (margin < 0) issues.push(`NPSH required exceeds NPSH available by ${head(Math.abs(margin))}`);
+  for (const k of c.certification_fit?.checks ?? []) {
+    if (k.status === 'cannot') issues.push(`Cannot meet ${k.code}: ${k.reason}`);
+  }
+  const margin = candidateNpshMargin(c, npsha);
+  if (margin === null) issues.push('NPSH required is not on file, so cavitation cannot be checked');
+  else if (margin < 0) issues.push(`NPSH required exceeds NPSH available by ${head(Math.abs(margin))}`);
+  else if (hasThinNpshMargin(c, npsha)) issues.push(`NPSH margin is only ${head(margin)}, less than 10% over what the pump needs`);
   return issues;
 }
 
@@ -689,10 +713,12 @@ function rowValues(c: PumpCandidate, npsha: number, u: UnitFormat): Row {
   }
   return {
     head: u.num(c.rated_head_m, 'head'), eff: c.rated_efficiency_pct.toFixed(1), power: u.num(c.rated_power_kw, 'power'),
-    npshr: u.num(c.npshr_at_bep_m, 'head'), margin: npsha - c.npshr_at_bep_m, trim: u.num(c.impeller_diameter_mm, 'length'),
+    npshr: c.npshr_at_bep_m > 0 ? u.num(c.npshr_at_bep_m, 'head') : '--', margin: candidateNpshMargin(c, npsha) ?? NaN, trim: u.num(c.impeller_diameter_mm, 'length'),
     pct: c.pct_of_bep.toFixed(0), region: c.operating_region, rated: true,
   };
 }
+
+const marginText = (m: number, u: UnitFormat) => (isNaN(m) ? '--' : u.num(m, 'head'));
 
 function CompareToggle({ c, compare, onToggle }: { c: PumpCandidate; compare: string[]; onToggle: (id: string) => void }) {
   const checked = compare.includes(c.pump_size_id);
@@ -731,7 +757,7 @@ function ComparePanel({ candidates, npsha, dutyFlow, dutyHead, onSelect, onRemov
     { label: 'Efficiency (%)', cells: rows.map(r => r.eff), best: best(rows.map(r => Number(r.eff)), true) },
     { label: `Power (${u.label('power')})`, cells: rows.map(r => r.power), best: best(rows.map(r => Number(r.power)), false) },
     { label: `NPSH required (${u.label('head')})`, cells: rows.map(r => r.npshr), best: best(rows.map(r => Number(r.npshr)), false) },
-    { label: `NPSH margin (${u.label('head')})`, cells: rows.map(r => u.num(r.margin, 'head')), best: best(rows.map(r => r.margin), true) },
+    { label: `NPSH margin (${u.label('head')})`, cells: rows.map(r => marginText(r.margin, u)), best: best(rows.map(r => r.margin), true) },
     { label: '% of BEP flow', cells: rows.map(r => `${r.pct}%`), best: best(rows.map(r => Math.abs(100 - Number(r.pct))), false) },
     { label: `Impeller (${u.label('length')})`, cells: rows.map(r => r.trim), best: -1 },
     { label: 'Speed (rpm)', cells: candidates.map(c => String(c.speed_rpm)), best: -1 },
@@ -771,6 +797,12 @@ function ComparePanel({ candidates, npsha, dutyFlow, dutyHead, onSelect, onRemov
                     {c.doe ? (peiText(c.doe) ?? doeBadge(c.doe)?.text ?? '') : ''}
                   </td>
                 ))}
+              </tr>
+            )}
+            {candidates.some(c => c.certification_fit) && (
+              <tr className="border-t border-zinc-800 align-top">
+                <td className="py-1.5 pr-2 text-zinc-400 sm:whitespace-nowrap">Certifications</td>
+                {candidates.map(c => <td key={c.pump_size_id} className="py-1.5 px-1 sm:px-2 text-right"><CertTag c={c} /></td>)}
               </tr>
             )}
             {lines.map(l => (
@@ -828,6 +860,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
                   </div>
                   <div className="text-xs text-zinc-400 font-mono break-words">{c.size_designation} {'\u00B7'} {c.hi_type_code}</div>
                   <DoeTag c={c} />
+                        <CertTag c={c} besideIssues />
                 </div>
                 <RegionBadge region={v.region} />
               </div>
@@ -838,7 +871,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
                 <Stat label="Efficiency" value={`${v.eff}%`} />
                 <Stat label="Power" value={`${v.power} ${u.label('power')}`} />
                 <Stat label="NPSHr" value={`${v.npshr} ${u.label('head')}`} />
-                <Stat label="NPSH margin" value={u.fmt(v.margin, 'head')} bad={v.margin < 0} />
+                <Stat label="NPSH margin" value={isNaN(v.margin) ? '--' : u.fmt(v.margin, 'head')} bad={v.margin < 0} />
                 <Stat label="% BEP" value={`${v.pct}%`} />
                 <Stat label="Trim" value={`${v.trim} ${u.label('length')}`} />
                 <Stat label="Speed" value={speedText(c)} />
@@ -900,6 +933,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
                         <div className="text-zinc-400 font-mono text-[11px] whitespace-nowrap">{c.size_designation}</div>
                         <div className="text-zinc-500 font-mono text-[11px] whitespace-nowrap">{c.hi_type_code} {'\u00B7'} {speedText(c)}</div>
                         <DoeTag c={c} />
+                        <CertTag c={c} besideIssues />
                       </td>
                       <td className="px-2 py-2">
                         {v.rated
@@ -911,7 +945,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
                       <td className={`${td} !text-zinc-100`}>{v.eff}</td>
                       <td className={td}>{v.power}</td>
                       <td className={td}>{v.npshr}</td>
-                      <td className={`${td} ${v.margin < 0 ? '!text-red-400' : ''}`}>{u.num(v.margin, 'head')}</td>
+                      <td className={`${td} ${v.margin < 0 ? '!text-red-400' : ''}`}>{marginText(v.margin, u)}</td>
                       <td className={td}>
                         <span className="mr-1.5">{v.pct}</span><RegionBadge region={v.region} />
                       </td>
@@ -1035,5 +1069,25 @@ function DoeTag({ c }: { c: PumpCandidate }) {
       <span className={`rounded border px-1.5 py-px ${BADGE_TONE[b.tone]}`}>{b.text}</span>
       {pei && <span className="font-mono text-zinc-400 whitespace-nowrap">{pei}</span>}
     </div>
+  );
+}
+
+/** Whether the pump can meet the certifications of the search. What rules a pump out is in its issues; what is left to check opens here. */
+function CertTag({ c, besideIssues }: { c: PumpCandidate; besideIssues?: boolean }) {
+  const fit = c.certification_fit;
+  if (!fit) return null;
+  const codes = (status: string) => fit.checks.filter(k => k.status === status).map(k => k.code).join(', ');
+  if (fit.status === 'can') {
+    return <div className="mt-1 text-[11px] text-green-400" title={codes('can')}>{'\u2713'} Can meet certifications</div>;
+  }
+  // The issues under the pump already say it, with the reason
+  if (fit.status === 'cannot') return besideIssues ? null : <div className="mt-1 text-[11px] text-red-400">Cannot meet {codes('cannot')}</div>;
+  return (
+    <details className="mt-1 text-[11px] text-zinc-400">
+      <summary className="cursor-pointer text-amber-400">To check: {codes('check')}</summary>
+      <ul className="mt-1 space-y-0.5 max-w-[16rem]">
+        {fit.checks.filter(k => k.status === 'check').map(k => <li key={k.code}>{k.code}: {k.reason}</li>)}
+      </ul>
+    </details>
   );
 }

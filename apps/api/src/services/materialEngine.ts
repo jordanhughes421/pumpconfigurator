@@ -220,20 +220,24 @@ export async function getFilteredMaterials(
   return { materials, totalBefore, componentDef };
 }
 
+/** Certified materials by material id, and those by certification code (loaded once for a whole search). */
+export type CertifiedMaterials = Map<string, { requiresCoating: boolean; coatingSpec: string | null }>;
+export type CertifiedLookup = Map<string, CertifiedMaterials>;
+
 /**
  * Apply a single certification filter to the material list.
  * This is the switch statement from the spec — single source of truth for cert rules.
  */
-async function applyCertFilter(
+export async function applyCertFilter(
   materials: MaterialOption[],
   certCode: CertificationCode,
-  compDef: ComponentDef,
-  context: Pick<MaterialContext, 'api610_material_class'> = {}
+  compDef: Pick<ComponentDef, 'componentKey' | 'isWetted' | 'isPressureBoundary'>,
+  context: Pick<MaterialContext, 'api610_material_class'> & { certified?: CertifiedLookup } = {}
 ): Promise<MaterialOption[]> {
   switch (certCode) {
     case 'NSF61': {
       if (!compDef.isWetted) return materials; // Only applies to wetted
-      return filterByCertification(materials, 'NSF61');
+      return filterByCertification(materials, 'NSF61', context.certified);
     }
 
     case 'NSF372': {
@@ -284,7 +288,7 @@ async function applyCertFilter(
     case 'WRAS': {
       // Material-constraining certs — check material_certification table
       if (!compDef.isWetted && !compDef.isPressureBoundary) return materials;
-      return filterByCertification(materials, certCode);
+      return filterByCertification(materials, certCode, context.certified);
     }
 
     default: {
@@ -303,8 +307,10 @@ async function applyCertFilter(
  */
 async function filterByCertification(
   materials: MaterialOption[],
-  certCode: string
+  certCode: string,
+  certified?: CertifiedLookup
 ): Promise<MaterialOption[]> {
+  if (certified) return keepCertified(materials, certCode, certified.get(certCode) ?? new Map());
   const cert = await prisma.certification.findFirst({ where: { code: certCode } });
   if (!cert) return materials;
 
@@ -317,7 +323,7 @@ async function filterByCertification(
     },
   });
 
-  const certifiedMap = new Map<string, { requiresCoating: boolean; coatingSpec: string | null }>();
+  const certifiedMap: CertifiedMaterials = new Map();
   for (const row of certRows) {
     certifiedMap.set(row.materialId, {
       requiresCoating: row.requiresCoating,
@@ -325,6 +331,10 @@ async function filterByCertification(
     });
   }
 
+  return keepCertified(materials, certCode, certifiedMap);
+}
+
+function keepCertified(materials: MaterialOption[], certCode: string, certifiedMap: CertifiedMaterials): MaterialOption[] {
   return materials
     .filter(m => certifiedMap.has(m.id))
     .map(m => {
