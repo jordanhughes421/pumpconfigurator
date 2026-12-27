@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
-import { CERTIFICATION_CODES, HI_TYPE_CODES, standardTypeOf, type CertificationCode } from '@magnum-opus/shared';
+import { CERTIFICATION_CODES, HI_TYPE_CODES, standardTypeOf } from '@magnum-opus/shared';
 import { isApi610MaterialClass } from '../services/complianceRules.js';
 
 interface ValidationError {

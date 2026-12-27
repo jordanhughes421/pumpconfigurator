@@ -1,6 +1,6 @@
 // The path a sales engineer takes most days: duty point, pick a pump, configure it,
 // then the data sheet, the bill of materials and a quote.
-import { test, expect, createProject, addPump, uniqueName } from './fixtures';
+import { test, expect, createProject, uniqueName } from './fixtures';
 
 test.describe.configure({ mode: 'serial' });
 

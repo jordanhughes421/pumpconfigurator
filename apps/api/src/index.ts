@@ -22,6 +22,7 @@ import settingsRouter from './routes/settings.js';
 import documentsRouter from './routes/documents.js';
 import authRouter from './routes/auth.js';
 import { requireAuth } from './middleware/auth.js';
+import { refuseEditConflicts } from './middleware/editConflicts.js';
 import importRouter from './routes/import.js';
 import errorsRouter from './routes/errors.js';
 import publicRouter from './routes/public.js';
@@ -71,6 +72,8 @@ app.get('/api/health', (_req, res) => {
 // --- Sign-in, roles and the company each request works for ---
 app.use('/api', requireAuth);
 app.use('/api/auth', authRouter);
+// A save over a value someone else changed in the meantime is refused
+app.use('/api', refuseEditConflicts);
 
 // --- Routes ---
 app.use('/api/pumps', pumpsRouter);

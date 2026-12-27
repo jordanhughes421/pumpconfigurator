@@ -34,7 +34,7 @@ import { PrismaClient } from '@prisma/client';
 //
 // Source: Magnum Opus Appendix B.1–B.11 (117+ entries) + B.12 (hardness data).
 
-export async function importMaterials(prisma: PrismaClient): Promise<number> {
+export async function importMaterials(_prisma: PrismaClient): Promise<number> {
   console.warn('⚠️  Full materials import not yet available — using sample data only');
   console.warn('   Source needed: Magnum Opus Appendix B.1–B.11 (117+ entries)');
   return 0;

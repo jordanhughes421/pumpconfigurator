@@ -1,20 +1,11 @@
 import { lazy, Suspense, useEffect, type ComponentType } from 'react';
 import { Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { installUnsavedGuard } from './lib/unsavedChanges';
-import { QuotePage } from './pages/QuotePage';
-import { OrderPackPage } from './pages/OrderPackPage';
 import { SpecialRequestsPage } from './components/SpecialRequests';
-import { PublicQuotePage } from './pages/PublicQuotePage';
 import { ProjectListPage } from './pages/ProjectListPage';
 import { ProjectDetailPage } from './pages/ProjectDetailPage';
-import { SelectionPage } from './pages/SelectionPage';
-import { ConfiguratorPage } from './pages/ConfiguratorPage';
-import { DataSheetPage } from './pages/DataSheetPage';
 import { QuoteListPage } from './components/QuoteList';
-import { ProjectSummaryPage } from './pages/ProjectSummaryPage';
 import { useUnitStore } from './lib/units';
-import { ScaleModelPage } from './pages/ScaleModelPage';
-import { SimilarDesignsPage } from './pages/SimilarDesignsPage';
 import { ConfirmHost } from './components/ConfirmDialog';
 import { NetStatus } from './components/NetStatus';
 import { useViewMode } from './stores/viewModeStore';
@@ -28,7 +19,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { useOpenProblems } from './components/ErrorsPanel';
 import { TourPanel } from './components/Tour';
 
-// Screens off the main pick-configure-print path load when first opened.
+// Every screen but the project list loads when first opened; the pick-configure-quote path is fetched
+// ahead while the browser is idle (`loadAhead`).
 // After a new release the old page may ask for a file that is gone; reload once to pick up the new one.
 function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
   return lazy(async () => {
@@ -46,6 +38,25 @@ function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>
     }
   });
 }
+const mainPath = {
+  selection: () => import('./pages/SelectionPage'),
+  configurator: () => import('./pages/ConfiguratorPage'),
+  dataSheet: () => import('./pages/DataSheetPage'),
+  quote: () => import('./pages/QuotePage'),
+};
+function loadAhead() {
+  // A file that does not arrive now is asked for again when its screen opens
+  for (const load of Object.values(mainPath)) load().catch(() => {});
+}
+const SelectionPage = lazyPage(mainPath.selection, 'SelectionPage');
+const ConfiguratorPage = lazyPage(mainPath.configurator, 'ConfiguratorPage');
+const DataSheetPage = lazyPage(mainPath.dataSheet, 'DataSheetPage');
+const QuotePage = lazyPage(mainPath.quote, 'QuotePage');
+const OrderPackPage = lazyPage(() => import('./pages/OrderPackPage'), 'OrderPackPage');
+const PublicQuotePage = lazyPage(() => import('./pages/PublicQuotePage'), 'PublicQuotePage');
+const ProjectSummaryPage = lazyPage(() => import('./pages/ProjectSummaryPage'), 'ProjectSummaryPage');
+const ScaleModelPage = lazyPage(() => import('./pages/ScaleModelPage'), 'ScaleModelPage');
+const SimilarDesignsPage = lazyPage(() => import('./pages/SimilarDesignsPage'), 'SimilarDesignsPage');
 const LifeCyclePage = lazyPage(() => import('./pages/LifeCyclePage'), 'LifeCyclePage');
 const SystemPage = lazyPage(() => import('./pages/SystemPage'), 'SystemPage');
 const TestPage = lazyPage(() => import('./pages/TestPage'), 'TestPage');
@@ -68,7 +79,9 @@ export default function App() {
   if (useLocation().pathname.startsWith('/q/')) {
     return (
       <ErrorBoundary resetKey="customer-link">
-        <Routes><Route path="/q/:token" element={<PublicQuotePage />} /></Routes>
+        <Suspense fallback={<Loading>Loading...</Loading>}>
+          <Routes><Route path="/q/:token" element={<PublicQuotePage />} /></Routes>
+        </Suspense>
       </ErrorBoundary>
     );
   }
@@ -80,6 +93,10 @@ function Shell() {
   const navigate = useNavigate();
   // Ask before a link or closing the tab throws away typed work
   useEffect(() => installUnsavedGuard(navigate), [navigate]);
+  useEffect(() => {
+    const timer = setTimeout(loadAhead, 2500);
+    return () => clearTimeout(timer);
+  }, []);
   const path = location.pathname;
   const page = useEnter<HTMLDivElement>(path);
   const isGeometry = path.startsWith('/geometry');

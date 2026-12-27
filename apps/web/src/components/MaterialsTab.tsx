@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { constructionState } from '../lib/construction';
 import { useSalesView } from '../stores/viewModeStore';
-import { apiGet, apiPost, apiPut } from '../lib/api';
+import { apiGet, apiPut } from '../lib/api';
 import { safeHref } from '../lib/safeUrl';
 import { useUnits, quantityForUnit, type Quantity } from '../lib/units';
 import { useUnitText } from './UnitInput';
@@ -70,12 +70,6 @@ interface MaterialOptionsResponse {
   materials: MaterialOpt[];
   total_before_filtering: number;
   total_after_filtering: number;
-}
-
-interface ValidationResult {
-  status: string;
-  messages: Array<{ tier: string; code: string; message: string; component_key?: string; suggestion?: string }>;
-  summary: { hard_blocks: number; cert_blocks: number; warnings: number; advisories: number };
 }
 
 // --- Seal & coupling constants ---
@@ -241,9 +235,6 @@ export function MaterialsTab({ config, certs }: Props) {
   // Available lube type options (may be restricted by certs)
   const baseLubeOptions = isVS ? [...VS_LUBRICATION_TYPES] : [...OH_BB_LUBRICATION_TYPES];
   const allowedLubeTypes = lubeRules?.allowed_types ?? null;
-  const lubeOptions = allowedLubeTypes
-    ? baseLubeOptions.filter(t => allowedLubeTypes.includes(t))
-    : baseLubeOptions;
 
   // Cert warnings for current lube selection
   const lubeWarnings: string[] = [];
@@ -824,7 +815,7 @@ export function MaterialsTab({ config, certs }: Props) {
                   <button
                     onClick={() => setExpandedProps(prev => {
                       const s = new Set(prev);
-                      s.has(comp.componentKey) ? s.delete(comp.componentKey) : s.add(comp.componentKey);
+                      if (!s.delete(comp.componentKey)) s.add(comp.componentKey);
                       return s;
                     })}
                     className="text-[10px] text-zinc-500 hover:text-zinc-300 flex items-center gap-1"

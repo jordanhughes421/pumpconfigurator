@@ -2,7 +2,7 @@
 // laws, operating point solver, BEP and trim. The same code runs in the browser for
 // the sliders, so a regression here shows up on every chart and in the selection.
 import { describe, expect, it, vi } from 'vitest';
-import type { CurveCoefficients, CurveSet } from '@magnum-opus/shared';
+import type { CurveCoefficients } from '@magnum-opus/shared';
 import {
   evaluatePolynomial, evaluateSpline, linearInterpolate, evaluateCurve, precomputeCurve, evaluateCurveSet,
   scalePolynomialCurve, scaleCurveBySpeed, scaleCurveByTrim,

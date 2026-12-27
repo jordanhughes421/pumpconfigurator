@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { apiGet, apiPost, apiPut, apiDelete } from '../lib/api';
+import { apiGet, apiPost, apiPutEdit, apiDelete, isEditConflict } from '../lib/api';
 import type { MessageValue, ReadinessArea } from '@magnum-opus/shared';
 
 export interface ConfigurationData {
@@ -189,6 +189,8 @@ interface ConfigurationState {
 let validationSeq = 0;
 // Likewise for loading a configuration: the last one asked for wins.
 let fetchSeq = 0;
+// Saves go one at a time, so each is based on the answer to the one before it.
+let saving: Promise<unknown> = Promise.resolve();
 
 export const useConfigurationStore = create<ConfigurationState>((set, get) => ({
   config: null,
@@ -219,14 +221,22 @@ export const useConfigurationStore = create<ConfigurationState>((set, get) => ({
   },
 
   updateConfiguration: async (id, data) => {
+    const shown = get().config;
     set({ saving: true, error: null });
+    const save = saving.then(() => {
+      const now = get().config;
+      return apiPutEdit<ConfigurationData>(`/api/configurations/${id}`, data, now?.id === id ? now : shown?.id === id ? shown : null);
+    });
+    saving = save.catch(() => {});
     try {
-      const config = await apiPut<ConfigurationData>(`/api/configurations/${id}`, data);
+      const config = await save;
       // A save that lands after the person opened another pump must not replace that pump.
       if (get().config?.id === id) set({ config, saving: false });
       else set({ saving: false });
     } catch (err: any) {
       set({ error: err.message, saving: false });
+      // Show what the other person made of it
+      if (isEditConflict(err) && get().config?.id === id) await get().fetchConfiguration(id);
     }
   },
 

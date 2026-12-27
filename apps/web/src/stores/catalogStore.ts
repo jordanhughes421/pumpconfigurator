@@ -1,5 +1,13 @@
 import { create } from 'zustand';
-import { apiGet, apiPost, apiPut, apiDelete } from '../lib/api';
+import { apiGet, apiPost, apiPut, apiPutEdit, isEditConflict, apiDelete } from '../lib/api';
+
+/** Save a form over the record it was opened from; when someone else got there first, show the list as it is now. */
+async function saveEdit<T>(path: string, data: object, loaded: object | undefined, reload: () => Promise<void>): Promise<T> {
+  try { return await apiPutEdit<T>(path, data, loaded); } catch (err) {
+    if (isEditConflict(err)) await reload();
+    throw err;
+  }
+}
 
 // ---- Types ----
 
@@ -266,7 +274,7 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
   },
 
   updateFamily: async (id, data) => {
-    const updated = await apiPut<PumpFamily>(`/api/pumps/families/${id}`, data);
+    const updated = await saveEdit<PumpFamily>(`/api/pumps/families/${id}`, data, get().families.find(r => r.id === id), get().fetchFamilies);
     set({ families: get().families.map(f => f.id === id ? updated : f) });
   },
 
@@ -282,7 +290,7 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
   },
 
   updateModel: async (id, data) => {
-    await apiPut<PumpModel>(`/api/pumps/models/${id}`, data);
+    await saveEdit<PumpModel>(`/api/pumps/models/${id}`, data, get().families.flatMap(f => f.models ?? []).find(r => r.id === id), get().fetchFamilies);
     await get().fetchFamilies();
   },
 
@@ -316,7 +324,7 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
   },
 
   updateMaterial: async (id, data) => {
-    const updated = await apiPut<CatalogMaterial>(`/api/materials/${id}`, data);
+    const updated = await saveEdit<CatalogMaterial>(`/api/materials/${id}`, data, get().materials.find(r => r.id === id), get().fetchMaterials);
     set({
       materials: get().materials.map(m => m.id === id ? { ...m, ...updated } : m),
       activeMaterial: get().activeMaterial?.id === id ? { ...get().activeMaterial!, ...updated } : get().activeMaterial,
@@ -360,7 +368,7 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
   },
 
   updateMotor: async (id, data) => {
-    const updated = await apiPut<CatalogMotor>(`/api/motors/${id}`, data);
+    const updated = await saveEdit<CatalogMotor>(`/api/motors/${id}`, data, get().motors.find(r => r.id === id), get().fetchMotors);
     set({ motors: get().motors.map(m => m.id === id ? { ...m, ...updated } : m) });
   },
 

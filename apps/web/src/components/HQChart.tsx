@@ -673,7 +673,7 @@ export function HQChart({
       .on('pointermove', onMove).on('pointerleave', onLeave);
   }, [
     curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
-    systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw, systemStaticRange, u.system, C, layers, waterCurveSet,
+    systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw, systemStaticRange, u, C, layers, waterCurveSet,
   ]);
 
   // Redraw on data change and resize

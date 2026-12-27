@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { apiGet, apiPut } from '../lib/api';
+import { apiGet, apiPutEdit, isEditConflict } from '../lib/api';
 
 /** Company details and logo shown on printed documents. */
 export interface Company { name: string | null; contactLine: string | null; logoDataUrl: string | null }
@@ -14,7 +14,7 @@ interface CompanyState {
 
 let pending: Promise<void> | null = null;
 
-export const useCompanyStore = create<CompanyState>((set) => ({
+export const useCompanyStore = create<CompanyState>((set, get) => ({
   company: null,
   loaded: false,
   load: () => {
@@ -27,7 +27,11 @@ export const useCompanyStore = create<CompanyState>((set) => ({
     return pending;
   },
   save: async (patch) => {
-    const company = await apiPut<Company>('/api/settings/company', patch);
-    set({ company, loaded: true });
+    try {
+      set({ company: await apiPutEdit<Company>('/api/settings/company', patch, get().company), loaded: true });
+    } catch (err) {
+      if (isEditConflict(err)) set({ company: await apiGet<Company>('/api/settings/company') });
+      throw err;
+    }
   },
 }));

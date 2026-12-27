@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
+import { apiDelete, apiGet, apiPost, apiPutEdit, isEditConflict } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useUnits } from '../lib/units';
 import { count } from '../lib/labels';
@@ -46,10 +46,13 @@ export function DrivesPanel() {
   const save = async (id: string | null, data: Record<string, unknown>) => {
     setError(null);
     try {
-      if (id) await apiPut(`/api/drives/${id}`, data); else await apiPost('/api/drives', data);
+      if (id) await apiPutEdit(`/api/drives/${id}`, data, drives?.find(d => d.id === id)); else await apiPost('/api/drives', data);
       setEditing(null);
       await load();
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) {
+      setError((e as Error).message);
+      if (isEditConflict(e)) await load();
+    }
   };
   const remove = async (d: Drive) => {
     if (!(await confirmDialog(`Delete drive ${d.model_number}? Pumps that use it go back to fixed speed.`))) return;

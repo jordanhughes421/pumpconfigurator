@@ -1,3 +1,4 @@
+import { basedOn } from './basedOn';
 import { notifyError, trackRequest } from './netStatus';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001';
@@ -17,8 +18,8 @@ let onSignedOut: () => void = () => {};
 /** Called when the server says the session is over, so the sign-in screen can take over. */
 export function setSignedOutHandler(fn: () => void) { onSignedOut = fn; }
 
-class ApiError extends Error {
-  constructor(public status: number, message: string) {
+export class ApiError extends Error {
+  constructor(public status: number, message: string, public code = '') {
     super(message);
   }
 }
@@ -59,7 +60,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     if (method !== 'GET' && !path.endsWith('/validate') && !path.endsWith('/preview')) {
       notifyError(res.status >= 500 ? 'The server had a problem and your change was not saved. Try again.' : `Not saved: ${message}`);
     }
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, code);
   }
   if (res.status === 204) return undefined as T;
   return res.json();
@@ -68,6 +69,18 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export function apiGet<T>(path: string): Promise<T> { return request<T>('GET', path); }
 export function apiPost<T>(path: string, body: unknown): Promise<T> { return request<T>('POST', path, body); }
 export function apiPut<T>(path: string, body: unknown): Promise<T> { return request<T>('PUT', path, body); }
+
+/** Someone else changed the same thing first; the save was refused. */
+export const isEditConflict = (err: unknown): boolean => err instanceof ApiError && err.code === 'EDIT_CONFLICT';
+
+/**
+ * Save a change to a record that `loaded` shows as this screen has it. The server refuses it
+ * when someone else has changed one of the same fields since (see `isEditConflict`).
+ */
+export function apiPutEdit<T>(path: string, change: object, loaded: object | null | undefined): Promise<T> {
+  return apiPut<T>(path, { ...change, based_on: basedOn(change, loaded) });
+}
+
 export function apiDelete<T = void>(path: string): Promise<T> { return request<T>('DELETE', path); }
 
 /** Fetch a file from the API with the session and save it under the name the server gives. */
