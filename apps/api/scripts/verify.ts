@@ -1290,6 +1290,7 @@ async function verifyHydraulics(): Promise<boolean> {
     fail('no OH2 family seeded');
     return false;
   }
+  await prisma.componentMaterialSelectionRecord.deleteMany({ where: { configuration: { pumpSize: { model: { modelCode: '__verify_hydraulics__' } } } } });
   await prisma.pumpConfigurationRecord.deleteMany({ where: { pumpSize: { model: { modelCode: '__verify_hydraulics__' } } } });
   await prisma.pumpSize.deleteMany({ where: { model: { modelCode: '__verify_hydraulics__' } } });
   await prisma.project.deleteMany({ where: { name: '__verify_hydraulics__' } });
@@ -1428,6 +1429,7 @@ async function verifyHydraulics(): Promise<boolean> {
   } catch (err: any) {
     fail(`could not reach API at ${API_BASE} (${err.message})`);
   } finally {
+    await prisma.componentMaterialSelectionRecord.deleteMany({ where: { configuration: { pumpSize: { modelId: model.id } } } });
     await prisma.pumpConfigurationRecord.deleteMany({ where: { pumpSize: { modelId: model.id } } });
     await prisma.pumpSize.deleteMany({ where: { modelId: model.id } });
     if (projectId) await prisma.project.delete({ where: { id: projectId } });
@@ -1457,6 +1459,7 @@ async function verifyConstructions(): Promise<boolean> {
   }
   const TYPE_PATTERN = [{ type: 'hi_type' }, { type: 'item', length: 4 }, { type: 'material' }];
   const cleanup = async () => {
+    await prisma.componentMaterialSelectionRecord.deleteMany({ where: { configuration: { pumpSize: { model: { modelCode: CODE } } } } });
     await prisma.pumpConfigurationRecord.deleteMany({ where: { pumpSize: { model: { modelCode: CODE } } } });
     await prisma.pumpSize.deleteMany({ where: { model: { modelCode: CODE } } });
     await prisma.priceBook.deleteMany({ where: { name: CODE } });
@@ -1807,10 +1810,12 @@ async function verifyConstructions(): Promise<boolean> {
     if (res.status === 404) pass('an unknown construction is rejected');
     else fail(`unknown construction returned ${res.status}, expected 404`);
 
+    const materialsBefore = await prisma.componentMaterialSelectionRecord.count({ where: { configurationId: cfg.id } });
     res = await send(`${base}/${std.id}`, 'DELETE');
     body = await res.json() as any;
     const after = await prisma.pumpConfigurationRecord.findUnique({ where: { id: cfg.id }, include: { materialSelections: true } });
-    if (res.ok && body.constructions.length === 0 && after?.constructionId === null && after.materialSelections.length === 1) {
+    if (res.ok && body.constructions.length === 0 && after?.constructionId === null && materialsBefore > 0
+      && after.materialSelections.length === materialsBefore) {
       pass('deleting a construction leaves the pump with its materials');
     } else fail(`deleting a construction failed (status ${res.status})`);
   } catch (err: any) {
