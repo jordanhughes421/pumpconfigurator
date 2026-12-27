@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { humanize } from '../lib/labels';
+import { useSalesView } from '../stores/viewModeStore';
+import { Fold } from './Fold';
 import { apiGet } from '../lib/api';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 import type { CertificationCode } from '@magnum-opus/shared';
@@ -54,6 +56,8 @@ export function BaseplateTab({ config, certs }: Props) {
   const [presets, setPresets] = useState<BaseplatePreset[]>([]);
   const [loadingPresets, setLoadingPresets] = useState(true);
   const { updateConfiguration } = useConfigurationStore();
+
+  const simple = useSalesView();
 
   // Local form state
   const [frameType, setFrameType] = useState(config.baseplateFrameType || '');
@@ -116,7 +120,7 @@ export function BaseplateTab({ config, certs }: Props) {
       <section>
         <h3 className="text-sm font-medium text-zinc-300">Start from a standard baseplate</h3>
         <p className="text-xs text-zinc-500 mt-0.5 mb-3">
-          Pick the closest one, then adjust the details below if needed.
+          Pick the closest one. You can adjust the details afterwards.
         </p>
         {loadingPresets ? (
           <span className="text-xs text-zinc-500">Loading...</span>
@@ -166,8 +170,12 @@ export function BaseplateTab({ config, certs }: Props) {
       </section>
 
       {/* Configuration form */}
-      <section className="p-4 border border-zinc-800 rounded-lg bg-zinc-900 space-y-4">
-        <h3 className="text-sm font-medium text-zinc-300">Baseplate configuration</h3>
+      <Fold
+        title="Adjust the details"
+        note={frameType ? [FRAME_TYPES.find(f => f.value === frameType)?.label, material].filter(Boolean).join(', ') : 'Frame, material, grout, drip rim and drain'}
+        open={!loadingPresets && presets.length === 0 ? true : undefined}
+      >
+      <div className="space-y-4">
 
         {/* Frame Type */}
         <Field label="Frame construction" hint={FRAME_TYPES.find(f => f.value === frameType)?.hint}>
@@ -224,10 +232,11 @@ export function BaseplateTab({ config, certs }: Props) {
             warnText="BABA requires a domestically made baseplate"
           />
         </div>
-      </section>
+      </div>
+      </Fold>
 
       {/* Summary */}
-      {frameType && (
+      {!simple && frameType && (
         <section className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
           <h3 className="text-sm font-medium text-zinc-300 mb-3">Baseplate summary</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">

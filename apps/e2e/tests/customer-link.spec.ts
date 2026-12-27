@@ -19,7 +19,8 @@ test('an issued quote is shared, read and accepted through its customer link', a
 
   // No link before the quote is issued
   const section = page.getByRole('region', { name: 'Customer link' });
-  await expect(section.getByText(/Issue the quote first/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^issue revision 0$/i })).toBeVisible();
+  await expect(section).toHaveCount(0);
   expect((await request.put(`${api}/api/quotes/${quoteId}/share`, { data: {} })).status()).toBe(409);
 
   await page.getByLabel('Customer', { exact: true }).fill('Acme Water');

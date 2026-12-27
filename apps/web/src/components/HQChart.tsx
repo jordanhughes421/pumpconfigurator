@@ -33,6 +33,8 @@ interface Props {
   light?: boolean;
   /** The same pump on water, drawn faintly behind curveSet when the liquid's viscosity corrects it. */
   waterCurveSet?: CurveSet | null;
+  /** The Simple view: the curve and its trim range, without overlay switches and downloads. */
+  simple?: boolean;
 }
 
 type Pt = [number, number];
@@ -105,6 +107,8 @@ const OLD_FAMILY_KEY = 'magnum-opus.curveFamily';
 
 /** Optional overlays on the head panel; a personal display choice shared by the configurator and the data sheet. */
 interface Layers { trim: boolean; iso: boolean; power: boolean }
+
+const SIMPLE_LAYERS: Layers = { trim: true, iso: false, power: false };
 
 function loadLayers(): Layers {
   const fallback: Layers = { trim: true, iso: true, power: false };
@@ -211,14 +215,15 @@ function trimEnvelope(ref: CurveSet, diameter: number, speed: number): CurveSet 
 
 export function HQChart({
   curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
-  systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw = null, systemStaticRange = 0, light = false, waterCurveSet = null,
+  systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw = null, systemStaticRange = 0, light = false, waterCurveSet = null, simple = false,
 }: Props) {
   const C = light ? LIGHT : DARK;
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const u = useUnits();
-  const [layers, setLayers] = useState<Layers>(loadLayers);
+  const [savedLayers, setLayers] = useState<Layers>(loadLayers);
+  const layers = simple ? SIMPLE_LAYERS : savedLayers;
   const toggleLayer = (key: keyof Layers) => {
     setLayers(prev => {
       const next = { ...prev, [key]: !prev[key] };
@@ -726,7 +731,7 @@ export function HQChart({
 
   return (
     <div ref={containerRef} className="w-full relative">
-      <div className={`flex flex-wrap items-center gap-1.5 mb-2 pl-2 sm:pl-[60px] text-[11px] print:hidden ${light ? 'text-zinc-600' : 'text-zinc-400'}`}>
+      {!simple && <div className={`flex flex-wrap items-center gap-1.5 mb-2 pl-2 sm:pl-[60px] text-[11px] print:hidden ${light ? 'text-zinc-600' : 'text-zinc-400'}`}>
         <span className="mr-1">Show</span>
         {([['trim', 'Trim range'], ['iso', 'Iso-efficiency'], ['power', 'Power lines']] as [keyof Layers, string][]).map(([key, label]) => (
           <button
@@ -743,7 +748,7 @@ export function HQChart({
             {label}
           </button>
         ))}
-      </div>
+      </div>}
       <svg ref={svgRef} className="block print:w-full print:h-auto" role="img" aria-label={summary} />
       <div
         ref={tipRef}
@@ -756,7 +761,7 @@ export function HQChart({
         {layers.trim && <LegendItem color={C.envelope} label="Min / max impeller" dashed />}
         {layers.iso && <LegendItem color={C.eff} label="Iso-efficiency" thin />}
         {layers.power && <LegendItem color={C.power} label="Constant power (motor sizes)" dotted />}
-        {!light && (
+        {!light && !simple && (
           <span className="flex items-center gap-3 print:hidden order-last w-full sm:w-auto sm:ml-auto">
             <button type="button" onClick={downloadPng} className="underline decoration-dotted underline-offset-2 hover:text-zinc-200">
               Save chart (PNG)

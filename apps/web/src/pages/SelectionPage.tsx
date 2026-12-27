@@ -13,6 +13,7 @@ import type { Quantity, UnitFormat } from '../lib/units';
 import { EmptyState } from '../components/EmptyState';
 import { CompareChart, COMPARE_COLORS } from '../components/CompareChart';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
+import { useSalesView } from '../stores/viewModeStore';
 
 const MAX_COMPARE = 3;
 
@@ -63,6 +64,9 @@ function SelectionForm() {
   // Phones: after a search the form folds into a one-line summary so the results come first.
   const [formOpen, setFormOpen] = useState(true);
   const [liquidOpen, setLiquidOpen] = useState(false);
+  // Simple view: the 18 type buttons stay folded until asked for
+  const sales = useSalesView();
+  const [typesOpen, setTypesOpen] = useState(() => (useSelectionStore.getState().constraints.hi_type_codes ?? []).length > 0);
   const [speedError, setSpeedError] = useState('');
   // A typed fixed speed, for one that is not in the list (kept when coming back to the page).
   const [speedOther, setSpeedOther] = useState(() => {
@@ -70,6 +74,7 @@ function SelectionForm() {
     return !!n && ![...SPEEDS_60HZ, ...SPEEDS_50HZ].includes(n);
   });
   const chosenTypes: string[] = constraints.hi_type_codes ?? [];
+  const showTypes = !sales || typesOpen;
   // Custom pump types (Catalog, Pump types) that have families get a group of their own
   const pumpTypes = usePumpTypes();
   const customCodes = (pumpTypes?.custom ?? []).filter(t => t.families > 0).map(t => t.code);
@@ -298,7 +303,12 @@ function SelectionForm() {
                 <div className="flex items-baseline justify-between gap-2 mb-1.5">
                   <span id="duty-types-label" className="text-xs text-zinc-400">Pump type</span>
                   <span className="text-[11px] text-zinc-500">
-                    {chosenTypes.length === 0 ? 'Any type' : `${chosenTypes.length} chosen`}
+                    {chosenTypes.length === 0 ? 'Any type' : chosenTypes.length <= 3 ? chosenTypes.join(', ') : `${chosenTypes.length} chosen`}
+                    {sales && (
+                      <button type="button" aria-expanded={showTypes} aria-controls="duty-types" onClick={() => setTypesOpen(!showTypes)} className="ml-2 text-blue-400 hover:text-blue-300">
+                        {showTypes ? 'Hide' : 'Choose'}
+                      </button>
+                    )}
                     {chosenTypes.length > 0 && (
                       <button type="button" onClick={() => setConstraints({ hi_type_codes: [] })} className="ml-2 text-zinc-300 hover:text-zinc-100 underline underline-offset-2">
                         Clear
@@ -306,7 +316,7 @@ function SelectionForm() {
                     )}
                   </span>
                 </div>
-                <div role="group" aria-labelledby="duty-types-label" className="space-y-2">
+                {showTypes && <div id="duty-types" role="group" aria-labelledby="duty-types-label" className="space-y-2">
                   {typeGroups.map(g => {
                     const allOn = g.codes.every(c => chosenTypes.includes(c));
                     return (
@@ -343,7 +353,7 @@ function SelectionForm() {
                       </div>
                     );
                   })}
-                </div>
+                </div>}
               </div>
               <div className="mt-4">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -990,8 +1000,11 @@ function RegionBadge({ region }: { region: string }) {
 
 /** DOE class and PEI of a candidate as entered in model setup, or what is missing */
 function DoeTag({ c }: { c: PumpCandidate }) {
+  const sales = useSalesView();
   const b = doeBadge(c.doe);
   if (!b || !c.doe) return null;
+  // Simple view: catalog set-up gaps (scope not set, PEI not entered, not covered) are for engineering
+  if (sales && !['rated', 'above_limit'].includes(c.doe.status)) return null;
   const pei = peiText(c.doe);
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]" title={c.doe.note ?? undefined}>

@@ -101,7 +101,7 @@ export function LifeCyclePage() {
   return (
     <div>
       <PumpPageTabs projectId={projectId!} configId={configId!} active="life-cycle">
-        <button type="button" onClick={() => window.print()} className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500">
+        <button type="button" onClick={() => window.print()} className="px-4 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800">
           Print or save as PDF
         </button>
       </PumpPageTabs>

@@ -478,7 +478,7 @@ export function MaterialsTab({ config, certs }: Props) {
       : `Applied ${c.name} to ${entries.length} part${entries.length === 1 ? '' : 's'}. Left unchanged because the material is not allowed on this pump: ${skipped.join(', ')}.`);
   };
   const applied = constructionState(config);
-  // Sales view: one construction choice sets every part; the part-by-part list folds behind "Customize".
+  // Simple view: one construction choice sets every part; the part-by-part list folds behind "Customize".
   const sales = useSalesView();
   const [customize, setCustomize] = useState(false);
   const showDetail = !sales || customize;
@@ -532,7 +532,7 @@ export function MaterialsTab({ config, certs }: Props) {
 
   return (
     <div>
-      {/* Sales view: pick a construction as cards; the details fold away */}
+      {/* Simple view: pick a construction as cards; the details fold away */}
       {sales && (
         <section aria-labelledby="construction-cards" className="mb-4 p-3 border border-zinc-800 rounded-lg bg-zinc-900">
           <h3 id="construction-cards" className="text-xs font-medium text-zinc-400 uppercase tracking-wide">Construction</h3>
@@ -668,7 +668,7 @@ export function MaterialsTab({ config, certs }: Props) {
         );
       })()}
 
-      {/* Construction: a named material set of this model (the Sales view shows cards instead) */}
+      {/* Construction: a named material set of this model (the Simple view shows cards instead) */}
       {!sales && constructions.length > 0 && (
         <div className="mb-3 p-3 border border-zinc-800 rounded-lg bg-zinc-900">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

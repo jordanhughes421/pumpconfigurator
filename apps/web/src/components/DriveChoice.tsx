@@ -4,6 +4,7 @@ import { DRIVE_ISSUE_TEXT, driveFit, motorFullLoadAmps, readSystemInputs, recomm
 import { apiGet } from '../lib/api';
 import { useUnits } from '../lib/units';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
+import { useSalesView } from '../stores/viewModeStore';
 import type { Drive } from './DrivesPanel';
 
 // The variable speed drive of a pump, on the Motor step. Drives are sized on output
@@ -34,7 +35,9 @@ export function DriveChoice({ config, motor }: { config: ConfigurationData; moto
   useEffect(() => { apiGet<Drive[]>('/api/drives').then(setDrives).catch(() => setDrives([])); }, []);
 
   const selectedId = config.driveOptionId ?? null;
-  const choose = (id: string | null) => updateConfiguration(config.id, { drive_option_id: id });
+  const simple = useSalesView();
+  const [browse, setBrowse] = useState(false);
+  const choose = (id: string | null) => { setBrowse(false); return updateConfiguration(config.id, { drive_option_id: id }); };
   const base = `/projects/${config.projectId}/configure/${config.id}`;
   const wantsSpeedControl = readSystemInputs(config.systemCurve)?.variableSpeed === true;
 
@@ -60,6 +63,35 @@ export function DriveChoice({ config, motor }: { config: ConfigurationData; moto
   const selected = all.find(d => d.id === selectedId) ?? null;
   const selectedFit = selected ? fitOf(selected) : null;
   const power = (kw: number) => u.fmt(kw, 'power', u.system === 'us' ? 0 : 1);
+
+  // Simple view: one line saying what is chosen, until someone wants to add or change it
+  if (simple && !browse) {
+    const warnings = selectedFit ? selectedFit.issues.filter(i => !selectedFit.ok || i === 'not_inverter_duty') : [];
+    return (
+      <section aria-labelledby="drive-heading" className="mt-4 rounded-lg border border-zinc-800 bg-zinc-900 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h3 id="drive-heading" className="text-sm font-semibold text-zinc-100">Variable speed drive</h3>
+            <p className="mt-0.5 text-xs text-zinc-400 break-words">
+              {selected ? `${selected.manufacturer} ${selected.model_number} \u00B7 ${selected.output_current_a} A \u00B7 ${selected.enclosure}` : 'None. The pump runs at a fixed speed.'}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            {selected && <button type="button" onClick={() => choose(null)} className="px-3 py-1.5 text-sm rounded text-zinc-400 hover:text-zinc-200">Remove</button>}
+            <button type="button" onClick={() => setBrowse(true)} className="px-3 py-1.5 text-sm rounded border border-zinc-600 text-zinc-200 hover:bg-zinc-800">
+              {selected ? 'Change drive' : 'Add a drive'}
+            </button>
+          </div>
+        </div>
+        {warnings.map(i => <p key={i} className="mt-2 text-xs text-amber-400">{DRIVE_ISSUE_TEXT[i]}</p>)}
+        {!selected && wantsSpeedControl && (
+          <p className="mt-2 text-xs text-amber-400">
+            The <Link to={`${base}/system`} className="underline">system for this pump</Link> is set to variable speed, so it needs a drive.
+          </p>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section aria-labelledby="drive-heading" className="mt-6">

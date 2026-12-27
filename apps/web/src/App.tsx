@@ -17,8 +17,8 @@ import { ScaleModelPage } from './pages/ScaleModelPage';
 import { SimilarDesignsPage } from './pages/SimilarDesignsPage';
 import { ConfirmHost } from './components/ConfirmDialog';
 import { NetStatus } from './components/NetStatus';
-import { useViewMode, hasChosenViewMode } from './stores/viewModeStore';
-import { useAuth } from './lib/auth';
+import { useViewMode } from './stores/viewModeStore';
+import { AppMenu } from './components/AppMenu';
 import { GlobalSearch } from './components/GlobalSearch';
 import { AuthGate, UserMenu } from './components/SignIn';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -84,11 +84,8 @@ function Shell() {
   const isSettings = path.startsWith('/settings');
   const isProjects = !isGeometry && !isCatalog && !isQuotes && !isSettings;
   const { system, setSystem } = useUnitStore();
-  const { mode, setMode } = useViewMode();
-  // A sales sign-in starts in the Sales view; the switch still works and the choice is remembered.
-  const { role } = useAuth();
+  const mode = useViewMode(s => s.mode);
   const openProblems = useOpenProblems();
-  useEffect(() => { if (role === 'sales' && !hasChosenViewMode()) setMode('sales'); }, [role, setMode]);
 
   return (
     <div className="min-h-screen bg-zinc-950 print:bg-white">
@@ -102,36 +99,13 @@ function Shell() {
         <Link to="/" className="text-base sm:text-lg font-semibold text-zinc-100 tracking-tight whitespace-nowrap hover:text-white">
           Magnum Opus
         </Link>
-        <span className="hidden md:inline text-xs text-zinc-500 font-mono">Pump Configurator</span>
         <nav aria-label="Main" className="max-sm:order-last max-sm:w-full sm:ml-auto flex gap-1 sm:gap-3 text-sm">
           <Link to="/" className={navClass(isProjects)}>Projects</Link>
           <Link to="/quotes" className={navClass(isQuotes)}>Quotes</Link>
           <Link to="/catalog" className={navClass(isCatalog)}>Catalog</Link>
           {(mode === 'engineering' || isGeometry) && <Link to="/geometry" className={navClass(isGeometry)}>Geometry</Link>}
-          <Link to="/settings" state={openProblems ? { section: 'problems' } : undefined} className={`${navClass(isSettings)} whitespace-nowrap`}>
-            Settings
-            {openProblems > 0 && (
-              <span title={`${openProblems} open ${openProblems === 1 ? 'problem' : 'problems'} on the live site`} className="ml-1.5 inline-block rounded-full bg-amber-500/20 px-1.5 text-[11px] text-amber-300">
-                {openProblems}<span className="sr-only"> open {openProblems === 1 ? 'problem' : 'problems'}</span>
-              </span>
-            )}
-          </Link>
         </nav>
         <span className="max-sm:ml-auto flex"><GlobalSearch /></span>
-        <div role="group" aria-label="View" className="flex shrink-0 rounded border border-zinc-700 overflow-hidden text-xs">
-          {(['sales', 'engineering'] as const).map(m => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mode === m}
-              onClick={() => setMode(m)}
-              title={m === 'sales' ? 'Sales view: the guided path, with engineering detail folded away' : 'Engineering view: every check, curve tool and setting'}
-              className={`px-2 py-1 ${mode === m ? 'bg-zinc-700 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
-            >
-              {m === 'sales' ? 'Sales' : <><span className="sm:hidden">Eng</span><span className="max-sm:hidden">Engineering</span></>}
-            </button>
-          ))}
-        </div>
         <div role="group" aria-label="Display units" className="flex shrink-0 rounded border border-zinc-700 overflow-hidden text-xs">
           {(['metric', 'us'] as const).map(u => (
             <button
@@ -146,6 +120,7 @@ function Shell() {
             </button>
           ))}
         </div>
+        <AppMenu openProblems={openProblems} />
         <UserMenu />
       </header>
       <main id="main" tabIndex={-1} className="outline-none max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 print:p-0 print:max-w-none">

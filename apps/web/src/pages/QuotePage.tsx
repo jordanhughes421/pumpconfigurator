@@ -6,6 +6,7 @@ import { humanize } from '../lib/labels';
 import { money } from '../lib/money';
 import { useUnits, type UnitFormat } from '../lib/units';
 import { SheetFooter } from '../components/SheetFooter';
+import { Fold } from '../components/Fold';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { SheetBrand } from '../components/SheetBrand';
 import { useAuth } from '../lib/auth';
@@ -266,7 +267,7 @@ export function QuotePage() {
       <div className="print:hidden flex flex-wrap items-center gap-3 mb-4">
         <Link to={`/projects/${q.project_id}`} className="text-sm text-zinc-400 hover:text-zinc-200">{'←'} {snap.project.name}</Link>
         <Link to="/quotes" className="text-sm text-zinc-400 hover:text-zinc-200">All quotes</Link>
-        <label className="flex items-center gap-2 text-sm text-zinc-300">
+        {last && <label className="flex items-center gap-2 text-sm text-zinc-300">
           Showing
           <select
             value={rev ?? 'live'}
@@ -276,19 +277,20 @@ export function QuotePage() {
             <option value="live">{last ? (changed > 0 ? `Current, ${changed} change${changed === 1 ? '' : 's'} since revision ${last.revision}` : `Current, same as revision ${last.revision}`) : 'Current draft'}</option>
             {data.revisions.map(r => <option key={r.revision} value={r.revision}>Revision {r.revision}, issued {day(r.issued_at)}</option>)}
           </select>
-        </label>
+        </label>}
         <label className="sm:ml-auto flex items-center gap-2 text-sm text-zinc-300" title="Untick for a technical offer without prices">
           <input type="checkbox" checked={withPrices} onChange={e => setWithPrices(e.target.checked)} className="rounded border-zinc-600 bg-zinc-800" />
           Show prices
         </label>
-        {!viewingIssued && (
+        {/* Nothing to issue: the customer link below is the next step, so the button goes away */}
+        {!viewingIssued && q.status !== 'won' && q.status !== 'lost' && (!last || changed > 0) && (
           <button type="button" onClick={issue} disabled={busy || !canIssue}
             title={canIssue ? undefined : data.special_requests_waiting ? 'A special request is waiting for engineering' : disc?.blocked ? 'The discount needs an admin\'s approval first' : snap.lines.length === 0 ? 'Add a pump first' : last ? `Nothing has changed since revision ${last.revision}` : undefined}
-            className="px-4 py-2 text-sm font-medium rounded border border-blue-500 text-blue-300 hover:bg-blue-950 disabled:opacity-40">
+            className="px-4 py-2 text-sm font-medium rounded bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-40">
             Issue revision {nextRevision}
           </button>
         )}
-        <button type="button" onClick={() => window.print()} className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500">
+        <button type="button" onClick={() => window.print()} className="px-4 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800">
           Print or save as PDF
         </button>
       </div>
@@ -306,11 +308,12 @@ export function QuotePage() {
           <button onClick={() => setParams({})} className="underline text-zinc-200">Go to the current quote</button> to make changes and issue the next revision.
         </p>
       ) : (
-        <section className="print:hidden mx-auto max-w-[820px] border border-zinc-800 rounded-lg bg-zinc-900 p-4 mb-4">
-          <div className="flex flex-wrap items-baseline gap-x-3 mb-3">
-            <h2 className="text-sm font-semibold text-zinc-100">Quote details</h2>
-            <span className="text-xs text-zinc-500">Saved as you leave each field.</span>
-          </div>
+        <Fold
+          title="Quote details"
+          className="mx-auto max-w-[820px] mb-4"
+          note={[q.customer_name || 'No customer yet', q.discount_pct > 0 && `${q.discount_pct} % discount`, `valid ${q.validity_days} days`, QUOTE_STATUS_LABELS[q.status]].filter(Boolean).join(' \u00B7 ')}
+          open={!last || changed > 0 || !!disc?.blocked ? true : undefined}
+        >
           <div className="grid gap-x-4 gap-y-3 grid-cols-2 md:grid-cols-4">
             <label className={`${label} col-span-2`}>Customer
               <input key={`c-${q.customer_name}`} defaultValue={q.customer_name ?? ''} maxLength={200} onBlur={saveText('customer_name', q.customer_name)} className={field} />
@@ -378,8 +381,106 @@ export function QuotePage() {
           {data.revisions.length === 0 && (
             <button onClick={remove} className="mt-3 text-xs text-red-400 hover:text-red-300 underline">Delete this draft</button>
           )}
+        </Fold>
+      )}
+
+      {/* What happens after issuing sits above the sheet: the order, then the customer's link */}
+      {(q.status === 'won' || data.order_pack) && (
+        <section aria-label="Order" className="print:hidden mx-auto max-w-[820px] border border-zinc-800 rounded-lg bg-zinc-900 p-4 mb-4">
+          <h2 className="text-sm font-semibold text-zinc-100 mb-1">Order</h2>
+          {data.order_pack ? (
+            <p className="text-sm text-zinc-300">
+              Order pack <Link to={`/orders/${data.order_pack.id}`} className="font-medium text-blue-400 hover:text-blue-300 underline">{data.order_pack.number}</Link> was made on {day(data.order_pack.created_at)}.
+              It holds the pumps as ordered, frozen for engineering: specification, materials, BOM with drawings, tests and the purchase order.
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm text-zinc-400 min-w-0 flex-1 basis-64">
+                The quote is won. Make the order pack: it freezes revision {data.acceptance?.revision ?? last?.revision} as ordered, with the data sheet details, BOM, drawings and tests, for engineering.
+              </p>
+              {canEdit && last && (
+                <>
+                  {!data.acceptance?.po && (
+                    <input value={po} onChange={e => setPo(e.target.value)} maxLength={50} placeholder="Purchase order number" aria-label="Purchase order number" className={`${field} w-48`} />
+                  )}
+                  <button type="button" disabled={busy}
+                    onClick={async () => {
+                      setBusy(true); setError(null);
+                      try {
+                        const made = await apiPost<{ id: string }>(`${base}/order-pack`, po.trim() ? { po_number: po.trim() } : {});
+                        navigate(`/orders/${made.id}`);
+                      } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+                    }}
+                    className="px-3 py-1.5 text-sm font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40">
+                    Make order pack
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </section>
       )}
+
+      {last && <section aria-label="Customer link" className="print:hidden mx-auto max-w-[820px] border border-zinc-800 rounded-lg bg-zinc-900 p-4 mb-4">
+        <h2 className="text-sm font-semibold text-zinc-100 mb-1">Customer link</h2>
+        {data.acceptance && (
+          <div className="mb-3 rounded border border-green-900/60 bg-green-950/30 px-3 py-2 text-sm text-green-200" role="status">
+            Accepted online by {data.acceptance.by}{data.acceptance.email ? ` (${data.acceptance.email})` : ''} on {day(data.acceptance.at)}
+            {data.acceptance.revision !== null ? `, revision ${data.acceptance.revision}` : ''}
+            {data.acceptance.po ? `, purchase order ${data.acceptance.po}` : ''}.
+            {data.acceptance.note && <span className="block mt-1 text-green-300/80">Their note: {data.acceptance.note}</span>}
+          </div>
+        )}
+        {!data.customer_link ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-zinc-400 min-w-0 flex-1 basis-64">
+              A link your customer opens without an account. It shows the latest issued revision, never this draft, the price build-up, cost or margin.
+              {withPrices ? ' They can download it and accept it.' : ' Without prices they can read and download it, not accept it.'}
+            </p>
+            {canEdit && (
+              <button type="button" disabled={busy} onClick={() => run(() => apiPut<QuoteData>(`${base}/share`, { show_prices: withPrices }))}
+                className="px-3 py-1.5 text-sm font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40">
+                Create customer link{withPrices ? '' : ' without prices'}
+              </button>
+            )}
+          </div>
+        ) : (
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input readOnly aria-label="Customer link address" value={linkUrl} onFocus={e => e.target.select()} className={`${field} flex-1 basis-64 font-mono text-xs`} />
+              <button type="button" onClick={copyLink} className="px-3 py-1.5 text-sm font-medium rounded bg-blue-600 hover:bg-blue-500 text-white">
+                {copied ? 'Copied' : 'Copy link'}
+              </button>
+              <a href={`${linkUrl}?preview=1`} target="_blank" rel="noreferrer" className="px-3 py-1.5 text-sm rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800">See what they see</a>
+            </div>
+            <p className="mt-2 text-xs text-zinc-400">
+              Shows revision {data.acceptance?.revision ?? last.revision}{data.customer_link.show_prices ? ' with prices' : ' without prices'}.{' '}
+              {data.customer_link.views === 0
+                ? 'Not opened yet.'
+                : `Opened ${data.customer_link.views} time${data.customer_link.views === 1 ? '' : 's'}${data.customer_link.last_viewed_at ? `, last on ${day(data.customer_link.last_viewed_at)}` : ''}.`}
+              {changed > 0 && !data.acceptance ? ` Your ${changed} change${changed === 1 ? '' : 's'} since are not shown until you issue revision ${nextRevision}.` : ''}
+            </p>
+            {canEdit && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                <label className="flex items-center gap-2 text-zinc-300" title="Off gives the customer the technical offer: no prices, and nothing to accept">
+                  <input type="checkbox" checked={data.customer_link.show_prices} disabled={busy}
+                    onChange={e => run(() => apiPut<QuoteData>(`${base}/share`, { show_prices: e.target.checked }))}
+                    className="rounded border-zinc-600 bg-zinc-800" />
+                  Customer sees prices and can accept
+                </label>
+                <button type="button" disabled={busy} className="text-red-400 hover:text-red-300 underline"
+                  onClick={async () => {
+                    if (await confirmDialog(`Turn off the customer link of ${q.number}? The address stops working at once. A new link gets a new address.`, 'Turn off')) {
+                      run(async () => { await apiDelete(`${base}/share`); return apiGet<QuoteData>(base); });
+                    }
+                  }}>
+                  Turn off link
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </section>}
 
       <article className="datasheet mx-auto max-w-[820px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
         <SheetBrand />
@@ -467,17 +568,14 @@ export function QuotePage() {
                       {withPrices && !l.complete && <div className="text-amber-700">{l.unpriced > 0 ? `${l.unpriced} item${l.unpriced === 1 ? '' : 's'} not priced` : 'Not priced'}</div>}
                       {!viewingIssued && (
                         <div className="print:hidden mt-1 flex flex-wrap gap-x-3 text-[12px] text-blue-700">
-                          <Link to={open} className="underline">Configure</Link>
-                          <Link to={`${open}/datasheet`} className="underline">Data sheet</Link>
-                          <Link to={`${open}/bom`} className="underline">BOM and price build-up</Link>
-                          <Link to={`${open}/life-cycle`} className="underline">Life cycle cost</Link>
+                          <Link to={open} className="underline">Open pump</Link>
                           <button disabled={busy} className="underline text-red-700"
                             onClick={async () => {
                               if (await confirmDialog(`Take ${l.tag || l.model_code} off quote ${q.number}? The pump itself stays in the project.`, 'Take off')) {
                                 run(async () => { await apiDelete(`${base}/lines/${l.configuration_id}`); return apiGet<QuoteData>(base); });
                               }
                             }}>
-                            Take off the quote
+                            Remove
                           </button>
                         </div>
                       )}
@@ -538,9 +636,11 @@ export function QuotePage() {
       </article>
 
       {data.margin && !viewingIssued && data.live.lines.length > 0 && (
-        <section aria-label="Cost and margin" className="print:hidden mx-auto max-w-[820px] border border-zinc-800 rounded-lg bg-zinc-900 p-4 mt-4">
-          <h2 className="text-sm font-semibold text-zinc-100">Cost and margin</h2>
-          <p className="text-xs text-zinc-500 mb-2">Internal. Only admins see this, and it is never printed or kept in an issued revision's sheet.</p>
+        <Fold
+          title="Cost and margin"
+          className="mx-auto max-w-[820px] mt-4"
+          note={<>{data.margin.margin !== null ? `Margin ${money(data.margin.margin ?? 0, currency)}${data.margin.margin_pct !== null ? ` (${data.margin.margin_pct} %)` : ''}. ` : ''}Only admins see this.</>}
+        >
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-zinc-500 border-b border-zinc-800">
@@ -584,135 +684,32 @@ export function QuotePage() {
             </p>
           )}
           {data.live.price_book?.is_sample && <p className="mt-2 text-xs text-amber-400">Sample prices and costs, generated by formula. Not real figures.</p>}
-        </section>
+        </Fold>
       )}
 
-      {(q.status === 'won' || data.order_pack) && (
-        <section aria-label="Order" className="print:hidden mx-auto max-w-[820px] border border-zinc-800 rounded-lg bg-zinc-900 p-4 mt-4">
-          <h2 className="text-sm font-semibold text-zinc-100 mb-1">Order</h2>
-          {data.order_pack ? (
-            <p className="text-sm text-zinc-300">
-              Order pack <Link to={`/orders/${data.order_pack.id}`} className="font-medium text-blue-400 hover:text-blue-300 underline">{data.order_pack.number}</Link> was made on {day(data.order_pack.created_at)}.
-              It holds the pumps as ordered, frozen for engineering: specification, materials, BOM with drawings, tests and the purchase order.
-            </p>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm text-zinc-400 min-w-0 flex-1 basis-64">
-                The quote is won. Make the order pack: it freezes revision {data.acceptance?.revision ?? last?.revision} as ordered, with the data sheet details, BOM, drawings and tests, for engineering.
-              </p>
-              {canEdit && last && (
-                <>
-                  {!data.acceptance?.po && (
-                    <input value={po} onChange={e => setPo(e.target.value)} maxLength={50} placeholder="Purchase order number" aria-label="Purchase order number" className={`${field} w-48`} />
-                  )}
-                  <button type="button" disabled={busy}
-                    onClick={async () => {
-                      setBusy(true); setError(null);
-                      try {
-                        const made = await apiPost<{ id: string }>(`${base}/order-pack`, po.trim() ? { po_number: po.trim() } : {});
-                        navigate(`/orders/${made.id}`);
-                      } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
-                    }}
-                    className="px-3 py-1.5 text-sm font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40">
-                    Make order pack
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-        </section>
-      )}
-
-      <section aria-label="Customer link" className="print:hidden mx-auto max-w-[820px] border border-zinc-800 rounded-lg bg-zinc-900 p-4 mt-4">
-        <h2 className="text-sm font-semibold text-zinc-100 mb-1">Customer link</h2>
-        {data.acceptance && (
-          <div className="mb-3 rounded border border-green-900/60 bg-green-950/30 px-3 py-2 text-sm text-green-200" role="status">
-            Accepted online by {data.acceptance.by}{data.acceptance.email ? ` (${data.acceptance.email})` : ''} on {day(data.acceptance.at)}
-            {data.acceptance.revision !== null ? `, revision ${data.acceptance.revision}` : ''}
-            {data.acceptance.po ? `, purchase order ${data.acceptance.po}` : ''}.
-            {data.acceptance.note && <span className="block mt-1 text-green-300/80">Their note: {data.acceptance.note}</span>}
-          </div>
-        )}
-        {!last ? (
-          <p className="text-sm text-zinc-500">Issue the quote first. Then you can make a link your customer opens without an account, to read the quotation, download it and accept it.</p>
-        ) : !data.customer_link ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm text-zinc-400 min-w-0 flex-1 basis-64">
-              A link your customer opens without an account. It shows the latest issued revision, never this draft, the price build-up, cost or margin.
-              {withPrices ? ' They can download it and accept it.' : ' Without prices they can read and download it, not accept it.'}
-            </p>
-            {canEdit && (
-              <button type="button" disabled={busy} onClick={() => run(() => apiPut<QuoteData>(`${base}/share`, { show_prices: withPrices }))}
-                className="px-3 py-1.5 text-sm font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40">
-                Create customer link{withPrices ? '' : ' without prices'}
-              </button>
-            )}
-          </div>
-        ) : (
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <input readOnly aria-label="Customer link address" value={linkUrl} onFocus={e => e.target.select()} className={`${field} flex-1 basis-64 font-mono text-xs`} />
-              <button type="button" onClick={copyLink} className="px-3 py-1.5 text-sm font-medium rounded bg-blue-600 hover:bg-blue-500 text-white">
-                {copied ? 'Copied' : 'Copy link'}
-              </button>
-              <a href={`${linkUrl}?preview=1`} target="_blank" rel="noreferrer" className="px-3 py-1.5 text-sm rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800">See what they see</a>
-            </div>
-            <p className="mt-2 text-xs text-zinc-400">
-              Shows revision {data.acceptance?.revision ?? last.revision}{data.customer_link.show_prices ? ' with prices' : ' without prices'}.{' '}
-              {data.customer_link.views === 0
-                ? 'Not opened yet.'
-                : `Opened ${data.customer_link.views} time${data.customer_link.views === 1 ? '' : 's'}${data.customer_link.last_viewed_at ? `, last on ${day(data.customer_link.last_viewed_at)}` : ''}.`}
-              {changed > 0 && !data.acceptance ? ` Your ${changed} change${changed === 1 ? '' : 's'} since are not shown until you issue revision ${nextRevision}.` : ''}
-            </p>
-            {canEdit && (
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                <label className="flex items-center gap-2 text-zinc-300" title="Off gives the customer the technical offer: no prices, and nothing to accept">
-                  <input type="checkbox" checked={data.customer_link.show_prices} disabled={busy}
-                    onChange={e => run(() => apiPut<QuoteData>(`${base}/share`, { show_prices: e.target.checked }))}
-                    className="rounded border-zinc-600 bg-zinc-800" />
-                  Customer sees prices and can accept
-                </label>
-                <button type="button" disabled={busy} className="text-red-400 hover:text-red-300 underline"
-                  onClick={async () => {
-                    if (await confirmDialog(`Turn off the customer link of ${q.number}? The address stops working at once. A new link gets a new address.`, 'Turn off')) {
-                      run(async () => { await apiDelete(`${base}/share`); return apiGet<QuoteData>(base); });
-                    }
-                  }}>
-                  Turn off link
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-      </section>
-
-      <section className="print:hidden mx-auto max-w-[820px] border border-zinc-800 rounded-lg bg-zinc-900 p-4 mt-4">
+      {last && <section className="print:hidden mx-auto max-w-[820px] border border-zinc-800 rounded-lg bg-zinc-900 p-4 mt-4">
         <h2 className="text-sm font-semibold text-zinc-100 mb-1">Revisions</h2>
-        {data.revisions.length === 0 ? (
-          <p className="text-sm text-zinc-500">Not issued yet. Issuing freezes the quote as revision 0; later changes become revision 1, 2 and so on, and any two can be compared.</p>
-        ) : (
-          <ul className="divide-y divide-zinc-800">
-            {data.revisions.map((r, i) => (
-              <li key={r.revision} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
-                <button onClick={() => setParams({ rev: String(r.revision) })} className="font-medium text-zinc-100 underline">Revision {r.revision}</button>
-                <span className="text-zinc-400">{day(r.issued_at)}{r.issued_by ? ` by ${r.issued_by}` : ''}</span>
-                <span className="text-zinc-300 tabular-nums">{money(r.total, r.currency ?? currency)}</span>
-                {r.margin_pct != null && <span className="text-zinc-500" title="Internal margin when issued, admins only">margin {r.margin_pct} %</span>}
-                {r.note && <span className="text-zinc-500">{r.note}</span>}
-                <span className="ml-auto flex gap-3 text-xs">
-                  {i > 0 && (
-                    <button onClick={() => setParams({ ...(rev !== null ? { rev } : {}), compare: `${data.revisions[i - 1].revision}..${r.revision}` })} className="text-zinc-400 hover:text-zinc-200 underline">
-                      Compare with revision {data.revisions[i - 1].revision}
-                    </button>
-                  )}
-                  <button onClick={() => setParams({ ...(rev !== null ? { rev } : {}), compare: `${r.revision}..live` })} className="text-zinc-400 hover:text-zinc-200 underline">
-                    Compare with current
+                  <ul className="divide-y divide-zinc-800">
+          {data.revisions.map((r, i) => (
+            <li key={r.revision} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
+              <button onClick={() => setParams({ rev: String(r.revision) })} className="font-medium text-zinc-100 underline">Revision {r.revision}</button>
+              <span className="text-zinc-400">{day(r.issued_at)}{r.issued_by ? ` by ${r.issued_by}` : ''}</span>
+              <span className="text-zinc-300 tabular-nums">{money(r.total, r.currency ?? currency)}</span>
+              {r.margin_pct != null && <span className="text-zinc-500" title="Internal margin when issued, admins only">margin {r.margin_pct} %</span>}
+              {r.note && <span className="text-zinc-500">{r.note}</span>}
+              <span className="ml-auto flex gap-3 text-xs">
+                {i > 0 && (
+                  <button onClick={() => setParams({ ...(rev !== null ? { rev } : {}), compare: `${data.revisions[i - 1].revision}..${r.revision}` })} className="text-zinc-400 hover:text-zinc-200 underline">
+                    Compare with revision {data.revisions[i - 1].revision}
                   </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+                )}
+                <button onClick={() => setParams({ ...(rev !== null ? { rev } : {}), compare: `${r.revision}..live` })} className="text-zinc-400 hover:text-zinc-200 underline">
+                  Compare with current
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
         {compare && (
           <div className="mt-3 border-t border-zinc-800 pt-3" id="compare">
             <div className="flex flex-wrap items-baseline gap-x-3 mb-2">
@@ -725,7 +722,7 @@ export function QuotePage() {
             {comparison && <ChangeList changes={comparison.changes} currency={comparison.currency ?? currency} />}
           </div>
         )}
-      </section>
+      </section>}
     </div>
   );
 }

@@ -214,7 +214,7 @@ export function HydraulicTab({ config }: Props) {
   if (!scaledCurves) return <p className="text-zinc-500 text-sm">No curve data available.</p>;
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6">
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-4 sm:gap-6">
       {/* Chart */}
       <div className="space-y-4 min-w-0">
         <HQChart
@@ -233,12 +233,13 @@ export function HydraulicTab({ config }: Props) {
           motorPowerKw={config.motor?.powerKw != null ? Number(config.motor.powerKw) : null}
           systemStaticRange={showSystem ? rangeM / seriesN : 0}
           waterCurveSet={viscous ? waterCurves : null}
+          simple={sales}
         />
         <LiquidDetails config={config} compact />
       </div>
 
-      {/* Control Panel */}
-      <div className="grid gap-4 content-start items-start sm:grid-cols-2 xl:grid-cols-1">
+      {/* Control Panel. On a phone the trim and its result come before the chart. */}
+      <div className="max-sm:contents grid gap-4 content-start items-start sm:grid-cols-2 xl:grid-cols-1">
         {/* Impeller and volute combination */}
         {hydraulicOptions.length > 0 && (
           <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
@@ -276,8 +277,8 @@ export function HydraulicTab({ config }: Props) {
           </div>
         )}
 
-        {/* Impeller Trim */}
-        <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
+        {/* Impeller trim and speed */}
+        <div className="max-sm:-order-1 p-4 border border-zinc-800 rounded-lg bg-zinc-900">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <h4 className="text-xs text-zinc-400 font-medium">Impeller trim</h4>
             <button
@@ -308,12 +309,8 @@ export function HydraulicTab({ config }: Props) {
               Trim ratio {trimRatio.toFixed(3)} is below 0.80 — affinity law accuracy degraded
             </p>
           )}
-        </div>
-
-        {/* Speed */}
-        <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-          <h4 className="text-xs text-zinc-400 font-medium mb-2">Speed</h4>
-          <div className="flex items-center gap-2">
+          <div className="mt-3 pt-3 border-t border-zinc-800 flex items-center gap-2">
+            <h4 className="text-xs text-zinc-400 font-medium mr-1">Speed</h4>
             <input
               type="number"
               aria-label="Speed in rpm"
@@ -322,17 +319,19 @@ export function HydraulicTab({ config }: Props) {
               className="w-24 px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
             />
             <span className="text-xs text-zinc-400">rpm</span>
-            <button
-              onClick={() => handleSpeedChange(refSpeed)}
-              className="ml-auto text-xs text-zinc-500 hover:text-zinc-300"
-            >
-              Reset ({refSpeed})
-            </button>
+            {speedRpm !== refSpeed && (
+              <button
+                onClick={() => handleSpeedChange(refSpeed)}
+                className="ml-auto text-xs text-blue-400 hover:text-blue-300"
+              >
+                Reset ({refSpeed})
+              </button>
+            )}
           </div>
         </div>
 
         {/* Performance at the duty flow — always shown */}
-        <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
+        <div className="max-sm:-order-1 p-4 border border-zinc-800 rounded-lg bg-zinc-900">
           <h4 className="text-xs text-zinc-400 font-medium mb-2">
             At duty flow <span className="text-zinc-600 font-normal">({u.fmt(Number(config.dutyFlowM3h), 'flow')})</span>
           </h4>
@@ -483,8 +482,8 @@ export function HydraulicTab({ config }: Props) {
         </div>}
         {sales && !showSystem && (
           <p className="text-xs text-zinc-500 sm:col-span-2 xl:col-span-1 px-1">
-            System curve, catalog curve tools and the full list of checks are in the Engineering view.{' '}
-            <button type="button" onClick={() => setMode('engineering')} className="text-blue-400 hover:text-blue-300">Switch to Engineering</button>
+            The system curve, catalog curve tools and every check are in Full detail.{' '}
+            <button type="button" onClick={() => setMode('engineering')} className="text-blue-400 hover:text-blue-300">Show full detail</button>
           </p>
         )}
         {!sales && <p className="text-xs text-zinc-500 sm:col-span-2 xl:col-span-1 px-1">

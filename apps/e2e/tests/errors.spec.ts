@@ -25,8 +25,10 @@ test('a web app error is listed in Settings, resolved, and comes back', async ({
   await panel.getByRole('button', { name: 'Refresh' }).click();
   const row = panel.getByRole('listitem').filter({ hasText: message });
   await expect(row).toContainText('Web app · /settings · once');
-  // The Settings link in the menu carries the count
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Settings.*open problem/ })).toBeVisible();
+  // The header menu and its Settings link carry the count
+  await page.getByRole('button', { name: /^Menu, \d+ open problem/ }).click();
+  await expect(page.getByRole('menu', { name: 'Menu' }).getByRole('menuitem', { name: /Settings.*open problem/ })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   await row.getByRole('button', { name: 'Mark resolved' }).click();
   await expect(row).toHaveCount(0);

@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AddToQuote } from './AddToQuote';
+import { MoreMenu } from './MoreMenu';
 
 export type PumpPage = 'configure' | 'system' | 'datasheet' | 'bom' | 'life-cycle' | 'test';
 
-const PAGES: { key: PumpPage; label: string; short: string; path: string }[] = [
+const PAGES: { key: PumpPage; label: string; short: string; path: string; more?: true }[] = [
   { key: 'configure', label: 'Configure', short: 'Configure', path: '' },
-  { key: 'system', label: 'System', short: 'System', path: '/system' },
   { key: 'datasheet', label: 'Data sheet', short: 'Data sheet', path: '/datasheet' },
   { key: 'bom', label: 'Bill of materials', short: 'BOM', path: '/bom' },
-  { key: 'life-cycle', label: 'Life cycle cost', short: 'Life cycle', path: '/life-cycle' },
-  { key: 'test', label: 'Test results', short: 'Test', path: '/test' },
+  // Used less often: under "More" unless open
+  { key: 'system', label: 'System', short: 'System', path: '/system', more: true },
+  { key: 'life-cycle', label: 'Life cycle cost', short: 'Life cycle', path: '/life-cycle', more: true },
+  { key: 'test', label: 'Test results', short: 'Test', path: '/test', more: true },
 ];
 
 /**
@@ -24,8 +26,8 @@ export function PumpPageTabs({ projectId, configId, active, children }: {
   const base = `/projects/${projectId}/configure/${configId}`;
   return (
     <div className="print:hidden flex flex-wrap items-center gap-x-3 gap-y-2 mb-4">
-      <nav aria-label="Pages for this pump" className="inline-flex max-w-full overflow-x-auto rounded-md border border-zinc-700 bg-zinc-900 p-0.5 text-sm">
-        {PAGES.map(p => (
+      <nav aria-label="Pages for this pump" className="inline-flex flex-wrap max-w-full rounded-md border border-zinc-700 bg-zinc-900 p-0.5 text-sm">
+        {PAGES.filter(p => !p.more || p.key === active).map(p => (
           <Link
             key={p.key}
             to={`${base}${p.path}`}
@@ -38,6 +40,12 @@ export function PumpPageTabs({ projectId, configId, active, children }: {
             <span className="max-sm:hidden">{p.label}</span>
           </Link>
         ))}
+        <MoreMenu
+          label="More pages for this pump"
+          button={<>More <span aria-hidden="true">▾</span></>}
+          buttonClassName="whitespace-nowrap rounded px-2.5 sm:px-3 py-1.5 font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
+          items={PAGES.filter(p => p.more && p.key !== active).map(p => ({ label: p.label, to: `${base}${p.path}` }))}
+        />
       </nav>
       <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
         {children}
@@ -46,3 +54,4 @@ export function PumpPageTabs({ projectId, configId, active, children }: {
     </div>
   );
 }
+

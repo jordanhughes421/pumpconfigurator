@@ -10,7 +10,8 @@ test('a job is duplicated with its pumps and its quote as a new draft', async ({
   await page.waitForURL(/\/quotes\/[0-9a-f-]{36}/);
 
   await page.goto(`/projects/${projectId}`);
-  await page.getByRole('button', { name: /^duplicate job$/i }).click();
+  await page.getByRole('button', { name: 'More for this job' }).click();
+  await page.getByRole('menuitem', { name: 'Duplicate job' }).click();
   const panel = page.getByTestId('duplicate-job');
   await expect(panel.getByLabel('Name of the new project')).toHaveValue(`Copy of ${name}`);
   await panel.getByLabel('Name of the new project').fill(`${name} phase 2`);

@@ -7,7 +7,8 @@ test('enter a shop test, save it and see it on the data sheet', async ({ page })
   await addPump(page);
   const configUrl = page.url().split('?')[0];
 
-  await page.getByRole('navigation', { name: 'Pages for this pump' }).getByRole('link', { name: 'Test results' }).click();
+  await page.getByRole('navigation', { name: 'Pages for this pump' }).getByRole('button', { name: /More/ }).click();
+  await page.getByRole('menu', { name: 'More pages for this pump' }).getByRole('menuitem', { name: 'Test results' }).click();
   await page.waitForURL(/\/test/);
   await expect(page.getByRole('heading', { name: 'Shop test of this pump' })).toBeVisible();
   await expect(page.getByTestId('test-empty')).toBeVisible();

@@ -1,6 +1,8 @@
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 import { useUnits } from '../lib/units';
-import { humanize, humanizeText } from '../lib/labels';
+import { count, humanize, humanizeText } from '../lib/labels';
+import { useSalesView } from '../stores/viewModeStore';
+import { Fold } from './Fold';
 
 export const SEAL_TYPE_LABELS: Record<string, string> = {
   single_mechanical: 'Single Mechanical',
@@ -53,6 +55,7 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
   const { validate, validation, validating: running, validationError } = useConfigurationStore();
 
   const u = useUnits();
+  const simple = useSalesView();
   const handleValidate = () => { validate(config.id).catch(() => {}); };
 
   const isMechSeal = !!config.sealType && config.sealType !== 'packed' && config.sealType !== 'dynamic_expeller';
@@ -81,8 +84,8 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
       {/* Section 1: Overall Status */}
       <div className="flex flex-wrap items-center gap-4">
         {validation && (
-          <span className={`px-4 py-2 text-lg font-semibold rounded border ${statusColor(validation.status)}`}>
-            {validation.status.toUpperCase()}
+          <span className={`px-4 py-2 text-base font-semibold rounded border ${statusColor(validation.status)}`}>
+            {statusText(validation.summary)}
           </span>
         )}
         <button
@@ -101,16 +104,6 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
 
       {validation && (
         <>
-          {/* Section 2: Summary counts */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {tiers.map(t => (
-              <div key={t.key} className="p-3 border border-zinc-800 rounded-lg bg-zinc-900 text-center">
-                <div className="text-2xl font-mono">{validation.summary[t.summaryKey as keyof typeof validation.summary] ?? 0}</div>
-                <div className="text-xs text-zinc-400 mt-1">{t.label}</div>
-              </div>
-            ))}
-          </div>
-
           {/* Section 3: Messages by tier */}
           <div className="space-y-4">
             {tiers.map(t => {
@@ -140,7 +133,7 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
                         {m.suggestion && (
                           <span className="block text-xs text-zinc-400 mt-0.5">{humanizeText(m.suggestion)}</span>
                         )}
-                        <span className="block text-[10px] font-mono text-zinc-500 mt-1 break-all" title="Rule code">{m.code}</span>
+                        {!simple && <span className="block text-[10px] font-mono text-zinc-500 mt-1 break-all" title="Rule code">{m.code}</span>}
                         {onFixInMaterials && (
                           <button
                             type="button"
@@ -159,12 +152,11 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
           </div>
 
           {validation.messages.length === 0 && (
-            <p className="text-green-400 text-sm">All validations passed. Configuration is compliant.</p>
+            <p className="text-sm text-zinc-400">Materials, motor and certifications were checked. Nothing needs attention.</p>
           )}
 
           {/* Section 4: Configuration Summary */}
-          <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-            <h4 className="text-sm font-medium text-zinc-300 mb-3">Configuration summary</h4>
+          <Fold title="Configuration summary" note="Everything chosen for this pump">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
               <SummaryRow label="Pump" value={`${config.pumpSize.model.modelCode} ${config.pumpSize.sizeDesignation}`} />
               <SummaryRow label="HI type" value={config.pumpSize.model.family.hiTypeCode} />
@@ -206,11 +198,19 @@ export function ComplianceTab({ config, onFixInMaterials }: Props) {
                 </div>
               </div>
             )}
-          </div>
+          </Fold>
         </>
       )}
     </div>
   );
+}
+
+/** The result in words: what to fix first, then what to look at. */
+function statusText(s: { hard_blocks?: number; cert_blocks?: number; warnings?: number }): string {
+  const fix = (s.hard_blocks ?? 0) + (s.cert_blocks ?? 0);
+  if (fix > 0) return `${count(fix, 'problem')} to fix`;
+  if ((s.warnings ?? 0) > 0) return `No problems, ${count(s.warnings!, 'warning')} to review`;
+  return 'No problems found';
 }
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
