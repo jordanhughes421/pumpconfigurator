@@ -27,6 +27,8 @@ export interface SiteConstraints {
   speed_min_rpm?: number;
   speed_max_rpm?: number;
   certifications: CertificationCode[];
+  /** The project's API 610 material class, when it has chosen one. */
+  api610_material_class?: string | null;
   cmtr_level: 'none' | '3.1' | '3.2' | 'PMI';
 }
 
@@ -58,6 +60,27 @@ export interface PumpCandidate {
   score_breakdown?: ScoreComponent[];
   /** US DOE class, basic model and PEI as entered for this size or its model, with what is missing */
   doe?: DoeRating;
+  /** Whether the pump can be built to the certifications of the search; null when none were asked for. */
+  certification_fit?: CertificationFit | null;
+}
+
+/**
+ * can = the pump type is covered and every required part has a material that qualifies.
+ * cannot = the type is not covered, or a part has no material that qualifies.
+ * check = the catalog does not hold what is needed to say; the reason tells what is missing.
+ */
+export type CertificationStatus = 'can' | 'cannot' | 'check';
+
+export interface CertificationCheck {
+  code: CertificationCode;
+  status: CertificationStatus;
+  reason: string | null;
+}
+
+export interface CertificationFit {
+  /** The worst of the checks. */
+  status: CertificationStatus;
+  checks: CertificationCheck[];
 }
 
 export interface CandidateDutyPerformance {
@@ -70,7 +93,7 @@ export interface CandidateDutyPerformance {
   pct_of_bep: number;
   bep_flow_m3h: number | null;
   operating_region: 'POR' | 'AOR' | 'outside';
-  /** False when the pump cannot reach the duty head (within the -3% tolerance) even at full diameter. */
+  /** False when the pump stays below the duty head even at full diameter. */
   meets_head: boolean;
   /**
    * Present when the liquid's viscosity changes the pump's performance (HI 9.6.7). Head,

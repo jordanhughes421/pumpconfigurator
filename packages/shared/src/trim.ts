@@ -18,14 +18,14 @@ function evalHeadAt(curve: CurveCoefficients, Q: number): number {
   return evaluateCurve(curve, Q);
 }
 
+/** The head a trimmed pump aims for: from the duty head up to this much over it. Inside the 0 to +6 % band of ANSI/HI 14.6 grade 1U. */
+export const TRIM_HEAD_OVER = 0.03;
+
 /**
- * Find the impeller trim for a duty point per ANSI/HI 14.6 1U tolerance:
- * at rated flow, curve head should be 0% to -3% of guaranteed head
- * (between dutyHead * 0.97 and dutyHead).
- *
- * Binary search for the largest diameter where the H-Q curve at duty flow is
- * at or just below dutyHead. Returns maxD when the full diameter already falls
- * short, and minD when even the minimum trim overshoots.
+ * Find the impeller trim for a duty point: the smallest whole millimetre at which the
+ * head at the duty flow is not below the duty head, so the pump lands 0 to 3 % over it.
+ * Returns maxD when the full diameter falls short (or only just reaches the duty), and
+ * minD when even the minimum trim overshoots.
  */
 export function findTrimForDuty(
   refCurves: CurveSet,
@@ -34,30 +34,28 @@ export function findTrimForDuty(
   minD: number,
   maxD: number,
 ): number {
-  const atDiameter = (d: number) =>
-    d === refCurves.impeller_diameter_mm ? refCurves : scaleCurveByTrim(refCurves, d);
+  const headAt = (d: number) =>
+    evalHeadAt((d === refCurves.impeller_diameter_mm ? refCurves : scaleCurveByTrim(refCurves, d)).HQ, dutyFlow);
 
   // Full diameter already at or below duty head: no trim possible
-  const headAtMax = evalHeadAt(atDiameter(maxD).HQ, dutyFlow);
+  const headAtMax = headAt(maxD);
   if (isNaN(headAtMax) || headAtMax <= dutyHead) return maxD;
 
-  // Even minimum trim is still above duty head
-  const headAtMin = evalHeadAt(atDiameter(minD).HQ, dutyFlow);
-  if (isNaN(headAtMin) || headAtMin > dutyHead) return minD;
+  // Minimum trim already reaches the duty head
+  const headAtMin = headAt(minD);
+  if (isNaN(headAtMin) || headAtMin >= dutyHead) return minD;
 
-  // lo = small enough (head <= dutyHead), hi = too large (head > dutyHead)
+  // lo is short of the duty head, hi reaches it
   let lo = minD;
   let hi = maxD;
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2;
-    const h = evalHeadAt(atDiameter(mid).HQ, dutyFlow);
-    if (isNaN(h) || h > dutyHead) hi = mid; else lo = mid;
+    if (headAt(mid) >= dutyHead) hi = mid; else lo = mid;
   }
 
-  // Round down to a whole mm so the curve stays at or below duty head, unless
-  // that drops below the -3% tolerance, in which case round up.
-  const floorTrim = Math.floor(lo);
-  const verifyHead = evalHeadAt(atDiameter(floorTrim).HQ, dutyFlow);
-  const chosen = verifyHead < dutyHead * 0.97 ? Math.ceil(lo) : floorTrim;
+  // Whole millimetres are what a shop trims to; on a very small impeller one millimetre
+  // can be more than the band, so go to a tenth there. The 1e-6 absorbs the search error.
+  const whole = Math.ceil(hi - 1e-6);
+  const chosen = headAt(whole) > dutyHead * (1 + TRIM_HEAD_OVER) ? Math.ceil(hi * 10 - 1e-5) / 10 : whole;
   return Math.min(Math.max(chosen, minD), maxD);
 }

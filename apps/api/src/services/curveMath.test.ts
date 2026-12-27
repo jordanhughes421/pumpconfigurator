@@ -236,15 +236,29 @@ describe('evaluatePerformanceAtFlow', () => {
 describe('findTrimForDuty', () => {
   const headAt = (d: number, q: number) => evaluatePolynomial(scaleCurveByTrim(REF, d).HQ.coefficients!, q);
 
-  it('trims so the head at duty flow is within 0 to -3% of duty head', () => {
+  it('trims so the head at duty flow is 0 to 3% over the duty head', () => {
     const trim = findTrimForDuty(REF, 90, 28, 200, 250);
     expect(Number.isInteger(trim)).toBe(true);
     expect(trim).toBeLessThan(250);
     const h = headAt(trim, 90);
-    expect(h).toBeLessThanOrEqual(28);
-    expect(h).toBeGreaterThanOrEqual(28 * 0.97);
-    // One millimetre more would overshoot the duty head
-    expect(headAt(trim + 1, 90)).toBeGreaterThan(28);
+    expect(h).toBeGreaterThanOrEqual(28);
+    expect(h).toBeLessThanOrEqual(28 * 1.03);
+    // One millimetre less would fall short of the duty head
+    expect(headAt(trim - 1, 90)).toBeLessThan(28);
+  });
+  it('never lands below the duty head or more than 3% over it when the trim range allows', () => {
+    for (const [q, h] of [[60, 30], [80, 33], [95, 27], [100, 34.9], [110, 24]]) {
+      const at = headAt(findTrimForDuty(REF, q, h, 200, 250), q);
+      expect(at).toBeGreaterThanOrEqual(h);
+      expect(at).toBeLessThanOrEqual(h * 1.03);
+    }
+  });
+  it('goes to a tenth of a millimetre on an impeller too small for whole ones', () => {
+    const tiny = { ...REF, impeller_diameter_mm: 50 };
+    const trim = findTrimForDuty(tiny, 90, 28, 40, 50);
+    const at = evaluatePolynomial(scaleCurveByTrim(tiny, trim).HQ.coefficients!, 90);
+    expect(at).toBeGreaterThanOrEqual(28);
+    expect(at).toBeLessThanOrEqual(28 * 1.03);
   });
   it('keeps the full diameter when it already falls short of the duty head', () => {
     expect(findTrimForDuty(REF, 100, 40, 200, 250)).toBe(250);
@@ -258,6 +272,6 @@ describe('findTrimForDuty', () => {
     const trim = findTrimForDuty(REF, 125, 13, 200, 250);
     expect(trim).toBeGreaterThanOrEqual(200);
     expect(trim).toBeLessThan(250);
-    expect(headAt(trim, 125)).toBeLessThanOrEqual(13);
+    expect(headAt(trim, 125)).toBeGreaterThanOrEqual(13);
   });
 });
