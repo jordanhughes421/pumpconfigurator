@@ -8,6 +8,7 @@ import { apiGet } from '../lib/api';
 import { humanize } from '../lib/labels';
 import { DocumentLinks } from '../components/DocumentLinks';
 import { ImpellerPlanSketch, ImpellerSectionSketch, type ImpellerSketchDims } from '../components/geometry/Sketches';
+import { useSettled } from '../lib/useSettled';
 import { GeometryEngineering } from '../components/geometry/GeometryEngineering';
 import { Inp, ModificationHistory, TestResults, nextModificationSeq } from '../components/geometry/GeometryRecords';
 import { ScalingLineage } from '../components/ScalingLineage';
@@ -16,7 +17,7 @@ import { useDocumentTitle } from '../lib/useDocumentTitle';
 const numOrNull = (v: unknown) => (v == null || v === '' || !isFinite(Number(v)) ? null : Number(v));
 
 /** The dimensions the sketches use, from an impeller record. */
-export function sketchDims(i: ImpellerGeometry, d2Marked?: number | null): ImpellerSketchDims {
+export function sketchDims(i: { [K in 'd2MaxMm' | 'b2Mm' | 'd1Mm' | 'dHubMm' | 'beta1HubDeg' | 'beta1ShroudDeg' | 'beta2Deg' | 'z' | 'thetaWrapDeg' | 't2Mm']?: unknown }, d2Marked?: number | null): ImpellerSketchDims {
   const b1h = numOrNull(i.beta1HubDeg), b1s = numOrNull(i.beta1ShroudDeg);
   return {
     d2: numOrNull(i.d2MaxMm), b2: numOrNull(i.b2Mm), d1: numOrNull(i.d1Mm), dHub: numOrNull(i.dHubMm),
@@ -178,6 +179,7 @@ function EditImpellerForm({ impeller, onSave, onCancel }: {
     hasBackVanes: impeller.hasBackVanes,
   });
   const [saving, setSaving] = useState(false);
+  const typed = useSettled(f);
   const set = (n: string, v: string | boolean) => setF(prev => ({ ...prev, [n]: v }));
 
   const submit = async (e: React.FormEvent) => {
@@ -217,6 +219,10 @@ function EditImpellerForm({ impeller, onSave, onCancel }: {
         <Inp label="t2" q="length" name="t2Mm" value={f.t2Mm} onChange={set} type="number" />
         <Inp label="A2 total" q="area" name="a2TotalMm2" value={f.a2TotalMm2} onChange={set} type="number" />
         <Inp label="Shroud" name="shroudType" value={f.shroudType} onChange={set} />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 items-center rounded border border-zinc-800 p-3" data-testid="live-sketch">
+        <ImpellerSectionSketch g={sketchDims(typed)} />
+        <ImpellerPlanSketch g={sketchDims(typed)} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-xs text-zinc-400">

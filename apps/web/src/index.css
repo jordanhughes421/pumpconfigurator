@@ -106,6 +106,7 @@ body {
 @keyframes dot { from { transform: scale(0); } 70% { transform: scale(1.5); } }
 @keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 @keyframes grow { from { transform: scaleX(0); } }
+@keyframes gauge { from { transform: translateX(50%); } }
 @keyframes ring { from { transform: scale(.5); opacity: 1; } to { transform: scale(3.2); opacity: 0; } }
 @keyframes bubble { 0% { transform: scale(0); opacity: 0; } 30% { opacity: 1; } 80% { transform: scale(1); opacity: 1; } 90%, 100% { transform: scale(1.5); opacity: 0; } }
 @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
@@ -138,6 +139,8 @@ body {
 @media (hover: hover) { .lift:hover { translate: 0 -2px; box-shadow: 0 6px 16px rgb(0 0 0 / .35); } }
 /* A bar growing from its start */
 .anim-grow { transform-origin: left; animation: grow .5s cubic-bezier(.2, .8, .3, 1) backwards; }
+/* The marker of a design check sliding to its value */
+.anim-gauge { transition: transform .4s cubic-bezier(.2, .8, .3, 1); animation: gauge .5s cubic-bezier(.2, .8, .3, 1) backwards; }
 /* The ring when the curve lands on the duty point */
 .anim-ring { transform-box: fill-box; transform-origin: center; animation: ring .7s ease-out; }
 /* Vapor bubbles at the impeller eye when the pump lacks NPSH */
@@ -161,5 +164,5 @@ body {
   :where(button):active, a:active { scale: none !important; }
 }
 @media print {
-  .anim-rise, .anim-draw, .anim-dot, .anim-grow, .anim-ring { animation: none; }
+  .anim-rise, .anim-draw, .anim-dot, .anim-grow, .anim-gauge, .anim-ring { animation: none; }
 }
