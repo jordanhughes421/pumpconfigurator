@@ -15,6 +15,7 @@ export interface ProjectSummary {
 }
 
 export interface ProjectDetail extends ProjectSummary {
+  api610MaterialClass?: string | null;
   configurations: Array<{
     id: string;
     tagNumber: string | null;

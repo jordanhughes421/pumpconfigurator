@@ -20,7 +20,7 @@ interface SelectionState {
   openProject: (projectId: string) => void;
   setDutyPoint: (duty: Partial<DutyPoint>) => void;
   setConstraints: (constraints: Partial<SiteConstraints>) => void;
-  searchPumps: (certifications: CertificationCode[]) => Promise<void>;
+  searchPumps: (certifications: CertificationCode[], api610MaterialClass?: string | null) => Promise<void>;
   selectPump: (sizeId: string) => void;
   clearSelection: () => void;
 }
@@ -86,7 +86,7 @@ export const useSelectionStore = create<SelectionState>((set, get) => ({
   setDutyPoint: (duty) => { set({ dutyPoint: { ...get().dutyPoint, ...duty } }); saveForm(get()); },
   setConstraints: (constraints) => { set({ constraints: { ...get().constraints, ...constraints } }); saveForm(get()); },
 
-  searchPumps: async (certifications) => {
+  searchPumps: async (certifications, api610MaterialClass) => {
     const duty = { ...get().dutyPoint };
     const constraints = { ...get().constraints };
     const projectId = get().projectId;
@@ -101,6 +101,7 @@ export const useSelectionStore = create<SelectionState>((set, get) => ({
           speed_min_rpm: constraints.vfd ? constraints.speed_min_rpm : undefined,
           speed_max_rpm: constraints.vfd ? constraints.speed_max_rpm : undefined,
           certifications,
+          api610_material_class: api610MaterialClass ?? null,
         },
       });
       // The person may have opened another project while this ran

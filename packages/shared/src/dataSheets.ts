@@ -27,6 +27,9 @@ const FIRE_PUMP_TYPES = ['OH1', 'OH3', 'OH4', 'OH5', 'BB1', 'VS1'];
 /** Pump types API 610 accepts only with the purchaser's approval; the format is off for them until switched on. */
 const API_610_BY_APPROVAL = ['OH1', 'OH4', 'OH5'];
 
+export const isFirePumpType = (hiTypeCode: string): boolean => FIRE_PUMP_TYPES.includes(standardTypeOf(hiTypeCode) ?? hiTypeCode);
+export const needsApi610Approval = (hiTypeCode: string): boolean => API_610_BY_APPROVAL.includes(standardTypeOf(hiTypeCode) ?? hiTypeCode);
+
 /** The formats that fit a pump type at all. */
 export function formatsForType(hiTypeCode: string): DataSheetFormat[] {
   const t = standardTypeOf(hiTypeCode) ?? hiTypeCode;
