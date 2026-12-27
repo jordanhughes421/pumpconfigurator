@@ -58,6 +58,11 @@ describe('assessCertifications', () => {
     expect((await check('OH2', [part('impeller', [BRONZE])], ['NSF372'])).status).toBe('check');
     expect((await check('OH2', [part('impeller', [mat('x', 'carbon_steel', null)])], ['NSF372'])).status).toBe('check');
   });
+  it('never passes or fails a pump whose type has no parts list', async () => {
+    const r = await check('BB', [], ['FM', 'NSF61']);
+    expect([r.by.FM.status, r.by.NSF61.status]).toEqual(['check', 'check']);
+    expect(r.by.FM.reason).toMatch(/no parts list for pump type BB$/);
+  });
   it('says so when the catalog has no data to answer with', async () => {
     expect((await check('OH2', [part('casing', [STEEL])], ['BABA'])).status).toBe('check');
     expect((await check('OH2', [part('casing', [])], ['NSF61'])).by.NSF61.status).toBe('check');
