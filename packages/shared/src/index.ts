@@ -4,6 +4,7 @@ export * from './curveEngine.js';
 export * from './affinityLaws.js';
 export * from './operatingPoint.js';
 export * from './trim.js';
+export * from './candidateFit.js';
 export * from './lifeCycleCost.js';
 export * from './dataSheets.js';
 export * from './scaleDesign.js';

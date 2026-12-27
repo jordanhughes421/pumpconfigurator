@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { CERTIFICATION_CODES, HI_TYPE_CODES, standardTypeOf, type CertificationCode } from '@magnum-opus/shared';
+import { isApi610MaterialClass } from '../services/complianceRules.js';
 
 interface ValidationError {
   field: string;
@@ -71,6 +72,10 @@ export function validateSearchRequest(req: Request, res: Response, next: NextFun
     if (v !== undefined && v !== null && !(typeof v === 'number' && v > 0)) {
       errors.push({ field: `constraints.${key}`, message: 'Must be a speed in rpm greater than 0' });
     }
+  }
+
+  if (constraints.api610_material_class != null && !isApi610MaterialClass(constraints.api610_material_class)) {
+    errors.push({ field: 'constraints.api610_material_class', message: 'Must be an API 610 material class, such as S-6' });
   }
 
   if (constraints.certifications !== undefined) {

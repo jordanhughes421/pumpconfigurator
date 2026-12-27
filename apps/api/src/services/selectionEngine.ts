@@ -7,13 +7,23 @@ import type {
 } from '@magnum-opus/shared';
 import {
   findTrimForViscousDuty, scaleCurveByTrim, scaleCurveBySpeed, evaluateCurve, findBepFlow, evaluatePerformanceAtFlow, classifyOperatingRegion,
-  correctForViscosity, isDoubleSuctionType,
+  correctForViscosity, isDoubleSuctionType, rankCandidates,
 } from '@magnum-opus/shared';
 import type { ViscousLiquid } from '@magnum-opus/shared';
 import { getReferenceCurveSet } from './curveEngine.js';
+import { certificationFits } from './certificationFit.js';
+import { effectiveTrimLimits } from './hydraulics.js';
 
-/** Head tolerance below duty that still counts as meeting it (ANSI/HI 14.6 grade 1U). */
-const HEAD_TOLERANCE = 0.97;
+/** A head this close under the duty head is rounding, not a shortfall. */
+const HEAD_ROUNDING = 0.999;
+/**
+ * A pump is listed when its head at the duty flow, trimmed as well as it can be, is in
+ * this band around the duty head. Below 100 % it is a near miss (shown as marginal);
+ * +6 % is the top of the ANSI/HI 14.6 grade 1U band.
+ */
+const HEAD_REACH = { low: 0.97, high: 1.06 };
+/** Without curves only the catalog rated head can be judged: from the duty head to 30 % over it. */
+const RATED_HEAD_REACH = { low: 1, high: 1.3 };
 
 // --- Pure rules (unit tested, no database) ------------------------------------
 
@@ -53,7 +63,8 @@ export function scoreCandidate(
   if (headRatio >= 1.0 && headRatio <= 1.1) add('Rated head within 10% of duty head', 10);
   else if (headRatio > 1.1 && headRatio <= 1.2) add('Rated head within 20% of duty head', 5);
 
-  if (npshMargin < 1.0) add('NPSH margin under 1 m', -20);
+  if (npshMargin < 0) add('Needs more NPSH than there is', -60);
+  else if (npshMargin < 1.0) add('NPSH margin under 1 m', -20);
   if (atDuty && !atDuty.meets_head) add('Cannot reach duty head at full impeller diameter', -30);
 
   const score = breakdown.reduce((sum, b) => sum + b.points, 0);
@@ -110,9 +121,24 @@ export function evaluateDutyOnCurves(
     pct_of_bep: perf.pct_of_bep,
     bep_flow_m3h: bepFlow === null ? null : Math.round(bepFlow * 100) / 100,
     operating_region: perf.operating_region,
-    meets_head: perf.head_m >= duty.head_m * HEAD_TOLERANCE,
+    meets_head: perf.head_m >= duty.head_m * HEAD_ROUNDING,
     viscous,
   };
+}
+
+/** Can the pump, trimmed for the duty, put the duty flow at about the duty head? */
+export function headInReach(atDuty: Pick<CandidateDutyPerformance, 'head_m'>, dutyHeadM: number): boolean {
+  return atDuty.head_m >= dutyHeadM * HEAD_REACH.low && atDuty.head_m <= dutyHeadM * HEAD_REACH.high;
+}
+
+/** The same question for a size without curves, on its catalog rated head. */
+export function ratedHeadInReach(ratedHeadM: number, dutyHeadM: number): boolean {
+  return ratedHeadM >= dutyHeadM * RATED_HEAD_REACH.low && ratedHeadM <= dutyHeadM * RATED_HEAD_REACH.high;
+}
+
+/** Affinity scaling needs polynomials; a size with any other curve is judged on its rated values. */
+export function usableCurves(ref: Pick<CurveSet, 'HQ' | 'EQ' | 'PQ' | 'NPSHR'>): boolean {
+  return [ref.HQ, ref.EQ, ref.PQ, ref.NPSHR].every(c => c.representation === 'polynomial');
 }
 
 /** Motor slip: a pump rated up to this far under the nominal speed runs on that motor. */
@@ -145,11 +171,12 @@ export function usableSpeeds(ratedRpm: number, range: { min: number; max: number
  * one with too much head at the lowest speed runs there and is trimmed for the rest.
  */
 export function speedForDuty(
-  ref: CurveSet, duty: Pick<DutyPoint, 'flow_m3h' | 'head_m'>, low: number, top: number,
+  ref: CurveSet, duty: Pick<DutyPoint, 'flow_m3h' | 'head_m'>, low: number, top: number, liquid?: ViscousLiquid | null,
 ): number {
   if (ref.HQ.representation !== 'polynomial') return top;
   const headAt = (rpm: number) => {
-    const hq = scaleCurveBySpeed(ref, rpm).HQ;
+    const water = scaleCurveBySpeed(ref, rpm);
+    const hq = (correctForViscosity(water, liquid)?.curves ?? water).HQ;
     // Past the end of the slowed curve the pump cannot pass the flow: no head.
     if (duty.flow_m3h > hq.valid_q_max) return 0;
     return evaluateCurve(hq, duty.flow_m3h);
@@ -161,29 +188,30 @@ export function speedForDuty(
     const mid = (a + b) / 2;
     if (headAt(mid) >= duty.head_m) b = mid; else a = mid;
   }
-  return Math.round(b);
+  return Math.min(Math.ceil(b), top);
 }
 
 // --- Data access ---------------------------------------------------------------
 
-/** Load the size's reference curves and evaluate the duty on them; null when it has none. */
+interface DutyEvaluation {
+  atDuty: CandidateDutyPerformance | null;
+  speed: number;
+  /** The size has curves the duty was checked on. Then a null atDuty means the duty flow is off them. */
+  hasCurves: boolean;
+}
+
+/** Load the size's reference curves and evaluate the duty on them. */
 async function evaluateAtDuty(
   sizeId: string, duty: DutyPoint, minImpellerMm: number, maxImpellerMm: number,
   speeds: { low: number; top: number } | null, ratedRpm: number, liquid: ViscousLiquid,
-): Promise<{ atDuty: CandidateDutyPerformance | null; speed: number }> {
-  try {
-    const ref = await getReferenceCurveSet(sizeId);
-    // Without curves a pump is judged on its rated values, at the nearest speed it may run at.
-    if (!ref) return { atDuty: null, speed: speeds ? speeds.top : ratedRpm };
-    if (!speeds) return { atDuty: evaluateDutyOnCurves(ref, duty, minImpellerMm, maxImpellerMm, liquid), speed: ratedRpm };
-    const speed = speedForDuty(ref, duty, speeds.low, speeds.top);
-    const atSpeed = speed === ref.speed_rpm ? ref : scaleCurveBySpeed(ref, speed);
-    return { atDuty: evaluateDutyOnCurves(atSpeed, duty, minImpellerMm, maxImpellerMm, liquid), speed };
-  } catch {
-    return { atDuty: null, speed: speeds ? speeds.top : ratedRpm };
-  }
+): Promise<DutyEvaluation> {
+  const ref = await getReferenceCurveSet(sizeId);
+  // Without curves a pump is judged on its rated values, at the nearest speed it may run at.
+  if (!ref || !usableCurves(ref)) return { atDuty: null, speed: speeds ? speeds.top : ratedRpm, hasCurves: false };
+  const speed = speeds ? speedForDuty(ref, duty, speeds.low, speeds.top, liquid) : ratedRpm;
+  const atSpeed = !speeds || speed === ref.speed_rpm ? ref : scaleCurveBySpeed(ref, speed);
+  return { atDuty: evaluateDutyOnCurves(atSpeed, duty, minImpellerMm, maxImpellerMm, liquid), speed, hasCurves: true };
 }
-
 
 const INSTALLATION_TO_ORIENTATION: Record<string, string> = {
   horizontal: 'horizontal',
@@ -198,19 +226,20 @@ export async function findCandidates(
   duty: DutyPoint,
   constraints: SiteConstraints
 ): Promise<PumpCandidate[]> {
-  // Step 1 — Query pump sizes within the operating envelope
-  // Using $queryRaw because the compound join + range filter on both flow AND head
-  // with multipliers is cleaner in SQL than chained Prisma where clauses across 3 relations.
+  // Step 1 — Query pump sizes whose flow range covers the duty. Head is not checked here:
+  // the catalog rated head holds only at the best efficiency flow and catalog trim, so
+  // each pump is judged below on its head at the duty flow between its trim limits.
   const range = speedRange(constraints);
   const dutyFlow = new Prisma.Decimal(duty.flow_m3h);
-  const dutyHeadMin = new Prisma.Decimal(duty.head_m);
-  const dutyHeadMax = new Prisma.Decimal(duty.head_m * 1.3);
-  // With a drive a pump may be slowed down, so a larger or higher-head size can
-  // still fit: the envelope is checked per pump at its running speed below.
+  // With a drive a pump may be slowed down, so a larger size can still fit: its
+  // smallest flow is checked at its running speed below.
   const anyEnvelope = range !== null;
 
   interface RawCandidate {
     size_id: string;
+    model_id: string;
+    hydraulic_min_mm: Prisma.Decimal | null;
+    hydraulic_max_mm: Prisma.Decimal | null;
     model_code: string;
     hi_type_code: string;
     flow_regime: string;
@@ -241,6 +270,9 @@ export async function findCandidates(
   const raw = await prisma.$queryRaw<RawCandidate[]>`
     SELECT
       ps.id AS size_id,
+      pm.id AS model_id,
+      mh.min_trim_mm AS hydraulic_min_mm,
+      mh.max_trim_mm AS hydraulic_max_mm,
       pm.model_code,
       pf.hi_type_code,
       pf.flow_regime,
@@ -269,9 +301,12 @@ export async function findCandidates(
     FROM pump_size ps
     JOIN pump_model pm ON ps.model_id = pm.id
     JOIN pump_family pf ON pm.family_id = pf.id
+    LEFT JOIN LATERAL (
+      SELECT min_trim_mm, max_trim_mm FROM model_hydraulic
+      WHERE model_id = pm.id AND is_default AND status <> 'obsolete' LIMIT 1
+    ) mh ON true
     WHERE ps.max_flow_m3h >= ${dutyFlow}
-      AND ps.rated_head_m >= ${dutyHeadMin}
-      AND (${anyEnvelope} OR (ps.min_flow_m3h <= ${dutyFlow} AND ps.rated_head_m <= ${dutyHeadMax}))
+      AND (${anyEnvelope} OR ps.min_flow_m3h <= ${dutyFlow})
   `;
 
   // Step 2 — Filter by constraints
@@ -305,24 +340,32 @@ export async function findCandidates(
   // Step 3 — Evaluate each candidate at the duty point, then score and rank.
   // Scoring uses performance at the duty flow on the trimmed curve when the size
   // has curves, and falls back to catalog rated values when it does not.
+  // The trim limits are those a new pump gets: its default combination's, else the model's
+  const num = (v: Prisma.Decimal | null) => (v === null ? null : Number(v));
+  const limits = candidates.map(c => effectiveTrimLimits(
+    { minImpellerMm: Number(c.min_impeller_mm), maxImpellerMm: Number(c.max_impeller_mm) },
+    { minTrimMm: num(c.hydraulic_min_mm), maxTrimMm: num(c.hydraulic_max_mm) },
+  ));
   const evaluated = await Promise.all(
-    candidates.map(c => evaluateAtDuty(
-      c.size_id, duty, Number(c.min_impeller_mm), Number(c.max_impeller_mm), speedsOf.get(c.size_id) ?? null, c.speed_rpm,
+    candidates.map((c, i) => evaluateAtDuty(
+      c.size_id, duty, limits[i].min_mm, limits[i].max_mm, speedsOf.get(c.size_id) ?? null, c.speed_rpm,
       { viscosityCst: duty.fluid_viscosity_cst ?? 1, stages: Number(c.num_stages) || 1, doubleSuction: isDoubleSuctionType(c.hi_type_code) },
     )),
   );
 
   const scored: (PumpCandidate | null)[] = candidates.map((c, i) => {
-    const { atDuty, speed } = evaluated[i];
+    const { atDuty, speed, hasCurves } = evaluated[i];
     // Rated values follow the running speed by the affinity laws.
     const r = speed / c.speed_rpm;
     const ratedFlow = Number(c.rated_flow_m3h) * r;
     const ratedHead = Number(c.rated_head_m) * r * r;
     if (range) {
-      // The envelope at the running speed, as the fixed speed search checks it in SQL.
+      // The flow range at the running speed, as the fixed speed search checks it in SQL.
       const inFlow = Number(c.min_flow_m3h) * r <= duty.flow_m3h && Number(c.max_flow_m3h) * r >= duty.flow_m3h;
-      if (!inFlow || ratedHead > duty.head_m * 1.3) return null;
+      if (!inFlow) return null;
     }
+    // With curves the head at the duty flow decides, and a duty flow off the curve rules the pump out
+    if (hasCurves ? !atDuty || !headInReach(atDuty, duty.head_m) : !ratedHeadInReach(ratedHead, duty.head_m)) return null;
     const ratedEfficiency = Number(c.rated_efficiency ?? 0);
     const ratedPower = Number(c.rated_power_kw ?? 0) * r * r * r;
     const ratedNpshr = Number(c.rated_npshr_m ?? 0) * r * r;
@@ -346,8 +389,8 @@ export async function findCandidates(
       npshr_at_bep_m: ratedNpshr,
       specific_speed_us: Number(c.specific_speed_us ?? 0),
       impeller_diameter_mm: Number(c.impeller_diameter_mm),
-      min_impeller_mm: Number(c.min_impeller_mm),
-      max_impeller_mm: Number(c.max_impeller_mm),
+      min_impeller_mm: limits[i].min_mm,
+      max_impeller_mm: limits[i].max_mm,
       speed_rpm: speed,
       ...(speed !== c.speed_rpm ? { rated_speed_rpm: c.speed_rpm } : {}),
       score,
@@ -361,8 +404,15 @@ export async function findCandidates(
     };
   });
 
-  // Step 4 — Filter out score ≤ 0, sort descending
-  return scored
-    .filter((c): c is PumpCandidate => c !== null && c.score > 0)
-    .sort((a, b) => b.score - a.score);
+  // Step 4 — Say whether each pump can meet the certifications, then rank: pumps that
+  // work first, then those with an issue, and those short of NPSH last, by score in each.
+  const found = scored.filter((c): c is PumpCandidate => c !== null);
+  const modelOf = new Map(candidates.map(c => [c.size_id, c.model_id]));
+  const fits = await certificationFits(
+    found.map(c => ({ modelId: modelOf.get(c.pump_size_id)!, hiTypeCode: c.hi_type_code })),
+    constraints.certifications ?? [],
+    { temperatureC: duty.fluid_temperature_c, api610Class: constraints.api610_material_class ?? null },
+  );
+  for (const c of found) c.certification_fit = fits.get(modelOf.get(c.pump_size_id)!) ?? null;
+  return rankCandidates(found, duty.npsha_m);
 }
