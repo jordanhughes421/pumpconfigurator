@@ -20,3 +20,6 @@ export * from './pumpTest.js';
 export * from './doe.js';
 export * from './viscosity.js';
 export * from './pumpTypes.js';
+export * from './motorSizing.js';
+export * from './engineeringChecks.js';
+export * from './pumpReadiness.js';

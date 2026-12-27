@@ -12,7 +12,8 @@ import { ModelPartError } from './modelParts.js';
 import { priceConfiguration, quoteMargin } from './pricing.js';
 import { pinRevision } from './modelRevisions.js';
 import { seesCost } from './auth.js';
-import { issueBlock } from './specialRequests.js';
+import { canDecide, issueBlock } from './specialRequests.js';
+import { notReadyMessage, parseOverrideReason, problemsOf, type PumpProblems } from './readiness.js';
 
 const marginPct = (price: number, cost: number) => (price > 0 ? Math.round(((price - cost) / price) * 1000) / 10 : null);
 
@@ -71,6 +72,35 @@ export function parseQuoteFields(input: Record<string, unknown> | null | undefin
     out.validityDays = v;
   }
   return out;
+}
+
+/**
+ * Why a quote can no longer be edited, or null. Once the customer has ordered, the quote is
+ * the record of what was sold: it stays as it is, whoever placed the order.
+ */
+export function orderLock(q: { status: string; accepted: boolean; hasOrderPack: boolean }): string | null {
+  if (q.accepted || q.hasOrderPack) return 'The customer has ordered this quote, so it can no longer be changed. Copy the job to quote something different.';
+  if (q.status === 'won') return 'This quote is won, so it can no longer be changed. Set it back to issued first.';
+  return null;
+}
+
+/** Whether an update may be made to a quote as it stands: an ordered quote may still be marked lost (cancelled) or won again. */
+export function updateProblem(q: { status: string; accepted: boolean; hasOrderPack: boolean }, fields: QuoteFields): string | null {
+  const lock = orderLock(q);
+  if (!lock) return null;
+  const { status, ...rest } = fields;
+  if (Object.values(rest).some(v => v !== undefined)) return lock;
+  const ordered = q.accepted || q.hasOrderPack;
+  if (status !== undefined && ordered && status !== 'won' && status !== 'lost') return lock;
+  return null;
+}
+
+/** The lead time as the quote prints it: the wording typed on it, else the slowest pump's weeks; null when it prints "to be confirmed". */
+export function printedLeadTime(s: Pick<QuoteSnapshot, 'quote' | 'lines'>): string | null {
+  if (s.quote.lead_time) return s.quote.lead_time;
+  if (s.lines.length === 0 || s.lines.some(l => l.lead_time_weeks == null)) return null;
+  const weeks = Math.max(...s.lines.map(l => l.lead_time_weeks as number));
+  return `${weeks} ${weeks === 1 ? 'week' : 'weeks'} after order`;
 }
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
@@ -432,6 +462,7 @@ export async function setDiscountLimits(input: Record<string, unknown> | null | 
 /** An admin approves the quote's discount as it stands. A later, larger discount needs approval again. */
 export async function approveDiscount(id: string, approver: string) {
   const quote = await loadQuote(id);
+  refuseWhenOrdered(quote);
   await prisma.quote.update({ where: { id: quote.id }, data: { discountApprovedPct: quote.discountPct, discountApprovedBy: approver, discountApprovedAt: new Date() } });
 }
 
@@ -474,6 +505,8 @@ export async function getQuote(id: string, role: string | null = null) {
       issued_by: r.issuedBy,
       margin_pct: seesCost(role) && r.totalCost !== null ? marginPct((r.snapshot as unknown as QuoteSnapshot).totals.total, Number(r.totalCost)) : null,
       note: r.note,
+      /** Set when engineering issued it although a pump failed its checks */
+      override_reason: r.overrideReason,
       total: (r.snapshot as unknown as QuoteSnapshot).totals.total,
       currency: (r.snapshot as unknown as QuoteSnapshot).price_book?.currency ?? null,
     })),
@@ -490,6 +523,8 @@ export async function getQuote(id: string, role: string | null = null) {
     special_requests_waiting: await issueBlock(quote.lines.map(l => l.configurationId)),
     /** The order pack engineering builds from, once the quote is won and the pack is made */
     order_pack: quote.orderPack && { id: quote.orderPack.id, number: quote.orderPack.number, created_at: quote.orderPack.createdAt },
+    /** Why the quote can no longer be edited, once it is won or ordered */
+    locked: orderLock(lockState(quote)),
     /** What has changed since the last issued revision; empty when nothing was issued yet */
     changes_since_issue: changes,
     /** Pumps of the project that are not on the quote */
@@ -497,15 +532,43 @@ export async function getQuote(id: string, role: string | null = null) {
   };
 }
 
+const lockState = (q: { status: string; acceptedAt: Date | null; orderPack: unknown }) => ({ status: q.status, accepted: q.acceptedAt !== null, hasOrderPack: !!q.orderPack });
+
+function refuseWhenOrdered(quote: Awaited<ReturnType<typeof loadQuote>>) {
+  const lock = orderLock(lockState(quote));
+  if (lock) throw new ModelPartError(409, lock);
+}
+
+/** Numbers of the quotes that name this pump in an issued revision, even when it was taken off the quote since. */
+export async function issuedQuotesOf(configurationId: string): Promise<string[]> {
+  if (!UUID.test(configurationId)) return [];
+  const rows = await prisma.quoteRevision.findMany({
+    where: { snapshot: { path: ['lines'], array_contains: [{ configuration_id: configurationId }] } },
+    select: { quote: { select: { number: true } } },
+  });
+  return [...new Set(rows.map(x => x.quote.number))].sort();
+}
+
+/** What stops each pump of the quote from being offered. Kept apart from getQuote because every pump is checked in full. */
+export async function quoteReadiness(id: string, role: string | null): Promise<{ ready: boolean; message: string | null; can_override: boolean; pumps: PumpProblems[] }> {
+  const quote = await loadQuote(id);
+  const pumps = await problemsOf(quote.lines.map(l => l.configurationId));
+  const message = notReadyMessage(pumps);
+  return { ready: message === null, message, can_override: canDecide(role), pumps };
+}
+
 export async function updateQuote(id: string, input: Record<string, unknown>) {
   const quote = await loadQuote(id);
   const data = parseQuoteFields(input);
+  const problem = updateProblem(lockState(quote), data);
+  if (problem) throw new ModelPartError(409, problem);
   if (Object.keys(data).length > 0) await prisma.quote.update({ where: { id: quote.id }, data });
 }
 
 /** Add a pump of the project to the quote, or change its quantity. */
 export async function setQuoteLine(id: string, configurationId: unknown, quantity: unknown) {
   const quote = await loadQuote(id);
+  refuseWhenOrdered(quote);
   if (typeof configurationId !== 'string' || !UUID.test(configurationId)) throw new ModelPartError(400, 'configuration_id must be a valid id');
   const qty = quantity === undefined ? 1 : quantity;
   if (typeof qty !== 'number' || !Number.isInteger(qty) || qty < 1 || qty > 9999) throw new ModelPartError(400, 'Quantity must be a whole number from 1 to 9999');
@@ -521,12 +584,16 @@ export async function setQuoteLine(id: string, configurationId: unknown, quantit
 
 export async function removeQuoteLine(id: string, configurationId: string) {
   const quote = await loadQuote(id);
+  refuseWhenOrdered(quote);
   if (!UUID.test(configurationId)) throw new ModelPartError(400, 'Invalid configuration ID');
   await prisma.quoteLine.deleteMany({ where: { quoteId: quote.id, configurationId } });
 }
 
-/** Freeze the quote as it stands as the next revision. */
-export async function issueRevision(id: string, note: unknown, issuedBy: string | null = null, role: string | null = null, opts: { pin?: boolean } = {}) {
+/**
+ * Freeze the quote as it stands as the next revision. Refused while a pump on it fails its
+ * checks (services/readiness.ts), unless engineering gives a reason, which is kept with the revision.
+ */
+export async function issueRevision(id: string, note: unknown, issuedBy: string | null = null, role: string | null = null, opts: { pin?: boolean; check?: boolean; override?: unknown } = {}) {
   const quote = await loadQuote(id);
   const check = discountCheck(Number(quote.discountPct), role, await getDiscountLimits(), quote.discountApprovedPct === null ? null : Number(quote.discountApprovedPct));
   if (check.blocked) throw new ModelPartError(403, `A discount of ${Number(quote.discountPct)} % is over your limit of ${check.limit} %. Ask an admin to approve it, then issue the quote.`);
@@ -534,6 +601,12 @@ export async function issueRevision(id: string, note: unknown, issuedBy: string 
   const waiting = await issueBlock(quote.lines.map(l => l.configurationId));
   if (waiting) throw new ModelPartError(409, waiting);
   if (quote.status === 'won' || quote.status === 'lost') throw new ModelPartError(409, `A quote that is ${quote.status} cannot be issued again. Set it back to issued first.`);
+  const reason = parseOverrideReason(opts.override);
+  const failing = opts.check === false ? [] : (await problemsOf(quote.lines.map(l => l.configurationId))).filter(p => p.blocks.length > 0);
+  if (failing.length > 0) {
+    if (!reason) throw new ModelPartError(409, notReadyMessage(failing)!);
+    if (!canDecide(role)) throw new ModelPartError(403, 'Only engineering or an admin can issue a pump that fails its checks');
+  }
   const costs = new Map<string, number | null>();
   const live = await liveSnapshot(quote, costs);
   const last = quote.revisions[quote.revisions.length - 1];
@@ -551,7 +624,8 @@ export async function issueRevision(id: string, note: unknown, issuedBy: string 
   }
   await prisma.$transaction([
     prisma.quoteRevision.create({
-      data: { quoteId: quote.id, revision, note: text(note ?? null, 300, 'Note'), issuedBy, totalCost: marginOf(live, costs, Number(quote.discountPct)).cost, snapshot: live as unknown as object },
+      data: { quoteId: quote.id, revision, note: text(note ?? null, 300, 'Note'), issuedBy, totalCost: marginOf(live, costs, Number(quote.discountPct)).cost, snapshot: live as unknown as object,
+        ...(failing.length > 0 ? { overrideReason: reason, overrideBlocks: failing as unknown as object[] } : {}) },
     }),
     prisma.quote.update({ where: { id: quote.id }, data: { status: 'issued' } }),
   ]);

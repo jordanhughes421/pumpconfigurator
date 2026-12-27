@@ -105,7 +105,7 @@ test('materials, motor and baseplate are chosen and kept', async ({ page }) => {
   await expect(steps.getByRole('button', { name: /^Baseplate/ })).not.toContainText('Not chosen');
 
   await page.getByRole('button', { name: /^Compliance \(/ }).click();
-  await expect(page.getByText(/^(No problems|\d+ problems? to fix)/).first()).toBeVisible();
+  await expect(page.getByText(/^(No problems|\d+ (problems? to fix|warnings? to review))/).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: /^configuration summary$/i })).toBeVisible();
 
   // Everything was saved: a fresh load shows the same choices
@@ -241,8 +241,8 @@ test('add to quote from the pump pages, and the Simple view of materials', async
   await page.evaluate(() => localStorage.setItem('magnum-opus.view', 'sales'));
   await page.goto(`${configUrl}?tab=materials`);
   await expect(page.getByRole('heading', { name: 'Construction', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Validate materials' })).toHaveCount(0);
+  await expect(page.getByText('Shaft Sleeve').first()).toHaveCount(0);
   await page.getByRole('button', { name: /^Customize part by part/ }).click();
-  await expect(page.getByRole('button', { name: 'Validate materials' })).toBeVisible();
+  await expect(page.getByText('Shaft Sleeve').first()).toBeVisible();
   await page.evaluate(() => localStorage.setItem('magnum-opus.view', 'engineering'));
 });

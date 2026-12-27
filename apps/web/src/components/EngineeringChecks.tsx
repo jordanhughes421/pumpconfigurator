@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react';
-import type { CurveSet } from '@magnum-opus/shared';
+import { runChecks, type CurveSet, type EngineeringStatus } from '@magnum-opus/shared';
 import type { ConfigurationData } from '../stores/configurationStore';
 import { useUnits } from '../lib/units';
-import { runChecks, type CheckStatus } from '../lib/engineeringChecks';
 
-const DOT: Record<CheckStatus, string> = {
+const DOT: Record<EngineeringStatus, string> = {
   ok: 'bg-green-500', warn: 'bg-amber-400', bad: 'bg-red-500', info: 'bg-zinc-500', na: 'bg-zinc-700',
 };
-const WORD: Record<CheckStatus, string> = { ok: 'OK', warn: 'Check', bad: 'Problem', info: 'Note', na: 'Not checked' };
+const WORD: Record<EngineeringStatus, string> = { ok: 'OK', warn: 'Check', bad: 'Problem', info: 'Note', na: 'Not checked' };
 
-interface Row { label: string; status: CheckStatus; value: string; detail: string }
+interface Row { label: string; status: EngineeringStatus; value: string; detail: string }
 
 /**
  * Live engineering checks for the pump as configured: minimum flow, suction
@@ -105,7 +104,7 @@ export function EngineeringChecks({ config, curves, bepFlow, compact = false }: 
 
   const counts = { bad: rows.filter(x => x.status === 'bad').length, warn: rows.filter(x => x.status === 'warn').length };
   const headline = counts.bad > 0 ? `${counts.bad} problem${counts.bad > 1 ? 's' : ''}`
-    : counts.warn > 0 ? `${counts.warn} to check` : 'No problems found';
+    : counts.warn > 0 ? `${counts.warn} to check` : 'Within limits';
 
   const shown = compact && !open ? rows.filter(x => x.status === 'bad' || x.status === 'warn') : rows;
 

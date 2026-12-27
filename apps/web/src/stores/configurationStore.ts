@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { apiGet, apiPost, apiPut, apiDelete } from '../lib/api';
+import type { MessageValue, ReadinessArea } from '@magnum-opus/shared';
 
 export interface ConfigurationData {
   id: string;
@@ -88,6 +89,7 @@ export interface ConfigurationData {
       suctionSizeMm?: number | null;
       dischargeSizeMm?: number | null;
       weightKg?: string | null;
+      ratedSpeedRpm?: number | null;
       maxPressureBar?: string | null;
       maxTemperatureC?: string | null;
       /** US DOE class family or "not_covered", basic model and PEI as entered in model setup */
@@ -135,6 +137,11 @@ export interface ValidationResult {
     message: string;
     component_key?: string;
     suggestion?: string;
+    /** The step the message belongs to */
+    area?: ReadinessArea;
+    /** The message with {name} where a value goes, so numbers show in the chosen units */
+    template?: string;
+    values?: Record<string, MessageValue>;
   }>;
   summary: { hard_blocks: number; cert_blocks: number; warnings: number; advisories: number };
 }
@@ -212,7 +219,7 @@ export const useConfigurationStore = create<ConfigurationState>((set, get) => ({
   },
 
   updateConfiguration: async (id, data) => {
-    set({ saving: true });
+    set({ saving: true, error: null });
     try {
       const config = await apiPut<ConfigurationData>(`/api/configurations/${id}`, data);
       // A save that lands after the person opened another pump must not replace that pump.

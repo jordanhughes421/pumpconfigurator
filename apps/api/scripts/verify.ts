@@ -750,17 +750,18 @@ async function verifyPhase5(): Promise<boolean> {
 
     // Test 5: PUT update
     console.log('Testing PUT /api/configurations/:id...');
+    const trim = Number(getData.pumpSize.model.maxImpellerMm);
     const putRes = await fetch(`${API_BASE}/api/configurations/${config.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ impeller_trim_mm: 280 }),
+      body: JSON.stringify({ impeller_trim_mm: trim }),
     });
     if (putRes.ok) {
       const putData = await putRes.json() as any;
-      if (Number(putData.impellerTrimMm) === 280) {
-        console.log('PASS  PUT updated impeller_trim_mm to 280');
+      if (Number(putData.impellerTrimMm) === trim) {
+        console.log(`PASS  PUT updated impeller_trim_mm to ${trim}`);
       } else {
-        console.log(`FAIL  PUT impeller_trim_mm = ${putData.impellerTrimMm} (expected 280)`);
+        console.log(`FAIL  PUT impeller_trim_mm = ${putData.impellerTrimMm} (expected ${trim})`);
         allPassed = false;
       }
     } else {
@@ -1289,6 +1290,7 @@ async function verifyHydraulics(): Promise<boolean> {
     fail('no OH2 family seeded');
     return false;
   }
+  await prisma.componentMaterialSelectionRecord.deleteMany({ where: { configuration: { pumpSize: { model: { modelCode: '__verify_hydraulics__' } } } } });
   await prisma.pumpConfigurationRecord.deleteMany({ where: { pumpSize: { model: { modelCode: '__verify_hydraulics__' } } } });
   await prisma.pumpSize.deleteMany({ where: { model: { modelCode: '__verify_hydraulics__' } } });
   await prisma.project.deleteMany({ where: { name: '__verify_hydraulics__' } });
@@ -1383,6 +1385,11 @@ async function verifyHydraulics(): Promise<boolean> {
     else fail(`new configuration did not take the default combination (status ${res.status})`);
 
     res = await send(`${API_BASE}/api/configurations/${cfg.id}`, 'PUT', { hydraulic_id: a.id, impeller_trim_mm: 255 });
+    if (res.status === 400) pass('a trim outside the new combination is refused');
+    else fail(`a trim outside the combination returned ${res.status}, expected 400`);
+    // A trim that was fine before the switch stays, and is reported by the checks
+    await send(`${API_BASE}/api/configurations/${cfg.id}`, 'PUT', { impeller_trim_mm: 255 });
+    res = await send(`${API_BASE}/api/configurations/${cfg.id}`, 'PUT', { hydraulic_id: a.id });
     body = await res.json() as any;
     if (res.ok && body.hydraulic?.code === 'A' && body.hydraulic.impeller?.patternNumber === 'D-5727' && body.hydraulic.volute?.patternNumber === 'C02-166782') {
       pass('a configuration can switch combination and returns its pattern numbers');
@@ -1391,7 +1398,7 @@ async function verifyHydraulics(): Promise<boolean> {
     res = await send(`${API_BASE}/api/configurations/${cfg.id}/validate`, 'POST', {});
     body = await res.json() as any;
     const codes = (body.messages ?? []).map((m: any) => m.code);
-    if (res.ok && codes.includes('TRIM_OUTSIDE_HYDRAULIC_RANGE') && codes.includes('HYDRAULIC_IN_DEVELOPMENT')) {
+    if (res.ok && codes.includes('TRIM_OUT_OF_RANGE') && codes.includes('HYDRAULIC_IN_DEVELOPMENT')) {
       pass('validation flags a trim outside the combination range and an unreleased combination');
     } else fail(`validation did not flag the combination (status ${res.status}, codes ${codes.join(',')})`);
 
@@ -1422,6 +1429,7 @@ async function verifyHydraulics(): Promise<boolean> {
   } catch (err: any) {
     fail(`could not reach API at ${API_BASE} (${err.message})`);
   } finally {
+    await prisma.componentMaterialSelectionRecord.deleteMany({ where: { configuration: { pumpSize: { modelId: model.id } } } });
     await prisma.pumpConfigurationRecord.deleteMany({ where: { pumpSize: { modelId: model.id } } });
     await prisma.pumpSize.deleteMany({ where: { modelId: model.id } });
     if (projectId) await prisma.project.delete({ where: { id: projectId } });
@@ -1451,6 +1459,7 @@ async function verifyConstructions(): Promise<boolean> {
   }
   const TYPE_PATTERN = [{ type: 'hi_type' }, { type: 'item', length: 4 }, { type: 'material' }];
   const cleanup = async () => {
+    await prisma.componentMaterialSelectionRecord.deleteMany({ where: { configuration: { pumpSize: { model: { modelCode: CODE } } } } });
     await prisma.pumpConfigurationRecord.deleteMany({ where: { pumpSize: { model: { modelCode: CODE } } } });
     await prisma.pumpSize.deleteMany({ where: { model: { modelCode: CODE } } });
     await prisma.priceBook.deleteMany({ where: { name: CODE } });
@@ -1516,7 +1525,7 @@ async function verifyConstructions(): Promise<boolean> {
     });
     body = await res.json() as any;
     if (res.ok && body.construction?.code === 'STD' && body.construction.materials?.[0]?.modelPart?.componentDef?.componentKey === p1.component_key
-      && body.materialSelections?.length === 1) {
+      && body.materialSelections?.find((m: any) => m.componentKey === p1.component_key)?.materialId === p1.materials[1].material_id) {
       pass('a configuration records the construction applied with its materials');
     } else fail(`applying a construction failed (status ${res.status})`);
 
@@ -1801,10 +1810,12 @@ async function verifyConstructions(): Promise<boolean> {
     if (res.status === 404) pass('an unknown construction is rejected');
     else fail(`unknown construction returned ${res.status}, expected 404`);
 
+    const materialsBefore = await prisma.componentMaterialSelectionRecord.count({ where: { configurationId: cfg.id } });
     res = await send(`${base}/${std.id}`, 'DELETE');
     body = await res.json() as any;
     const after = await prisma.pumpConfigurationRecord.findUnique({ where: { id: cfg.id }, include: { materialSelections: true } });
-    if (res.ok && body.constructions.length === 0 && after?.constructionId === null && after.materialSelections.length === 1) {
+    if (res.ok && body.constructions.length === 0 && after?.constructionId === null && materialsBefore > 0
+      && after.materialSelections.length === materialsBefore) {
       pass('deleting a construction leaves the pump with its materials');
     } else fail(`deleting a construction failed (status ${res.status})`);
   } catch (err: any) {
