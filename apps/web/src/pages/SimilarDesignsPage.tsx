@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { NQ_TO_NS_US, headPerStage, rankSimilarDesigns, type SimilarMatch, type SizeDesign } from '@magnum-opus/shared';
@@ -116,7 +117,7 @@ export function SimilarDesignsPage() {
       </div>
 
       {!designs ? (
-        <p className="text-zinc-400 text-sm">Loading designs...</p>
+        <Loading>Loading designs...</Loading>
       ) : !ready ? (
         <p className="text-zinc-500 text-sm">Enter the flow, head and speed of the duty. {designs.length} sizes will be compared.</p>
       ) : (

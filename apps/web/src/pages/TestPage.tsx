@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -169,7 +170,7 @@ export function TestPage() {
     ? evaluatePumpTest({ grade: draft.grade, also: draft.also, rated_speed_rpm: rated, guarantee, points: parsed.points })
     : null), [draft, parsed, guarantee, rated, ratedOk]);
 
-  if (loading || !ready || !config) return <p className="text-zinc-500 text-sm">Loading the test results...</p>;
+  if (loading || !ready || !config) return <Loading>Loading the test results...</Loading>;
 
   const ps = config.pumpSize;
   const base = `/projects/${projectId}/configure/${configId}`;

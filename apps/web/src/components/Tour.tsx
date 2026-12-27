@@ -106,12 +106,12 @@ export function TourPanel() {
       <div aria-hidden="true" className="print:hidden h-56 sm:h-44" />
       <section
         aria-label="Guided tour"
-        className="print:hidden fixed z-40 inset-x-0 bottom-0 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[420px] border-t sm:border border-blue-500/60 sm:rounded-lg bg-zinc-900 shadow-2xl shadow-black/60 p-4"
+        className="anim-sheet print:hidden fixed z-40 inset-x-0 bottom-0 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[420px] border-t sm:border border-blue-500/60 sm:rounded-lg bg-zinc-900 shadow-2xl shadow-black/60 p-4"
       >
         <div className="flex items-center gap-3">
           <span className="text-[11px] uppercase tracking-wider text-blue-300">Tour · step {Math.min(index, steps.length - 1) + 1} of {steps.length}</span>
           <div className="flex-1 h-1 rounded bg-zinc-800" aria-hidden="true">
-            <div className="h-1 rounded bg-blue-500 transition-all" style={{ width: `${((Math.min(index, steps.length - 1) + 1) / steps.length) * 100}%` }} />
+            <div className="h-1 rounded bg-blue-500 transition-all duration-300" style={{ width: `${((Math.min(index, steps.length - 1) + 1) / steps.length) * 100}%` }} />
           </div>
           <button type="button" onClick={end} className="text-xs text-zinc-400 hover:text-zinc-200" title="Close the tour. The sample project stays until you remove it.">
             End tour

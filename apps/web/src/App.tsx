@@ -18,6 +18,8 @@ import { SimilarDesignsPage } from './pages/SimilarDesignsPage';
 import { ConfirmHost } from './components/ConfirmDialog';
 import { NetStatus } from './components/NetStatus';
 import { useViewMode } from './stores/viewModeStore';
+import { SlidePill } from './components/SlidePill';
+import { Loading } from './components/Loading';
 import { useEnter } from './lib/motion';
 import { AppMenu } from './components/AppMenu';
 import { GlobalSearch } from './components/GlobalSearch';
@@ -58,7 +60,7 @@ const ModelSetupPage = lazyPage(() => import('./pages/ModelSetupPage'), 'ModelSe
 const SettingsPage = lazyPage(() => import('./pages/SettingsPage'), 'SettingsPage');
 
 function navClass(active: boolean) {
-  return `px-2 py-1 rounded ${active ? 'text-zinc-100 bg-zinc-800' : 'text-zinc-400 hover:text-zinc-200'}`;
+  return `relative px-2 py-1 rounded ${active ? 'text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`;
 }
 
 export default function App() {
@@ -101,14 +103,16 @@ function Shell() {
         <Link to="/" className="text-base sm:text-lg font-semibold text-zinc-100 tracking-tight whitespace-nowrap hover:text-white">
           Magnum Opus
         </Link>
-        <nav aria-label="Main" className="max-sm:order-last max-sm:w-full sm:ml-auto flex gap-1 sm:gap-3 text-sm">
-          <Link to="/" className={navClass(isProjects)}>Projects</Link>
-          <Link to="/quotes" className={navClass(isQuotes)}>Quotes</Link>
-          <Link to="/catalog" className={navClass(isCatalog)}>Catalog</Link>
-          {(mode === 'engineering' || isGeometry) && <Link to="/geometry" className={navClass(isGeometry)}>Geometry</Link>}
+        <nav aria-label="Main" className="max-sm:order-last max-sm:w-full sm:ml-auto relative flex gap-1 sm:gap-3 text-sm">
+          <SlidePill id="main" className="rounded bg-zinc-800" />
+          <Link to="/" aria-current={isProjects || undefined} className={navClass(isProjects)}>Projects</Link>
+          <Link to="/quotes" aria-current={isQuotes || undefined} className={navClass(isQuotes)}>Quotes</Link>
+          <Link to="/catalog" aria-current={isCatalog || undefined} className={navClass(isCatalog)}>Catalog</Link>
+          {(mode === 'engineering' || isGeometry) && <Link to="/geometry" aria-current={isGeometry || undefined} className={navClass(isGeometry)}>Geometry</Link>}
         </nav>
         <span className="max-sm:ml-auto flex"><GlobalSearch /></span>
-        <div role="group" aria-label="Display units" className="flex shrink-0 rounded border border-zinc-700 overflow-hidden text-xs">
+        <div role="group" aria-label="Display units" className="relative flex shrink-0 rounded border border-zinc-700 overflow-hidden text-xs">
+          <SlidePill id="units" className="bg-zinc-700" />
           {(['metric', 'us'] as const).map(u => (
             <button
               key={u}
@@ -116,7 +120,7 @@ function Shell() {
               aria-pressed={system === u}
               onClick={() => setSystem(u)}
               title={u === 'metric' ? 'Metric: m³/h, m, kW, mm' : 'US customary: gpm, ft, hp, in'}
-              className={`px-2 py-1 ${system === u ? 'bg-zinc-700 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
+              className={`relative px-2 py-1 ${system === u ? 'text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
             >
               {u === 'metric' ? 'SI' : 'US'}
             </button>
@@ -128,7 +132,7 @@ function Shell() {
       <main id="main" tabIndex={-1} className="outline-none max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 print:p-0 print:max-w-none">
         <div ref={page}>
         <ErrorBoundary resetKey={path}>
-        <Suspense fallback={<p className="text-sm text-zinc-500" role="status">Loading...</p>}>
+        <Suspense fallback={<Loading>Loading...</Loading>}>
         <Routes>
           <Route path="/" element={<ProjectListPage />} />
           <Route path="/projects/:projectId" element={<ProjectDetailPage />} />

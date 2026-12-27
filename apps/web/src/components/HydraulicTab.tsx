@@ -1,3 +1,4 @@
+import { Loading } from './Loading';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useCurveStore, liquidFor } from '../stores/curveStore';
@@ -142,7 +143,10 @@ export function HydraulicTab({ config }: Props) {
       maxD,
       { trimMm: savedTrim, speedRpm: config.speedRpm, forceAuto, hydraulicId: config.hydraulicId, liquid: liquidFor(config) },
     );
-    if (result && (result.trimMm !== savedTrim || result.speedRpm !== config.speedRpm)) {
+    // Compared with what is saved now: the slider may have saved since this function was made
+    const now = useConfigurationStore.getState().config;
+    const saved = now?.id === config.id ? now : config;
+    if (result && (result.trimMm !== (saved.impellerTrimMm ? Number(saved.impellerTrimMm) : null) || result.speedRpm !== saved.speedRpm)) {
       updateConfiguration(config.id, { impeller_trim_mm: result.trimMm, speed_rpm: result.speedRpm });
     }
     // Saved trim/speed are read once per load on purpose; they are outputs of this effect too.
@@ -239,7 +243,7 @@ export function HydraulicTab({ config }: Props) {
 
   const trimRatio = maxD > 0 ? trimMm / maxD : 1;
 
-  if (loading && !autoTrimming) return <p className="text-zinc-500 text-sm">Loading curves...</p>;
+  if (loading && !autoTrimming) return <Loading>Loading curves...</Loading>;
   if (!scaledCurves) return <p className="text-zinc-500 text-sm">No curve data available.</p>;
 
   return (
@@ -319,7 +323,8 @@ export function HydraulicTab({ config }: Props) {
             </button>
           </div>
           <div className="flex items-center gap-4">
-          <LiveImpeller trimMm={trimMm} minMm={minD} maxMm={maxD} speedRpm={speedRpm} />
+          <LiveImpeller trimMm={trimMm} minMm={minD} maxMm={maxD} speedRpm={speedRpm}
+            cavitating={Number(config.npshaM) > 0 && !!dutyPerformance && dutyPerformance.npshr_m > Number(config.npshaM)} />
           <div className="min-w-0 flex-1">
           <input
             type="range"

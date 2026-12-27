@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useGeometryStore } from '../stores/geometryStore';
@@ -10,7 +11,7 @@ export function GeometryDashboard() {
   useEffect(() => { fetchModelSummaries(); }, [fetchModelSummaries]);
 
   if (loading && modelSummaries.length === 0) {
-    return <p className="text-zinc-400 text-sm">Loading geometry data...</p>;
+    return <Loading>Loading geometry data...</Loading>;
   }
 
   const withGeometry = modelSummaries.filter(m => m.impellerCount > 0 || m.voluteCount > 0);

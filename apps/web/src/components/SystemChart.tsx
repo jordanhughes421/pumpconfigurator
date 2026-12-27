@@ -6,6 +6,7 @@ import {
   type CurveSet, type SystemInputs, type SystemPoint,
 } from '@magnum-opus/shared';
 import { useUnits } from '../lib/units';
+import { drawIn } from '../lib/motion';
 
 type Pt = [number, number];
 
@@ -36,6 +37,7 @@ export function SystemChart({ curves, system, dutyFlow, stagingPoints, speedPoin
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const u = useUnits();
+  const firstDrawn = useRef<number | null>(null);
 
   const draw = useCallback(() => {
     if (!svgRef.current || !containerRef.current) return;
@@ -43,6 +45,7 @@ export function SystemChart({ curves, system, dutyFlow, stagingPoints, speedPoin
     const narrow = width < 520;
     const M = narrow ? { top: 14, right: 16, bottom: 44, left: 44 } : { top: 14, right: 24, bottom: 46, left: 60 };
     if (width < M.left + M.right + 40) return;
+    const elapsed = performance.now() - (firstDrawn.current ??= performance.now());
     const innerW = width - M.left - M.right;
     const innerH = HEIGHT - M.top - M.bottom;
 
@@ -127,8 +130,9 @@ export function SystemChart({ curves, system, dutyFlow, stagingPoints, speedPoin
     // Combined curve for each number of pumps running
     for (const b of banks) {
       const full = b.running === system.pumps;
-      plot.append('path').datum(b.pts).attr('d', line).attr('fill', 'none')
+      const path = plot.append('path').datum(b.pts).attr('d', line).attr('fill', 'none')
         .attr('stroke', full ? C.pump : C.fewer).attr('stroke-width', full ? 2.25 : 1.75);
+      drawIn(path.node(), elapsed, (b.running - 1) * 120);
       if (multi) label(b.pts[b.pts.length - 1], `${b.running} pump${b.running === 1 ? '' : 's'}`, full ? C.pump : '#3b82f6', 'end', 13);
     }
 

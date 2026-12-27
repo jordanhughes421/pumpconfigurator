@@ -1,3 +1,4 @@
+import { Loading } from './Loading';
 import { useEffect, useState } from 'react';
 import { humanize } from '../lib/labels';
 import { useSalesView } from '../stores/viewModeStore';
@@ -123,7 +124,7 @@ export function BaseplateTab({ config, certs }: Props) {
           Pick the closest one. You can adjust the details afterwards.
         </p>
         {loadingPresets ? (
-          <span className="text-xs text-zinc-500">Loading...</span>
+          <Loading blocks={0}>Loading...</Loading>
         ) : presets.length === 0 ? (
           <p className="text-xs text-amber-400">
             No standard baseplate meets the selected certifications. Fill in the details below by hand.
@@ -144,7 +145,7 @@ export function BaseplateTab({ config, certs }: Props) {
                   type="button"
                   aria-pressed={selected}
                   onClick={() => applyPreset(p)}
-                  className={`text-left p-3 rounded-lg border transition-colors ${
+                  className={`text-left p-3 rounded-lg border ${
                     selected
                       ? 'border-blue-600 bg-blue-900/30'
                       : 'border-zinc-700 bg-zinc-900 hover:border-zinc-500'
@@ -155,7 +156,7 @@ export function BaseplateTab({ config, certs }: Props) {
                       {humanize(p.type)}
                     </span>
                     {selected && (
-                      <span className="text-[10px] uppercase tracking-wide text-blue-300">
+                      <span className="anim-rise text-[10px] uppercase tracking-wide text-blue-300">
                         {customised ? 'Selected, adjusted' : 'Selected'}
                       </span>
                     )}

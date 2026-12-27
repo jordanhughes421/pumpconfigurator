@@ -1,3 +1,5 @@
+import { RollingMoney } from '../components/RollingMoney';
+import { Loading } from '../components/Loading';
 import { DOCUMENT_KIND_LABELS, DocumentRef, type DocumentRow } from '../components/DocumentLinks';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
@@ -118,7 +120,7 @@ export function BomPage() {
   useDocumentTitle(bom ? ['Bill of materials', bom.configuration.model_code, bom.configuration.tag_number].filter(Boolean).join(' ') : null);
 
   if (error) return <p className="text-sm text-red-400" role="alert">Could not load the bill of materials: {error}</p>;
-  if (!bom) return <p className="text-zinc-500 text-sm">Loading bill of materials...</p>;
+  if (!bom) return <Loading>Loading bill of materials...</Loading>;
 
   const c = bom.configuration;
   const hasSpares = bom.lines.some(l => l.spare_class);
@@ -333,7 +335,7 @@ export function BomPage() {
           title="Price build-up"
           className="mx-auto max-w-[980px] mt-4"
           note={price.book
-            ? <>{price.complete ? 'List price' : 'Priced so far'} <span className="font-medium text-zinc-100">{money(price.total, price.book.currency)}</span>{price.book.is_sample ? ', sample prices' : ''}. Internal, not printed.</>
+            ? <>{price.complete ? 'List price' : 'Priced so far'} <span className="font-medium text-zinc-100"><RollingMoney value={price.total} currency={price.book.currency} /></span>{price.book.is_sample ? ', sample prices' : ''}. Internal, not printed.</>
             : 'No price book is in use'}
         >
           {price.book && <p className="text-xs text-zinc-500 mb-2">Price book: {price.book.name}</p>}

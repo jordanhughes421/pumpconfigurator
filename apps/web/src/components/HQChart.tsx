@@ -7,6 +7,7 @@ import {
 } from '@magnum-opus/shared';
 import type { CurveCoefficients, CurveSet, OperatingPoint } from '@magnum-opus/shared';
 import { useUnits } from '../lib/units';
+import { drawIn } from '../lib/motion';
 
 interface Props {
   /** Curves at the selected trim and speed. */
@@ -222,6 +223,10 @@ export function HQChart({
   const svgRef = useRef<SVGSVGElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const u = useUnits();
+  const firstDrawn = useRef<number | null>(null);
+  // When the curve lands on the duty point, the point answers with a ring
+  const onDuty = useRef<boolean | null>(null);
+  const ringAt = useRef<number | null>(null);
   const [savedLayers, setLayers] = useState<Layers>(loadLayers);
   const layers = simple ? SIMPLE_LAYERS : savedLayers;
   const toggleLayer = (key: keyof Layers) => {
@@ -241,6 +246,8 @@ export function HQChart({
     const xTicks = narrow ? 5 : 8;
     const titleOffset = narrow ? 32 : 44;
     if (width < MARGIN.left + MARGIN.right + 40) return;
+    const now = performance.now();
+    const elapsed = now - (firstDrawn.current ??= now);
     const innerW = width - MARGIN.left - MARGIN.right;
     const mainInnerH = MAIN_H - MARGIN.top - MARGIN.bottom;
     const powerTop = MAIN_H + PANEL_GAP;
@@ -478,8 +485,9 @@ export function HQChart({
       g.append('text').attr('x', Math.min(x(wEnd[0]) + 4, innerW - 30)).attr('y', yH(wEnd[1]) + 12)
         .attr('fill', C.tick).style('font-size', '9px').text('water');
     }
-    plot.append('path').datum(hqPoints).attr('d', lineFor(yH))
+    const headPath = plot.append('path').datum(hqPoints).attr('d', lineFor(yH))
       .attr('fill', 'none').attr('stroke', C.head).attr('stroke-width', 2.5);
+    drawIn(headPath.node(), elapsed);
     if (hqPoints.length > 0) {
       const end = hqPoints[hqPoints.length - 1];
       g.append('text').attr('x', Math.min(x(end[0]) + 4, innerW - 2)).attr('y', yH(end[1]) + 3)
@@ -494,6 +502,16 @@ export function HQChart({
         .attr('stroke', C.duty).attr('stroke-width', 2);
       g.append('line').attr('x1', dx).attr('x2', dx).attr('y1', dy - 8).attr('y2', dy + 8)
         .attr('stroke', C.duty).attr('stroke-width', 2);
+      if (dutyPerformance) {
+        const met = Math.abs(dutyPerformance.head_m - dutyHead) <= dutyHead * 0.01;
+        if (met && onDuty.current === false) ringAt.current = now;
+        onDuty.current = met;
+      }
+      const ring = ringAt.current === null ? Infinity : now - ringAt.current;
+      if (ring < 700) {
+        g.append('circle').attr('cx', dx).attr('cy', dy).attr('r', 9).attr('fill', 'none').attr('stroke', C.eff).attr('stroke-width', 2)
+          .attr('opacity', 0).attr('class', 'anim-ring').style('animation-delay', `${-ring}ms`);
+      }
       const onRight = dx < innerW - 150 || dx < innerW / 2;
       g.append('text')
         .attr('x', dx + (onRight ? 12 : -12)).attr('y', dy - 10)
@@ -526,8 +544,9 @@ export function HQChart({
       pg.append('g').call(d3.axisLeft(yD).ticks(4)).call(s => styleAxis(s, C.tick, '10px'));
       pg.append('text').attr('transform', 'rotate(-90)').attr('x', -SMALL_H / 2).attr('y', -titleOffset)
         .attr('text-anchor', 'middle').attr('fill', color).style('font-size', '11px').text(yLabel);
-      pp.append('path').datum(pts).attr('d', lineFor(y))
+      const path = pp.append('path').datum(pts).attr('d', lineFor(y))
         .attr('fill', 'none').attr('stroke', color).attr('stroke-width', 2);
+      drawIn(path.node(), elapsed, withXAxis ? 240 : 120);
       // Duty flow guide
       if (dutyFlow > 0) {
         pp.append('line').attr('x1', x(dutyFlow)).attr('x2', x(dutyFlow)).attr('y1', 0).attr('y2', SMALL_H)

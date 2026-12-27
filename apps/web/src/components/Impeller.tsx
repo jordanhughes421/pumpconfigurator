@@ -24,7 +24,11 @@ function vane(k: number, r: number): string {
  * and turns in proportion to the speed (a real 1750 rpm would be a blur, so it
  * is slowed down). Decoration only; the numbers stand next to it.
  */
-export function LiveImpeller({ trimMm, minMm, maxMm, speedRpm }: { trimMm: number; minMm: number; maxMm: number; speedRpm: number }) {
+export function LiveImpeller({ trimMm, minMm, maxMm, speedRpm, cavitating = false }: {
+  trimMm: number; minMm: number; maxMm: number; speedRpm: number;
+  /** The pump needs more NPSH than it gets: bubbles form at the eye */
+  cavitating?: boolean;
+}) {
   const rotor = useRef<SVGGElement>(null);
   const spin = useRef<Animation | null>(null);
   useEffect(() => {
@@ -48,6 +52,13 @@ export function LiveImpeller({ trimMm, minMm, maxMm, speedRpm }: { trimMm: numbe
         <circle r={r * EYE} fill="#18181b" stroke="#60a5fa" strokeWidth="1.2" />
         <circle r="4" fill="#60a5fa" />
       </g>
+      {cavitating && Array.from({ length: 9 }, (_, i) => {
+        const a = i * 2.4, d = r * (EYE + 0.06 + (i % 3) * 0.1);
+        return (
+          <circle key={i} className="anim-bubble" cx={d * Math.cos(a)} cy={d * Math.sin(a)} r={2 + (i % 3)}
+            fill="#18181b" stroke="#fca5a5" strokeWidth="1.2" style={{ animationDelay: `${i * -0.17}s` }} />
+        );
+      })}
     </svg>
   );
 }

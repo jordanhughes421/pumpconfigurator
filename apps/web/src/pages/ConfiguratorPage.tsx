@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading';
 import { PumpPageTabs } from '../components/PumpPageTabs';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
@@ -11,7 +12,7 @@ import { BaseplateTab } from '../components/BaseplateTab';
 import { ComplianceTab, SEAL_TYPE_LABELS } from '../components/ComplianceTab';
 import { SpecialRequests } from '../components/SpecialRequests';
 import { useSalesView } from '../stores/viewModeStore';
-import { reducedMotion, useEnter } from '../lib/motion';
+import { burst, reducedMotion, useEnter, usePop } from '../lib/motion';
 import { useUnits } from '../lib/units';
 import { humanize, count } from '../lib/labels';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
@@ -58,7 +59,7 @@ export function ConfiguratorPage() {
   });
 
   if (loading || !config) {
-    return <p className="text-zinc-500 text-sm">Loading configuration...</p>;
+    return <Loading>Loading configuration...</Loading>;
   }
 
   const ps = config.pumpSize;
@@ -160,6 +161,7 @@ export function ConfiguratorPage() {
             <span className="col-start-2 max-sm:hidden truncate text-xs font-normal text-zinc-500">{chosen[tab] ?? 'Not chosen'}</span>
           </button>
         ))}
+        <AllDone key={configId} known={!!validation} done={remaining.length === 0} />
         {/* One marker that slides to the open step */}
         <span aria-hidden="true" className="absolute -bottom-px left-0 h-0.5 w-1/5 bg-blue-500 transition-transform duration-200 ease-out" style={{ transform: `translateX(${tabIndex * 100}%)` }} />
       </div>
@@ -232,6 +234,18 @@ export function ConfiguratorPage() {
   );
 }
 
+/** Marks the moment the last open step is finished. Nothing when a finished pump is opened. */
+function AllDone({ known, done }: { known: boolean; done: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const was = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!known) return;
+    if (done && was.current === false) burst(ref.current);
+    was.current = done;
+  }, [known, done]);
+  return <span ref={ref} aria-hidden="true" className="pointer-events-none absolute inset-0" />;
+}
+
 /** The number of a step, or its tick. The tick pops in when the step is finished while you watch. */
 function StepDot({ done, number }: { done: boolean; number: number }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -280,8 +294,10 @@ function ValidationChip({ validation, validating, error, onClick }: {
     tone = 'bg-zinc-800 text-amber-300 border-zinc-700';
     text = 'Validation unavailable';
   }
+  const chip = usePop<HTMLButtonElement>(text);
   return (
     <button
+      ref={chip}
       type="button"
       onClick={onClick}
       title="Open the Compliance tab"

@@ -1,3 +1,4 @@
+import { SlidePill } from './SlidePill';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AddToQuote } from './AddToQuote';
@@ -26,14 +27,15 @@ export function PumpPageTabs({ projectId, configId, active, children }: {
   const base = `/projects/${projectId}/configure/${configId}`;
   return (
     <div className="print:hidden flex flex-wrap items-center gap-x-3 gap-y-2 mb-4">
-      <nav aria-label="Pages for this pump" className="inline-flex flex-wrap max-w-full rounded-md border border-zinc-700 bg-zinc-900 p-0.5 text-sm">
+      <nav aria-label="Pages for this pump" className="relative inline-flex flex-wrap max-w-full rounded-md border border-zinc-700 bg-zinc-900 p-0.5 text-sm">
+        <SlidePill id="pump-pages" className="rounded bg-zinc-700" />
         {PAGES.filter(p => !p.more || p.key === active).map(p => (
           <Link
             key={p.key}
             to={`${base}${p.path}`}
             aria-current={p.key === active ? 'page' : undefined}
-            className={`whitespace-nowrap rounded px-2.5 sm:px-3 py-1.5 font-medium transition-colors ${
-              p.key === active ? 'bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800'
+            className={`relative whitespace-nowrap rounded px-2.5 sm:px-3 py-1.5 font-medium transition-colors ${
+              p.key === active ? 'text-zinc-50' : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800'
             }`}
           >
             <span className="sm:hidden">{p.short}</span>

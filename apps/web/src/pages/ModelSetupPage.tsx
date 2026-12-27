@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
@@ -136,7 +137,7 @@ export function ModelSetupPage() {
       </div>
     );
   }
-  if (!list) return <p className="text-sm text-zinc-500">Loading parts list...</p>;
+  if (!list) return <Loading>Loading parts list...</Loading>;
 
   const customized = list.parts.filter(p => p.materials_source === 'model').length;
   const usedMaterials = list.parts.filter(p => p.usage !== 'not_used').flatMap(p => p.materials);

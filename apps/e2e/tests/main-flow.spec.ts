@@ -62,6 +62,16 @@ test('trim slider moves the curve and the head at duty', async ({ page }) => {
   await page.waitForTimeout(800);
   await page.reload();
   await expect(chart).toHaveAttribute('aria-label', before!);
+
+  // Nor may a slider position that was already saved come back after Auto trim
+  const saved = page.waitForResponse(r => r.request().method() === 'PUT' && r.url().includes('/api/configurations/'));
+  await slider.fill(max!);
+  await saved;
+  await page.getByRole('button', { name: /^auto trim$/i }).click();
+  await expect(chart).toHaveAttribute('aria-label', before!);
+  await page.waitForTimeout(800);
+  await page.reload();
+  await expect(chart).toHaveAttribute('aria-label', before!);
 });
 
 test('materials, motor and baseplate are chosen and kept', async ({ page }) => {
