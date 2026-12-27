@@ -17,10 +17,10 @@ const quiet = 'px-2.5 py-1 bg-zinc-800 text-zinc-300 text-xs rounded hover:bg-zi
 const when = (d: string) => new Date(d).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const message = (err: unknown) => (err instanceof Error && err.message ? err.message : 'That did not work. Try again.');
 
-/** May this person see the problem list? Admins, or everyone while sign-in is off. */
+/** May this person see the problem list? Admins of the company that runs the site, or everyone while sign-in is off. */
 function useSeesProblems() {
-  const { signInRequired, role } = useAuth();
-  return !signInRequired || role === 'admin';
+  const { signInRequired, role, runsSite } = useAuth();
+  return !signInRequired || (runsSite && role === 'admin');
 }
 
 const useProblemCount = create<{ open: number; set: (open: number) => void }>(set => ({ open: 0, set: open => set({ open }) }));

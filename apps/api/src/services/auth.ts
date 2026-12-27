@@ -5,13 +5,16 @@
 //   engineering  the above, plus the catalog and model engineering data
 //   admin        everything, including prices, company settings and users
 //
-// Everyone who is signed in can read everything. Until the first user exists the app is
-// open, so an installation is never locked before an admin account is created.
+// Each person belongs to one company and can read everything of it, and nothing of any other
+// (lib/prisma.ts). A company starts with whoever signs it up, as its admin; others join by an
+// invitation link. The app always needs sign-in, except on a developer's machine and in the
+// tests, where SIGN_IN=off opens the main company until its first account exists.
 //
 // The pure functions at the top hold the rules; the functions below load and save.
 
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import { prisma } from '../lib/prisma.js';
+import { MAIN_COMPANY, currentCompanyId, prisma, systemPrisma } from '../lib/prisma.js';
+import { copySampleCatalog } from './companies.js';
 import { ModelPartError } from './modelParts.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -54,7 +57,7 @@ export function areaOf(method: string, path: string): Area | null {
   const p = normalizePath(path);
   // A preview works something out and saves nothing (e.g. /api/geometry/models/:id/scale/preview)
   if (READ_ONLY_POSTS.includes(p) || p.endsWith('/preview')) return null;
-  if (p.startsWith('/api/auth/users')) return 'users';
+  if (p.startsWith('/api/auth/users') || p.startsWith('/api/auth/invites')) return 'users';
   if (p.startsWith('/api/auth')) return null;
   if (p.startsWith('/api/price-books')) return 'prices';
   // Bulk import: checking a file changes nothing; loading prices needs the prices role
@@ -131,6 +134,18 @@ export function parseUser(input: UserInput | null | undefined, all: boolean) {
   return out;
 }
 
+/** The company name typed at sign-up. */
+export function parseCompanyName(v: unknown): string {
+  if (typeof v !== 'string' || !v.trim() || v.trim().length > 100) throw new ModelPartError(400, 'Enter your company name, up to 100 characters');
+  return v.trim();
+}
+
+/** Whether the code typed is the one set on the server. Without one on the server nothing matches. */
+export function claimCodeMatches(typed: unknown, expected: string | undefined): boolean {
+  if (typeof typed !== 'string' || !expected || expected.length < 12) return false;
+  return timingSafeEqual(Buffer.from(hashToken(typed.trim())), Buffer.from(hashToken(expected)));
+}
+
 /** Too many wrong passwords for one email: wait before trying again. */
 export class LoginThrottle {
   private fails = new Map<string, { count: number; until: number }>();
@@ -155,18 +170,35 @@ const SESSION_DAYS = 14;
 const DUMMY_HASH = hashPassword(randomBytes(16).toString('hex'));
 const throttle = new LoginThrottle();
 
-export interface SessionUser { id: string; name: string; email: string; role: Role }
-const publicUser = (u: { id: string; name: string; email: string; role: string }): SessionUser => ({ id: u.id, name: u.name, email: u.email, role: u.role as Role });
+export interface SessionUser {
+  id: string; name: string; email: string; role: Role;
+  company: { id: string; name: string };
+  /** Belongs to the company that runs the site, which looks after the problem list */
+  runs_site: boolean;
+}
+type UserRow = { id: string; name: string; email: string; role: string; company: { id: string; name: string } };
+const publicUser = (u: UserRow): SessionUser => ({
+  id: u.id, name: u.name, email: u.email, role: u.role as Role,
+  company: { id: u.company.id, name: u.company.name }, runs_site: u.company.id === MAIN_COMPANY,
+});
 
-// Whether any user exists is asked on every request, so remember it briefly
+/** SIGN_IN=off: for development and tests only, and ignored on Render. Otherwise sign-in is needed. */
+const signInOff = () => process.env.SIGN_IN === 'off' && !process.env.RENDER;
+
+/** Whether requests without an account are let in, on the main company's data. */
+export async function appIsOpen(): Promise<boolean> {
+  return signInOff() && !(await mainHasUsers());
+}
+
+// Asked on every request while SIGN_IN=off, so remember it briefly
 let known: { any: boolean; at: number } | null = null;
-export async function anyUsers(): Promise<boolean> {
+async function mainHasUsers(): Promise<boolean> {
   if (known && Date.now() - known.at < 5000) return known.any;
-  known = { any: (await prisma.appUser.count()) > 0, at: Date.now() };
+  known = { any: (await prisma.appUser.count({ where: { companyId: MAIN_COMPANY } })) > 0, at: Date.now() };
   return known.any;
 }
-/** Forget the remembered answer; used when users are created or removed. */
-export function forgetUsers() { known = null; }
+/** Forget the remembered answer; used when users are created. */
+function forgetUsers() { known = null; }
 
 async function startSession(userId: string): Promise<string> {
   const token = randomBytes(32).toString('hex');
@@ -179,18 +211,104 @@ async function startSession(userId: string): Promise<string> {
 /** The user a token belongs to, or null when it is unknown, expired or the user is switched off. */
 export async function userForToken(token: string | null | undefined): Promise<SessionUser | null> {
   if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
-  const session = await prisma.appSession.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: true } });
+  const session = await prisma.appSession.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: { include: { company: true } } } });
   if (!session || session.expiresAt < new Date() || !session.user.active) return null;
   return publicUser(session.user);
 }
 
-/** Create the first account, an admin. Only possible while no user exists. */
-export async function setupFirstAdmin(input: UserInput) {
+/** New accounts can be made unless the server says SIGN_UP=off. Invitations always work. */
+export const signUpOpen = () => process.env.SIGN_UP !== 'off';
+
+const emailTaken = () => new ModelPartError(409, 'That email address already has an account. Sign in instead.');
+
+/** Whether the main company has data waiting for its owner: nobody has an account there and a claim code is set. */
+export async function claimOpen(): Promise<boolean> {
+  return !!process.env.CLAIM_CODE && !(await mainHasUsers());
+}
+
+/**
+ * Create the first account of the main company, which owns the data from before accounts
+ * existed. It takes the claim code set on the server, so a passer-by cannot take the data over.
+ */
+export async function claimMainCompany(input: UserInput & { claim_code?: unknown }) {
+  if (!(await appIsOpen()) && !claimCodeMatches(input.claim_code, process.env.CLAIM_CODE)) throw new ModelPartError(403, 'The claim code is not right.');
   const fields = parseUser(input, true);
+  const user = await systemPrisma.$transaction(async tx => {
+    // One claim at a time, so two cannot both find the company empty
+    await tx.$queryRaw`SELECT id FROM company WHERE id = ${MAIN_COMPANY} FOR UPDATE`;
+    if (await tx.appUser.count({ where: { companyId: MAIN_COMPANY } })) throw new ModelPartError(409, 'This company already has an admin. Ask them for an invitation.');
+    if (await tx.appUser.findUnique({ where: { email: fields.email! } })) throw emailTaken();
+    return tx.appUser.create({ data: newUser(fields, 'admin', MAIN_COMPANY), include: { company: true } });
+  });
   forgetUsers();
-  if (await anyUsers()) throw new ModelPartError(409, 'Sign-in is already set up. Ask an admin for an account.');
-  const user = await prisma.appUser.create({
-    data: { name: fields.name!, email: fields.email!, role: 'admin', passwordHash: hashPassword(fields.password!), lastLoginAt: new Date() },
+  return { token: await startSession(user.id), user: publicUser(user) };
+}
+
+const newUser = (f: { name?: string; email?: string; password?: string }, role: Role, companyId: string) =>
+  ({ name: f.name!, email: f.email!, role, companyId, passwordHash: hashPassword(f.password!), lastLoginAt: new Date() });
+
+/** A new company with its own copy of the sample catalog; whoever signs up is its admin. */
+export async function signUp(input: UserInput & { company?: unknown }) {
+  if (!signUpOpen()) throw new ModelPartError(403, 'New accounts are not open. Ask your company admin for an invitation.');
+  const name = parseCompanyName(input.company);
+  const fields = parseUser(input, true);
+  if (await prisma.appUser.findUnique({ where: { email: fields.email! } })) throw emailTaken();
+  try {
+    const user = await systemPrisma.$transaction(async tx => {
+      const company = await tx.company.create({ data: { name } });
+      await copySampleCatalog(tx, company.id);
+      // The same name goes on the company's documents until they change it in Settings
+      await tx.$queryRaw`SELECT set_config('app.company_id', ${company.id}, true)`;
+      await tx.companySettings.create({ data: { id: company.id, name } });
+      return tx.appUser.create({ data: newUser(fields, 'admin', company.id), include: { company: true } });
+    }, { timeout: 60_000, maxWait: 10_000 });
+    forgetUsers();
+    return { token: await startSession(user.id), user: publicUser(user) };
+  } catch (err) {
+    if ((err as { code?: string }).code === 'P2002') throw emailTaken();
+    throw err;
+  }
+}
+
+const INVITE_DAYS = 7;
+
+/** Invite someone to the current company. The link is shown once; asking again replaces it. */
+export async function createInvite(input: UserInput, createdBy: string | null): Promise<string> {
+  const fields = parseUser({ role: 'sales', name: 'x', password: 'not used yet', email: input?.email, ...(input?.role !== undefined ? { role: input.role } : {}) }, true);
+  const email = fields.email!;
+  const role = fields.role!;
+  if (await prisma.appUser.findUnique({ where: { email } })) throw new ModelPartError(409, 'Someone already has an account with that email address');
+  const companyId = currentCompanyId();
+  const token = randomBytes(32).toString('hex');
+  const data = { tokenHash: hashToken(token), role, createdBy, expiresAt: new Date(Date.now() + INVITE_DAYS * 86400000) };
+  await prisma.appInvite.upsert({ where: { companyId_email: { companyId, email } }, create: { companyId, email, ...data }, update: data });
+  return token;
+}
+
+export async function deleteInvite(id: string) {
+  await prisma.appInvite.deleteMany({ where: { id, companyId: currentCompanyId() } });
+}
+
+async function openInvite(token: string) {
+  const invite = /^[0-9a-f]{64}$/.test(token) ? await prisma.appInvite.findUnique({ where: { tokenHash: hashToken(token) }, include: { company: true } }) : null;
+  if (!invite || invite.expiresAt < new Date()) throw new ModelPartError(404, 'This invitation has been used or has expired. Ask your company admin for a new one.');
+  return invite;
+}
+
+export async function getInvite(token: string) {
+  const invite = await openInvite(token);
+  return { company: invite.company.name, email: invite.email, role: invite.role };
+}
+
+/** The invited person picks a name and password; company, email and role come from the invitation. */
+export async function acceptInvite(token: string, input: UserInput) {
+  const invite = await openInvite(token);
+  const fields = parseUser({ name: input?.name, password: input?.password, email: invite.email }, true);
+  const user = await systemPrisma.$transaction(async tx => {
+    // Used up first, so that the same link cannot be accepted twice
+    if ((await tx.appInvite.deleteMany({ where: { id: invite.id, tokenHash: invite.tokenHash } })).count === 0) throw new ModelPartError(409, 'This invitation has just been used.');
+    if (await tx.appUser.findUnique({ where: { email: invite.email } })) throw emailTaken();
+    return tx.appUser.create({ data: newUser(fields, invite.role as Role, invite.companyId), include: { company: true } });
   });
   forgetUsers();
   return { token: await startSession(user.id), user: publicUser(user) };
@@ -200,7 +318,7 @@ export async function login(emailIn: unknown, password: unknown) {
   const email = typeof emailIn === 'string' ? emailIn.trim().toLowerCase() : '';
   const wait = throttle.blockedFor(email);
   if (wait > 0) throw new ModelPartError(429, `Too many attempts. Try again in ${wait} seconds.`);
-  const user = email ? await prisma.appUser.findUnique({ where: { email } }) : null;
+  const user = email ? await prisma.appUser.findUnique({ where: { email }, include: { company: true } }) : null;
   // Check a password even when there is no such account, so the answer takes as long
   // either way and the timing does not tell which email addresses have an account
   const matches = typeof password === 'string' && passwordMatches(password, user?.passwordHash ?? DUMMY_HASH);
@@ -219,24 +337,32 @@ export async function logout(token: string | null | undefined) {
 }
 
 export async function listUsers() {
-  const rows = await prisma.appUser.findMany({ orderBy: { name: 'asc' } });
-  return { users: rows.map(u => ({ ...publicUser(u), active: u.active, last_login_at: u.lastLoginAt, created_at: u.createdAt })) };
+  const companyId = currentCompanyId();
+  const [rows, invites] = await Promise.all([
+    prisma.appUser.findMany({ where: { companyId }, orderBy: { name: 'asc' } }),
+    prisma.appInvite.findMany({ where: { companyId, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'asc' } }),
+  ]);
+  return {
+    users: rows.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role, active: u.active, last_login_at: u.lastLoginAt, created_at: u.createdAt })),
+    invites: invites.map(i => ({ id: i.id, email: i.email, role: i.role, created_by: i.createdBy, expires_at: i.expiresAt })),
+  };
 }
 
 export async function createUser(input: UserInput) {
   const fields = parseUser({ role: 'sales', ...input }, true);
   if (await prisma.appUser.findUnique({ where: { email: fields.email! } })) throw new ModelPartError(409, 'Someone already has that email address');
-  await prisma.appUser.create({ data: { name: fields.name!, email: fields.email!, role: fields.role!, passwordHash: hashPassword(fields.password!) } });
+  await prisma.appUser.create({ data: { name: fields.name!, email: fields.email!, role: fields.role!, companyId: currentCompanyId(), passwordHash: hashPassword(fields.password!) } });
   forgetUsers();
 }
 
 /** Change a user. The last active admin cannot be demoted or switched off, so nobody is locked out. */
 export async function updateUser(id: string, input: UserInput) {
-  const user = UUID.test(id) ? await prisma.appUser.findUnique({ where: { id } }) : null;
+  const companyId = currentCompanyId();
+  const user = UUID.test(id) ? await prisma.appUser.findFirst({ where: { id, companyId } }) : null;
   if (!user) throw new ModelPartError(404, 'User not found');
   const fields = parseUser(input, false);
   const losesAdmin = user.role === 'admin' && user.active && ((fields.role && fields.role !== 'admin') || fields.active === false);
-  if (losesAdmin && (await prisma.appUser.count({ where: { role: 'admin', active: true, id: { not: id } } })) === 0) {
+  if (losesAdmin && (await prisma.appUser.count({ where: { companyId, role: 'admin', active: true, id: { not: id } } })) === 0) {
     throw new ModelPartError(409, 'This is the only active admin. Make someone else an admin first.');
   }
   if (fields.email && fields.email !== user.email && (await prisma.appUser.findUnique({ where: { email: fields.email } }))) {

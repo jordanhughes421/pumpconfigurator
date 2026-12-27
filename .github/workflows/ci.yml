@@ -36,6 +36,8 @@ jobs:
     env:
       DATABASE_URL: postgresql://magnumopus:magnumopus@localhost:5432/magnumopus?schema=public
       API_PORT: 3001
+      # The checks and most browser tests work on the main company without an account
+      SIGN_IN: 'off'
 
     steps:
       - uses: actions/checkout@v4
@@ -71,7 +73,9 @@ jobs:
         run: pnpm --filter @magnum-opus/api exec prisma migrate deploy
 
       - name: Seed database
-        run: pnpm --filter @magnum-opus/api seed
+        run: |
+          pnpm --filter @magnum-opus/api seed
+          pnpm --filter @magnum-opus/api seed:template
 
       - name: Start API (production build)
         run: |

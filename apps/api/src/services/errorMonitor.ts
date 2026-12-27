@@ -10,7 +10,7 @@
 // throw: a failure to record an error is logged and swallowed.
 
 import { createHash } from 'node:crypto';
-import { prisma } from '../lib/prisma.js';
+import { MAIN_COMPANY, currentCompanyId, prisma } from '../lib/prisma.js';
 import { ModelPartError } from './modelParts.js';
 
 
@@ -224,6 +224,8 @@ async function postAlert(url: string, payload: unknown): Promise<{ ok: boolean; 
 /** Tell the alert webhook about something that is not a problem, e.g. an accepted quote. Never throws. */
 export async function sendNotice(text: string, path = ''): Promise<void> {
   try {
+    // The webhook belongs to the company that runs the site; another company's news must not go there
+    if (currentCompanyId() !== MAIN_COMPANY) return;
     const url = await webhookUrl();
     if (!url) return;
     const base = appUrl();
