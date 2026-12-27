@@ -111,11 +111,11 @@ describe('NSF 372 wetted-area-weighted average lead (item 6)', () => {
     const noWearRingArea = new Map([['casing', 9000], ['impeller', 900]]);
     const selections = [sel('casing', 0), sel('impeller', 0), sel('wear_ring_casing', 0)];
     expect(calculateWeightedLeadContent(components, selections, noWearRingArea)).toEqual({
-      status: 'not_evaluated', missing_area: ['wear_ring_casing'], missing_material: [],
+      status: 'not_evaluated', missing_area: ['wear_ring_casing'], missing_material: [], missing_lead: [],
     });
     const msgs = evaluateNsf372(components, selections, noWearRingArea);
     expect(msgs).toHaveLength(1);
-    expect(msgs[0]).toMatchObject({ tier: 'cert_block', code: 'NSF372_NOT_EVALUATED' });
+    expect(msgs[0]).toMatchObject({ tier: 'warning', code: 'NSF372_NOT_EVALUATED' });
   });
 
   it('reports "not evaluated" when a required wetted component has no material', () => {
@@ -128,6 +128,20 @@ describe('NSF 372 wetted-area-weighted average lead (item 6)', () => {
     const r = calculateWeightedLeadContent(
       withOptional, [sel('casing', 0), sel('impeller', 0), sel('wear_ring_casing', 0), sel('bearing_housing', 5)], areas);
     expect(r).toMatchObject({ status: 'evaluated', weighted_lead_pct: 0, total_area_cm2: 10000 });
+  });
+
+  it('counts every piece of a part used more than once', () => {
+    const r = calculateWeightedLeadContent(
+      [CASING, { ...WEAR_RING, quantity: 2 }], [sel('casing', 0), sel('wear_ring_casing', 5)],
+      new Map([['casing', 800], ['wear_ring_casing', 100]]));
+    expect(r).toMatchObject({ status: 'evaluated', total_area_cm2: 1000, weighted_lead_pct: 1 });
+  });
+
+  it('does not take unknown lead in a metal as zero, but does in a gasket', () => {
+    const area = new Map([['casing', 1]]);
+    const pick = (material_group: string) => [{ ...sel('casing', null), material_group }];
+    expect(calculateWeightedLeadContent([CASING], pick('bronze_tin'), area)).toMatchObject({ status: 'not_evaluated', missing_lead: ['casing'] });
+    expect(calculateWeightedLeadContent([CASING], pick('gasket'), area)).toMatchObject({ status: 'evaluated', weighted_lead_pct: 0 });
   });
 
   it('multiplies per-stage components by the stage count', () => {
@@ -192,10 +206,20 @@ describe('BABA manufactured-product test (item 7)', () => {
 
   it('reports "not evaluated" when place of manufacture, cost or origin is unknown', () => {
     expect(evaluateBaba({ selections: [line('casing', 100, true)] })[0])
-      .toMatchObject({ tier: 'cert_block', code: 'BABA_NOT_EVALUATED' });
+      .toMatchObject({ tier: 'warning', code: 'BABA_NOT_EVALUATED' });
     const msgs = evaluateBaba({ manufactured_in_us: true, selections: [line('casing', 100, true), line('impeller', null, null)] });
-    expect(msgs[0]).toMatchObject({ tier: 'cert_block', code: 'BABA_NOT_EVALUATED' });
+    expect(msgs[0]).toMatchObject({ tier: 'warning', code: 'BABA_NOT_EVALUATED' });
     expect(msgs[0].message).toContain('impeller');
+  });
+
+  it('names everything that is missing at once and points to the model data', () => {
+    const [msg] = evaluateBaba({ selections: [line('casing', 100, null), line('impeller', null, true)] });
+    expect(msg.message).toBe('BABA not evaluated: place of manufacture of the pump is not declared; no cost for impeller; no origin for casing. Enter this in Model setup, Certification data.');
+  });
+
+  it('reports a failed cost share even while the place of manufacture is not declared', () => {
+    const msgs = evaluateBaba({ selections: [line('casing', 10, true), line('impeller', 90, false)] });
+    expect(msgs.map(m => m.code)).toEqual(['BABA_VIOLATION']);
   });
 
   it('no longer blocks a ferrous component just because the material has no US source', () => {

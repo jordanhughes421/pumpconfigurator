@@ -2,8 +2,10 @@
 // Validates a complete set of material selections against certifications.
 
 import { prisma } from '../lib/prisma.js';
-import { standardTypeOf, type CertificationCode } from '@magnum-opus/shared';
-import { checkGalvanicRisk, getFilteredMaterials } from './materialEngine.js';
+import type { CertificationCode } from '@magnum-opus/shared';
+import { evaluateGalvanic } from './galvanic.js';
+import { getCertificationInputs, partLineCost } from './certificationData.js';
+import { getFilteredMaterials } from './materialEngine.js';
 import { getModelMaterialOverride } from './modelParts.js';
 import { evaluateApi610Class, evaluateBaba, evaluateNsf372 } from './complianceRules.js';
 
@@ -29,33 +31,11 @@ export interface ValidationContext {
   /** Pump size, to look up wetted areas for the NSF 372 weighting. */
   pump_size_id?: string | null;
   num_stages?: number;
-  /** BABA: pump manufactured in the US. null/undefined = not declared. */
+  /** BABA: pump manufactured in the US. null/undefined = as declared on the model. */
   manufactured_in_us?: boolean | null;
   /** API 610 material class selected for the project. */
   api610_material_class?: string | null;
 }
-
-// Adjacency pairs for galvanic compatibility checks
-const ADJACENCY_PAIRS: Record<string, [string, string][]> = {
-  OH1: [
-    ['casing', 'wear_ring_casing'],
-    ['impeller', 'wear_ring_impeller'],
-    ['casing', 'impeller'],
-    ['shaft', 'shaft_sleeve'],
-    ['shaft', 'impeller'],
-  ],
-  // TODO: Define adjacency pairs for all 18 HI types
-  BB1: [
-    ['upper_casing', 'impeller'],
-    ['lower_casing', 'impeller'],
-    ['impeller', 'wear_ring_impeller'],
-    ['upper_casing', 'wear_ring_casing'],
-    ['lower_casing', 'wear_ring_casing'],
-    ['shaft', 'impeller'],
-    ['shaft', 'shaft_sleeve'],
-    ['impeller', 'shaft_sleeve'],
-  ],
-};
 
 /**
  * Validate a full set of material selections for an HI type + certifications.
@@ -68,11 +48,18 @@ export async function validateMaterialSelection(
 ): Promise<ValidationMessage[]> {
   const messages: ValidationMessage[] = [];
 
-  // Fetch all component definitions for this HI type
-  const compDefs = await prisma.componentDefinition.findMany({
+  // What the pump's model says: which parts it uses, wetted areas, cost and origin
+  const modelData = await getCertificationInputs(context.pump_size_id);
+  const modelId = modelData?.model_id ?? null;
+
+  // Component definitions of this HI type, without the parts the model does not use
+  const typeDefs = await prisma.componentDefinition.findMany({
     where: { hiTypeCode },
     orderBy: { displayOrder: 'asc' },
   });
+  const compDefs = typeDefs.filter(c => modelData?.parts.get(c.componentKey)?.usage !== 'not_used');
+  const usedKeys = new Set(compDefs.map(c => c.componentKey));
+  selections = selections.filter(s => usedKeys.has(s.component_key));
 
   // Build a map of selections by component_key
   const selectionMap = new Map<string, string>(); // component_key → material_id
@@ -128,24 +115,18 @@ export async function validateMaterialSelection(
   // 2. NSF 372 — wetted-area-weighted average lead over the whole pump (v4.1 §6.3).
   //    Reported as "not evaluated" when an area or a material is missing.
   if (certs.includes('NSF372')) {
-    const areas = new Map<string, number>();
-    if (context.pump_size_id) {
-      const rows = await prisma.componentWettedArea.findMany({
-        where: { sizeId: context.pump_size_id },
-      });
-      for (const row of rows) areas.set(row.componentKey, Number(row.wettedAreaCm2));
-    }
     messages.push(...evaluateNsf372(
-      compDefs,
+      compDefs.map(c => ({ ...c, quantity: modelData?.parts.get(c.componentKey)?.quantity ?? 1 })),
       selections.flatMap(sel => {
         const mat = materialsById.get(sel.material_id);
         return mat ? [{
           component_key: sel.component_key,
           lead_content_pct: mat.leadContentPct,
+          material_group: mat.materialGroup,
           material_name: mat.commonName,
         }] : [];
       }),
-      areas,
+      modelData?.areas ?? new Map(),
       context.num_stages ?? 1
     ));
   }
@@ -154,13 +135,16 @@ export async function validateMaterialSelection(
   //    made in the US and more than 55 % of component cost of US origin.
   if (certs.includes('BABA')) {
     messages.push(...evaluateBaba({
-      manufactured_in_us: context.manufactured_in_us,
+      // What is set on the pump itself wins over the model's data
+      manufactured_in_us: context.manufactured_in_us ?? modelData?.manufactured_in_us,
       selections: selections.map(sel => {
         const mat = materialsById.get(sel.material_id);
+        const part = modelData?.parts.get(sel.component_key);
+        const isPerStage = compDefs.find(c => c.componentKey === sel.component_key)?.isPerStage ?? false;
         return {
           component_key: sel.component_key,
-          component_cost: sel.component_cost,
-          is_domestic: sel.is_domestic,
+          component_cost: sel.component_cost ?? (part ? partLineCost(part, isPerStage, context.num_stages ?? 1) : null),
+          is_domestic: sel.is_domestic ?? part?.is_domestic,
           material_name: mat?.commonName,
           domestic_source_available: mat?.domesticSourceAvailable,
         };
@@ -191,15 +175,6 @@ export async function validateMaterialSelection(
 
   // 4. Per-component recheck: model allowed list, then certifications
   // Verify each selected material would pass the filtering logic
-  let modelId: string | null = null;
-  if (context.pump_size_id) {
-    const size = await prisma.pumpSize.findUnique({
-      where: { id: context.pump_size_id },
-      select: { modelId: true },
-    });
-    modelId = size?.modelId ?? null;
-  }
-
   for (const sel of selections) {
     const comp = compDefs.find(c => c.componentKey === sel.component_key);
     if (!comp) continue;
@@ -245,27 +220,15 @@ export async function validateMaterialSelection(
     }
   }
 
-  // 5. Galvanic compatibility across adjacent components
-  const pairs = ADJACENCY_PAIRS[hiTypeCode] ?? ADJACENCY_PAIRS[standardTypeOf(hiTypeCode) ?? ''] ?? [['casing', 'impeller']]; // sensible default
-  for (const [comp1Key, comp2Key] of pairs) {
-    const mat1Id = selectionMap.get(comp1Key);
-    const mat2Id = selectionMap.get(comp2Key);
-    if (!mat1Id || !mat2Id) continue;
-
-    const mat1 = materialsById.get(mat1Id);
-    const mat2 = materialsById.get(mat2Id);
-    if (!mat1 || !mat2) continue;
-
-    const warning = checkGalvanicRisk(mat1.materialGroup, mat2.materialGroup);
-    if (warning) {
-      messages.push({
-        tier: 'warning',
-        code: 'GALVANIC_RISK',
-        message: `Galvanic risk between ${comp1Key} (${mat1.commonName}) and ${comp2Key} (${mat2.commonName})`,
-        component_key: comp1Key,
-      });
-    }
-  }
+  // 5. Galvanic compatibility of touching parts
+  messages.push(...evaluateGalvanic(
+    hiTypeCode,
+    compDefs,
+    new Map(selections.flatMap(sel => {
+      const mat = materialsById.get(sel.material_id);
+      return mat ? [[sel.component_key, { common_name: mat.commonName, material_group: mat.materialGroup }] as const] : [];
+    }))
+  ));
 
   return messages;
 }

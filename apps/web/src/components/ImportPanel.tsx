@@ -60,6 +60,7 @@ const SEE_IN: Record<string, { tab: string; text: string }> = {
   drives: { tab: 'Drives', text: 'See the drives' },
   parts_list: { tab: 'Pumps', text: 'Open a model under Pumps to see its parts' },
   part_numbers: { tab: 'Pumps', text: 'Open a model under Pumps to see its part numbers' },
+  wetted_areas: { tab: 'Pumps', text: 'Open a model under Pumps to see its certification data' },
   prices: { tab: 'Prices', text: 'Open the price books' },
 };
 const MAX_SHOWN = 300;
