@@ -1,8 +1,7 @@
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 
 const router: Router = Router();
-const prisma = new PrismaClient();
 
 // GET /api/baseplates/options — Filtered baseplate options
 router.get('/options', async (req, res, next) => {

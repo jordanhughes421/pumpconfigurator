@@ -117,14 +117,18 @@ export function HydraulicTab({ config }: Props) {
     else setSystemCurve(null, null);
   }, [showSystem, onePump.staticHeadM, onePump.k, setSystemCurve]);
 
-  // Debounced save of the system
+  // Debounced save of the system. Leaving the step (or the page) within the
+  // delay saves at once instead of dropping the change.
   const systemTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSystem = useRef<(() => void) | null>(null);
   const changeSystem = (next: SystemInputs) => {
     setSys(next);
     if (systemTimer.current) clearTimeout(systemTimer.current);
-    systemTimer.current = setTimeout(() => { updateConfiguration(config.id, { system_curve: next }); }, 500);
+    const id = config.id;
+    pendingSystem.current = () => { pendingSystem.current = null; updateConfiguration(id, { system_curve: next }); };
+    systemTimer.current = setTimeout(() => pendingSystem.current?.(), 500);
   };
-  useEffect(() => () => { if (systemTimer.current) clearTimeout(systemTimer.current); }, []);
+  useEffect(() => () => { if (systemTimer.current) clearTimeout(systemTimer.current); pendingSystem.current?.(); }, []);
 
   // Load curves, then persist the trim/speed in effect so every tab (and the
   // saved configuration) agrees with what this chart shows.
@@ -141,7 +145,7 @@ export function HydraulicTab({ config }: Props) {
       Number(config.dutyHeadM),
       minD,
       maxD,
-      { trimMm: savedTrim, speedRpm: config.speedRpm, forceAuto, hydraulicId: config.hydraulicId, liquid: liquidFor(config) },
+      { trimMm: savedTrim, speedRpm: config.speedRpm, forceAuto, hydraulicId: config.hydraulicId, liquid: liquidFor(config), configId: config.id },
     );
     // Compared with what is saved now: the slider may have saved since this function was made
     const now = useConfigurationStore.getState().config;
@@ -236,8 +240,9 @@ export function HydraulicTab({ config }: Props) {
   const rangeM = sys.staticRangeM;
   const rangeEnds = showSystem && rangeM > 0 && scaledCurves
     ? {
-      low: computeFullOperatingPoint(scaledCurves, Math.max(staticM - rangeM, 0) / seriesN, onePump.k, dutyFlow),
-      high: computeFullOperatingPoint(scaledCurves, (staticM + rangeM) / seriesN, onePump.k, dutyFlow),
+      // Percent of BEP and the operating region are measured against the BEP flow, not the duty flow.
+      low: computeFullOperatingPoint(scaledCurves, Math.max(staticM - rangeM, 0) / seriesN, onePump.k, bepFlow ?? undefined),
+      high: computeFullOperatingPoint(scaledCurves, (staticM + rangeM) / seriesN, onePump.k, bepFlow ?? undefined),
     }
     : null;
 
@@ -278,7 +283,7 @@ export function HydraulicTab({ config }: Props) {
           <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <label htmlFor="hydraulic-choice" className="text-xs text-zinc-400 font-medium">Impeller and volute</label>
-              <Link to={`/catalog/models/${modelId}`} state={{ view: 'hydraulics' }} className="text-[10px] text-blue-400 hover:text-blue-300">
+              <Link to={`/catalog/models/${modelId}?tab=hydraulics`} className="text-[10px] text-blue-400 hover:text-blue-300">
                 Manage
               </Link>
             </div>
@@ -303,7 +308,7 @@ export function HydraulicTab({ config }: Props) {
               <p className={`text-xs mt-1 ${curveSource.match === 'pairing' ? 'text-zinc-500' : 'text-amber-400'}`}>
                 {curveSource.note}.{' '}
                 {curveSource.match !== 'pairing' && (
-                  <Link to={`/catalog/models/${modelId}`} state={{ view: 'hydraulics' }} className="underline">Assign curves</Link>
+                  <Link to={`/catalog/models/${modelId}?tab=hydraulics`} className="underline">Assign curves</Link>
                 )}
               </p>
             )}
@@ -418,7 +423,7 @@ export function HydraulicTab({ config }: Props) {
               <Readout label="Flow" value={u.fmt(operatingPoint.flow_m3h, 'flow')} />
               <Readout label="Head" value={u.fmt(operatingPoint.head_m, 'head')} />
               <Readout label="Efficiency" value={`${operatingPoint.efficiency_pct.toFixed(1)}%`} />
-              <Readout label="Power" value={u.fmt(operatingPoint.power_kw, 'power')} />
+              <Readout label="Power" value={u.fmt(operatingPoint.power_kw * sg, 'power')} note={sg !== 1 ? `at SG ${sg}` : undefined} />
               <Readout label="NPSH required" value={u.fmt(operatingPoint.npshr_m, 'head')} />
               <Readout label="BEP %" value={`${operatingPoint.pct_of_bep.toFixed(0)}%`} />
             </div>
@@ -528,7 +533,7 @@ export function HydraulicTab({ config }: Props) {
         )}
         {!sales && <p className="text-xs text-zinc-500 sm:col-span-2 xl:col-span-1 px-1">
           These curves come from the catalog.{' '}
-          <Link to="/catalog" state={{ tab: 'Pumps', size: config.pumpSizeId }} className="text-blue-400 hover:text-blue-300">
+          <Link to="/catalog?tab=pumps" state={{ size: config.pumpSizeId }} className="text-blue-400 hover:text-blue-300">
             Open the curves for {config.pumpSize.sizeDesignation}
           </Link>{' '}
           to reshape them, add trims or check a factory test.

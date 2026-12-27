@@ -1,7 +1,8 @@
 import { Loading } from '../components/Loading';
 import { EmptyState, emptyPrimary } from '../components/EmptyState';
 import { useEffect, useState, useMemo, type CSSProperties } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { safeHref } from '../lib/safeUrl';
 import { CurveSetPreview } from '../components/CurveSetPreview';
 import { CurveBuilder } from '../components/CurveBuilder';
 import { CurveGenerate } from '../components/CurveGenerate';
@@ -23,6 +24,7 @@ import { humanize, count } from '../lib/labels';
 import { useSalesView } from '../stores/viewModeStore';
 import { MoreMenu } from '../components/MoreMenu';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
+import { useTabParam, tabSlug } from '../lib/tabParam';
 
 const CURVE_NAMES: Record<string, string> = { HQ: 'Head', EQ: 'Efficiency', PQ: 'Power', NPSHR: 'NPSH required' };
 
@@ -33,14 +35,11 @@ const SETUP_TABS: SubTab[] = ['Pump types', 'Components', 'Part numbers'];
 
 export function CatalogPage() {
   useDocumentTitle('Catalog');
-  // Another page can open a specific tab by linking here with state { tab }
-  const requested = (useLocation().state as { tab?: string } | null)?.tab;
-  const [activeTab, setActiveTab] = useState<SubTab>(
-    SUB_TABS.includes(requested as SubTab) ? (requested as SubTab) : 'Pumps'
-  );
-  // Also when the link arrives while the catalog is already open.
-  useEffect(() => { if (SUB_TABS.includes(requested as SubTab)) setActiveTab(requested as SubTab); }, [requested]);
+  // The open tab is in the address (?tab=prices), so Back, reload and shared links keep it.
+  const [openKey, searchFor] = useTabParam(SUB_TABS.map(tabSlug), 'pumps');
+  const activeTab = SUB_TABS.find(t => tabSlug(t) === openKey) ?? 'Pumps';
 
+  const navigate = useNavigate();
   const sales = useSalesView();
   const shown = SUB_TABS.filter(t => !sales || !SETUP_TABS.includes(t) || t === activeTab);
   const folded = SUB_TABS.filter(t => !shown.includes(t));
@@ -48,11 +47,12 @@ export function CatalogPage() {
   return (
     <div>
       <h2 className="text-xl font-semibold text-zinc-100 mb-4">Catalog</h2>
-      <div className="flex flex-wrap items-center border-b border-zinc-800 mb-6">
+      <nav aria-label="Catalog sections" className="flex flex-wrap items-center border-b border-zinc-800 mb-6">
         {shown.map(tab => (
-          <button
+          <Link
             key={tab}
-            onClick={() => setActiveTab(tab)}
+            to={{ search: searchFor(tabSlug(tab)) }}
+            aria-current={activeTab === tab ? 'page' : undefined}
             className={`px-3 sm:px-4 py-2 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
               activeTab === tab
                 ? 'border-blue-500 text-blue-400'
@@ -60,15 +60,15 @@ export function CatalogPage() {
             }`}
           >
             {tab}
-          </button>
+          </Link>
         ))}
         <MoreMenu
           label="More catalog tabs"
           button={<>More <span aria-hidden="true">▾</span></>}
           buttonClassName="px-3 sm:px-4 py-2 text-sm font-medium whitespace-nowrap text-zinc-500 hover:text-zinc-300"
-          items={folded.map(t => ({ label: t, onClick: () => setActiveTab(t) }))}
+          items={folded.map(t => ({ label: t, onClick: () => navigate({ search: searchFor(tabSlug(t)) }) }))}
         />
-      </div>
+      </nav>
       {activeTab === 'Pumps' && <PumpsPanel />}
       {activeTab === 'Pump types' && <PumpTypesPanel />}
       {activeTab === 'Materials' && <MaterialsPanel />}
@@ -143,7 +143,7 @@ function PumpsPanel() {
             className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 w-full sm:w-64"
           />
         </div>
-        <Link to="/catalog" state={{ tab: 'Import', importKind: 'pumps' }} className="ml-auto px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:text-white"
+        <Link to="/catalog?tab=import" state={{ importKind: 'pumps' }} className="ml-auto px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:text-white"
           title="Load families, models and sizes from a spreadsheet.">
           Import from Excel
         </Link>
@@ -296,7 +296,7 @@ function FamilyForm({ initial, onSave, onCancel }: { initial?: PumpFamily; onSav
             {typeOptions.map(t => <option key={t.code} value={t.code}>{t.label}</option>)}
           </select>
           <span className="text-[11px] text-zinc-500 mt-1 block">
-            Need a type the HI list does not have? <Link to="/catalog" state={{ tab: 'Pump types' }} className="text-blue-400 hover:text-blue-300">Make a custom type</Link>
+            Need a type the HI list does not have? <Link to="/catalog?tab=pump-types" className="text-blue-400 hover:text-blue-300">Make a custom type</Link>
           </span>
         </label>
         <Select label="Flow regime" value={flowRegime} onChange={setFlowRegime} options={['centrifugal', 'mixed_flow', 'axial_flow']} />
@@ -487,7 +487,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
               <span className="text-xs text-zinc-600">{count(cs.curves.length, 'curve')}</span>
             </button>
             {cs.hydraulic && (
-              <Link to={`/catalog/models/${cs.hydraulic.modelId}`} state={{ view: 'hydraulics' }} title="These curves belong to this impeller and volute combination. Change it in Model setup."
+              <Link to={`/catalog/models/${cs.hydraulic.modelId}?tab=hydraulics`} title="These curves belong to this impeller and volute combination. Change it in Model setup."
                 className="px-1.5 py-0.5 text-[10px] bg-emerald-950 text-emerald-300 rounded hover:text-emerald-200">
                 Combination {cs.hydraulic.code}
               </Link>
@@ -724,7 +724,7 @@ function MaterialsPanel() {
             className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 w-full sm:w-64"
           />
         </div>
-        <Link to="/catalog" state={{ tab: 'Import', importKind: 'materials' }} className="ml-auto px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:text-white">
+        <Link to="/catalog?tab=import" state={{ importKind: 'materials' }} className="ml-auto px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:text-white">
           Import from Excel
         </Link>
         <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">
@@ -1121,7 +1121,7 @@ function MotorsPanel() {
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link to="/catalog" state={{ tab: 'Import', importKind: 'motors' }} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:text-white">
+          <Link to="/catalog?tab=import" state={{ importKind: 'motors' }} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:text-white">
             Import from Excel
           </Link>
           <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">
@@ -1694,7 +1694,7 @@ function PartNumberDrawings({ pn, onAddDrawing, onUpdateDrawing, onDeleteDrawing
             <div key={d.id} className="flex flex-wrap items-center gap-3 px-2 py-1.5 bg-zinc-950 rounded border border-zinc-800">
               <span className="text-xs text-zinc-300 font-mono w-28">{d.drawingNumber}</span>
               {d.title && <span className="text-xs text-zinc-400 flex-1">{d.title}</span>}
-              <a href={d.drawingUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-400 hover:text-blue-300 underline">Open</a>
+              <a href={safeHref(d.drawingUrl)} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-400 hover:text-blue-300 underline">Open</a>
               <button onClick={() => setEditingDrawing(d)} className="text-xs text-zinc-400 hover:text-zinc-200">Edit</button>
               <button onClick={async () => { if (await confirmDialog(`Delete drawing "${d.drawingNumber}"?`)) await onDeleteDrawing(d.id); }} className="text-xs text-red-400 hover:text-red-300">Delete</button>
             </div>

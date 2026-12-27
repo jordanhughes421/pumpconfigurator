@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import { Link, useParams } from 'react-router-dom';
 import { apiGet, apiPut } from '../lib/api';
 import { useUnits } from '../lib/units';
@@ -67,7 +68,11 @@ export function OrderPackPage() {
   return (
     <div>
       <div className="print:hidden flex flex-wrap items-center gap-3 mb-4">
-        <Link to={`/quotes/${s.quote.id}`} className="text-sm text-zinc-400 hover:text-zinc-200">Quote {s.quote.number}</Link>
+        <Breadcrumbs className="!mb-0" items={[
+          { label: 'Quotes', to: '/quotes' },
+          { label: `Quote ${s.quote.number}`, to: `/quotes/${s.quote.id}` },
+          { label: `Order pack ${pack.number}` },
+        ]} />
         <Link to={`/projects/${s.project.id}`} className="text-sm text-zinc-400 hover:text-zinc-200">Project {s.project.name}</Link>
         <button type="button" onClick={() => window.print()} className="ml-auto px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500">
           Print or save as PDF

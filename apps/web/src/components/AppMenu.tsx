@@ -66,8 +66,7 @@ export function AppMenu({ openProblems }: { openProblems: number }) {
           <div className="mt-2 border-t border-zinc-800 pt-2">
             <Link
               role="menuitem"
-              to="/settings"
-              state={openProblems ? { section: 'problems' } : undefined}
+              to={openProblems ? '/settings#problems' : '/settings'}
               onClick={() => setOpen(false)}
               className="flex items-center justify-between rounded px-2 py-1.5 text-sm text-zinc-300 hover:bg-zinc-800"
             >

@@ -16,19 +16,24 @@ import { burst, reducedMotion, useEnter, usePop } from '../lib/motion';
 import { useUnits } from '../lib/units';
 import { humanize, count } from '../lib/labels';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
+import type { CertificationCode } from '@magnum-opus/shared';
 
 const TABS = ['Hydraulic', 'Materials', 'Motor', 'Baseplate', 'Compliance'] as const;
+// One array for "no certifications", so the steps' effects keyed on certs do not re-run every render
+const NO_CERTS: CertificationCode[] = [];
 type TabName = typeof TABS[number];
 
 export function ConfiguratorPage() {
   const { projectId, configId } = useParams<{ projectId: string; configId: string }>();
   const {
-    config, loading, fetchConfiguration, updateConfiguration, saving,
+    config, loading, error: configError, fetchConfiguration, updateConfiguration, saving,
     validation, validating, validationError, revision, validate,
   } = useConfigurationStore();
   const u = useUnits();
   const simple = useSalesView();
-  const { activeProject, fetchProject } = useProjectStore();
+  const { activeProject: loadedProject, fetchProject, error: projectError } = useProjectStore();
+  // The store may still hold the project opened before (another job's certifications)
+  const activeProject = loadedProject?.id === projectId ? loadedProject : null;
   useDocumentTitle(config ? ['Configure', config.pumpSize?.model?.modelCode, config.tagNumber].filter(Boolean).join(' ') : 'Configure');
 
   // The active tab lives in the URL so a refresh or a shared link lands on it.
@@ -39,17 +44,20 @@ export function ConfiguratorPage() {
 
   useEffect(() => {
     if (configId) fetchConfiguration(configId);
-    if (projectId && !activeProject) fetchProject(projectId);
-  }, [configId, projectId, fetchConfiguration, fetchProject, activeProject]);
+  }, [configId, fetchConfiguration]);
+  const haveProject = !!activeProject;
+  useEffect(() => {
+    if (projectId && !haveProject) fetchProject(projectId);
+  }, [projectId, haveProject, fetchProject]);
 
   // Re-validate shortly after anything that can change the outcome: a saved
   // configuration change, a project certification change, or a side save.
   const certKey = (activeProject?.certifications || []).join(',');
   useEffect(() => {
-    if (!config || config.id !== configId) return;
+    if (!config || config.id !== configId || !haveProject) return;
     const t = setTimeout(() => { validate(config.id).catch(() => {}); }, 600);
     return () => clearTimeout(t);
-  }, [config, configId, certKey, revision, validate]);
+  }, [config, configId, certKey, haveProject, revision, validate]);
 
   const lastIndex = useRef(TABS.indexOf(activeTab));
   const content = useEnter<HTMLDivElement>(activeTab, () => {
@@ -58,14 +66,19 @@ export function ConfiguratorPage() {
     return { x: forward ? 12 : -12 };
   });
 
-  if (loading || !config) {
-    return <Loading>Loading configuration...</Loading>;
+  // Wait for this pump and its project: the steps filter materials, motors and baseplates by
+  // the project's certifications. A re-fetch of the same pump keeps the steps (and what is typed in them) mounted.
+  if (!config || config.id !== configId || !activeProject) {
+    const failed = !loading && ((!config || config.id !== configId) ? configError : projectError);
+    return failed
+      ? <p role="alert" className="text-amber-300 text-sm">This pump could not be loaded: {failed}</p>
+      : <Loading>Loading configuration...</Loading>;
   }
 
   const ps = config.pumpSize;
   const modelCode = ps.model.modelCode;
   const hiType = ps.model.family.hiTypeCode;
-  const certs = activeProject?.certifications || [];
+  const certs = activeProject.certifications ?? NO_CERTS;
 
   // Step status for the guided tab bar: what is finished and what still needs a choice.
   const missingMaterials = validation ? validation.messages.filter(m => m.code === 'MISSING_MATERIAL').length : null;
@@ -97,15 +110,6 @@ export function ConfiguratorPage() {
 
   return (
     <div>
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm text-zinc-500 mb-4">
-        <Link to="/" className="hover:text-zinc-300">Projects</Link>
-        <span>/</span>
-        <Link to={`/projects/${projectId}`} className="hover:text-zinc-300">{activeProject?.name || '...'}</Link>
-        <span>/</span>
-        <span className="text-zinc-100">Configure</span>
-      </div>
-
       <PumpPageTabs projectId={projectId!} configId={configId!} active="configure" />
 
       {/* Which pump this is: tag and service first, then the model and its duty */}

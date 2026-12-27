@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { tabSlug } from '../lib/tabParam';
 import { apiDownload, apiGet, apiUpload } from '../lib/api';
 import { humanize } from '../lib/labels';
 
@@ -180,7 +181,7 @@ export function ImportPanel() {
           books.length === 0 ? (
             <p className="text-xs border border-amber-800 bg-amber-950/40 text-amber-300 rounded px-3 py-2">
               Prices are loaded into a price book, and there is none of your own yet.{' '}
-              <Link to="/catalog" state={{ tab: 'Prices' }} className="underline">Add a price book under Prices</Link>, then come back here.
+              <Link to="/catalog?tab=prices" className="underline">Add a price book under Prices</Link>, then come back here.
             </p>
           ) : (
             <label className="flex flex-col gap-0.5 text-[11px] text-zinc-500 w-fit">
@@ -283,7 +284,7 @@ export function ImportPanel() {
                   Imported: {s.create} added, {s.update} updated.
                   {s.error > 0 && ` ${s.error} row${s.error === 1 ? '' : 's'} with problems left out.`}
                 </span>
-                <Link to="/catalog" state={{ tab: SEE_IN[kind.key]?.tab }} className="underline">{SEE_IN[kind.key]?.text}</Link>
+                <Link to={`/catalog?tab=${tabSlug(SEE_IN[kind.key]?.tab ?? 'Pumps')}`} className="underline">{SEE_IN[kind.key]?.text}</Link>
                 <button type="button" className="underline" onClick={reset}>Import another file</button>
               </div>
             ) : (

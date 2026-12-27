@@ -61,13 +61,24 @@ export function scaleCurveByTrim(
     );
   }
 
+  // Efficiency: scale Q axis + apply the trim efficiency correction (ratio^0.1)
+  const etaRatio = Math.pow(ratio, 0.1);
   return {
     ...curveSet,
     impeller_diameter_mm: newDiameter,
     HQ: scalePolynomialCurve(curveSet.HQ, ratio, ratio * ratio),
-    // Efficiency: scale Q axis + apply Pfleiderer correction (ratio^0.1)
-    EQ: scalePolynomialCurve(curveSet.EQ, ratio, Math.pow(ratio, 0.1)),
-    PQ: scalePolynomialCurve(curveSet.PQ, ratio, ratio * ratio * ratio),
-    NPSHR: scalePolynomialCurve(curveSet.NPSHR, ratio, ratio * ratio),
+    EQ: scalePolynomialCurve(curveSet.EQ, ratio, etaRatio),
+    // P = rho g Q H / eta: flow (ratio) times head (ratio^2), divided by the
+    // efficiency correction, so power, head and efficiency stay consistent.
+    PQ: scalePolynomialCurve(curveSet.PQ, ratio, (ratio * ratio * ratio) / etaRatio),
+    // NPSH required is set by the impeller eye, which a trim of the outside
+    // diameter does not change: keep NPSHR(Q) as it is (scaling it by D^2 would
+    // understate it, e.g. by 36 % at an 80 % trim). Only the valid range follows
+    // the trimmed head curve.
+    NPSHR: {
+      ...curveSet.NPSHR,
+      valid_q_min: curveSet.NPSHR.valid_q_min * ratio,
+      valid_q_max: curveSet.NPSHR.valid_q_max * ratio,
+    },
   };
 }

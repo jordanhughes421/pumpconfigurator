@@ -1,13 +1,12 @@
 // Validation Engine — Phase 4
 // Validates a complete set of material selections against certifications.
 
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { standardTypeOf, type CertificationCode } from '@magnum-opus/shared';
 import { checkGalvanicRisk, getFilteredMaterials } from './materialEngine.js';
 import { getModelMaterialOverride } from './modelParts.js';
 import { evaluateApi610Class, evaluateBaba, evaluateNsf372 } from './complianceRules.js';
 
-const prisma = new PrismaClient();
 
 export interface ValidationMessage {
   tier: 'hard_block' | 'cert_block' | 'warning' | 'advisory';

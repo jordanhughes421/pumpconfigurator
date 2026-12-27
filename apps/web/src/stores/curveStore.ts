@@ -30,6 +30,8 @@ export function liquidFor(config: {
 
 interface CurveState {
   referenceCurves: CurveSet | null;
+  /** The pump (configuration id) the curves were loaded for; null when not said or not loaded. */
+  curvesFor: string | null;
   curveSource: CurveSource | null;
   /** The pump's curves at the current trim and speed, on the pumped liquid (corrected for viscosity when it needs it). */
   scaledCurves: CurveSet | null;
@@ -64,7 +66,11 @@ interface CurveState {
    */
   fetchCurves: (
     sizeId: string, dutyFlow?: number, dutyHead?: number, minD?: number, maxD?: number,
-    saved?: { trimMm?: number | null; speedRpm?: number | null; forceAuto?: boolean; hydraulicId?: string | null; liquid?: ViscousLiquid | null },
+    saved?: {
+      trimMm?: number | null; speedRpm?: number | null; forceAuto?: boolean; hydraulicId?: string | null; liquid?: ViscousLiquid | null;
+      /** The configuration these curves are for, so a page can tell another pump's curves from its own. */
+      configId?: string;
+    },
   ) => Promise<{ trimMm: number; speedRpm: number } | null>;
   setLiquid: (liquid: ViscousLiquid | null) => void;
   setTrim: (mm: number) => void;
@@ -73,8 +79,16 @@ interface CurveState {
   recalculate: () => void;
 }
 
+// Only the newest curve load is applied: a slower answer for another pump or combination is dropped.
+let curveSeq = 0;
+const NO_CURVES = {
+  referenceCurves: null, curvesFor: null, curveSource: null, scaledCurves: null, waterCurves: null, viscous: null,
+  waterDutyPerformance: null, operatingPoint: null, dutyPerformance: null, bepFlow: null,
+} as const;
+
 export const useCurveStore = create<CurveState>((set, get) => ({
   referenceCurves: null,
+  curvesFor: null,
   curveSource: null,
   scaledCurves: null,
   waterCurves: null,
@@ -95,7 +109,10 @@ export const useCurveStore = create<CurveState>((set, get) => ({
   maxDiameter: 0,
 
   fetchCurves: async (sizeId, dutyFlow, dutyHead, minD, maxD, saved) => {
-    set({ loading: true });
+    const seq = ++curveSeq;
+    const forPump = saved?.configId ?? null;
+    // Another pump's curves must not show (or size a motor) while this pump's load
+    set(forPump !== get().curvesFor || !forPump ? { ...NO_CURVES, loading: true } : { loading: true });
     try {
       const data = await apiGet<{
         curves: { HQ: any; EQ: any; PQ: any; NPSHR: any };
@@ -104,6 +121,7 @@ export const useCurveStore = create<CurveState>((set, get) => ({
         curve_source?: CurveSource | null;
         // A pump with no combination chosen asks for the size's own curves
       }>(`/api/curves/${sizeId}${saved && 'hydraulicId' in saved ? `?hydraulic_id=${saved.hydraulicId ?? 'none'}` : ''}`);
+      if (seq !== curveSeq) return null;
 
       const curveSet: CurveSet = {
         speed_rpm: data.speed_rpm,
@@ -129,6 +147,7 @@ export const useCurveStore = create<CurveState>((set, get) => ({
 
       set({
         referenceCurves: curveSet,
+        curvesFor: forPump,
         curveSource: data.curve_source ?? null,
         scaledCurves: curveSet,
         ...(saved && 'liquid' in saved ? { liquid: saved.liquid ?? null } : {}),
@@ -143,7 +162,8 @@ export const useCurveStore = create<CurveState>((set, get) => ({
       get().recalculate();
       return { trimMm: initialTrim, speedRpm: initialSpeed };
     } catch {
-      set({ loading: false });
+      // No curves rather than the previous pump's
+      if (seq === curveSeq) set({ ...NO_CURVES, loading: false });
       return null;
     }
   },

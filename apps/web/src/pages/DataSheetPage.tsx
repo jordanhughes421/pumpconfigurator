@@ -50,7 +50,9 @@ export function DataSheetPage() {
     setTests([]);
     if (configId) apiGet<SavedTest[]>(`/api/configurations/${configId}/tests`).then(setTests).catch(() => {});
   }, [configId]);
-  const { activeProject, fetchProject } = useProjectStore();
+  const { activeProject: loadedProject, fetchProject } = useProjectStore();
+  // Not the job opened before while this one loads
+  const activeProject = loadedProject?.id === projectId ? loadedProject : null;
   const {
     dutyPerformance, bepFlow, trimMm, speedRpm, fetchCurves, loading: curvesLoading, scaledCurves, referenceCurves, curveSource,
     viscous, waterDutyPerformance, waterCurves, setLiquid,
@@ -68,7 +70,7 @@ export function DataSheetPage() {
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
       trimLimits(config).minD, trimLimits(config).maxD,
-      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId, liquid: liquidFor(config) },
+      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId, liquid: liquidFor(config), configId: config.id },
     );
     validate(config.id).catch(() => {});
     // Load once per configuration.
@@ -377,7 +379,7 @@ export function DataSheetPage() {
         <p className="print:hidden text-xs text-zinc-500 mb-3 max-w-[820px] mx-auto">
           No outline dimensions are entered for {ps.model.modelCode} yet.{' '}
           {auth.can('catalog')
-            ? <Link to={`/catalog/models/${ps.model.id}`} state={{ view: 'datasheets' }} className="text-blue-400 hover:text-blue-300">Add dimensions and choose formats in model setup</Link>
+            ? <Link to={`/catalog/models/${ps.model.id}?tab=datasheets`} className="text-blue-400 hover:text-blue-300">Add dimensions and choose formats in model setup</Link>
             : 'Engineering adds them in model setup.'}
         </p>
       )}

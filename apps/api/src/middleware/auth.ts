@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { anyUsers, refusal, userForToken, type SessionUser } from '../services/auth.js';
+import { anyUsers, normalizePath, refusal, userForToken, type SessionUser } from '../services/auth.js';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -22,7 +22,8 @@ export function tokenOf(req: Request): string | null {
  */
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   try {
-    const path = req.originalUrl.split('?')[0];
+    // Lower case, as Express routes it; otherwise /API/Settings would skip the settings rule
+    const path = normalizePath(req.originalUrl);
     // A customer link is opened by people without an account; its token is the key
     if (req.method === 'OPTIONS' || path === '/api/health' || path.startsWith('/api/public/') || !(await anyUsers())) { next(); return; }
     const user = await userForToken(tokenOf(req));

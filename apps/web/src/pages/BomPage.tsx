@@ -73,7 +73,9 @@ const SPARE_LABELS: Record<string, string> = { commissioning: 'Commissioning', o
 const dash = '—';
 
 function csvCell(v: string | number | null): string {
-  const t = v === null ? '' : String(v);
+  let t = v === null ? '' : String(v);
+  // Text starting with = + - @ would run as a formula in Excel; numbers stay numbers
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(t) && !/^[-+]?\d+(\.\d+)?$/.test(t)) t = `'${t}`;
   return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 }
 
@@ -247,7 +249,7 @@ export function BomPage() {
             <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-300 pb-1 mb-1">Miscellaneous</h2>
             {bom.misc.length === 0 ? (
               <p className="text-zinc-500 py-1">No hardware or other miscellaneous items yet. Add one below, or{' '}
-                <Link to={`/catalog/models/${c.model_id}`} state={{ view: 'misc' }} className="underline">set defaults for the model</Link>.</p>
+                <Link to={`/catalog/models/${c.model_id}?tab=misc`} className="underline">set defaults for the model</Link>.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse min-w-[560px]">
@@ -323,7 +325,7 @@ export function BomPage() {
         <div className="print:hidden mx-auto max-w-[980px] mt-4">
           <Fold title="Add another item" note="Hardware or anything else only this pump needs">
           <p className="text-xs text-zinc-500 mb-2">For hardware and other items only this pump needs. Items every pump of the model needs belong in{' '}
-            <Link to={`/catalog/models/${c.model_id}`} state={{ view: 'misc' }} className="text-blue-400 hover:text-blue-300 underline">model setup</Link>.
+            <Link to={`/catalog/models/${c.model_id}?tab=misc`} className="text-blue-400 hover:text-blue-300 underline">model setup</Link>.
           </p>
           <AddMiscItemForm busy={busy} add={body => change(() => apiPost<Bom>(miscBase, body))} submitText="Add to this pump" />
           </Fold>
@@ -341,7 +343,7 @@ export function BomPage() {
           {price.book && <p className="text-xs text-zinc-500 mb-2">Price book: {price.book.name}</p>}
           {!price.book ? (
             <p className="text-sm text-zinc-400">
-              No price book is in use yet. Set one up under <Link to="/catalog" state={{ tab: 'Prices' }} className="text-blue-400 hover:text-blue-300 underline">Catalog, Prices</Link>.
+              No price book is in use yet. Set one up under <Link to="/catalog?tab=prices" className="text-blue-400 hover:text-blue-300 underline">Catalog, Prices</Link>.
             </p>
           ) : (
             <>

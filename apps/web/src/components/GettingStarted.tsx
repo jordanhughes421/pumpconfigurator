@@ -39,7 +39,7 @@ export function GettingStarted({ hasProject, onNewProject }: { hasProject: boole
     {
       done: priced, title: 'Put a price book in use',
       text: 'Quotes and price build-ups read from it. A sample book can be generated to try things out.',
-      action: <Link to="/catalog" state={{ tab: 'Prices' }} className="text-blue-400 hover:text-blue-300 whitespace-nowrap">Open Prices</Link>,
+      action: <Link to="/catalog?tab=prices" className="text-blue-400 hover:text-blue-300 whitespace-nowrap">Open Prices</Link>,
     },
     {
       done: hasProject, title: 'Create a project and add a pump',

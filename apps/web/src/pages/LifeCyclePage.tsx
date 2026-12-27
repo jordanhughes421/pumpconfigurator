@@ -37,7 +37,9 @@ const FIELDS: { key: keyof LccInputs; label: string; help: string; step: string;
 export function LifeCyclePage() {
   const { projectId, configId } = useParams<{ projectId: string; configId: string }>();
   const { config, loading, fetchConfiguration, updateConfiguration } = useConfigurationStore();
-  const { activeProject, fetchProject } = useProjectStore();
+  const { activeProject: loadedProject, fetchProject } = useProjectStore();
+  // Not the job opened before while this one loads
+  const activeProject = loadedProject?.id === projectId ? loadedProject : null;
   const { dutyPerformance, fetchCurves, loading: curvesLoading } = useCurveStore();
   const [price, setPrice] = useState<PriceData | null>(null);
   const u = useUnits();
@@ -56,7 +58,7 @@ export function LifeCyclePage() {
     fetchCurves(
       config.pumpSizeId, Number(config.dutyFlowM3h), Number(config.dutyHeadM),
       trimLimits(config).minD, trimLimits(config).maxD,
-      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId, liquid: liquidFor(config) },
+      { trimMm: config.impellerTrimMm ? Number(config.impellerTrimMm) : null, speedRpm: config.speedRpm, hydraulicId: config.hydraulicId, liquid: liquidFor(config), configId: config.id },
     );
     // Load once per configuration.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -71,11 +73,13 @@ export function LifeCyclePage() {
   const cash = (v: number | null) => money(v === null ? null : Math.round(v), currency).replace(/[.,]00$/, '');
   const motorEff = config.motor?.fullLoadEfficiency != null ? Number(config.motor.fullLoadEfficiency) : null;
   const perf = dutyPerformance;
+  // The curves give power on water (SG 1); the pump draws more on a heavier liquid.
+  const sg = Number(config.fluidSg) || 1;
   // Like the price build-up: the total of the priced lines, marked when some have no price
   const purchase = price?.book && price.total > 0 ? price.total : null;
   const partial = purchase !== null && !price!.complete;
   const result = perf
-    ? lifeCycleCost({ shaftPowerKw: perf.power_kw, motorEfficiencyPct: motorEff, pumpEfficiencyPct: perf.efficiency_pct, purchasePrice: purchase, inputs })
+    ? lifeCycleCost({ shaftPowerKw: perf.power_kw * sg, motorEfficiencyPct: motorEff, pumpEfficiencyPct: perf.efficiency_pct, purchasePrice: purchase, inputs })
     : null;
   const ps = config.pumpSize;
   const dash = '—';
@@ -168,7 +172,7 @@ export function LifeCyclePage() {
                 <Row label="Flow" value={u.fmt(Number(config.dutyFlowM3h), 'flow')} />
                 <Row label="Head" value={u.fmt(Number(config.dutyHeadM), 'head')} />
                 <Row label="Pump efficiency" value={`${perf!.efficiency_pct.toFixed(1)} %`} />
-                <Row label="Power absorbed" value={u.fmt(perf!.power_kw, 'power')} />
+                <Row label="Power absorbed" value={`${u.fmt(perf!.power_kw * sg, 'power')}${sg !== 1 ? `, at SG ${sg}` : ''}`} />
                 <Row label="Motor efficiency" value={motorEff != null ? `${motorEff.toFixed(1)} %` : `${ASSUMED_MOTOR_EFFICIENCY_PCT} % (assumed, no motor data)`} />
                 <Row label="Electrical input power" value={u.fmt(result.inputPowerKw, 'power')} />
               </Section>

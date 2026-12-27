@@ -26,7 +26,7 @@ test('a custom pump type copies its base parts, takes a new part and is offered 
   await page.getByTestId('pump-type-OH1').getByRole('button').first().click();
   await expect(page.getByText(/its parts list is fixed/i)).toBeVisible();
 
-  await page.getByRole('button', { name: /^pumps$/i }).click();
+  await page.getByRole('navigation', { name: 'Catalog sections' }).getByRole('link', { name: /^pumps$/i }).click();
   await page.getByRole('button', { name: /^new family$/i }).click();
   await expect(page.getByLabel('Pump type').locator(`option[value="${code}"]`)).toHaveCount(1);
 });

@@ -1,4 +1,5 @@
-import { PrismaClient, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { ratingOf } from './doe.js';
 import type {
   DutyPoint, SiteConstraints, PumpCandidate, HITypeCode, FlowRegime,
@@ -183,7 +184,6 @@ async function evaluateAtDuty(
   }
 }
 
-const prisma = new PrismaClient();
 
 const INSTALLATION_TO_ORIENTATION: Record<string, string> = {
   horizontal: 'horizontal',

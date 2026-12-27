@@ -298,7 +298,7 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
           Tie each set of curves to the combination it was tested or calculated for. A pump with that combination is then
           selected, drawn and printed on those curves. A combination without curves of its own uses the size's catalog
           curves, the ones that belong to no combination, and the configurator says so. Curves are drawn and edited
-          under <Link to="/catalog" state={{ tab: 'Pumps' }} className="text-blue-400 hover:text-blue-300 underline">Catalog, Pumps</Link>.
+          under <Link to="/catalog?tab=pumps" className="text-blue-400 hover:text-blue-300 underline">Catalog, Pumps</Link>.
         </p>
         {curveSets.length === 0 ? (
           <p className="text-xs text-zinc-500">The sizes of this model have no curves yet.</p>
@@ -349,7 +349,7 @@ function SharedNote({ item, what }: { item: Impeller | Volute; what: string }) {
   const users = item.used_by_models ?? [];
   if (!owner && users.length === 0) return null;
   const link = (m: ModelRef) => m.id
-    ? <Link key={m.id} to={`/catalog/models/${m.id}`} state={{ view: 'hydraulics' }} className="font-mono underline hover:text-white">{m.model_code}</Link>
+    ? <Link key={m.id} to={`/catalog/models/${m.id}?tab=hydraulics`} className="font-mono underline hover:text-white">{m.model_code}</Link>
     : <span key={m.model_code} className="font-mono">{m.model_code}</span>;
   const alsoUsed = users.filter(m => m.id !== owner?.id);
   return (
