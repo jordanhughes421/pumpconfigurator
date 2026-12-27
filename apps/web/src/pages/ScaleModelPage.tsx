@@ -5,6 +5,8 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { scaleForDuty } from '@magnum-opus/shared';
 import { apiGet, apiPost } from '../lib/api';
 import { useUnits, type Quantity } from '../lib/units';
+import { ScaleCompare } from '../components/geometry/ScaleCompare';
+import { useCountTo } from '../lib/motion';
 import { UnitInput } from '../components/UnitInput';
 import { CurveSetPreview, type PreviewCurve } from '../components/CurveSetPreview';
 import { confirmDialog } from '../components/ConfirmDialog';
@@ -249,10 +251,16 @@ export function ScaleModelPage() {
                   </h3>
                   <span className="text-xs text-zinc-500">{scalingText(plan.size_factor, plan.speed_ratio)}</span>
                 </div>
+                {source.max_impeller_mm != null && (
+                  <ScaleCompare
+                    from={{ code: source.model_code, d2Mm: source.max_impeller_mm, speedRpm: source.rated_speed_rpm }}
+                    to={{ code: plan.model.model_code, d2Mm: plan.model.max_impeller_mm, speedRpm: plan.model.rated_speed_rpm }}
+                  />
+                )}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-                  <Tile label="Flow" value={factorText(plan.ratios.flow)} />
-                  <Tile label="Head and NPSHr" value={factorText(plan.ratios.head)} />
-                  <Tile label="Power" value={factorText(plan.ratios.power)} />
+                  <Tile label="Flow" value={<Factor k={plan.ratios.flow} />} />
+                  <Tile label="Head and NPSHr" value={<Factor k={plan.ratios.head} />} />
+                  <Tile label="Power" value={<Factor k={plan.ratios.power} />} />
                   <Tile label="Max impeller" value={u.val(plan.model.max_impeller_mm, 'length')} />
                 </div>
                 {plan.model_code_taken && (
@@ -366,7 +374,12 @@ function pct(v: number | null): string {
   return v == null ? '--' : v.toFixed(1);
 }
 
-function Tile({ label, value }: { label: string; value: string }) {
+/** A factor that counts to its new value as the size or speed changes. */
+function Factor({ k }: { k: number }) {
+  return <>{factorText(useCountTo(k))}</>;
+}
+
+function Tile({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="p-3 rounded bg-zinc-950 border border-zinc-800">
       <div className="text-lg font-mono text-zinc-100">{value}</div>
