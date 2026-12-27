@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { apiGet } from '../lib/api';
+import { apiGet, apiPost } from '../lib/api';
 import { useAuth, useAuthStore, type Invitation } from '../lib/auth';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
@@ -25,6 +25,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 
 interface InputSpec { key: string; label: string; type?: string; autoComplete: string; maxLength?: number; minLength?: number; value?: string }
 const NEW_PASSWORD: InputSpec = { key: 'password', label: 'Password (10 characters or more)', type: 'password', autoComplete: 'new-password', minLength: 10, maxLength: 200 };
+const COMPANY: InputSpec = { key: 'company', label: 'Company', autoComplete: 'organization', maxLength: 100 };
 const NAME: InputSpec = { key: 'name', label: 'Your name', autoComplete: 'name', maxLength: 100 };
 const EMAIL: InputSpec = { key: 'email', label: 'Work email', type: 'email', autoComplete: 'username', maxLength: 200 };
 
@@ -58,7 +59,7 @@ function AccountForm({ fields, action, busyAction, send }: {
 }
 
 function SignInScreen() {
-  const { login, signUpOpen } = useAuthStore();
+  const { login, signUpOpen, emailOn } = useAuthStore();
   return (
     <Card title="Sign in">
       <AccountForm action="Sign in" busyAction="Signing in..." send={v => login(v.email, v.password)} fields={[
@@ -66,7 +67,8 @@ function SignInScreen() {
         { key: 'password', label: 'Password', type: 'password', autoComplete: 'current-password' },
       ]} />
       {signUpOpen && <p className="mt-4 text-sm text-zinc-400">New here? <Link to="/signup" className={textLink}>Create a company account</Link></p>}
-      <p className="mt-3 text-xs text-zinc-500">Forgot your password, or need an account in your company? Ask an admin of your company.</p>
+      {emailOn && <p className="mt-3 text-sm text-zinc-400"><Link to="/forgot-password" className={textLink}>Forgot your password?</Link></p>}
+      <p className="mt-3 text-xs text-zinc-500">{emailOn ? 'Need an account in your company?' : 'Forgot your password, or need an account in your company?'} Ask an admin of your company.</p>
     </Card>
   );
 }
@@ -74,7 +76,19 @@ function SignInScreen() {
 const BackToSignIn = () => <p className="mt-4 text-sm text-zinc-400">Have an account? <Link to="/" className={textLink}>Sign in</Link></p>;
 
 function SignUpScreen() {
-  const { signup, signUpOpen } = useAuthStore();
+  const { signup, requestSignup, signUpOpen, emailOn } = useAuthStore();
+  const [sentTo, setSentTo] = useState('');
+  if (sentTo) {
+    return (
+      <Card title="Look in your inbox">
+        <p className="mt-2 text-sm text-zinc-400" role="status">
+          We sent an email to {sentTo}. Open the link in it to choose a password and finish your account. It works for 24 hours.
+        </p>
+        <p className="mt-3 text-xs text-zinc-500">Nothing there after a few minutes? Look in the spam folder, or <button type="button" onClick={() => setSentTo('')} className={textLink}>try again</button>.</p>
+        <BackToSignIn />
+      </Card>
+    );
+  }
   return (
     <Card title="Create a company account">
       {signUpOpen ? (
@@ -82,12 +96,101 @@ function SignUpScreen() {
           <p className="mt-2 text-sm text-zinc-400">
             Your company gets its own private library, starting with a sample catalog. You are its admin and can invite your engineers and sales people.
           </p>
-          <AccountForm action="Create account" busyAction="Creating your library..."
-            send={v => signup({ company: v.company, name: v.name, email: v.email, password: v.password })}
-            fields={[{ key: 'company', label: 'Company', autoComplete: 'organization', maxLength: 100 }, NAME, EMAIL, NEW_PASSWORD]} />
+          {emailOn ? (
+            <AccountForm action="Continue" busyAction="Sending an email..." fields={[COMPANY, NAME, EMAIL]}
+              send={async v => { await requestSignup({ company: v.company, name: v.name, email: v.email }); setSentTo(v.email.trim()); }} />
+          ) : (
+            <AccountForm action="Create account" busyAction="Creating your library..." fields={[COMPANY, NAME, EMAIL, NEW_PASSWORD]}
+              send={v => signup({ company: v.company, name: v.name, email: v.email, password: v.password })} />
+          )}
         </>
       ) : <p className="mt-2 text-sm text-zinc-400">New accounts are closed at the moment. To join a company that is already here, ask its admin for an invitation.</p>}
       <BackToSignIn />
+    </Card>
+  );
+}
+
+/** The token of an emailed link. It follows the #, so it is never sent along with a page request. */
+const useLinkToken = () => useLocation().hash.slice(1);
+
+/** From the sign-up email: check the names, choose a password. */
+function ConfirmSignUpScreen() {
+  const token = useLinkToken();
+  const confirmSignup = useAuthStore(s => s.confirmSignup);
+  const [request, setRequest] = useState<{ email: string; company: string | null; name: string | null } | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    apiPost<{ email: string; company: string | null; name: string | null }>('/api/auth/signup/link', { token }).then(setRequest).catch(err => setError(message(err)));
+  }, [token]);
+
+  if (error) {
+    return (
+      <Card title="Create a company account">
+        <p className="mt-2 text-sm text-amber-400" role="alert">{error}</p>
+        <p className="mt-4 text-sm"><Link to="/signup" className={textLink}>Start again</Link></p>
+        <BackToSignIn />
+      </Card>
+    );
+  }
+  if (!request) return <Card title="Create a company account"><p className="mt-2 text-sm text-zinc-400" aria-live="polite">Loading...</p></Card>;
+  return (
+    <Card title="Finish your account">
+      <p className="mt-2 text-sm text-zinc-400">{request.email} is confirmed. Check the names and choose a password.</p>
+      <AccountForm action="Create account" busyAction="Creating your library..."
+        fields={[{ ...COMPANY, value: request.company ?? '' }, { ...NAME, value: request.name ?? '' }, NEW_PASSWORD]}
+        send={v => confirmSignup({ token, company: v.company, name: v.name, password: v.password })} />
+    </Card>
+  );
+}
+
+function ForgotPasswordScreen() {
+  const emailOn = useAuthStore(s => s.emailOn);
+  const [sentTo, setSentTo] = useState('');
+  return (
+    <Card title="Reset your password">
+      {!emailOn ? <p className="mt-2 text-sm text-zinc-400">Ask an admin of your company to set a new password for you.</p>
+        : sentTo ? (
+          <p className="mt-2 text-sm text-zinc-400" role="status">
+            If {sentTo} has an account, a link to choose a new password is on its way. It works for one hour. Look in the spam folder if it does not arrive.
+          </p>
+        ) : (
+          <>
+            <p className="mt-2 text-sm text-zinc-400">Enter the email address you sign in with, and we send you a link to choose a new password.</p>
+            <AccountForm action="Send the link" busyAction="Sending..." fields={[{ ...EMAIL, label: 'Email' }]}
+              send={async v => { await apiPost('/api/auth/password/forgot', { email: v.email }); setSentTo(v.email.trim()); }} />
+          </>
+        )}
+      <p className="mt-4 text-sm"><Link to="/" className={textLink}>Back to sign in</Link></p>
+    </Card>
+  );
+}
+
+function ResetPasswordScreen() {
+  const token = useLinkToken();
+  const resetPassword = useAuthStore(s => s.resetPassword);
+  return (
+    <Card title="Choose a new password">
+      <p className="mt-2 text-sm text-zinc-400">You are signed out on every other device and signed in here.</p>
+      <AccountForm action="Save and sign in" busyAction="Saving..." fields={[{ ...NEW_PASSWORD, label: 'New password (10 characters or more)' }]}
+        send={v => resetPassword(token, v.password)} />
+      <p className="mt-4 text-sm"><Link to="/forgot-password" className={textLink}>Send a new link</Link></p>
+    </Card>
+  );
+}
+
+/** A button rather than on opening: mail filters open links too, and would use this one up. */
+function VerifyEmailScreen() {
+  const token = useLinkToken();
+  const load = useAuthStore(s => s.load);
+  const [done, setDone] = useState(false);
+  return (
+    <Card title="Confirm your email address">
+      {done ? (
+        <>
+          <p className="mt-2 text-sm text-zinc-400" role="status">Thank you, your address is confirmed.</p>
+          <p className="mt-4 text-sm"><Link to="/" className={textLink}>Go to your projects</Link></p>
+        </>
+      ) : <AccountForm action="Confirm my address" busyAction="Confirming..." fields={[]} send={async () => { await apiPost('/api/auth/email/confirm', { token }); setDone(true); await load(); }} />}
     </Card>
   );
 }
@@ -166,11 +269,41 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (!signInRequired) return <>{children}</>;
   const invitation = /^\/join\/([^/]+)\/?$/.exec(pathname)?.[1];
   if (invitation) return <JoinScreen key={invitation} token={invitation} />;
+  // Pages an email links to. They work whoever is signed in, as the link says whose they are.
+  const page = pathname.replace(/\/+$/, '');
+  if (page === '/confirm-signup') return <ConfirmSignUpScreen />;
+  if (page === '/reset-password') return <ResetPasswordScreen />;
+  if (page === '/verify-email') return <VerifyEmailScreen />;
   if (user) return <>{children}</>;
+  if (page === '/forgot-password') return <ForgotPasswordScreen />;
   if (/^\/signup\/?$/.test(pathname)) return <SignUpScreen />;
   if (claimOpen && /^\/claim\/?$/.test(pathname)) return <ClaimScreen />;
   return <SignInScreen />;
 }
+
+/** Asks a person whose address was never confirmed to do so, as a password reset goes there. */
+export function ConfirmEmailNotice() {
+  const { user, emailOn } = useAuthStore();
+  const [hidden, setHidden] = useState(() => sessionStorage.getItem(NOTICE_KEY) === '1');
+  const [state, setState] = useState<'ask' | 'sending' | 'sent'>('ask');
+  const [error, setError] = useState('');
+  if (!user || !emailOn || user.email_verified || hidden) return null;
+  const send = async () => {
+    setState('sending');
+    setError('');
+    try { await apiPost('/api/auth/email/send', {}); setState('sent'); } catch (err) { setError(message(err)); setState('ask'); }
+  };
+  return (
+    <div role="status" className="print:hidden border-b border-zinc-800 bg-zinc-900 px-3 sm:px-6 py-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-300">
+      <span>{state === 'sent' ? `We sent a link to ${user.email}. Open it to confirm the address.`
+        : `Confirm that ${user.email} is yours, so you can reset your password if you forget it.`}</span>
+      {error && <span className="text-amber-400" role="alert">{error}</span>}
+      {state !== 'sent' && <button type="button" disabled={state === 'sending'} onClick={send} className={`${textLink} disabled:opacity-50`}>Send me a link</button>}
+      <button type="button" onClick={() => { sessionStorage.setItem(NOTICE_KEY, '1'); setHidden(true); }} className="text-zinc-400 hover:text-zinc-200">{state === 'sent' ? 'Close' : 'Not now'}</button>
+    </div>
+  );
+}
+const NOTICE_KEY = 'magnum-opus.confirm-email-later';
 
 /** Header menu: who is signed in, their role, and sign out. Nothing while sign-in is not set up. */
 export function UserMenu() {

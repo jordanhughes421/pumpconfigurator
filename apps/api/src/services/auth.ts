@@ -13,6 +13,7 @@
 // The pure functions at the top hold the rules; the functions below load and save.
 
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import type { Prisma } from '@prisma/client';
 import { MAIN_COMPANY, currentCompanyId, prisma, systemPrisma } from '../lib/prisma.js';
 import { copySampleCatalog } from './companies.js';
 import { ModelPartError } from './modelParts.js';
@@ -169,17 +170,22 @@ export class LoginThrottle {
 const SESSION_DAYS = 14;
 const DUMMY_HASH = hashPassword(randomBytes(16).toString('hex'));
 const throttle = new LoginThrottle();
+/** After a password reset the person need not wait for earlier wrong passwords. */
+export const clearThrottle = (email: string) => throttle.clear(email);
 
 export interface SessionUser {
   id: string; name: string; email: string; role: Role;
   company: { id: string; name: string };
   /** Belongs to the company that runs the site, which looks after the problem list */
   runs_site: boolean;
+  /** Has opened a link sent to their address */
+  email_verified: boolean;
 }
-type UserRow = { id: string; name: string; email: string; role: string; company: { id: string; name: string } };
-const publicUser = (u: UserRow): SessionUser => ({
+type UserRow = { id: string; name: string; email: string; role: string; emailVerifiedAt: Date | null; company: { id: string; name: string } };
+export const publicUser = (u: UserRow): SessionUser => ({
   id: u.id, name: u.name, email: u.email, role: u.role as Role,
   company: { id: u.company.id, name: u.company.name }, runs_site: u.company.id === MAIN_COMPANY,
+  email_verified: u.emailVerifiedAt !== null,
 });
 
 /** SIGN_IN=off: for development and tests only, and ignored on Render. Otherwise sign-in is needed. */
@@ -200,7 +206,7 @@ async function mainHasUsers(): Promise<boolean> {
 /** Forget the remembered answer; used when users are created. */
 function forgetUsers() { known = null; }
 
-async function startSession(userId: string): Promise<string> {
+export async function startSession(userId: string): Promise<string> {
   const token = randomBytes(32).toString('hex');
   await prisma.appSession.create({
     data: { userId, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + SESSION_DAYS * 86400000) },
@@ -244,23 +250,31 @@ export async function claimMainCompany(input: UserInput & { claim_code?: unknown
   return { token: await startSession(user.id), user: publicUser(user) };
 }
 
-const newUser = (f: { name?: string; email?: string; password?: string }, role: Role, companyId: string) =>
-  ({ name: f.name!, email: f.email!, role, companyId, passwordHash: hashPassword(f.password!), lastLoginAt: new Date() });
+const newUser = (f: { name?: string; email?: string; password?: string }, role: Role, companyId: string, verified = false) =>
+  ({ name: f.name!, email: f.email!, role, companyId, passwordHash: hashPassword(f.password!), lastLoginAt: new Date(), emailVerifiedAt: verified ? new Date() : null });
 
-/** A new company with its own copy of the sample catalog; whoever signs up is its admin. */
+/** Sign-up in one step, for a server that sends no email (services/emailLinks.ts has the other). */
 export async function signUp(input: UserInput & { company?: unknown }) {
   if (!signUpOpen()) throw new ModelPartError(403, 'New accounts are not open. Ask your company admin for an invitation.');
   const name = parseCompanyName(input.company);
-  const fields = parseUser(input, true);
+  return createCompany(name, parseUser(input, true));
+}
+
+/**
+ * A new company with its own copy of the sample catalog; whoever signs up is its admin.
+ * `useLink` uses up the emailed link in the same transaction, which confirms the address.
+ */
+export async function createCompany(name: string, fields: { name?: string; email?: string; password?: string }, useLink?: (tx: Prisma.TransactionClient) => Promise<void>) {
   if (await prisma.appUser.findUnique({ where: { email: fields.email! } })) throw emailTaken();
   try {
     const user = await systemPrisma.$transaction(async tx => {
+      await useLink?.(tx);
       const company = await tx.company.create({ data: { name } });
       await copySampleCatalog(tx, company.id);
       // The same name goes on the company's documents until they change it in Settings
       await tx.$queryRaw`SELECT set_config('app.company_id', ${company.id}, true)`;
       await tx.companySettings.create({ data: { id: company.id, name } });
-      return tx.appUser.create({ data: newUser(fields, 'admin', company.id), include: { company: true } });
+      return tx.appUser.create({ data: newUser(fields, 'admin', company.id, !!useLink), include: { company: true } });
     }, { timeout: 60_000, maxWait: 10_000 });
     forgetUsers();
     return { token: await startSession(user.id), user: publicUser(user) };
@@ -270,19 +284,19 @@ export async function signUp(input: UserInput & { company?: unknown }) {
   }
 }
 
-const INVITE_DAYS = 7;
+export const INVITE_DAYS = 7;
 
-/** Invite someone to the current company. The link is shown once; asking again replaces it. */
-export async function createInvite(input: UserInput, createdBy: string | null): Promise<string> {
+/** Invite someone to the current company. The token is given out once; asking again replaces it. */
+export async function createInvite(input: UserInput, createdBy: string | null, emailed: boolean): Promise<{ token: string; company: string }> {
   const fields = parseUser({ role: 'sales', name: 'x', password: 'not used yet', email: input?.email, ...(input?.role !== undefined ? { role: input.role } : {}) }, true);
   const email = fields.email!;
   const role = fields.role!;
   if (await prisma.appUser.findUnique({ where: { email } })) throw new ModelPartError(409, 'Someone already has an account with that email address');
   const companyId = currentCompanyId();
   const token = randomBytes(32).toString('hex');
-  const data = { tokenHash: hashToken(token), role, createdBy, expiresAt: new Date(Date.now() + INVITE_DAYS * 86400000) };
-  await prisma.appInvite.upsert({ where: { companyId_email: { companyId, email } }, create: { companyId, email, ...data }, update: data });
-  return token;
+  const data = { tokenHash: hashToken(token), role, createdBy, emailed, expiresAt: new Date(Date.now() + INVITE_DAYS * 86400000) };
+  const invite = await prisma.appInvite.upsert({ where: { companyId_email: { companyId, email } }, create: { companyId, email, ...data }, update: data, include: { company: true } });
+  return { token, company: invite.company.name };
 }
 
 export async function deleteInvite(id: string) {
@@ -308,7 +322,7 @@ export async function acceptInvite(token: string, input: UserInput) {
     // Used up first, so that the same link cannot be accepted twice
     if ((await tx.appInvite.deleteMany({ where: { id: invite.id, tokenHash: invite.tokenHash } })).count === 0) throw new ModelPartError(409, 'This invitation has just been used.');
     if (await tx.appUser.findUnique({ where: { email: invite.email } })) throw emailTaken();
-    return tx.appUser.create({ data: newUser(fields, invite.role as Role, invite.companyId), include: { company: true } });
+    return tx.appUser.create({ data: newUser(fields, invite.role as Role, invite.companyId, invite.emailed), include: { company: true } });
   });
   forgetUsers();
   return { token: await startSession(user.id), user: publicUser(user) };
@@ -369,7 +383,9 @@ export async function updateUser(id: string, input: UserInput) {
     throw new ModelPartError(409, 'Someone already has that email address');
   }
   const { password, ...rest } = fields;
-  await prisma.appUser.update({ where: { id }, data: { ...rest, ...(password ? { passwordHash: hashPassword(password) } : {}) } });
+  await prisma.appUser.update({ where: { id }, data: { ...rest, ...(password ? { passwordHash: hashPassword(password) } : {}), ...(fields.email && fields.email !== user.email ? { emailVerifiedAt: null } : {}) } });
+  // Links sent before the change must not undo it
+  if (password || fields.email || fields.active === false) await prisma.appEmailLink.deleteMany({ where: { userId: id } });
   // A new password or a switched-off account signs the person out everywhere
   if (password || fields.active === false) await prisma.appSession.deleteMany({ where: { userId: id } });
 }

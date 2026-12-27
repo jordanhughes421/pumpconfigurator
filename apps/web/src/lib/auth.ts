@@ -16,6 +16,8 @@ export interface SessionUser {
   company: { id: string; name: string };
   /** This person's company also runs the site, so its admins see problems on it. */
   runs_site: boolean;
+  /** Has opened a link sent to their address. */
+  email_verified: boolean;
 }
 export interface Invitation { company: string; email: string; role: Role }
 
@@ -23,6 +25,7 @@ interface Status {
   sign_in_required: boolean;
   sign_up_open: boolean;
   claim_open: boolean;
+  email_on: boolean;
   user: SessionUser | null;
   roles: Record<Role, string>;
   areas: Record<Area, Role[]>;
@@ -38,6 +41,8 @@ interface AuthState {
   signUpOpen: boolean;
   /** The data from before accounts existed waits for its owner. */
   claimOpen: boolean;
+  /** The server sends email, so sign-up is confirmed by email and a password can be reset. */
+  emailOn: boolean;
   user: SessionUser | null;
   roleLabels: Record<Role, string>;
   areas: Record<Area, Role[]> | null;
@@ -45,6 +50,12 @@ interface AuthState {
   login: (email: string, password: string) => Promise<void>;
   /** Creates a company with its first admin. */
   signup: (fields: { company: string; name: string; email: string; password: string }) => Promise<void>;
+  /** Sends the link that finishes the sign-up, where the server sends email. */
+  requestSignup: (fields: { company: string; name: string; email: string }) => Promise<void>;
+  /** Creates the company from the emailed link. */
+  confirmSignup: (fields: { token: string; company: string; name: string; password: string }) => Promise<void>;
+  /** Sets a new password from the emailed link. */
+  resetPassword: (token: string, password: string) => Promise<void>;
   /** Accepts an invitation to a company. */
   join: (token: string, fields: { name: string; password: string }) => Promise<void>;
   /** Makes the admin who owns the data from before accounts existed. */
@@ -75,6 +86,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signInRequired: false,
   signUpOpen: false,
   claimOpen: false,
+  emailOn: false,
   user: null,
   roleLabels: DEFAULT_LABELS,
   areas: null,
@@ -84,7 +96,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (!s.user && hasSessionToken()) setSessionToken(null);
       if (s.user && ownCompanyData(s.user.company.id, true)) { window.location.reload(); return; }
       loadedFor = s.user?.id ?? (s.sign_in_required ? loadedFor : 'everyone');
-      set({ ready: true, failed: false, signInRequired: s.sign_in_required, signUpOpen: s.sign_up_open, claimOpen: s.claim_open, user: s.user, roleLabels: s.roles, areas: s.areas });
+      set({ ready: true, failed: false, signInRequired: s.sign_in_required, signUpOpen: s.sign_up_open, claimOpen: s.claim_open, emailOn: s.email_on, user: s.user, roleLabels: s.roles, areas: s.areas });
     } catch {
       set({ ready: true, failed: !get().ready });
     }
@@ -93,6 +105,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     enter(await apiPost<Session>('/api/auth/login', { email, password }), set, false);
   },
   signup: async (fields) => { enter(await apiPost<Session>('/api/auth/signup', fields), set, true); },
+  requestSignup: async (fields) => { await apiPost('/api/auth/signup', fields); },
+  confirmSignup: async (fields) => { enter(await apiPost<Session>('/api/auth/signup/confirm', fields), set, true); },
+  resetPassword: async (token, password) => { enter(await apiPost<Session>('/api/auth/password/reset', { token, password }), set, true); },
   join: async (token, fields) => { enter(await apiPost<Session>(`/api/auth/join/${encodeURIComponent(token)}`, fields), set, true); },
   setup: async (fields) => { enter(await apiPost<Session>('/api/auth/setup', fields), set, true); },
   logout: async (to = '/') => {

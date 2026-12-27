@@ -43,7 +43,7 @@ function FirstAdmin() {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!(await confirmDialog(
-      'Turn on sign-in? From now on everyone needs an account to open the app. You will be the admin and can add the others here. Keep your password safe: there is no reset by email.',
+      'Turn on sign-in? From now on everyone needs an account to open the app. You will be the admin and can add the others here. Keep your password safe.',
       'Create account and turn on',
     ))) return;
     setBusy(true);
@@ -164,24 +164,28 @@ function DiscountLimits() {
 interface Invite { id: string; email: string; role: Role; created_by: string | null; expires_at: string }
 interface Team { users: UserRow[]; invites: Invite[] }
 
-/** Make an invitation link for a new colleague and list the ones not used yet. */
+/** Invite a new colleague, by email where the server sends it or else with a link to pass on, and list the open invitations. */
 function Invitations({ invites, onTeam }: { invites: Invite[]; onTeam: (t: Team) => void }) {
-  const labels = useAuthStore(s => s.roleLabels);
+  const { roleLabels: labels, emailOn } = useAuthStore();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('sales');
   const [link, setLink] = useState<{ email: string; url: string } | null>(null);
+  const [sent, setSent] = useState<{ email: string; role: Role } | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const invite = async (e: FormEvent) => {
-    e.preventDefault();
+  const invite = async (to: { email: string; role: Role }, byEmail: boolean) => {
     setBusy(true);
     setError('');
+    setSent(null);
+    setLink(null);
     try {
-      const { token, ...team } = await apiPost<Team & { token: string }>('/api/auth/invites', { email, role });
-      onTeam(team);
-      setLink({ email: email.trim(), url: `${window.location.origin}/join/${token}` });
+      const { token, emailed, users, invites: open } = await apiPost<Team & { token: string | null; emailed: boolean }>('/api/auth/invites', { ...to, send_email: byEmail });
+      onTeam({ users, invites: open });
+      if (emailed) setSent(to);
+      if (token) setLink({ email: to.email, url: `${window.location.origin}/join/${token}` });
+      if (token && byEmail) setError('The email could not be sent. Send them the link yourself.');
       setCopied(false);
       setEmail('');
     } catch (err) { setError(message(err)); }
@@ -198,13 +202,14 @@ function Invitations({ invites, onTeam }: { invites: Invite[]; onTeam: (t: Team)
     try {
       onTeam(await apiDelete<Team>(`/api/auth/invites/${i.id}`));
       if (link?.email.toLowerCase() === i.email.toLowerCase()) setLink(null);
+      if (sent?.email.toLowerCase() === i.email.toLowerCase()) setSent(null);
     } catch (err) { setError(message(err)); }
   };
 
   return (
     <div className="mt-6">
       <h4 className="text-sm font-medium text-zinc-200">Invite someone</h4>
-      <form onSubmit={invite} className="mt-2 grid gap-3 items-end grid-cols-1 sm:grid-cols-[1fr_9rem_auto]">
+      <form onSubmit={e => { e.preventDefault(); void invite({ email: email.trim(), role }, emailOn); }} className="mt-2 grid gap-3 items-end grid-cols-1 sm:grid-cols-[1fr_9rem_auto]">
         <label className={label}>Email
           <input required type="email" maxLength={200} autoComplete="off" value={email} onChange={e => setEmail(e.target.value)} className={`${field} mt-1`} />
         </label>
@@ -213,8 +218,15 @@ function Invitations({ invites, onTeam }: { invites: Invite[]; onTeam: (t: Team)
             {ROLE_ORDER.map(r => <option key={r} value={r}>{labels[r]}</option>)}
           </select>
         </label>
-        <button type="submit" disabled={busy} className="px-3 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 disabled:opacity-50">Create invitation link</button>
+        <button type="submit" disabled={busy} className="px-3 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 disabled:opacity-50">{emailOn ? 'Send invitation' : 'Create invitation link'}</button>
       </form>
+      {sent && (
+        <p className="mt-3 text-sm text-zinc-300" role="status">
+          Invitation sent to {sent.email}. It works once, for 7 days.{' '}
+          <button type="button" disabled={busy} onClick={() => invite(sent, false)} className="text-blue-400 hover:text-blue-300 disabled:opacity-50">Get a link instead</button>
+          <span className="text-xs text-zinc-500"> (the emailed one stops working)</span>
+        </p>
+      )}
       {link && (
         <div className="mt-3 rounded-lg border border-zinc-700 p-3" role="status">
           <label className={label}>Invitation link for {link.email}
@@ -223,7 +235,7 @@ function Invitations({ invites, onTeam }: { invites: Invite[]; onTeam: (t: Team)
               <button type="button" onClick={copy} className="px-3 py-2 bg-zinc-800 text-zinc-200 text-sm rounded hover:bg-zinc-700">{copied ? 'Copied' : 'Copy'}</button>
             </span>
           </label>
-          <p className="mt-2 text-xs text-zinc-500">Send this link to them yourself: the app does not send email. It works once, for 7 days, and is shown only now.</p>
+          <p className="mt-2 text-xs text-zinc-500">Send this link to them yourself. It works once, for 7 days, and is shown only now.</p>
         </div>
       )}
       {error && <p className="text-xs text-amber-400 mt-2" role="alert">{error}</p>}

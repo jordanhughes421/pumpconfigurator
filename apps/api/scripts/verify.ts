@@ -1989,7 +1989,7 @@ async function verifyCompanies(): Promise<boolean> {
   const open = await systemPrisma.$queryRaw<{ t: string }[]>`
     SELECT c.relname::text AS t FROM pg_class c
     WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind = 'r'
-      AND c.relname NOT IN ('_prisma_migrations', 'company', 'app_user', 'app_session', 'app_invite', 'error_group', 'monitoring_settings')
+      AND c.relname NOT IN ('_prisma_migrations', 'company', 'app_user', 'app_session', 'app_invite', 'app_email_link', 'error_group', 'monitoring_settings')
       AND NOT (c.relrowsecurity AND EXISTS (SELECT 1 FROM pg_policies p WHERE p.tablename = c.relname AND p.policyname = 'company_rows')
         AND EXISTS (SELECT 1 FROM information_schema.columns i WHERE i.table_name = c.relname AND i.column_name = 'company_id' AND i.is_nullable = 'NO'))`;
   check(open.length === 0, 'every company table has row level security', open);

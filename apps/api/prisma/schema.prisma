@@ -1424,6 +1424,8 @@ model AppUser {
   role         String    @db.VarChar(20)
   // scrypt: salt and hash, hex, separated by a colon
   passwordHash String    @map("password_hash") @db.VarChar(300)
+  // When the person showed that the address is theirs, by opening a link sent to it
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz()
   active       Boolean   @default(true)
   lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz()
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz()
@@ -1431,8 +1433,30 @@ model AppUser {
   companyId String       @map("company_id")
   company   Company      @relation(fields: [companyId], references: [id])
   sessions AppSession[]
+  emailLinks AppEmailLink[]
 
   @@map("app_user")
+}
+
+// A link sent by email: signup, reset or verify. Only the SHA-256 of the token is stored.
+model AppEmailLink {
+  id        String   @id @default(uuid())
+  purpose   String   @db.VarChar(10)
+  email     String   @db.VarChar(200)
+  tokenHash String   @unique @map("token_hash") @db.VarChar(64)
+  // The account a reset or verify link is for
+  userId    String?  @map("user_id")
+  // What was typed at sign-up, filled in again when the link is opened
+  company   String?  @db.VarChar(100)
+  name      String?  @db.VarChar(100)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz()
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  user AppUser? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([purpose, email])
+  @@index([userId])
+  @@map("app_email_link")
 }
 
 // A signed-in browser. Only the SHA-256 of the token is stored.
@@ -1606,6 +1630,8 @@ model AppInvite {
   email     String   @db.VarChar(200)
   role      String   @db.VarChar(20)
   createdBy String?  @map("created_by") @db.VarChar(100)
+  // The link went to the address itself and was shown to nobody, so using it confirms the address
+  emailed   Boolean  @default(false)
   expiresAt DateTime @map("expires_at") @db.Timestamptz()
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
 
