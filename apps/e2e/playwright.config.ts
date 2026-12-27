@@ -47,6 +47,15 @@ export default defineConfig({
       cwd: '../..',
     },
     {
+      // And once more sending email, to the mail server email.spec.ts runs on port 3025
+      command: 'pnpm --filter @magnum-opus/api start',
+      env: { SIGN_IN: 'on', PORT: '3003', SMTP_HOST: 'localhost', SMTP_PORT: '3025', EMAIL_FROM: 'app@e2e.invalid' },
+      url: 'http://localhost:3003/api/health',
+      reuseExistingServer: true,
+      timeout: 60_000,
+      cwd: '../..',
+    },
+    {
       command: 'pnpm --filter @magnum-opus/web exec vite preview --port 5173 --strictPort',
       url: WEB_URL,
       reuseExistingServer: true,

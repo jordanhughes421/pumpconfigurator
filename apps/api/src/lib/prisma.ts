@@ -15,7 +15,7 @@ export const MAIN_COMPANY = 'main';
 export const TEMPLATE_COMPANY = 'template';
 
 /** Tables that are about accounts or the site itself and carry no row level security. */
-const SHARED_MODELS = new Set<string>(['Company', 'AppUser', 'AppSession', 'AppInvite', 'ErrorGroup', 'MonitoringSettings']);
+const SHARED_MODELS = new Set<string>(['Company', 'AppUser', 'AppSession', 'AppInvite', 'AppEmailLink', 'ErrorGroup', 'MonitoringSettings']);
 
 const context = new AsyncLocalStorage<string>();
 
