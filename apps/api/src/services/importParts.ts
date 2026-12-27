@@ -25,7 +25,16 @@ export const PARTS_LIST_COLUMNS: ColumnDef[] = [
   { key: 'usage', header: 'Usage', type: 'enum', options: PART_USAGES, help: 'standard: on every pump. optional: can be added. not_used: this model does not have it.', example: 'standard' },
   { key: 'quantity', header: 'Quantity', type: 'integer', min: 1, max: 999, help: 'Quantity per pump, or per stage for parts that repeat with each stage.', example: 1, aliases: ['qty'] },
   { key: 'spare_class', header: 'Spare class', type: 'enum', options: [...SPARE_CLASSES, 'none'], help: 'commissioning, operating or capital spare. none means it is not a spare.', example: 'operating', aliases: ['spare'] },
+  { key: 'is_domestic', header: 'US origin', type: 'boolean', help: 'yes when the part is mined, produced or manufactured in the United States, no when it is not. BABA needs it.', example: 'yes', aliases: ['origin us', 'us made', 'domestic', 'is domestic'] },
+  { key: 'component_cost', header: 'Part cost', type: 'number', min: 0, max: 9999999999, help: 'Internal cost of one piece, for the BABA 55 % cost test. Use one currency for the whole pump. Only an admin can load or download it.', example: 480, aliases: ['component cost', 'cost'] },
   { key: 'notes', header: 'Notes', type: 'text', max: 2000, help: 'Anything else worth recording.', example: '' },
+];
+
+export const WETTED_AREA_COLUMNS: ColumnDef[] = [
+  MODEL_COL,
+  { key: 'size_designation', header: 'Size', type: 'text', max: 50, help: 'Size within the model. Left blank, the area applies to every size of the model.', example: '6x4-13/300', aliases: ['size name', 'size designation'] },
+  COMPONENT_COL,
+  { key: 'wetted_area_cm2', header: 'Wetted area (cm²)', type: 'number', min: 0.01, max: 10000000, help: 'Surface of one piece in contact with the liquid, in square centimetres. For parts that repeat with each stage, one stage.', example: 1850, aliases: ['wetted area', 'area', 'wetted area cm2'] },
 ];
 
 export const PART_NUMBER_COLUMNS: ColumnDef[] = [
@@ -73,20 +82,76 @@ function locate<T extends ExistingModelPart & { material_code?: string }>(v: Val
 }
 
 /** Plan updates to the parts lists of models. Returns the fields to set per row. */
-export function planPartsList(rows: ParsedRow[], existing: ExistingModelPart[]): { plan: PlannedRow[]; ops: Map<number, { id: string; set: Values }> } {
+export function planPartsList(rows: ParsedRow[], existing: ExistingModelPart[], opts: { seesCost?: boolean } = {}): { plan: PlannedRow[]; ops: Map<number, { id: string; set: Values }> } {
   const ops = new Map<number, { id: string; set: Values }>();
   const located = rows.map(row => ({ row, ...locate(row.values, existing, false, 'has no parts list yet, or is not in the catalog. Build the parts list in Model setup first.') }));
   markDuplicates(located.map(l => ({ line: l.row.line, issues: l.issues, hit: l.hit })), r => r.hit?.id ?? null, 'model and part');
 
   const plan = located.map(({ row, hit, issues: found }): PlannedRow => {
     const issues = [...row.issues, ...found];
+    if (opts.seesCost === false && filled(row.values.component_cost)) {
+      issues.push({ column: 'component_cost', message: 'Only an admin can load part costs. Clear this column to load the rest.' });
+    }
     const label = [row.values.model_code, hit?.component_name ?? row.values.component].filter(Boolean).join(' · ') || `Row ${row.line}`;
     if (issues.length > 0 || !hit) return { line: row.line, action: 'error', label, changes: [], issues };
     // "none" clears the spare class, which a blank cell cannot do
     const current = { ...hit.values, spare_class: hit.values.spare_class ?? 'none' };
-    const changes = diffRow(row.values, current, ['usage', 'quantity', 'spare_class', 'notes']);
+    const changes = diffRow(row.values, current, ['usage', 'quantity', 'spare_class', 'is_domestic', 'component_cost', 'notes']);
     if (changes.length > 0) ops.set(row.line, { id: hit.id, set: Object.fromEntries(changes.map(c => [c.column, c.to])) });
     return { line: row.line, action: changes.length > 0 ? 'update' : 'unchanged', label, changes, issues };
+  });
+  return { plan, ops };
+}
+
+/** A wetted part of one size, with the area on file (null = none yet). */
+export interface ExistingWettedArea extends ExistingModelPart {
+  size_id: string;
+  size_designation: string;
+}
+export interface WettedAreaOp { size_id: string; component_key: string; wetted_area_cm2: number }
+
+/** Plan wetted areas per model, size and part. A row without a size applies to every size of the model. */
+export function planWettedAreas(rows: ParsedRow[], existing: ExistingWettedArea[]): { plan: PlannedRow[]; ops: Map<number, WettedAreaOp[]> } {
+  const ops = new Map<number, WettedAreaOp[]>();
+  const located = rows.map(row => {
+    const v = row.values;
+    const size = filled(v.size_designation) ? loose(v.size_designation) : null;
+    const { hit, issues } = locate(v, existing, false, 'has no parts list yet, or is not in the catalog. Build the parts list in Model setup first.');
+    let targets: ExistingWettedArea[] = [];
+    if (hit) {
+      const ofPart = existing.filter(e => loose(e.model_code) === loose(hit.model_code) && e.component_key === hit.component_key);
+      targets = size === null ? ofPart : ofPart.filter(e => loose(e.size_designation) === size);
+      if (targets.length === 0) issues.push({ column: 'size_designation', message: `Model ${v.model_code} has no size called "${v.size_designation}"` });
+    }
+    return { line: row.line, row, hit, targets, issues };
+  });
+  markDuplicates(located, r => (r.hit && r.targets.length > 0 ? `${r.hit.model_code}|${loose(r.row.values.size_designation)}|${r.hit.component_key}` : null), 'model, size and part');
+
+  // A row for one size wins over a row for every size, whichever comes first
+  const named = new Set(located.filter(l => filled(l.row.values.size_designation) && filled(l.row.values.wetted_area_cm2)).flatMap(l => l.targets.map(t => `${t.size_id}|${t.component_key}`)));
+
+  const plan = located.map(({ row, hit, targets, issues: found }): PlannedRow => {
+    const issues = [...row.issues, ...found];
+    const v = row.values;
+    const label = [v.model_code, v.size_designation ?? 'every size', hit?.component_name ?? v.component].filter(Boolean).join(' · ') || `Row ${row.line}`;
+    if (issues.length > 0 || !hit) return { line: row.line, action: 'error', label, changes: [], issues };
+    const area = v.wetted_area_cm2;
+    if (typeof area !== 'number') return { line: row.line, action: 'skip', label, changes: [], issues, note: 'No area entered' };
+    const all = !filled(v.size_designation);
+    const wanted = Math.round(area * 100) / 100;
+    const touched = targets
+      .filter(t => !all || !named.has(`${t.size_id}|${t.component_key}`))
+      .filter(t => t.values.wetted_area_cm2 !== wanted);
+    if (touched.length === 0) return { line: row.line, action: 'unchanged', label, changes: [], issues };
+    ops.set(row.line, touched.map(t => ({ size_id: t.size_id, component_key: t.component_key, wetted_area_cm2: wanted })));
+    const before = [...new Set(touched.map(t => t.values.wetted_area_cm2))];
+    return {
+      line: row.line,
+      action: before.every(b => b === null) ? 'create' : 'update',
+      label,
+      changes: [{ column: 'wetted_area_cm2', from: before.length === 1 ? before[0] : 'several values', to: wanted }],
+      issues,
+    };
   });
   return { plan, ops };
 }

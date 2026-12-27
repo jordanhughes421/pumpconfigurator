@@ -62,6 +62,8 @@ model PumpModel {
   doeBasicModel   String?  @map("doe_basic_model") @db.VarChar(100)
   peiCl           Decimal? @map("pei_cl") @db.Decimal(4, 2)
   peiVl           Decimal? @map("pei_vl") @db.Decimal(4, 2)
+  // BABA: the bare pump is manufactured in the US. Null = not declared; a pump can override it.
+  manufacturedInUs Boolean? @map("manufactured_in_us")
 
   family     PumpFamily          @relation(fields: [familyId], references: [id])
   scaledFrom     PumpModel?  @relation("ModelScaling", fields: [scaledFromModelId], references: [id], onDelete: SetNull)
@@ -277,6 +279,9 @@ model ModelPart {
   quantity            Int       @default(1)
   // commissioning | operating | capital | null (not a spare)
   spareClass          String?   @map("spare_class") @db.VarChar(20)
+  // BABA 55 % test: internal cost of one piece (see seesCost) and whether it is US made (null = not known)
+  componentCost       Decimal?  @map("component_cost") @db.Decimal(12, 2)
+  isDomestic          Boolean?  @map("is_domestic")
   // false = allowed materials are inherited from the HI type list
   // (component_material_option); true = the model_part_material rows are the list
   materialsCustomized Boolean   @default(false) @map("materials_customized")

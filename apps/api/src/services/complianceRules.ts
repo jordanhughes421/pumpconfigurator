@@ -12,6 +12,19 @@ export interface RuleMessage {
   component_key?: string;
 }
 
+/** Said when a check lacks data that belongs to the pump model, not to this pump. */
+const CERTIFICATION_DATA_HINT = 'Enter this in Model setup, Certification data.';
+
+/** The first few names of a long list and how many more there are. */
+function shortList(keys: string[], shown = 4): string {
+  return keys.length <= shown + 1 ? keys.join(', ') : `${keys.slice(0, shown).join(', ')} and ${keys.length - shown} more`;
+}
+
+/** Seal faces, elastomers, gaskets, packing: outside the metal rules (API 610 classes, lead). */
+const NON_METALLIC_GROUPS = new Set([
+  'ceramic', 'carbon', 'tungsten_carbide', 'elastomer', 'polymer', 'gasket',
+]);
+
 // ---------------------------------------------------------------------------
 // NSF/ANSI/CAN 372 — wetted-area-weighted lead content (§1.8, §6.3, R011)
 // ---------------------------------------------------------------------------
@@ -44,25 +57,30 @@ export interface LeadComponent {
   isWetted: boolean;
   isPerStage: boolean;
   isRequired: boolean;
+  /** Pieces per pump, or per stage for per-stage components. Default 1. */
+  quantity?: number;
 }
 
 export interface LeadSelection {
   component_key: string;
-  /** Lead content of the selected material, percent. null/undefined counts as 0. */
+  /** Lead content of the selected material, percent. null/undefined counts as 0 unless the material is a metal. */
   lead_content_pct: number | null | undefined;
+  /** When given, a metal with no lead content on file makes the result "not evaluated". */
+  material_group?: string;
 }
 
 export type WeightedLeadResult =
   | { status: 'evaluated'; weighted_lead_pct: number; total_area_cm2: number }
-  | { status: 'not_evaluated'; missing_area: string[]; missing_material: string[] };
+  | { status: 'not_evaluated'; missing_area: string[]; missing_material: string[]; missing_lead: string[] };
 
 /**
  * sum(lead % x wetted area) / sum(wetted area) over every wetted component in the pump.
  *
- * - Areas are per instance; per-stage components are multiplied by the stage count.
+ * - Areas are per instance: multiplied by the quantity, and by the stage count for
+ *   per-stage components.
  * - Optional components count only when they have a selection (i.e. are fitted).
- * - If any wetted component in scope has no area or no material, the result is
- *   "not evaluated". An unweighted mean is never substituted (§6.3).
+ * - If any wetted component in scope has no area, no material, or a metal whose lead
+ *   content is not on file, the result is "not evaluated". An unweighted mean is never substituted (§6.3).
  */
 export function calculateWeightedLeadContent(
   components: LeadComponent[],
@@ -73,6 +91,7 @@ export function calculateWeightedLeadContent(
   const byKey = new Map(selections.map(s => [s.component_key, s]));
   const missingArea: string[] = [];
   const missingMaterial: string[] = [];
+  const missingLead: string[] = [];
   let leadArea = 0;
   let totalArea = 0;
 
@@ -84,15 +103,18 @@ export function calculateWeightedLeadContent(
     const area = wettedAreasCm2.get(comp.componentKey);
     if (area === undefined) missingArea.push(comp.componentKey);
     if (!sel) missingMaterial.push(comp.componentKey);
+    else if (sel.lead_content_pct == null && sel.material_group && !NON_METALLIC_GROUPS.has(sel.material_group)) {
+      missingLead.push(comp.componentKey);
+    }
     if (area === undefined || !sel) continue;
 
-    const instances = comp.isPerStage ? Math.max(1, numStages) : 1;
+    const instances = (comp.quantity ?? 1) * (comp.isPerStage ? Math.max(1, numStages) : 1);
     leadArea += (sel.lead_content_pct ?? 0) * area * instances;
     totalArea += area * instances;
   }
 
-  if (missingArea.length > 0 || missingMaterial.length > 0 || totalArea <= 0) {
-    return { status: 'not_evaluated', missing_area: missingArea, missing_material: missingMaterial };
+  if (missingArea.length > 0 || missingMaterial.length > 0 || missingLead.length > 0 || totalArea <= 0) {
+    return { status: 'not_evaluated', missing_area: missingArea, missing_material: missingMaterial, missing_lead: missingLead };
   }
   return { status: 'evaluated', weighted_lead_pct: leadArea / totalArea, total_area_cm2: totalArea };
 }
@@ -109,12 +131,14 @@ export function evaluateNsf372(
 
   if (result.status === 'not_evaluated') {
     const parts: string[] = [];
-    if (result.missing_area.length > 0) parts.push(`no wetted area for ${result.missing_area.join(', ')}`);
-    if (result.missing_material.length > 0) parts.push(`no material for ${result.missing_material.join(', ')}`);
+    if (result.missing_area.length > 0) parts.push(`no wetted area for ${shortList(result.missing_area)}`);
+    if (result.missing_material.length > 0) parts.push(`no material for ${shortList(result.missing_material)}`);
+    if (result.missing_lead.length > 0) parts.push(`no lead content for the material of ${shortList(result.missing_lead)}`);
+    const where = result.missing_area.length > 0 ? `. ${CERTIFICATION_DATA_HINT}` : '';
     messages.push({
-      tier: 'cert_block',
+      tier: 'warning',
       code: 'NSF372_NOT_EVALUATED',
-      message: `NSF 372 weighted-average lead could not be evaluated: ${parts.join('; ') || 'no wetted area data'}`,
+      message: `NSF 372 not evaluated: ${parts.join('; ') || 'no wetted area data'}${where}`,
     });
   } else if (result.weighted_lead_pct > NSF372_MAX_WEIGHTED_LEAD_PCT) {
     messages.push({
@@ -224,30 +248,34 @@ export function evaluateBaba(input: BabaInput): RuleMessage[] {
       code: 'BABA_VIOLATION',
       message: 'Pump is not manufactured in the United States',
     });
-  } else if (input.manufactured_in_us === null || input.manufactured_in_us === undefined) {
-    messages.push({
-      tier: 'cert_block',
-      code: 'BABA_NOT_EVALUATED',
-      message: 'BABA could not be evaluated: place of manufacture of the pump is not declared',
-    });
   } else {
     const share = calculateDomesticCostShare(input.selections);
-    if (share === null) {
-      const missing = input.selections
-        .filter(s => s.component_cost === null || s.component_cost === undefined
-          || s.is_domestic === null || s.is_domestic === undefined)
-        .map(s => s.component_key);
-      messages.push({
-        tier: 'cert_block',
-        code: 'BABA_NOT_EVALUATED',
-        message: `BABA could not be evaluated: component cost or origin is missing${missing.length > 0 ? ` for ${missing.join(', ')}` : ''}`,
-      });
-    } else if (!passesDomesticCostTest(input.selections)) {
+    // A known failure is reported even while the place of manufacture is open
+    if (share !== null && !passesDomesticCostTest(input.selections)) {
       messages.push({
         tier: 'cert_block',
         code: 'BABA_VIOLATION',
         message: `Domestic component cost share is ${share.toFixed(1)}% (must exceed ${BABA_MIN_DOMESTIC_COST_SHARE_PCT}%)`,
       });
+    } else {
+      const reasons: string[] = [];
+      if (input.manufactured_in_us === null || input.manufactured_in_us === undefined) {
+        reasons.push('place of manufacture of the pump is not declared');
+      }
+      if (share === null) {
+        const noCost = input.selections.filter(s => s.component_cost == null).map(s => s.component_key);
+        const noOrigin = input.selections.filter(s => s.is_domestic == null).map(s => s.component_key);
+        if (noCost.length > 0) reasons.push(`no cost for ${shortList(noCost)}`);
+        if (noOrigin.length > 0) reasons.push(`no origin for ${shortList(noOrigin)}`);
+        if (noCost.length === 0 && noOrigin.length === 0) reasons.push('no component costs to compare');
+      }
+      if (reasons.length > 0) {
+        messages.push({
+          tier: 'warning',
+          code: 'BABA_NOT_EVALUATED',
+          message: `BABA not evaluated: ${reasons.join('; ')}. ${CERTIFICATION_DATA_HINT}`,
+        });
+      }
     }
   }
 
@@ -330,11 +358,6 @@ const API610_CLASS_RULES: Record<Api610MaterialClass, ClassRule> = {
   'D-1': { casing: FAMILY.duplex, impeller: FAMILY.duplex, wearParts: FAMILY.duplex },
   'D-2': { casing: FAMILY.superDuplex, impeller: FAMILY.superDuplex, wearParts: FAMILY.superDuplex },
 };
-
-/** Groups the class table does not govern (seal faces, elastomers, gaskets, packing). */
-const NON_METALLIC_GROUPS = new Set([
-  'ceramic', 'carbon', 'tungsten_carbide', 'elastomer', 'polymer', 'gasket',
-]);
 
 export type Api610Role = 'casing' | 'impeller' | 'wear_parts' | 'unclassified';
 

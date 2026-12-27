@@ -49,11 +49,12 @@ export function GeometryDashboard() {
             <section>
               <h3 className="text-sm font-medium text-zinc-300 mb-3">Models with Geometry Data ({withGeometry.length})</h3>
               <div className="grid gap-4">
-                {withGeometry.map(m => (
+                {withGeometry.map((m, i) => (
                   <Link
                     key={m.id}
                     to={`/geometry/models/${m.id}`}
-                    className="block p-5 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-600 transition-colors"
+                    style={{ '--i': i } as React.CSSProperties}
+                    className="anim-rise lift block p-5 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-600"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>

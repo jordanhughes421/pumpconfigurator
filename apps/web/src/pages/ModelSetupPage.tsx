@@ -11,6 +11,7 @@ import { ConstructionsSection } from '../components/ConstructionsSection';
 import { MiscItemsSection } from '../components/MiscItems';
 import { ModelHistory } from '../components/ModelHistory';
 import { DataSheetSetup } from '../components/DataSheetSetup';
+import { CertificationData } from '../components/CertificationData';
 import { DoeSection } from '../components/DoeSection';
 import { DocumentLinks, DocumentRef, type DocumentRow } from '../components/DocumentLinks';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
@@ -183,6 +184,7 @@ export function ModelSetupPage() {
       {view === 'hydraulics' && modelId && <HydraulicsSection modelId={modelId} />}
       {view === 'misc' && modelId && <MiscItemsSection modelId={modelId} />}
       {view === 'datasheets' && modelId && <DataSheetSetup modelId={modelId} />}
+      {view === 'certification' && modelId && <CertificationData modelId={modelId} onGoToParts={() => navigate({ search: searchFor('parts') })} />}
       {view === 'doe' && modelId && <DoeSection modelId={modelId} />}
       {view === 'history' && modelId && <ModelHistory modelId={modelId} onRestored={() => apiGet<PartsList>(base).then(setList).catch(() => {})} />}
       {view === 'constructions' && modelId && <ConstructionsSection modelId={modelId} onGoToParts={() => navigate({ search: searchFor('parts') })} />}
@@ -319,7 +321,7 @@ export function ModelSetupPage() {
   );
 }
 
-const VIEWS = [['parts', 'Parts and materials'], ['constructions', 'Constructions'], ['hydraulics', 'Impellers and volutes'], ['misc', 'Miscellaneous'], ['datasheets', 'Dimensions and data sheets'], ['doe', 'DOE compliance'], ['history', 'History']] as const;
+const VIEWS = [['parts', 'Parts and materials'], ['constructions', 'Constructions'], ['hydraulics', 'Impellers and volutes'], ['misc', 'Miscellaneous'], ['datasheets', 'Dimensions and data sheets'], ['certification', 'Certification data'], ['doe', 'DOE compliance'], ['history', 'History']] as const;
 
 function ModelTrail({ modelId, code, view }: { modelId?: string; code?: string; view?: string }) {
   return (

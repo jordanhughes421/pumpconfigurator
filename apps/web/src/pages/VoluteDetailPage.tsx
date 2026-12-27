@@ -8,11 +8,25 @@ import { apiGet } from '../lib/api';
 import { humanize } from '../lib/labels';
 import { DocumentLinks } from '../components/DocumentLinks';
 import { throatCount } from '@magnum-opus/shared';
-import { VolutePlanSketch } from '../components/geometry/Sketches';
+import { VolutePlanSketch, type VoluteSketchDims } from '../components/geometry/Sketches';
+import { useSettled } from '../lib/useSettled';
 import { GeometryEngineering } from '../components/geometry/GeometryEngineering';
 import { Inp, ModificationHistory, TestResults, nextModificationSeq } from '../components/geometry/GeometryRecords';
 import { ScalingLineage } from '../components/ScalingLineage';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
+
+/** The dimensions the sketch uses, from a volute record or the form it is edited in. */
+function voluteSketchDims(
+  v: { d3Mm?: unknown; a3Mm2?: unknown; b3Mm?: unknown; voluteType?: string | null; hasSplitter: boolean }, d2: number | null,
+): VoluteSketchDims {
+  return {
+    d3: Number(v.d3Mm) || null, a3: Number(v.a3Mm2) || null, b3: Number(v.b3Mm) || null,
+    throats: throatCount({ voluteType: v.voluteType ?? null, hasSplitter: v.hasSplitter }), d2,
+  };
+}
+
+/** Diameter of the impeller this volute was last tested with. */
+const testedD2 = (v: VoluteGeometry) => Number(v.testResults?.[0]?.impellerGeometry?.d2MaxMm) || null;
 
 export function VoluteDetailPage() {
   const u = useUnits();
@@ -96,11 +110,7 @@ export function VoluteDetailPage() {
           <h3 className="text-sm font-medium text-zinc-300 mb-1">Sketch</h3>
           <p className="text-xs text-zinc-500 mb-3">Drawn from the dimensions above, to scale, with the passage area growing evenly round the casing.</p>
           <div className="max-w-lg mx-auto">
-            <VolutePlanSketch g={{
-              d3: Number(volute.d3Mm) || null, a3: Number(volute.a3Mm2) || null, b3: Number(volute.b3Mm) || null,
-              throats: throatCount({ voluteType: volute.voluteType, hasSplitter: volute.hasSplitter }),
-              d2: Number(volute.testResults?.[0]?.impellerGeometry?.d2MaxMm) || null,
-            }} />
+            <VolutePlanSketch g={voluteSketchDims(volute, testedD2(volute))} />
           </div>
         </div>
       )}
@@ -149,6 +159,7 @@ function EditVoluteForm({ volute, onSave, onCancel }: {
     hasDiffuserVanes: volute.hasDiffuserVanes,
   });
   const [saving, setSaving] = useState(false);
+  const typed = useSettled(f);
   const set = (n: string, v: string | boolean) => setF(prev => ({ ...prev, [n]: v }));
 
   const submit = async (e: React.FormEvent) => {
@@ -183,6 +194,9 @@ function EditVoluteForm({ volute, onSave, onCancel }: {
         <Inp label="&delta; cutwater" q="length" name="deltaCwMm" value={f.deltaCwMm} onChange={set} type="number" />
         <Inp label="&theta; cutwater (&deg;)" name="thetaCwDeg" value={f.thetaCwDeg} onChange={set} type="number" />
         <Inp label="CW lip profile" name="cwLipProfile" value={f.cwLipProfile} onChange={set} />
+      </div>
+      <div className="mx-auto max-w-sm" data-testid="live-sketch">
+        <VolutePlanSketch g={voluteSketchDims(typed, testedD2(volute))} />
       </div>
       <div className="flex flex-wrap items-center gap-4">
         <label className="flex items-center gap-2 text-xs text-zinc-400">

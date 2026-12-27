@@ -192,6 +192,13 @@ export interface PredictOptions {
   doubleSuction?: boolean;
 }
 
+/** How much faster the water runs between the vane inlet edges than just before them (τ1). */
+export function inletBlockage(i: ImpellerDims): number {
+  return i.z && i.t1Mm && i.d1Mm && i.beta1ShroudDeg
+    ? 1 / Math.max(0.5, 1 - (i.z * i.t1Mm) / (Math.PI * i.d1Mm * Math.sin(rad(i.beta1ShroudDeg))))
+    : 1;
+}
+
 function inletState(i: ImpellerDims, flowM3s: number, speedRpm: number, doubleSuction: boolean) {
   if (!(i.d1Mm && i.d1Mm > 0)) return null;
   const hub = i.dHubMm ?? 0;
@@ -502,9 +509,7 @@ export function designChecks(i: ImpellerDims, v: VoluteDims | null, duty: CheckD
     });
 
     if (i.beta1ShroudDeg && i.beta1ShroudDeg > 0) {
-      const pitchBlock = i.z && i.t1Mm && i.d1Mm
-        ? 1 / Math.max(0.5, 1 - (i.z * i.t1Mm) / (Math.PI * i.d1Mm * Math.sin(rad(i.beta1ShroudDeg))))
-        : 1;
+      const pitchBlock = inletBlockage(i);
       const flowAngle = deg(Math.atan((inlet.c1m * pitchBlock) / inlet.u1));
       const incidence = i.beta1ShroudDeg - flowAngle;
       out.push({

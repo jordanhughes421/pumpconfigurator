@@ -84,19 +84,41 @@ export function usePop<T extends HTMLElement>(value: unknown): RefObject<T> {
   return ref;
 }
 
-/** Follow a number to its new value, counting instead of jumping. Starts at the value itself. */
-export function useCountTo(value: number, ms = 450): number {
-  const [shown, setShown] = useState(value);
-  const at = useRef(value);
+/** Between two values of the same shape; whatever has no in-between is the new value at once. */
+function between<T>(a: T, b: T, t: number): T {
+  if (typeof a === 'number' && typeof b === 'number') return (a + (b - a) * t) as T;
+  if (Array.isArray(a) && Array.isArray(b)) return (a.length === b.length ? b.map((v, i) => between(a[i], v, t)) : b) as T;
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, between((a as Record<string, unknown>)[k], v, t)])) as T;
+  }
+  return b;
+}
+
+/**
+ * Follow a set of numbers (dimensions, the points of a curve) to their new values, so a
+ * drawing reshapes instead of jumping. Starts at the values themselves, or at `from`.
+ */
+export function useMorph<T>(value: T, { from, ms = 450 }: { from?: T; ms?: number } = {}): T {
+  const [shown, setShown] = useState(from ?? value);
+  const at = useRef(shown);
+  const key = JSON.stringify(value);
   useEffect(() => {
-    const set = (v: number) => { at.current = v; setShown(v); };
-    // A page in the background gets no frames, so it must not be left on a number halfway
+    const set = (v: T) => { at.current = v; setShown(v); };
+    if (JSON.stringify(at.current) === key) return;
+    // A page in the background gets no frames, so it must not be left halfway
     if (document.hidden) { set(value); return; }
-    const stop = sweep(at.current, value, set, () => {}, ms);
+    const start = at.current;
+    const stop = sweep(0, 1, t => set(t === 1 ? value : between(start, value, t)), () => {}, ms);
     const sure = setTimeout(() => { stop(); set(value); }, ms + 150);
     return () => { stop(); clearTimeout(sure); };
-  }, [value, ms]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, ms]);
   return shown;
+}
+
+/** Follow a number to its new value, counting instead of jumping. Starts at the value itself. */
+export function useCountTo(value: number, ms = 450): number {
+  return useMorph(value, { ms });
 }
 
 /**

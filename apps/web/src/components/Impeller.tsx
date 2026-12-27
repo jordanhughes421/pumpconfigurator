@@ -19,16 +19,8 @@ function vane(k: number, r: number): string {
   return `M${pts.join('L')}`;
 }
 
-/**
- * The impeller as it is set now: it grows and shrinks inside its trim range
- * and turns in proportion to the speed (a real 1750 rpm would be a blur, so it
- * is slowed down). Decoration only; the numbers stand next to it.
- */
-export function LiveImpeller({ trimMm, minMm, maxMm, speedRpm, cavitating = false }: {
-  trimMm: number; minMm: number; maxMm: number; speedRpm: number;
-  /** The pump needs more NPSH than it gets: bubbles form at the eye */
-  cavitating?: boolean;
-}) {
+/** An impeller of radius r centred on 0,0, turning in proportion to the speed (a real 1750 rpm would be a blur, so it is slowed down). */
+export function Rotor({ r, speedRpm }: { r: number; speedRpm: number }) {
   const rotor = useRef<SVGGElement>(null);
   const spin = useRef<Animation | null>(null);
   useEffect(() => {
@@ -38,7 +30,25 @@ export function LiveImpeller({ trimMm, minMm, maxMm, speedRpm, cavitating = fals
     return () => a.cancel();
   }, []);
   useEffect(() => { if (spin.current) spin.current.playbackRate = Math.min(Math.max(speedRpm, 0) / 1750, 3); }, [speedRpm]);
+  return (
+    <g ref={rotor}>
+      <circle r={r} fill="#3b82f6" fillOpacity="0.14" stroke="#60a5fa" strokeWidth="1.5" />
+      {Array.from({ length: VANES }, (_, k) => <path key={k} d={vane(k, r)} fill="none" stroke="#93c5fd" strokeWidth="2.2" strokeLinecap="round" />)}
+      <circle r={r * EYE} fill="#18181b" stroke="#60a5fa" strokeWidth="1.2" />
+      <circle r="4" fill="#60a5fa" />
+    </g>
+  );
+}
 
+/**
+ * The impeller as it is set now: it grows and shrinks inside its trim range
+ * and turns with the speed. Decoration only; the numbers stand next to it.
+ */
+export function LiveImpeller({ trimMm, minMm, maxMm, speedRpm, cavitating = false }: {
+  trimMm: number; minMm: number; maxMm: number; speedRpm: number;
+  /** The pump needs more NPSH than it gets: bubbles form at the eye */
+  cavitating?: boolean;
+}) {
   if (!(maxMm > 0) || !(trimMm > 0)) return null;
   const R = 46;
   const r = Math.min((R * trimMm) / maxMm, R);
@@ -46,12 +56,7 @@ export function LiveImpeller({ trimMm, minMm, maxMm, speedRpm, cavitating = fals
     <svg viewBox="-50 -50 100 100" className="h-20 w-20 shrink-0" aria-hidden="true">
       <circle r={R} fill="none" stroke="#52525b" strokeWidth="1" strokeDasharray="3 3" />
       <circle r={(R * minMm) / maxMm} fill="none" stroke="#3f3f46" strokeWidth="1" strokeDasharray="2 4" />
-      <g ref={rotor}>
-        <circle r={r} fill="#3b82f6" fillOpacity="0.14" stroke="#60a5fa" strokeWidth="1.5" />
-        {Array.from({ length: VANES }, (_, k) => <path key={k} d={vane(k, r)} fill="none" stroke="#93c5fd" strokeWidth="2.2" strokeLinecap="round" />)}
-        <circle r={r * EYE} fill="#18181b" stroke="#60a5fa" strokeWidth="1.2" />
-        <circle r="4" fill="#60a5fa" />
-      </g>
+      <Rotor r={r} speedRpm={speedRpm} />
       {cavitating && Array.from({ length: 9 }, (_, i) => {
         const a = i * 2.4, d = r * (EYE + 0.06 + (i % 3) * 0.1);
         return (

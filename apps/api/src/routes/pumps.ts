@@ -1,6 +1,6 @@
 import { familyTypeProblem } from '@magnum-opus/shared';
 import { knownTypeCodes } from '../services/pumpTypes.js';
-import { Router, type NextFunction, type Response } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { validateSearchRequest } from '../middleware/validateRequest.js';
 import { findCandidates } from '../services/selectionEngine.js';
@@ -17,6 +17,7 @@ import { createConstruction, deleteConstruction, getConstructions, updateConstru
 import { getDoeSetup, setModelDoe, setSizeDoe } from '../services/doe.js';
 import { addDimension, getDataSheetSetup, removeDimension, setDataSheetFormats, setDimension } from '../services/dimensions.js';
 import { seesCost } from '../services/auth.js';
+import { copyWettedAreas, getCertificationData, setManufacturedInUs, setPartOrigin, setWettedArea } from '../services/certificationData.js';
 import { assignCurveSet } from '../services/curveSets.js';
 import { createMiscItem, deleteMiscItem, listMiscItems, updateMiscItem } from '../services/miscItems.js';
 import { compareModelRevisions, getModelHistory, recordRevision, restoreRevision } from '../services/modelRevisions.js';
@@ -423,6 +424,48 @@ router.delete('/models/:id/constructions/:constructionId', async (req, res, next
   try {
     await deleteConstruction(req.params.id, req.params.constructionId);
     res.json(await getConstructions(req.params.id));
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// --- Certification data of a model: wetted areas, part cost and origin (NSF 372, BABA) ---
+
+const sendCertificationData = async (req: Request<{ id: string }>, res: Response) =>
+  res.json(await getCertificationData(req.params.id, seesCost(req.user?.role)));
+
+// GET /api/pumps/models/:id/certification-data
+router.get('/models/:id/certification-data', async (req, res, next) => {
+  try { await sendCertificationData(req, res); } catch (err) { sendPartError(err, res, next); }
+});
+
+// PUT /api/pumps/models/:id/certification-data — { manufactured_in_us: true | false | null }
+router.put('/models/:id/certification-data', async (req, res, next) => {
+  try {
+    await setManufacturedInUs(req.params.id, req.body?.manufactured_in_us);
+    await sendCertificationData(req, res);
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// PUT /api/pumps/models/:id/certification-data/parts/:partId — { is_domestic?, component_cost? }
+router.put('/models/:id/certification-data/parts/:partId', async (req, res, next) => {
+  try {
+    await setPartOrigin(req.params.id, req.params.partId, req.body ?? {}, seesCost(req.user?.role));
+    await sendCertificationData(req, res);
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// PUT /api/pumps/models/:id/certification-data/sizes/:sizeId/areas/:componentKey — { wetted_area_cm2 } (null clears)
+router.put('/models/:id/certification-data/sizes/:sizeId/areas/:componentKey', async (req, res, next) => {
+  try {
+    await setWettedArea(req.params.id, req.params.sizeId, req.params.componentKey, req.body?.wetted_area_cm2);
+    await sendCertificationData(req, res);
+  } catch (err) { sendPartError(err, res, next); }
+});
+
+// POST /api/pumps/models/:id/certification-data/sizes/:sizeId/copy-areas — Fill the areas the other sizes lack
+router.post('/models/:id/certification-data/sizes/:sizeId/copy-areas', async (req, res, next) => {
+  try {
+    await copyWettedAreas(req.params.id, req.params.sizeId);
+    await sendCertificationData(req, res);
   } catch (err) { sendPartError(err, res, next); }
 });
 
