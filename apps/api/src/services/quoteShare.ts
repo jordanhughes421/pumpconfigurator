@@ -6,7 +6,7 @@
 // The pure functions at the top hold the rules; the functions below load and save.
 
 import { randomBytes } from 'node:crypto';
-import { prisma } from '../lib/prisma.js';
+import { currentCompanyId, prisma } from '../lib/prisma.js';
 import { ModelPartError } from './modelParts.js';
 import { recordError, sendNotice } from './errorMonitor.js';
 import { createOrderPack } from './orderPacks.js';
@@ -155,6 +155,8 @@ export async function removeShare(quoteId: string) {
   await prisma.quoteShare.deleteMany({ where: { quoteId: quote.id } });
 }
 
+export const LINK_NOT_ACTIVE = 'This link is not active. Ask your contact for a new one.';
+
 async function loadShared(token: unknown) {
   // One answer for a wrong, mistyped or switched-off address
   const share = isToken(token)
@@ -163,7 +165,7 @@ async function loadShared(token: unknown) {
   const quote = share?.quote;
   // The accepted revision stays on show; otherwise the latest issued one
   const rev = quote && (quote.revisions.find(r => quote.acceptedAt !== null && r.revision === quote.acceptedRevision) ?? quote.revisions[quote.revisions.length - 1]);
-  if (!share || !quote || !rev) throw new ModelPartError(404, 'This link is not active. Ask your contact for a new one.');
+  if (!share || !quote || !rev) throw new ModelPartError(404, LINK_NOT_ACTIVE);
   const snap = rev.snapshot as unknown as QuoteSnapshot;
   const until = validUntil(rev.issuedAt, snap.quote.validity_days);
   const state = offerState({
@@ -179,7 +181,7 @@ export async function getSharedQuote(token: unknown, count = true) {
   if (count) {
     await prisma.quoteShare.update({ where: { id: share.id }, data: { viewCount: { increment: 1 }, lastViewedAt: new Date() } });
   }
-  const company = await prisma.companySettings.findUnique({ where: { id: 'company' } });
+  const company = await prisma.companySettings.findUnique({ where: { id: currentCompanyId() } });
   return {
     company: { name: company?.name ?? null, contact_line: company?.contactLine ?? null, logo_data_url: company?.logoDataUrl ?? null },
     revision: rev.revision,

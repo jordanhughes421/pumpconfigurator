@@ -34,7 +34,7 @@ export async function listPumpTypes() {
 async function customType(code: string) {
   const upper = code.toUpperCase();
   if (isStandardType(upper)) throw new ModelPartError(403, `${upper} is a standard HI type and cannot be changed. Make a custom type from it instead.`);
-  const t = await prisma.customPumpType.findUnique({ where: { code: upper } });
+  const t = await prisma.customPumpType.findFirst({ where: { code: upper } });
   if (!t) throw new ModelPartError(404, `No custom pump type ${upper}`);
   return t;
 }
@@ -43,7 +43,7 @@ export async function createPumpType(body: unknown) {
   const parsed = parseCustomTypeInput(body);
   if ('error' in parsed) throw new ModelPartError(400, parsed.error);
   const { code, base_type_code, name, description } = parsed.value;
-  if (await prisma.customPumpType.findUnique({ where: { code } })) throw new ModelPartError(409, `${code} already exists`);
+  if (await prisma.customPumpType.findFirst({ where: { code } })) throw new ModelPartError(409, `${code} already exists`);
   const baseParts = await prisma.componentDefinition.findMany({
     where: { hiTypeCode: base_type_code },
     include: { materialOptions: { where: { modelId: null } }, propertyDefs: true },
@@ -80,7 +80,7 @@ export async function createPumpType(body: unknown) {
 
 export async function getPumpType(code: string) {
   const upper = code.toUpperCase();
-  const custom = await prisma.customPumpType.findUnique({ where: { code: upper } });
+  const custom = await prisma.customPumpType.findFirst({ where: { code: upper } });
   if (!custom && !isStandardType(upper)) throw new ModelPartError(404, `No pump type ${upper}`);
   const parts = await prisma.componentDefinition.findMany({
     where: { hiTypeCode: upper },
@@ -116,7 +116,7 @@ export async function updatePumpType(code: string, body: Record<string, unknown>
     data.name = name.slice(0, 100);
   }
   if (body.description !== undefined) data.description = typeof body.description === 'string' && body.description.trim() ? body.description.trim() : null;
-  await prisma.customPumpType.update({ where: { code: t.code }, data });
+  await prisma.customPumpType.updateMany({ where: { code: t.code }, data });
   return getPumpType(t.code);
 }
 
@@ -128,7 +128,7 @@ export async function deletePumpType(code: string) {
     const ids = (await tx.componentDefinition.findMany({ where: { hiTypeCode: t.code }, select: { id: true } })).map(p => p.id);
     await tx.componentMaterialOption.deleteMany({ where: { componentDefId: { in: ids } } });
     await tx.componentDefinition.deleteMany({ where: { hiTypeCode: t.code } });
-    await tx.customPumpType.delete({ where: { code: t.code } });
+    await tx.customPumpType.deleteMany({ where: { code: t.code } });
   });
 }
 

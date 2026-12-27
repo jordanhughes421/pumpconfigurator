@@ -1,4 +1,3 @@
-import { PrismaClient } from '@prisma/client';
 import { certifications } from './fixtures/certifications.js';
 import { sampleMaterials } from './fixtures/materials.js';
 import { samplePumpFamilies } from './fixtures/pumpFamilies.js';
@@ -18,29 +17,26 @@ import { v41ComponentDefinitions } from './fixtures/componentDefinitionsV41.js';
 import { expandedMaterials, expandedMaterialCertifications } from './fixtures/materialsExpanded.js';
 import { COMPONENT_MATERIAL_MAP_V41, COMPONENT_MATERIAL_MAP_LEGACY_ADDED } from './fixtures/componentMaterialOptionsV41.js';
 import { expandedPumpFamilies, expandedPerformanceCurves } from './fixtures/pumpFamiliesExpanded.js';
+import { MAIN_COMPANY, TEMPLATE_COMPANY, prisma, runInCompany, systemPrisma } from '../../src/lib/prisma.js';
 import { v41PropertyDefs } from './fixtures/componentPropertiesV41.js';
 
-const prisma = new PrismaClient();
+// Which company to load the fixtures into: the main one, or the sample catalog that new
+// companies start with a copy of (SEED_COMPANY=template, run before every deploy)
+const COMPANY = process.env.SEED_COMPANY === 'template' ? TEMPLATE_COMPANY : MAIN_COMPANY;
 
 async function seedCertifications() {
   console.log('Seeding certifications...');
   for (const cert of certifications) {
-    await prisma.certification.upsert({
-      where: { code: cert.code },
-      update: cert,
-      create: cert,
-    });
+    const { count } = await prisma.certification.updateMany({ where: { code: cert.code }, data: cert });
+    if (count === 0) await prisma.certification.create({ data: cert });
   }
 }
 
 async function seedMaterials() {
   console.log('Seeding sample materials...');
   for (const mat of [...sampleMaterials, ...expandedMaterials]) {
-    await prisma.material.upsert({
-      where: { materialCode: mat.materialCode },
-      update: mat,
-      create: mat,
-    });
+    const { count } = await prisma.material.updateMany({ where: { materialCode: mat.materialCode }, data: mat });
+    if (count === 0) await prisma.material.create({ data: mat });
   }
 }
 
@@ -107,26 +103,18 @@ async function seedPumpFamilies() {
 async function seedComponentDefinitions() {
   console.log('Seeding sample component definitions...');
   for (const comp of [...sampleComponentDefinitions, ...v41ComponentDefinitions]) {
-    await prisma.componentDefinition.upsert({
-      where: {
-        hiTypeCode_componentKey: {
-          hiTypeCode: comp.hiTypeCode,
-          componentKey: comp.componentKey,
-        },
-      },
-      update: comp,
-      create: comp,
-    });
+    const { count } = await prisma.componentDefinition.updateMany({ where: { hiTypeCode: comp.hiTypeCode, componentKey: comp.componentKey }, data: comp });
+    if (count === 0) await prisma.componentDefinition.create({ data: comp });
   }
 }
 
 async function seedMaterialCertifications() {
   console.log('Seeding sample material-certification mappings...');
   for (const mc of [...sampleMaterialCertifications, ...expandedMaterialCertifications]) {
-    const material = await prisma.material.findUnique({
+    const material = await prisma.material.findFirst({
       where: { materialCode: mc.materialCode },
     });
-    const certification = await prisma.certification.findUnique({
+    const certification = await prisma.certification.findFirst({
       where: { code: mc.certCode },
     });
 
@@ -227,8 +215,8 @@ async function seedComponentMaterialOptions() {
   }
   for (const [hiTypeCode, components] of Object.entries(materialMap)) {
     for (const [componentKey, entry] of Object.entries(components)) {
-      const compDef = await prisma.componentDefinition.findUnique({
-        where: { hiTypeCode_componentKey: { hiTypeCode, componentKey } },
+      const compDef = await prisma.componentDefinition.findFirst({
+        where: { hiTypeCode, componentKey },
       });
       if (!compDef) {
         console.warn(`  Skipping ${hiTypeCode}/${componentKey} (component not found)`);
@@ -236,7 +224,7 @@ async function seedComponentMaterialOptions() {
       }
 
       for (const mat of entry.materials) {
-        const material = await prisma.material.findUnique({
+        const material = await prisma.material.findFirst({
           where: { materialCode: mat.code },
         });
         if (!material) {
@@ -500,8 +488,8 @@ async function seedComponentProperties() {
   for (const [hiTypeCode, defs] of Object.entries({ ...corePropertyDefs, ...v41PropertyDefs })) {
     for (let i = 0; i < defs.length; i++) {
       const [componentKey, propertyKey, displayName, unit, dataType] = defs[i];
-      const compDef = await prisma.componentDefinition.findUnique({
-        where: { hiTypeCode_componentKey: { hiTypeCode, componentKey } },
+      const compDef = await prisma.componentDefinition.findFirst({
+        where: { hiTypeCode, componentKey },
       });
       if (!compDef) continue; // Component doesn't exist for this HI type — skip
 
@@ -610,11 +598,11 @@ async function main() {
   await logCounts();
 }
 
-main()
+runInCompany(COMPANY, main)
   .catch((e) => {
     console.error('Seed failed:', e);
     process.exit(1);
   })
   .finally(async () => {
-    await prisma.$disconnect();
+    await systemPrisma.$disconnect();
   });
