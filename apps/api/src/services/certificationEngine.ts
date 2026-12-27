@@ -44,7 +44,7 @@ export async function getCertificationConstraints(certCode: string): Promise<{
   motor_constraints: MotorConstraint[];
   baseplate_constraints: BaseplateConstraint[];
 } | null> {
-  const cert = await prisma.certification.findUnique({
+  const cert = await prisma.certification.findFirst({
     where: { code: certCode },
     include: {
       motorConstraints: true,

@@ -1,6 +1,6 @@
-import { PrismaClient } from '@prisma/client';
+import { MAIN_COMPANY, TEMPLATE_COMPANY, prisma, runInCompany, systemPrisma } from '../src/lib/prisma.js';
+import { deleteCompany } from '../src/services/companies.js';
 
-const prisma = new PrismaClient();
 const API_BASE = `http://localhost:${process.env.API_PORT || 3001}`;
 
 interface TableCheck {
@@ -1723,7 +1723,7 @@ async function verifyConstructions(): Promise<boolean> {
     } else fail(`comparing revisions failed (status ${res.status}, delete ${del.status})`);
 
     // A pattern of pump type, item and material repeats across models of one type
-    const hadOverride = await prisma.numberingScheme.findUnique({ where: { scope: 'OH2' } });
+    const hadOverride = await prisma.numberingScheme.findFirst({ where: { scope: 'OH2' } });
     if (!hadOverride) {
       res = await send(`${API_BASE}/api/numbering/schemes/OH2`, 'PUT', { segments: TYPE_PATTERN, separator: '-' });
       if (res.ok) pass('a pattern of pump type, item code and material code is accepted');
@@ -1890,7 +1890,7 @@ async function verifyAuth(): Promise<boolean> {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-  if ((await prisma.appUser.count()) > 0) {
+  if ((await prisma.appUser.count({ where: { companyId: MAIN_COMPANY } })) > 0) {
     console.log('SKIP  this database already has users, so sign-in is not exercised here');
     return true;
   }
@@ -1906,8 +1906,8 @@ async function verifyAuth(): Promise<boolean> {
     body = await res.json() as any;
     const admin = body.token as string;
     const second = await call('/api/auth/setup', 'POST', { name: 'Other', email: 'other@verify.invalid', password: 'verify-other-pass' });
-    if (weak.status === 400 && res.status === 201 && body.user?.role === 'admin' && second.status === 409) {
-      pass('the first account becomes the admin, needs a real password, and setup cannot be run twice');
+    if (weak.status === 400 && res.status === 201 && body.user?.role === 'admin' && second.status === 403) {
+      pass('the first account becomes the admin, needs a real password, and a second one needs the claim code');
     } else fail(`setup failed (status ${res.status}, weak ${weak.status}, second ${second.status})`);
 
     const anonymous = await call('/api/projects', 'GET');
@@ -1962,6 +1962,118 @@ async function verifyAuth(): Promise<boolean> {
   return allPassed;
 }
 
+/** Every company table is protected, and two companies that sign up cannot reach each other. */
+async function verifyCompanies(): Promise<boolean> {
+  console.log('=== Companies ===\n');
+  let allPassed = true;
+  const check = (ok: boolean, msg: string, detail: unknown = '') => {
+    console.log(ok ? `PASS  ${msg}` : `FAIL  ${msg} ${JSON.stringify(detail)}`);
+    if (!ok) allPassed = false;
+  };
+  const call = async (method: string, path: string, token?: string, body?: unknown) => {
+    const res = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json().catch(() => null) as any };
+  };
+
+  // A table added later without a company would be shared by everyone
+  const open = await systemPrisma.$queryRaw<{ t: string }[]>`
+    SELECT c.relname::text AS t FROM pg_class c
+    WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind = 'r'
+      AND c.relname NOT IN ('_prisma_migrations', 'company', 'app_user', 'app_session', 'app_invite', 'error_group', 'monitoring_settings')
+      AND NOT (c.relrowsecurity AND EXISTS (SELECT 1 FROM pg_policies p WHERE p.tablename = c.relname AND p.policyname = 'company_rows')
+        AND EXISTS (SELECT 1 FROM information_schema.columns i WHERE i.table_name = c.relname AND i.column_name = 'company_id' AND i.is_nullable = 'NO'))`;
+  check(open.length === 0, 'every company table has row level security', open);
+
+  // Transactions: both forms stay in the company and undo everything on a failure
+  const mark = '__verify_company__';
+  await prisma.$transaction([
+    prisma.project.create({ data: { name: mark } }),
+    prisma.project.create({ data: { id: 'not-unique', name: mark } }),
+    prisma.project.create({ data: { id: 'not-unique', name: mark } }),
+  ]).catch(() => null);
+  await prisma.$transaction(async tx => { await tx.project.create({ data: { name: mark } }); throw new Error('undo'); }).catch(() => null);
+  check(await prisma.project.count({ where: { name: mark } }) === 0, 'a failed transaction leaves nothing behind');
+  await prisma.$transaction([prisma.project.create({ data: { name: mark } })]);
+  const elsewhere = await runInCompany(TEMPLATE_COMPANY, async () => [
+    await prisma.project.count({ where: { name: mark } }),
+    (await prisma.project.updateMany({ where: { name: mark }, data: { name: 'x' } })).count,
+    (await prisma.$transaction(async tx => (await tx.project.deleteMany({ where: { name: mark } })).count)),
+    Number((await prisma.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM project WHERE name = ${mark}`)[0].n),
+  ]);
+  check(elsewhere.every(n => n === 0), 'queries, raw SQL and transactions of one company miss the rows of another', elsewhere);
+  await prisma.project.deleteMany({ where: { name: mark } });
+
+  if (await runInCompany(TEMPLATE_COMPANY, () => prisma.pumpFamily.count()) === 0) {
+    console.log('SKIP  sign-up needs the sample catalog: run the seed:template script');
+    return allPassed;
+  }
+  const mails = ['a', 'b', 'c'].map(x => `${x}-${Date.now()}@verify.invalid`);
+  const companies: string[] = [];
+  try {
+    const [a, b] = [
+      await call('POST', '/api/auth/signup', undefined, { company: 'Verify A', name: 'A', email: mails[0], password: 'verify-pass-a' }),
+      await call('POST', '/api/auth/signup', undefined, { company: 'Verify B', name: 'B', email: mails[1], password: 'verify-pass-b' }),
+    ];
+    if (a.status !== 201 || b.status !== 201) { check(false, 'sign-up', [a, b]); return allPassed; }
+    companies.push(a.body.user.company.id, b.body.user.company.id);
+    const A = a.body.token as string;
+    const B = b.body.token as string;
+
+    const catalog = await runInCompany(TEMPLATE_COMPANY, () => prisma.componentMaterialOption.count());
+    const own = await Promise.all(companies.map(id => runInCompany(id, () => prisma.componentMaterialOption.count())));
+    check(a.body.user.role === 'admin' && !a.body.user.runs_site && own.every(n => n === catalog), 'whoever signs up is the admin of a company with its own sample catalog', { own, catalog });
+
+    // Both at once, so a mix-up between requests would show
+    const [da, db] = await Promise.all([call('POST', '/api/demo', A, {}), call('POST', '/api/demo', B, {})]);
+    const d = db.body;
+    const family = (await runInCompany(companies[1], () => prisma.pumpFamily.findFirstOrThrow())).id;
+    const tries: [string, string, unknown?][] = [
+      ['GET', `/api/projects/${d.project_id}`], ['PUT', `/api/projects/${d.project_id}`, { name: 'taken' }], ['DELETE', `/api/projects/${d.project_id}`],
+      ['POST', `/api/projects/${d.project_id}/duplicate`, { name: 'copy' }],
+      ['GET', `/api/configurations/${d.configuration_id}`], ['PUT', `/api/configurations/${d.configuration_id}`, { tag_number: 'X' }],
+      ['GET', `/api/configurations/${d.configuration_id}/price`], ['GET', `/api/configurations/${d.configuration_id}/bom`],
+      ['GET', `/api/quotes/${d.quote_id}`], ['DELETE', `/api/quotes/${d.quote_id}`], ['POST', `/api/quotes/${d.quote_id}/issue`, {}],
+      ['PUT', `/api/quotes/${d.quote_id}/share`, {}], ['GET', `/api/pumps/families/${family}`], ['DELETE', `/api/pumps/families/${family}`],
+      ['PUT', `/api/auth/users/${b.body.user.id}`, { password: 'taken-over-1' }], ['GET', '/api/errors'],
+    ];
+    const reached: string[] = [];
+    for (const [method, path, body] of tries) {
+      const r = await call(method, path, A, body);
+      if (r.status !== 404 && r.status !== 403) reached.push(`${method} ${path} ${r.status}`);
+    }
+    check(da.status < 300 && db.status < 300 && reached.length === 0, `one company gets nowhere with another's ids (${tries.length} requests)`, reached);
+    const list = await call('GET', '/api/projects', A);
+    const kept = await call('GET', `/api/projects/${d.project_id}`, B);
+    check(list.body.length === 1 && list.body[0].id === da.body.project_id && kept.status === 200, 'each company lists only its own projects, and they are intact', list.body);
+
+    const links = await Promise.all([da, db].map(x => call('GET', `/api/public/quotes/${x.body.share_token}`)));
+    check(links.every((l, i) => l.status === 200 && l.body.company.name === ['Verify A', 'Verify B'][i]), 'a customer link opens without an account and shows its own company', links.map(l => l.body?.company));
+
+    const invite = await call('POST', '/api/auth/invites', B, { email: mails[2], role: 'engineering' });
+    const joined = await call('POST', `/api/auth/join/${invite.body.token}`, undefined, { name: 'C', password: 'verify-pass-c' });
+    const again = await call('POST', `/api/auth/join/${invite.body.token}`, undefined, { name: 'D', password: 'verify-pass-d' });
+    const C = joined.body.token as string;
+    const cReads = await call('GET', `/api/projects/${d.project_id}`, C);
+    const cInvites = await call('POST', '/api/auth/invites', C, { email: 'x@verify.invalid', role: 'admin' });
+    const aTeam = await call('GET', '/api/auth/users', A);
+    check(joined.status === 201 && joined.body.user.role === 'engineering' && joined.body.user.company.id === companies[1] && again.status === 404
+      && cReads.status === 200 && cInvites.status === 403 && aTeam.body.users.length === 1,
+    'an invitation works once, for its own company and role, and only admins invite', { joined, again, cInvites });
+  } finally {
+    await systemPrisma.appUser.deleteMany({ where: { email: { in: mails } } });
+    for (const id of companies) {
+      await systemPrisma.$transaction(async tx => {
+        await deleteCompany(tx, id);
+      });
+    }
+  }
+  return allPassed;
+}
+
 async function main() {
   console.log('=== Magnum Opus Verification ===\n');
 
@@ -1988,6 +2100,8 @@ async function main() {
   const dataSheetsPassed = await verifyDataSheets();
   console.log();
   const authPassed = await verifyAuth();
+  console.log();
+  const companiesPassed = await verifyCompanies();
 
   console.log('\n=== Results ===');
   console.log(`Phase 1: ${phase1Passed ? 'PASS' : 'FAIL'}`);
@@ -2002,8 +2116,9 @@ async function main() {
   console.log(`Constructions: ${constructionsPassed ? 'PASS' : 'FAIL'}`);
   console.log(`Dimensions and data sheets: ${dataSheetsPassed ? 'PASS' : 'FAIL'}`);
   console.log(`Sign-in and roles: ${authPassed ? 'PASS' : 'FAIL'}`);
+  console.log(`Companies: ${companiesPassed ? 'PASS' : 'FAIL'}`);
 
-  if (phase1Passed && phase2Passed && phase3Passed && phase4Passed && phase5Passed && phase6Passed && coveragePassed && modelPartsPassed && hydraulicsPassed && constructionsPassed && dataSheetsPassed && authPassed) {
+  if (phase1Passed && phase2Passed && phase3Passed && phase4Passed && phase5Passed && phase6Passed && coveragePassed && modelPartsPassed && hydraulicsPassed && constructionsPassed && dataSheetsPassed && authPassed && companiesPassed) {
     console.log('\nAll checks passed.');
     process.exit(0);
   } else {
@@ -2012,11 +2127,11 @@ async function main() {
   }
 }
 
-main()
+runInCompany(MAIN_COMPANY, main)
   .catch((e) => {
     console.error('Verification failed:', e);
     process.exit(1);
   })
   .finally(async () => {
-    await prisma.$disconnect();
+    await systemPrisma.$disconnect();
   });

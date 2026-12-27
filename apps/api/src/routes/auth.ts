@@ -2,11 +2,16 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { ReportLimiter } from '../services/errorMonitor.js';
 import { tokenOf } from '../middleware/auth.js';
 import { ModelPartError } from '../services/modelParts.js';
-import { AREA_ROLES, ROLE_LABELS, anyUsers, createUser, listUsers, login, logout, setupFirstAdmin, updateUser, userForToken } from '../services/auth.js';
+import {
+  AREA_ROLES, ROLE_LABELS, acceptInvite, appIsOpen, claimMainCompany, claimOpen, createInvite, createUser, deleteInvite,
+  getInvite, listUsers, login, logout, signUp, signUpOpen, updateUser, userForToken,
+} from '../services/auth.js';
 
 const router: Router = Router();
 // Per address, on top of the per-email wait in login(): stops one machine trying many emails
 const attempts = new ReportLimiter(20, 60_000);
+// A new company copies the whole sample catalog, so one address gets only a few
+const signUps = new ReportLimiter(5, 60 * 60_000);
 function limited(req: Request, res: Response, next: NextFunction) {
   if (attempts.allow(req.ip || 'unknown')) { next(); return; }
   res.status(429).json({ error: 'Too many attempts. Wait a minute and try again.' });
@@ -23,19 +28,38 @@ function fail(err: unknown, res: Response, next: NextFunction) {
 // GET /api/auth/status — Whether sign-in is set up, and who is signed in
 router.get('/status', async (req, res, next) => {
   try {
-    const setUp = await anyUsers();
     res.json({
-      sign_in_required: setUp,
-      user: setUp ? await userForToken(tokenOf(req)) : null,
+      sign_in_required: !(await appIsOpen()),
+      sign_up_open: signUpOpen(),
+      claim_open: await claimOpen(),
+      user: await userForToken(tokenOf(req)),
       roles: ROLE_LABELS,
       areas: AREA_ROLES,
     });
   } catch (err) { fail(err, res, next); }
 });
 
-// POST /api/auth/setup — { name, email, password } create the first admin; turns sign-in on
+// POST /api/auth/signup — { company, name, email, password } a new company with this person as its admin
+router.post('/signup', limited, async (req, res, next) => {
+  try {
+    if (!signUps.allow(req.ip || 'unknown')) { res.status(429).json({ error: 'Too many new accounts from here. Try again in an hour.' }); return; }
+    res.status(201).json(await signUp(req.body ?? {}));
+  } catch (err) { fail(err, res, next); }
+});
+
+// GET /api/auth/join/:token — Who the invitation is for
+router.get('/join/:token', limited, async (req, res, next) => {
+  try { res.json(await getInvite(String(req.params.token))); } catch (err) { fail(err, res, next); }
+});
+
+// POST /api/auth/join/:token — { name, password } accept the invitation
+router.post('/join/:token', limited, async (req, res, next) => {
+  try { res.status(201).json(await acceptInvite(String(req.params.token), req.body ?? {})); } catch (err) { fail(err, res, next); }
+});
+
+// POST /api/auth/setup — { name, email, password, claim_code } the first admin of the main company
 router.post('/setup', limited, async (req, res, next) => {
-  try { res.status(201).json(await setupFirstAdmin(req.body ?? {})); } catch (err) { fail(err, res, next); }
+  try { res.status(201).json(await claimMainCompany(req.body ?? {})); } catch (err) { fail(err, res, next); }
 });
 
 // POST /api/auth/login — { email, password }
@@ -62,10 +86,27 @@ router.get('/users', async (req, res, next) => {
 // POST /api/auth/users — { name, email, password, role } (admin)
 router.post('/users', async (req, res, next) => {
   try {
-    if (!(await anyUsers())) { res.status(409).json({ error: 'Create the first admin account first' }); return; }
     if (req.user?.role !== 'admin') { res.status(403).json({ error: 'Only an admin can add users' }); return; }
     await createUser(req.body ?? {});
     res.status(201).json(await listUsers());
+  } catch (err) { fail(err, res, next); }
+});
+
+// POST /api/auth/invites — { email, role } (admin). The token is in this answer only.
+router.post('/invites', async (req, res, next) => {
+  try {
+    if (req.user?.role !== 'admin') { res.status(403).json({ error: 'Only an admin can invite people' }); return; }
+    const token = await createInvite(req.body ?? {}, req.user.name);
+    res.status(201).json({ token, ...(await listUsers()) });
+  } catch (err) { fail(err, res, next); }
+});
+
+// DELETE /api/auth/invites/:id — Withdraw an invitation (admin)
+router.delete('/invites/:id', async (req, res, next) => {
+  try {
+    if (req.user?.role !== 'admin') { res.status(403).json({ error: 'Only an admin can withdraw an invitation' }); return; }
+    await deleteInvite(req.params.id);
+    res.json(await listUsers());
   } catch (err) { fail(err, res, next); }
 });
 

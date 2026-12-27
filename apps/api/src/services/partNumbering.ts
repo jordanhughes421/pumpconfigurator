@@ -181,10 +181,10 @@ function toScheme(row: { segments: unknown; separator: string }): Scheme {
 /** The scheme that applies to an HI type: its own, else the default, else the built-in one. */
 export async function resolveScheme(hiTypeCode?: string | null) {
   if (hiTypeCode) {
-    const own = await prisma.numberingScheme.findUnique({ where: { scope: hiTypeCode } });
+    const own = await prisma.numberingScheme.findFirst({ where: { scope: hiTypeCode } });
     if (own) return { scope: own.scope, source: 'pump_type' as const, scheme: toScheme(own), nextSequence: own.nextSequence };
   }
-  const def = await prisma.numberingScheme.findUnique({ where: { scope: DEFAULT_SCOPE } });
+  const def = await prisma.numberingScheme.findFirst({ where: { scope: DEFAULT_SCOPE } });
   if (def) return { scope: def.scope, source: 'default' as const, scheme: toScheme(def), nextSequence: def.nextSequence };
   return { scope: DEFAULT_SCOPE, source: 'built_in' as const, scheme: BUILT_IN_SCHEME, nextSequence: 1 };
 }
@@ -204,11 +204,9 @@ export async function listSchemes() {
 }
 
 export async function saveScheme(scope: string, scheme: Scheme) {
-  await prisma.numberingScheme.upsert({
-    where: { scope },
-    create: { scope, segments: scheme.segments as object[], separator: scheme.separator },
-    update: { segments: scheme.segments as object[], separator: scheme.separator },
-  });
+  const data = { segments: scheme.segments as object[], separator: scheme.separator };
+  const saved = await prisma.numberingScheme.updateMany({ where: { scope }, data });
+  if (saved.count === 0) await prisma.numberingScheme.create({ data: { scope, ...data } });
 }
 
 export async function deleteScheme(scope: string) {
@@ -320,8 +318,9 @@ export async function generatePartNumbers(
     let sequence = resolved.nextSequence;
     if (usesSequence) {
       // Reserve the run of numbers; the row exists because a sequence scheme must be saved
+      const { id } = await tx.numberingScheme.findFirstOrThrow({ where: { scope: resolved.scope }, select: { id: true } });
       const row = await tx.numberingScheme.update({
-        where: { scope: resolved.scope },
+        where: { id },
         data: { nextSequence: { increment: todo.length } },
       });
       sequence = row.nextSequence - todo.length;

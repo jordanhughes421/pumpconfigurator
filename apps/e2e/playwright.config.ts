@@ -29,8 +29,19 @@ export default defineConfig({
   ],
   webServer: process.env.E2E_WEB_URL ? undefined : [
     {
+      // Most tests work without an account, on the main company
       command: 'pnpm --filter @magnum-opus/api start',
+      env: { SIGN_IN: 'off' },
       url: `${API_URL}/api/health`,
+      reuseExistingServer: true,
+      timeout: 60_000,
+      cwd: '../..',
+    },
+    {
+      // The same API with sign-in on, as on the live site; accounts.spec.ts sends the web app here
+      command: 'pnpm --filter @magnum-opus/api start',
+      env: { SIGN_IN: 'on', PORT: '3002' },
+      url: 'http://localhost:3002/api/health',
       reuseExistingServer: true,
       timeout: 60_000,
       cwd: '../..',

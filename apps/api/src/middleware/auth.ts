@@ -1,11 +1,12 @@
 import type { NextFunction, Request, Response } from 'express';
-import { anyUsers, normalizePath, refusal, userForToken, type SessionUser } from '../services/auth.js';
+import { runInCompany, MAIN_COMPANY } from '../lib/prisma.js';
+import { appIsOpen, normalizePath, refusal, userForToken, type SessionUser } from '../services/auth.js';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
-      /** The signed-in person; undefined while sign-in is not set up yet */
+      /** The signed-in person; undefined only where sign-in is off (SIGN_IN=off) */
       user?: SessionUser;
     }
   }
@@ -16,24 +17,27 @@ export function tokenOf(req: Request): string | null {
   return header.startsWith('Bearer ') ? header.slice(7).trim() : null;
 }
 
+/** Work without a session: signing in and up, invitations, and reporting a crash on those screens. */
+const isOpenPath = (path: string) =>
+  ['/api/auth/status', '/api/auth/login', '/api/auth/setup', '/api/auth/signup', '/api/errors/report'].includes(path) || path.startsWith('/api/auth/join/');
+
 /**
- * Applied to every /api route. While no user exists the app is open. After that a
- * request needs a valid session, and a write needs a role that may change that area.
+ * Applied to every /api route. A request needs a valid session, a write needs a role that
+ * may change that area, and everything after this runs on the data of the person's company.
  */
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   try {
     // Lower case, as Express routes it; otherwise /API/Settings would skip the settings rule
     const path = normalizePath(req.originalUrl);
     // A customer link is opened by people without an account; its token is the key
-    if (req.method === 'OPTIONS' || path === '/api/health' || path.startsWith('/api/public/') || !(await anyUsers())) { next(); return; }
+    if (req.method === 'OPTIONS' || path === '/api/health' || path.startsWith('/api/public/')) { next(); return; }
     const user = await userForToken(tokenOf(req));
     if (user) req.user = user;
-    // Signing in, and asking whether sign-in is needed, work without a session
-    // So does reporting a problem: a crash on the sign-in screen should still be recorded
-    if (path === '/api/auth/status' || path === '/api/auth/login' || path === '/api/auth/setup' || path === '/api/errors/report') { next(); return; }
+    if (!user && await appIsOpen()) { runInCompany(MAIN_COMPANY, next); return; }
+    if (isOpenPath(path)) { next(); return; }
     if (!user) { res.status(401).json({ error: 'Sign in to continue', code: 'SIGN_IN' }); return; }
     const why = refusal(user.role, req.method, path);
     if (why) { res.status(403).json({ error: why, code: 'ROLE' }); return; }
-    next();
+    runInCompany(user.company.id, next);
   } catch (err) { next(err); }
 }

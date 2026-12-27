@@ -50,6 +50,22 @@ The seed loads the reference catalog (pump families, sizes, curves, components, 
 
 It does not run on ordinary deploys. To reseed after catalog fixtures change, set `SEED_ON_DEPLOY=true` on the API service and deploy; the pre-deploy step then runs the seed after `prisma migrate deploy`. Remove the variable afterward so later deploys skip it.
 
+The sample catalog is seeded separately (`seed:template`, on every deploy) into a company of its own that nobody signs in to. Each company that signs up starts with a copy of it, and later changes to the fixtures reach new companies only.
+
+## Company data
+
+Every company account has its own catalog, prices, projects and quotes. The database enforces this with row level security: each company table has a `company_id` and the policy `company_rows`, and the API names the company with every statement (`apps/api/src/lib/prisma.ts`).
+
+- The policies do not bind the owner of the tables, so the API takes on the role `<database>_app`, which the migration creates. Where the database user may not create roles, the policies are forced on the owner instead. The API refuses all company queries when neither holds.
+- With forced policies, a plain `pg_dump` by the owner stops with an error. Use `PGOPTIONS="-c app.all_companies=on" pg_dump --enable-row-security ...`.
+- A migration that reads or changes rows of a company table starts with `SELECT set_config('app.all_companies', 'on', false);` and names the `company_id` of rows it inserts.
+
+Settings of the API service:
+
+- `SIGN_UP=off` stops new companies from making an account. Invitations keep working.
+- `CLAIM_CODE` (12 characters or more) lets the owner of the data from before accounts existed take it over at `/claim`. It works only while that company has no account; remove it afterwards.
+- `SIGN_IN=off` opens the main company without an account. It is for development and tests only; never set it here.
+
 ## Local development
 
 Root API/database settings are documented in `.env.example`. The frontend API URL is documented in `apps/web/.env.example`.

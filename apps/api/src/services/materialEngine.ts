@@ -289,7 +289,7 @@ async function applyCertFilter(
 
     default: {
       // Fallback: check if cert is material-constraining in DB
-      const cert = await prisma.certification.findUnique({ where: { code: certCode } });
+      const cert = await prisma.certification.findFirst({ where: { code: certCode } });
       if (!cert || !cert.isMaterialConstraining || cert.isDocumentationOnly) return materials;
       return filterByCertification(materials, certCode);
     }
@@ -305,7 +305,7 @@ async function filterByCertification(
   materials: MaterialOption[],
   certCode: string
 ): Promise<MaterialOption[]> {
-  const cert = await prisma.certification.findUnique({ where: { code: certCode } });
+  const cert = await prisma.certification.findFirst({ where: { code: certCode } });
   if (!cert) return materials;
 
   const materialIds = materials.map(m => m.id);

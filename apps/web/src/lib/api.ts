@@ -68,7 +68,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export function apiGet<T>(path: string): Promise<T> { return request<T>('GET', path); }
 export function apiPost<T>(path: string, body: unknown): Promise<T> { return request<T>('POST', path, body); }
 export function apiPut<T>(path: string, body: unknown): Promise<T> { return request<T>('PUT', path, body); }
-export function apiDelete(path: string): Promise<void> { return request<void>('DELETE', path); }
+export function apiDelete<T = void>(path: string): Promise<T> { return request<T>('DELETE', path); }
 
 /** Fetch a file from the API with the session and save it under the name the server gives. */
 export async function apiDownload(path: string): Promise<void> {
