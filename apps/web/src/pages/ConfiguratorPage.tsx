@@ -1,5 +1,5 @@
 import { PumpPageTabs } from '../components/PumpPageTabs';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { useConfigurationStore, type ValidationResult } from '../stores/configurationStore';
 import { useProjectStore } from '../stores/projectStore';
@@ -11,6 +11,7 @@ import { BaseplateTab } from '../components/BaseplateTab';
 import { ComplianceTab, SEAL_TYPE_LABELS } from '../components/ComplianceTab';
 import { SpecialRequests } from '../components/SpecialRequests';
 import { useSalesView } from '../stores/viewModeStore';
+import { reducedMotion, useEnter } from '../lib/motion';
 import { useUnits } from '../lib/units';
 import { humanize, count } from '../lib/labels';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
@@ -48,6 +49,13 @@ export function ConfiguratorPage() {
     const t = setTimeout(() => { validate(config.id).catch(() => {}); }, 600);
     return () => clearTimeout(t);
   }, [config, configId, certKey, revision, validate]);
+
+  const lastIndex = useRef(TABS.indexOf(activeTab));
+  const content = useEnter<HTMLDivElement>(activeTab, () => {
+    const now = TABS.indexOf(activeTab), forward = now > lastIndex.current;
+    lastIndex.current = now;
+    return { x: forward ? 12 : -12 };
+  });
 
   if (loading || !config) {
     return <p className="text-zinc-500 text-sm">Loading configuration...</p>;
@@ -133,27 +141,18 @@ export function ConfiguratorPage() {
       {(!simple || certs.length > 0 || activeTab === 'Compliance') && <CertificationBar projectId={projectId!} activeCerts={certs} />}
 
       {/* Steps: name, state and what was chosen. All five fit a phone. */}
-      <div role="navigation" aria-label="Configuration steps" className="mt-3 grid grid-cols-5 border-b border-zinc-800">
+      <div role="navigation" aria-label="Configuration steps" className="relative mt-3 grid grid-cols-5 border-b border-zinc-800">
         {TABS.map((tab, i) => (
           <button
             key={tab}
             aria-current={activeTab === tab ? 'step' : undefined}
             onClick={() => setActiveTab(tab)}
             title={steps[tab].done ? `${tab}: done` : `${tab}: ${steps[tab].hint}`}
-            className={`min-w-0 flex flex-col items-center gap-1 px-0.5 py-2 text-[11px] font-medium border-b-2 transition-colors sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-x-2 sm:gap-y-0 sm:px-3 sm:text-left sm:text-sm ${
-              activeTab === tab
-                ? 'border-blue-500 text-blue-400'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200'
+            className={`min-w-0 flex flex-col items-center gap-1 px-0.5 py-2 text-[11px] font-medium sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-x-2 sm:gap-y-0 sm:px-3 sm:text-left sm:text-sm ${
+              activeTab === tab ? 'text-blue-400' : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            <span
-              aria-hidden="true"
-              className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] leading-none ${
-                steps[tab].done ? 'bg-green-700 text-green-100' : 'border border-zinc-600 text-zinc-400'
-              }`}
-            >
-              {steps[tab].done ? '\u2713' : i + 1}
-            </span>
+            <StepDot done={steps[tab].done} number={i + 1} />
             <span className="max-w-full truncate">
               {tab}
               <span className="sr-only">{steps[tab].done ? ' (done)' : ' (to do)'}</span>
@@ -161,10 +160,12 @@ export function ConfiguratorPage() {
             <span className="col-start-2 max-sm:hidden truncate text-xs font-normal text-zinc-500">{chosen[tab] ?? 'Not chosen'}</span>
           </button>
         ))}
+        {/* One marker that slides to the open step */}
+        <span aria-hidden="true" className="absolute -bottom-px left-0 h-0.5 w-1/5 bg-blue-500 transition-transform duration-200 ease-out" style={{ transform: `translateX(${tabIndex * 100}%)` }} />
       </div>
 
-      {/* Tab content */}
-      <div className="mt-4">
+      {/* Tab content: slides in from the side it is on */}
+      <div ref={content} className="mt-4">
         {activeTab === 'Hydraulic' && <HydraulicTab config={config} />}
         {activeTab === 'Materials' && <MaterialsTab config={config} certs={certs} />}
         {/* A new configuration has no saved materials until the Materials tab applies the
@@ -228,6 +229,29 @@ export function ConfiguratorPage() {
         )}
       </div>
     </div>
+  );
+}
+
+/** The number of a step, or its tick. The tick pops in when the step is finished while you watch. */
+function StepDot({ done, number }: { done: boolean; number: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const was = useRef(done);
+  useEffect(() => {
+    if (done && !was.current && !reducedMotion()) {
+      ref.current?.animate([{ transform: 'scale(.4)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
+    }
+    was.current = done;
+  }, [done]);
+  return (
+    <span
+      ref={ref}
+      aria-hidden="true"
+      className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] leading-none transition-colors ${
+        done ? 'bg-green-700 text-green-100' : 'border border-zinc-600 text-zinc-400'
+      }`}
+    >
+      {done ? '\u2713' : number}
+    </span>
   );
 }
 

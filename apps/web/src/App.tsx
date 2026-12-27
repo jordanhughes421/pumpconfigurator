@@ -18,6 +18,7 @@ import { SimilarDesignsPage } from './pages/SimilarDesignsPage';
 import { ConfirmHost } from './components/ConfirmDialog';
 import { NetStatus } from './components/NetStatus';
 import { useViewMode } from './stores/viewModeStore';
+import { useEnter } from './lib/motion';
 import { AppMenu } from './components/AppMenu';
 import { GlobalSearch } from './components/GlobalSearch';
 import { AuthGate, UserMenu } from './components/SignIn';
@@ -78,6 +79,7 @@ function Shell() {
   // Ask before a link or closing the tab throws away typed work
   useEffect(() => installUnsavedGuard(navigate), [navigate]);
   const path = location.pathname;
+  const page = useEnter<HTMLDivElement>(path);
   const isGeometry = path.startsWith('/geometry');
   const isCatalog = path.startsWith('/catalog');
   const isQuotes = path.startsWith('/quotes') || path.startsWith('/special-requests') || path.startsWith('/orders');
@@ -124,6 +126,7 @@ function Shell() {
         <UserMenu />
       </header>
       <main id="main" tabIndex={-1} className="outline-none max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 print:p-0 print:max-w-none">
+        <div ref={page}>
         <ErrorBoundary resetKey={path}>
         <Suspense fallback={<p className="text-sm text-zinc-500" role="status">Loading...</p>}>
         <Routes>
@@ -155,6 +158,7 @@ function Shell() {
         </Routes>
         </Suspense>
         </ErrorBoundary>
+        </div>
       </main>
       <TourPanel />
       <ConfirmHost />

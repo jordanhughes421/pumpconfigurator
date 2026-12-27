@@ -3,7 +3,9 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useProjectStore } from '../stores/projectStore';
 import { useSelectionStore } from '../stores/selectionStore';
 import { useConfigurationStore } from '../stores/configurationStore';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { ImpellerSpinner, SearchingPumps } from '../components/Impeller';
+import { useReorder } from '../lib/motion';
 import { peiText, LIQUID_KINDS, LIQUID_KIND_LABELS, glycolProperties, isGlycol, type LiquidKind, type PumpCandidate, type DutyPoint, type SiteConstraints } from '@magnum-opus/shared';
 import { usePumpTypes } from '../lib/pumpTypes';
 import { BADGE_TONE, doeBadge } from '../components/DoeSection';
@@ -487,7 +489,7 @@ function SelectionForm() {
               disabled={isSearching}
               className="w-full px-4 py-3 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500 disabled:opacity-50 transition-colors"
             >
-              {isSearching ? 'Searching...' : 'Search pumps'}
+              {isSearching ? <span className="inline-flex items-center gap-2"><ImpellerSpinner /> Searching...</span> : 'Search pumps'}
             </button>
             {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
           </form>
@@ -495,7 +497,7 @@ function SelectionForm() {
 
         {/* Candidate Results */}
         <div className="min-w-0 space-y-5">
-          {isSearching && <p className="text-zinc-500 text-sm">Searching...</p>}
+          {isSearching && <SearchingPumps duty={`${u.fmt(Number(dutyPoint.flow_m3h), 'flow')} at ${u.fmt(Number(dutyPoint.head_m), 'head')}`} />}
 
           {!isSearching && viscousResults.length > 0 && (
             <div className={`px-3 py-2 rounded-lg border text-sm ${outsideMethod ? 'border-amber-800/60 bg-amber-950/30 text-amber-200' : 'border-zinc-800 bg-zinc-900 text-zinc-300'}`} data-testid="viscous-note">
@@ -785,18 +787,20 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
 }) {
   const u = useUnits();
   const th = 'px-2 py-2 text-zinc-400 font-medium whitespace-nowrap';
+  // Sorting slides the pumps to their new places
+  const list = useReorder<HTMLElement>(candidates.map(c => c.pump_size_id).join());
   return (
-    <section>
+    <section ref={list}>
       <h3 className="text-sm font-medium text-zinc-300">{title} <span className="text-zinc-500 font-normal">({candidates.length})</span></h3>
       {note && <p className="text-xs text-zinc-500 mt-0.5">{note}</p>}
 
       {/* Phones: one card per pump */}
       <div className="md:hidden space-y-3 mt-2">
-        {candidates.map(c => {
+        {candidates.map((c, i) => {
           const v = rowValues(c, npsha, u);
           const issues = fitIssues(c, npsha, u);
           return (
-            <div key={c.pump_size_id} className="p-3 border border-zinc-800 rounded-lg bg-zinc-900">
+            <div key={c.pump_size_id} data-flip={c.pump_size_id} style={{ '--i': i } as CSSProperties} className="anim-rise p-3 border border-zinc-800 rounded-lg bg-zinc-900">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-sm text-zinc-100 font-mono break-words">
@@ -861,7 +865,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
               </tr>
             </thead>
             <tbody>
-              {candidates.map(c => {
+              {candidates.map((c, i) => {
                 const v = rowValues(c, npsha, u);
                 const issues = fitIssues(c, npsha, u);
                 const picked = compare.includes(c.pump_size_id);
@@ -869,7 +873,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
                 const bg = picked ? 'bg-blue-950/30' : '';
                 return (
                   <Fragment key={c.pump_size_id}>
-                    <tr className={`border-t border-zinc-800 first:border-t-0 align-middle ${bg}`}>
+                    <tr data-flip={`row-${c.pump_size_id}`} style={{ '--i': i } as CSSProperties} className={`anim-rise border-t border-zinc-800 first:border-t-0 align-middle ${bg}`}>
                       <td className="pl-3 pr-1 py-2.5 text-zinc-500 font-mono">{rankOf.get(c.pump_size_id)}</td>
                       <td className="px-2 py-2.5">
                         <div className="text-zinc-100 font-mono text-[13px]">{c.model_code}</div>
@@ -920,7 +924,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
                       </td>
                     </tr>
                     {issues.length > 0 && (
-                      <tr className={bg}>
+                      <tr data-flip={`issues-${c.pump_size_id}`} style={{ '--i': i } as CSSProperties} className={`anim-rise ${bg}`}>
                         <td></td>
                         <td colSpan={11} className="px-2 pb-2.5 -mt-1"><Issues issues={issues} /></td>
                       </tr>

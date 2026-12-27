@@ -108,9 +108,10 @@ export function GlobalSearch() {
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-3 pt-[8vh] sm:pt-[12vh]" onMouseDown={e => { if (e.target === e.currentTarget) close(); }}>
-          <div role="dialog" aria-modal="true" aria-label="Search" onKeyDown={onKeyDown} className="w-full max-w-xl overflow-hidden rounded-lg border border-zinc-700 bg-zinc-900 shadow-2xl">
-            <div className="flex items-center gap-2 border-b border-zinc-800 px-3">
+        <div className="anim-fade fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-3 pt-[8vh] sm:pt-[12vh]" onMouseDown={e => { if (e.target === e.currentTarget) close(); }}>
+          <div role="dialog" aria-modal="true" aria-label="Search" onKeyDown={onKeyDown} className="anim-sheet w-full max-w-xl overflow-hidden rounded-lg border border-zinc-700 bg-zinc-900 shadow-2xl">
+            <div className="relative flex items-center gap-2 overflow-hidden border-b border-zinc-800 px-3">
+              {state === 'loading' && <span aria-hidden="true" className="anim-scan absolute bottom-0 left-0 h-0.5 w-1/3 rounded bg-blue-500" />}
               <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" className="shrink-0 text-zinc-500" aria-hidden="true">
                 <circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" strokeLinecap="round" />
               </svg>
@@ -150,7 +151,8 @@ export function GlobalSearch() {
                         <button
                           key={h.kind + h.id} id={`hit-${i}`} data-hit={i} type="button" role="option" aria-selected={i === active}
                           onClick={() => go(h)} onMouseMove={() => setActive(i)}
-                          className={`block w-full px-4 py-2 text-left ${i === active ? 'bg-blue-500/15' : ''}`}
+                          style={{ '--i': i } as React.CSSProperties}
+                          className={`anim-rise block w-full px-4 py-2 text-left ${i === active ? 'bg-blue-500/15' : ''}`}
                         >
                           <span className="block truncate text-sm text-zinc-100">{h.title}</span>
                           <span className="block truncate text-xs text-zinc-500">{h.detail}</span>

@@ -45,7 +45,7 @@ export function AppMenu({ openProblems }: { openProblems: number }) {
         )}
       </button>
       {open && (
-        <div role="menu" aria-label="Menu" className="absolute right-0 z-40 mt-1 w-72 rounded-lg border border-zinc-700 bg-zinc-900 p-2 shadow-xl">
+        <div role="menu" aria-label="Menu" className="anim-pop absolute right-0 z-40 mt-1 w-72 rounded-lg border border-zinc-700 bg-zinc-900 p-2 shadow-xl">
           <p className="px-2 pt-1 pb-1.5 text-[11px] uppercase tracking-wide text-zinc-500">Show</p>
           {VIEWS.map(v => (
             <button

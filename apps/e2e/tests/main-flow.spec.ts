@@ -58,6 +58,10 @@ test('trim slider moves the curve and the head at duty', async ({ page }) => {
   await expect(chart).not.toHaveAttribute('aria-label', before!);
   await page.getByRole('button', { name: /^auto trim$/i }).click();
   await expect(chart).toHaveAttribute('aria-label', before!);
+  // The slider's own save, still waiting when Auto trim was pressed, must not win
+  await page.waitForTimeout(800);
+  await page.reload();
+  await expect(chart).toHaveAttribute('aria-label', before!);
 });
 
 test('materials, motor and baseplate are chosen and kept', async ({ page }) => {

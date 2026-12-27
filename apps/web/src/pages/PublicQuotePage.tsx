@@ -144,6 +144,10 @@ export function PublicQuotePage() {
 
       {data.accepted && (
         <p className="mx-auto max-w-[820px] mb-4 rounded border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900" role="status">
+          <svg viewBox="0 0 20 20" className="mr-2 inline-block h-5 w-5 align-text-bottom" fill="none" stroke="#16a34a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="10" cy="10" r="8.5" pathLength={1} className="anim-draw" />
+            <path d="M6 10.5l3 3 5.5-6.5" pathLength={1} className="anim-draw" style={{ animationDelay: '.45s' }} />
+          </svg>
           {justAccepted ? 'Thank you. ' : ''}Accepted by {data.accepted.by} on {day(data.accepted.at)}
           {data.accepted.po ? `, purchase order ${data.accepted.po}` : ''}.
           {justAccepted ? ` ${data.company.name ?? 'Your contact'} has been told and will confirm the order.` : ''}

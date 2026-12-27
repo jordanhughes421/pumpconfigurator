@@ -53,7 +53,7 @@ export function MoreMenu({ items, label, button, buttonClassName, align = 'right
         {button ?? <span aria-hidden="true">•••</span>}
       </button>
       {open && (
-        <div role="menu" aria-label={label} className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} z-30 mt-1 min-w-[12rem] rounded-lg border border-zinc-700 bg-zinc-900 p-1 shadow-xl`}>
+        <div role="menu" aria-label={label} className={`anim-pop absolute ${align === 'right' ? 'right-0' : 'left-0'} z-30 mt-1 min-w-[12rem] rounded-lg border border-zinc-700 bg-zinc-900 p-1 shadow-xl`}>
           {items.map(i => i.to ? (
             <Link key={i.label} role="menuitem" to={i.to} title={i.title} onClick={() => setOpen(false)} className={itemClass(i)}>
               {i.label}

@@ -6,6 +6,7 @@ import { humanize } from '../lib/labels';
 import { money } from '../lib/money';
 import { useUnits, type UnitFormat } from '../lib/units';
 import { SheetFooter } from '../components/SheetFooter';
+import { useFlash } from '../lib/motion';
 import { Fold } from '../components/Fold';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { SheetBrand } from '../components/SheetBrand';
@@ -616,7 +617,7 @@ export function QuotePage() {
             )}
             <div className="flex justify-between gap-4 border-t-2 border-zinc-900 pt-1 mt-1 text-[15px] font-semibold">
               <dt>{snap.totals.complete ? 'Total' : 'Total of priced items'}</dt>
-              <dd className="tabular-nums">{money(snap.totals.total, currency)}</dd>
+              <FlashValue>{money(snap.totals.total, currency)}</FlashValue>
             </div>
             {!snap.totals.complete && <p className="text-amber-700 text-right mt-1">Incomplete: some items have no price yet.</p>}
           </dl>
@@ -734,6 +735,12 @@ function Row({ label, value }: { label: string; value: string }) {
       <span className="text-right font-medium min-w-0 break-words">{value}</span>
     </div>
   );
+}
+
+/** The total lights up briefly when a quantity or discount changes it. */
+function FlashValue({ children }: { children: string }) {
+  const ref = useFlash<HTMLElement>(children);
+  return <dd ref={ref} className="tabular-nums rounded px-1 -mr-1">{children}</dd>;
 }
 
 function Total({ label, value }: { label: string; value: string }) {

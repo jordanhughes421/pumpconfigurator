@@ -4,6 +4,8 @@ import { useCurveStore, liquidFor } from '../stores/curveStore';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 import { HQChart } from './HQChart';
 import { useViewMode } from '../stores/viewModeStore';
+import { LiveImpeller } from './Impeller';
+import { sweep } from '../lib/motion';
 import { EngineeringChecks } from './EngineeringChecks';
 import { ViscosityCard } from './ViscosityCard';
 import { LiquidDetails } from './LiquidDetails';
@@ -151,15 +153,42 @@ export function HydraulicTab({ config }: Props) {
 
   // Debounced save on trim/speed change
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSave = useRef<(() => void) | null>(null);
   const debouncedSave = useCallback((trimVal: number, speedVal: number) => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
+    const save = () => {
+      pendingSave.current = null;
       updateConfiguration(config.id, { impeller_trim_mm: trimVal, speed_rpm: speedVal });
-    }, 500);
+    };
+    pendingSave.current = save;
+    saveTimer.current = setTimeout(save, 500);
   }, [config.id, updateConfiguration]);
-  useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current); }, []);
+  // Leaving the step right after moving the slider still saves the last position
+  useEffect(() => () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    pendingSave.current?.();
+  }, []);
+
+  // Auto trim runs the curve to its new diameter instead of jumping there
+  const [autoTrimming, setAutoTrimming] = useState(false);
+  const stopSweep = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopSweep.current?.(), []);
+  const autoTrim = async () => {
+    const from = trimMm;
+    // A save still waiting from the slider must not land on top of the new trim
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    pendingSave.current = null;
+    setAutoTrimming(true);
+    try {
+      await loadCurves(true);
+      stopSweep.current = sweep(from, useCurveStore.getState().trimMm, setTrim, () => { stopSweep.current = null; });
+    } finally {
+      setAutoTrimming(false);
+    }
+  };
 
   const handleTrimChange = (mm: number) => {
+    stopSweep.current?.();
     setTrim(mm);
     debouncedSave(mm, speedRpm);
   };
@@ -210,7 +239,7 @@ export function HydraulicTab({ config }: Props) {
 
   const trimRatio = maxD > 0 ? trimMm / maxD : 1;
 
-  if (loading) return <p className="text-zinc-500 text-sm">Loading curves...</p>;
+  if (loading && !autoTrimming) return <p className="text-zinc-500 text-sm">Loading curves...</p>;
   if (!scaledCurves) return <p className="text-zinc-500 text-sm">No curve data available.</p>;
 
   return (
@@ -282,12 +311,16 @@ export function HydraulicTab({ config }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <h4 className="text-xs text-zinc-400 font-medium">Impeller trim</h4>
             <button
-              onClick={() => loadCurves(true)}
+              onClick={autoTrim}
+              disabled={autoTrimming}
               className="text-[10px] text-blue-400 hover:text-blue-300"
             >
               Auto trim
             </button>
           </div>
+          <div className="flex items-center gap-4">
+          <LiveImpeller trimMm={trimMm} minMm={minD} maxMm={maxD} speedRpm={speedRpm} />
+          <div className="min-w-0 flex-1">
           <input
             type="range"
             aria-label="Impeller trim diameter"
@@ -303,6 +336,8 @@ export function HydraulicTab({ config }: Props) {
             <span className="text-zinc-500">{u.fmt(minD, 'length')}</span>
             <span className="text-zinc-100 text-sm">{u.fmt(trimMm, 'length')}</span>
             <span className="text-zinc-500">{u.fmt(maxD, 'length')}</span>
+          </div>
+          </div>
           </div>
           {trimRatio < 0.80 && (
             <p className="mt-2 text-xs text-amber-400">
