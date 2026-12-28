@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, useLocation } from 'react-router-dom';
 import { apiGet, apiPost } from '../lib/api';
 import { useAuth, useAuthStore, type Invitation } from '../lib/auth';
+import { CodeField, TwoStepSetup } from './TwoStep';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 const field = 'w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500';
@@ -58,11 +59,52 @@ function AccountForm({ fields, action, busyAction, send }: {
   );
 }
 
+/** The second step: the code from the authenticator app, or a backup code. */
+function CodeScreen({ onCode, onBack }: { onCode: (code: string) => Promise<void>; onBack: () => void }) {
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try { await onCode(code); } catch (err) { setError(message(err)); setCode(''); }
+    setBusy(false);
+  };
+  return (
+    <Card title="Enter your code">
+      <p className="mt-2 text-sm text-zinc-400">Open your authenticator app and type the 6-digit code for Magnum Opus.</p>
+      <form data-no-guard onSubmit={submit} className="mt-4 space-y-4">
+        <CodeField value={code} onChange={setCode} label="Code" />
+        {error && <p className="text-xs text-amber-400" role="alert">{error}</p>}
+        <button type="submit" disabled={busy} className={primary}>{busy ? 'Signing in...' : 'Sign in'}</button>
+      </form>
+      <p className="mt-4 text-xs text-zinc-500">No phone at hand? Type one of your backup codes instead. Without those, an admin of your company can turn two-step sign-in off for you.</p>
+      <p className="mt-3 text-sm"><button type="button" onClick={onBack} className={textLink}>Back</button></p>
+    </Card>
+  );
+}
+
+/** The company requires two-step sign-in and this person has not set it up. */
+function MustSetUpScreen() {
+  const { user, load, logout } = useAuthStore();
+  return (
+    <Card title="Set up two-step sign-in">
+      <p className="mt-2 text-sm text-zinc-400">{user?.company.name} requires a code from an authenticator app on your phone, as well as your password.</p>
+      <TwoStepSetup onDone={() => void load()} />
+      <p className="mt-4 text-sm"><button type="button" onClick={() => void logout()} className={textLink}>Sign out</button></p>
+    </Card>
+  );
+}
+
 function SignInScreen() {
   const { login, signUpOpen, emailOn } = useAuthStore();
+  // Kept only while the code is typed: the server checks both together
+  const [first, setFirst] = useState<{ email: string; password: string } | null>(null);
+  if (first) return <CodeScreen onCode={async code => { await login(first.email, first.password, code); }} onBack={() => setFirst(null)} />;
   return (
     <Card title="Sign in">
-      <AccountForm action="Sign in" busyAction="Signing in..." send={v => login(v.email, v.password)} fields={[
+      <AccountForm action="Sign in" busyAction="Signing in..." send={async v => { if (await login(v.email, v.password)) setFirst({ email: v.email, password: v.password }); }} fields={[
         { key: 'email', label: 'Email', type: 'email', autoComplete: 'username' },
         { key: 'password', label: 'Password', type: 'password', autoComplete: 'current-password' },
       ]} />
@@ -168,11 +210,20 @@ function ForgotPasswordScreen() {
 function ResetPasswordScreen() {
   const token = useLinkToken();
   const resetPassword = useAuthStore(s => s.resetPassword);
+  const [saved, setSaved] = useState(false);
+  if (saved) {
+    return (
+      <Card title="Your password is changed">
+        <p className="mt-2 text-sm text-zinc-400" role="status">Sign in with it and the code from your authenticator app.</p>
+        <p className="mt-4 text-sm"><Link to="/" className={textLink}>Sign in</Link></p>
+      </Card>
+    );
+  }
   return (
     <Card title="Choose a new password">
-      <p className="mt-2 text-sm text-zinc-400">You are signed out on every other device and signed in here.</p>
-      <AccountForm action="Save and sign in" busyAction="Saving..." fields={[{ ...NEW_PASSWORD, label: 'New password (10 characters or more)' }]}
-        send={v => resetPassword(token, v.password)} />
+      <p className="mt-2 text-sm text-zinc-400">This signs you out on every other device.</p>
+      <AccountForm action="Save password" busyAction="Saving..." fields={[{ ...NEW_PASSWORD, label: 'New password (10 characters or more)' }]}
+        send={async v => setSaved(await resetPassword(token, v.password))} />
       <p className="mt-4 text-sm"><Link to="/forgot-password" className={textLink}>Send a new link</Link></p>
     </Card>
   );
@@ -274,7 +325,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (page === '/confirm-signup') return <ConfirmSignUpScreen />;
   if (page === '/reset-password') return <ResetPasswordScreen />;
   if (page === '/verify-email') return <VerifyEmailScreen />;
-  if (user) return <>{children}</>;
+  if (user) return user.company.two_step_required && !user.two_step ? <MustSetUpScreen /> : <>{children}</>;
   if (page === '/forgot-password') return <ForgotPasswordScreen />;
   if (/^\/signup\/?$/.test(pathname)) return <SignUpScreen />;
   if (claimOpen && /^\/claim\/?$/.test(pathname)) return <ClaimScreen />;
@@ -339,6 +390,7 @@ export function UserMenu() {
             {user.role === 'admin' && (
               <Link role="menuitem" to="/settings#users" onClick={() => setOpen(false)} className="rounded px-2 py-1 text-sm text-zinc-300 hover:bg-zinc-800">Manage users</Link>
             )}
+            <Link role="menuitem" to="/settings#two-step" onClick={() => setOpen(false)} className="rounded px-2 py-1 text-sm text-zinc-300 hover:bg-zinc-800">Two-step sign-in</Link>
             <button role="menuitem" type="button" onClick={() => { setOpen(false); logout(); }} className="rounded px-2 py-1 text-left text-sm text-zinc-300 hover:bg-zinc-800">Sign out</button>
           </div>
         </div>

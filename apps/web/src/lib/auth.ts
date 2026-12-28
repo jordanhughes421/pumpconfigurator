@@ -13,11 +13,13 @@ export type Role = 'admin' | 'engineering' | 'sales';
 export type Area = 'projects' | 'catalog' | 'prices' | 'settings' | 'users';
 export interface SessionUser {
   id: string; name: string; email: string; role: Role;
-  company: { id: string; name: string };
+  company: { id: string; name: string; two_step_required: boolean };
   /** This person's company also runs the site, so its admins see problems on it. */
   runs_site: boolean;
   /** Has opened a link sent to their address. */
   email_verified: boolean;
+  /** Types a code from an authenticator app at sign-in. */
+  two_step: boolean;
 }
 export interface Invitation { company: string; email: string; role: Role }
 
@@ -47,15 +49,16 @@ interface AuthState {
   roleLabels: Record<Role, string>;
   areas: Record<Area, Role[]> | null;
   load: () => Promise<void>;
-  login: (email: string, password: string) => Promise<void>;
+  /** Answers true when the password is right and a code is still needed. */
+  login: (email: string, password: string, code?: string) => Promise<boolean>;
   /** Creates a company with its first admin. */
   signup: (fields: { company: string; name: string; email: string; password: string }) => Promise<void>;
   /** Sends the link that finishes the sign-up, where the server sends email. */
   requestSignup: (fields: { company: string; name: string; email: string }) => Promise<void>;
   /** Creates the company from the emailed link. */
   confirmSignup: (fields: { token: string; company: string; name: string; password: string }) => Promise<void>;
-  /** Sets a new password from the emailed link. */
-  resetPassword: (token: string, password: string) => Promise<void>;
+  /** Sets a new password from the emailed link. Answers true when the person still has to sign in, with a code. */
+  resetPassword: (token: string, password: string) => Promise<boolean>;
   /** Accepts an invitation to a company. */
   join: (token: string, fields: { name: string; password: string }) => Promise<void>;
   /** Makes the admin who owns the data from before accounts existed. */
@@ -66,6 +69,8 @@ interface AuthState {
 
 const DEFAULT_LABELS: Record<Role, string> = { admin: 'Admin', engineering: 'Engineering', sales: 'Sales' };
 
+/** The password was right, but the person uses two-step sign-in. */
+interface NeedsCode { two_step: true }
 interface Session { token: string; user: SessionUser }
 
 /** Who this tab has loaded data for, so that nobody else is shown what is still in memory. */
@@ -101,13 +106,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ ready: true, failed: !get().ready });
     }
   },
-  login: async (email, password) => {
-    enter(await apiPost<Session>('/api/auth/login', { email, password }), set, false);
+  login: async (email, password, code) => {
+    const answer = await apiPost<Session | NeedsCode>('/api/auth/login', { email, password, code });
+    if ('two_step' in answer) return true;
+    enter(answer, set, false);
+    return false;
   },
   signup: async (fields) => { enter(await apiPost<Session>('/api/auth/signup', fields), set, true); },
   requestSignup: async (fields) => { await apiPost('/api/auth/signup', fields); },
   confirmSignup: async (fields) => { enter(await apiPost<Session>('/api/auth/signup/confirm', fields), set, true); },
-  resetPassword: async (token, password) => { enter(await apiPost<Session>('/api/auth/password/reset', { token, password }), set, true); },
+  resetPassword: async (token, password) => {
+    const answer = await apiPost<Session | NeedsCode>('/api/auth/password/reset', { token, password });
+    if ('two_step' in answer) return true;
+    enter(answer, set, true);
+    return false;
+  },
   join: async (token, fields) => { enter(await apiPost<Session>(`/api/auth/join/${encodeURIComponent(token)}`, fields), set, true); },
   setup: async (fields) => { enter(await apiPost<Session>('/api/auth/setup', fields), set, true); },
   logout: async (to = '/') => {

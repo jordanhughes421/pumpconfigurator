@@ -4,7 +4,7 @@ import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { useAuth, useAuthStore, type Role } from '../lib/auth';
 import { confirmDialog } from './ConfirmDialog';
 
-interface UserRow { id: string; name: string; email: string; role: Role; active: boolean; last_login_at: string | null }
+interface UserRow { id: string; name: string; email: string; role: Role; active: boolean; two_step: boolean; last_login_at: string | null }
 
 const field = 'w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500';
 const label = 'block text-xs text-zinc-400';
@@ -76,7 +76,7 @@ function FirstAdmin() {
   );
 }
 
-function Row({ u, self, onChange }: { u: UserRow; self: boolean; onChange: (patch: Record<string, unknown>) => Promise<boolean> }) {
+function Row({ u, self, onChange, onClearTwoStep }: { u: UserRow; self: boolean; onChange: (patch: Record<string, unknown>) => Promise<boolean>; onClearTwoStep: () => void }) {
   const labels = useAuthStore(s => s.roleLabels);
   const [name, setName] = useState(u.name);
   const [newPassword, setNewPassword] = useState<string | null>(null);
@@ -94,14 +94,14 @@ function Row({ u, self, onChange }: { u: UserRow; self: boolean; onChange: (patc
         <div className="min-w-0">
           <p className="text-sm text-zinc-300 truncate">{u.email}{self && <span className="text-zinc-500"> (you)</span>}</p>
           <p className="text-xs text-zinc-500">
-            {!u.active ? 'Switched off' : u.last_login_at ? `Last signed in ${new Date(u.last_login_at).toLocaleDateString()}` : 'Has not signed in yet'}
+            {!u.active ? 'Switched off' : u.last_login_at ? `Last signed in ${new Date(u.last_login_at).toLocaleDateString()}` : 'Has not signed in yet'}{u.two_step && ', two-step on'}
           </p>
         </div>
         <select aria-label={`Role of ${u.name}`} value={u.role} onChange={e => onChange({ role: e.target.value })} className={field}>
           {ROLE_ORDER.map(r => <option key={r} value={r}>{labels[r]}</option>)}
         </select>
         <div className="flex gap-3 text-xs whitespace-nowrap">
-          <button type="button" onClick={() => setNewPassword(newPassword === null ? '' : null)} className="text-blue-400 hover:text-blue-300">Set password</button>
+          <button type="button" onClick={() => setNewPassword(newPassword === null ? '' : null)} className="text-blue-400 hover:text-blue-300">{u.two_step && !self ? 'Password and two-step' : 'Set password'}</button>
           {!self && (
             <button type="button" className="text-zinc-400 hover:text-zinc-200" onClick={async () => {
               if (u.active && !(await confirmDialog(
@@ -121,6 +121,12 @@ function Row({ u, self, onChange }: { u: UserRow; self: boolean; onChange: (patc
           <button type="submit" className="px-3 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">Save password</button>
           <button type="button" onClick={() => setNewPassword(null)} className="text-xs text-zinc-500 hover:text-zinc-300 py-2">Cancel</button>
           <p className="basis-full text-xs text-zinc-500">{self ? 'You will be asked to sign in again with the new password.' : 'They are signed out everywhere and sign in with the new password. Tell them what it is.'}</p>
+          {u.two_step && !self && (
+            <p className="basis-full text-xs text-zinc-500">
+              Lost their phone and backup codes?{' '}
+              <button type="button" onClick={onClearTwoStep} className="text-blue-400 hover:text-blue-300">Turn off two-step sign-in for them</button>
+            </p>
+          )}
         </form>
       )}
     </li>
@@ -269,6 +275,15 @@ function Manage() {
     catch (err) { setError(message(err)); return false; }
   };
 
+  const clearTwoStep = async (u: UserRow) => {
+    if (!(await confirmDialog(
+      `Turn off two-step sign-in for ${u.name}? Make sure it is really them asking. They are signed out everywhere and then sign in with their password alone, until they set it up again.`,
+      'Turn off',
+    ))) return;
+    setError('');
+    try { setTeam(await apiDelete<Team>(`/api/auth/users/${u.id}/two-step`)); } catch (err) { setError(message(err)); }
+  };
+
   return (
     <>
       <p className="text-xs text-zinc-500 mt-0.5 mb-3">
@@ -278,7 +293,7 @@ function Manage() {
       {team === null && !error && <p className="text-xs text-zinc-500 mt-4">Loading...</p>}
       {team && (
         <ul aria-label="People" className="mt-4 divide-y divide-zinc-800 rounded-lg border border-zinc-800">
-          {team.users.map(u => <Row key={`${u.id}:${u.name}`} u={u} self={u.id === me?.id} onChange={patch => change(u.id, patch)} />)}
+          {team.users.map(u => <Row key={`${u.id}:${u.name}`} u={u} self={u.id === me?.id} onChange={patch => change(u.id, patch)} onClearTwoStep={() => clearTwoStep(u)} />)}
         </ul>
       )}
       {error && <p className="text-xs text-amber-400 mt-2" role="alert">{error}</p>}

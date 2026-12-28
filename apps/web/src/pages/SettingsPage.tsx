@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCompanyStore } from '../stores/companyStore';
 import { SheetBrand } from '../components/SheetBrand';
+import { TwoStepPanel } from '../components/TwoStep';
 import { UsersPanel } from '../components/UsersPanel';
 import { ErrorsPanel } from '../components/ErrorsPanel';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
@@ -127,6 +128,7 @@ export function SettingsPage() {
         </div>
       </section>
 
+      <TwoStepPanel />
       <UsersPanel />
       <ErrorsPanel />
     </div>
