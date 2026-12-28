@@ -50,8 +50,8 @@ interface ProjectState {
   updateProject: (id: string, data: { name?: string; certifications?: CertificationCode[]; archived?: boolean }) => Promise<void>;
   /** Delete a project with its pumps and draft quotes. Refused once a quote was issued. */
   deleteProject: (id: string) => Promise<void>;
-  /** Copy a job: its pumps with everything chosen on them, and its quotes as new drafts. */
-  duplicateProject: (id: string, opts: { name?: string; includeQuotes: boolean }) => Promise<{ id: string; pumps: number; quotes: number }>;
+  /** Copy a job with its pumps; quotes stay with the original. Resolves to the new id. */
+  duplicateProject: (id: string) => Promise<string>;
 }
 
 // Only the newest project fetch is applied; an older, slower answer (another project) is dropped.
@@ -90,9 +90,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     return project;
   },
 
-  duplicateProject: async (id, { name, includeQuotes }) => {
-    const copy = await apiPost<{ id: string; pumps: number; quotes: number }>(`/api/projects/${id}/duplicate`, { name, include_quotes: includeQuotes });
-    return copy;
+  duplicateProject: async (id) => {
+    const copy = await apiPost<{ id: string }>(`/api/projects/${id}/duplicate`, {});
+    return copy.id;
   },
 
   deleteProject: async (id) => {

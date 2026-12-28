@@ -72,7 +72,7 @@ export function reconcile(body: Fields, basedOn: Fields, current: Fields): { bod
 }
 
 const FIELD_NAMES: Record<string, string> = {
-  tag_number: 'the tag', impeller_trim_mm: 'the impeller trim', speed_rpm: 'the speed', num_stages: 'the number of stages',
+  tag_number: 'the tag', duty_flow_m3h: 'the duty flow', duty_head_m: 'the duty head', npsha_m: 'the NPSH available', impeller_trim_mm: 'the impeller trim', speed_rpm: 'the speed', num_stages: 'the number of stages',
   motor_option_id: 'the motor', drive_option_id: 'the drive', baseplate_id: 'the baseplate', hydraulic_id: 'the impeller and volute',
   construction_id: 'the construction', system_curve: 'the system', lcc_inputs: 'the life cycle inputs', data_sheet_format: 'the data sheet format',
   discount_pct: 'the discount', customer_name: 'the customer', customer_ref: 'the customer reference', validity_days: 'the validity',

@@ -1,11 +1,12 @@
 import { Loading } from '../components/Loading';
 import { PumpPageTabs } from '../components/PumpPageTabs';
 import { useEffect, useRef, useState } from 'react';
-import { useParams, useSearchParams, Link } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams, Link } from 'react-router-dom';
 import { useConfigurationStore, type ValidationResult } from '../stores/configurationStore';
 import { useProjectStore } from '../stores/projectStore';
 import { CertificationBar } from '../components/CertificationBar';
 import { HydraulicTab } from '../components/HydraulicTab';
+import { DutyPoint } from '../components/DutyPoint';
 import { MaterialsTab } from '../components/MaterialsTab';
 import { MotorTab } from '../components/MotorTab';
 import { BaseplateTab } from '../components/BaseplateTab';
@@ -31,6 +32,8 @@ export function ConfiguratorPage() {
     validation, validating, validationError, revision, validate,
   } = useConfigurationStore();
   const u = useUnits();
+  // Set when Duplicate opened this pump: the name of the pump it was copied from
+  const copiedFrom = (useLocation().state as { copiedFrom?: string } | null)?.copiedFrom;
   const simple = useSalesView();
   const { activeProject: loadedProject, fetchProject, error: projectError } = useProjectStore();
   // The store may still hold the project opened before (another job's certifications)
@@ -118,6 +121,12 @@ export function ConfiguratorPage() {
     <div>
       <PumpPageTabs projectId={projectId!} configId={configId!} active="configure" />
 
+      {copiedFrom && (
+        <p role="status" className="mb-4 rounded border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-300">
+          This is a copy of {copiedFrom}. Quotes, engineering approvals and test results stayed with the original.
+        </p>
+      )}
+
       {/* Which pump this is: tag and service first, then the model and its duty */}
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-1">
         <div className="min-w-0">
@@ -135,10 +144,10 @@ export function ConfiguratorPage() {
             />
             {saving && <span className="text-xs font-normal text-zinc-500">saving...</span>}
           </div>
-          <p className="mt-0.5 text-sm text-zinc-400 break-words">
+          <div className="mt-0.5 text-sm text-zinc-400 break-words">
             {modelCode} {'\u00B7'} {ps.sizeDesignation} {'\u00B7'} {hiType} {'\u00B7'}{' '}
-            <span className="text-zinc-200">{u.fmt(Number(config.dutyFlowM3h), 'flow')} at {u.fmt(Number(config.dutyHeadM), 'head')}</span>
-          </p>
+            <DutyPoint key={configId} config={config} startOpen={!!copiedFrom} onSaved={() => setActiveTab('Hydraulic')} />
+          </div>
         </div>
         <ValidationChip
           validation={validation}

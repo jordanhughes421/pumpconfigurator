@@ -2,7 +2,7 @@ import { useReorder } from '../lib/motion';
 import { Loading } from '../components/Loading';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { Breadcrumbs } from '../components/Breadcrumbs';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useLocation, useParams, useNavigate, Link } from 'react-router-dom';
 import { useProjectStore } from '../stores/projectStore';
 import { useConfigurationStore } from '../stores/configurationStore';
 import { QuoteList } from '../components/QuoteList';
@@ -22,7 +22,9 @@ export function ProjectDetailPage() {
   const [pumpType, setPumpType] = useState('');
   const [pumpSort, setPumpSort] = usePersistentState<PumpSort>('mo.pumpSort', 'listed', PUMP_SORTS.map(s => s.key));
   const { can } = useAuth();
-  const [copying, setCopying] = useState<{ name: string; includeQuotes: boolean } | null>(null);
+  // Set when Duplicate opened this project: the name of the project it was copied from
+  const copiedFrom = (useLocation().state as { copiedFrom?: string } | null)?.copiedFrom;
+  const [newName, setNewName] = useState<string | null>(null);
   const [copyBusy, setCopyBusy] = useState(false);
   const [cannotDelete, setCannotDelete] = useState(false);
 
@@ -51,26 +53,35 @@ export function ProjectDetailPage() {
   };
 
   const handleDuplicateJob = async () => {
-    if (!projectId || !copying) return;
+    if (!projectId || !activeProject || copyBusy) return;
     setCopyBusy(true);
     try {
-      const copy = await duplicateProject(projectId, { name: copying.name, includeQuotes: copying.includeQuotes });
-      setCopying(null);
-      navigate(`/projects/${copy.id}`);
+      navigate(`/projects/${await duplicateProject(projectId)}`, { state: { copiedFrom: activeProject.name } });
     } catch {
       // The app-wide notice reports the failure.
     } finally {
       setCopyBusy(false);
     }
   };
+
+  const handleRename = async () => {
+    const name = newName?.trim();
+    if (!projectId || !name) return;
+    try {
+      if (name !== activeProject?.name) await updateProject(projectId, { name });
+      setNewName(null);
+    } catch {
+      // The app-wide notice reports the failure.
+    }
+  };
   const { deleteConfiguration, duplicateConfiguration } = useConfigurationStore();
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const handleDuplicate = async (configId: string) => {
+  const handleDuplicate = async (configId: string, name: string) => {
+    if (busyId) return;
     setBusyId(configId);
     try {
-      await duplicateConfiguration(configId);
-      if (projectId) await fetchProject(projectId);
+      navigate(`/projects/${projectId}/configure/${await duplicateConfiguration(configId)}`, { state: { copiedFrom: name } });
     } catch {
       // The app-wide notice reports the failure.
     } finally {
@@ -87,6 +98,7 @@ export function ProjectDetailPage() {
   };
 
   useEffect(() => {
+    setNewName(null);
     if (projectId) fetchProject(projectId);
   }, [projectId, fetchProject]);
 
@@ -120,7 +132,8 @@ export function ProjectDetailPage() {
             <MoreMenu
               label="More for this job"
               buttonClassName="px-3 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition-colors"
-              items={[{ label: 'Duplicate job', onClick: () => setCopying(copying ? null : { name: `Copy of ${activeProject.name}`.slice(0, 200), includeQuotes: true }) },
+              items={[{ label: copyBusy ? 'Duplicating\u2026' : 'Duplicate job', disabled: copyBusy, title: 'Copy this job and its pumps into a new project; quotes and approvals are not copied', onClick: handleDuplicateJob },
+                { label: 'Rename project', onClick: () => setNewName(activeProject.name) },
                 // The tour's sample project has its own "Remove sample data" on the project list
                 ...(activeProject.isDemo ? [] : [
                   activeProject.archivedAt
@@ -156,47 +169,28 @@ export function ProjectDetailPage() {
         </div>
       )}
 
-      {copying && (
-        <div className="anim-rise mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 text-sm" data-testid="duplicate-job">
-          <h3 className="font-medium text-zinc-200 mb-1">Duplicate this job</h3>
-          <p className="text-zinc-400 mb-3">
-            Makes a new project with the same certifications and a copy of every pump: duty point, selection, trim and speed,
-            materials, motor, drive, baseplate, seal, BOM items and system. Issued revisions, customer links, acceptance and
-            discount approvals are not copied.
-          </p>
-          <label className="block text-xs text-zinc-400 mb-1" htmlFor="duplicate-name">Name of the new project</label>
-          <input
-            id="duplicate-name"
-            value={copying.name}
-            maxLength={200}
-            onChange={e => setCopying({ ...copying, name: e.target.value })}
-            onKeyDown={e => e.key === 'Enter' && handleDuplicateJob()}
-            className="w-full sm:max-w-md px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-zinc-100 focus:outline-none focus:border-blue-500"
-            autoFocus
-          />
-          <label className="mt-3 flex items-start gap-2 text-zinc-300">
+      {copiedFrom && (
+        <p role="status" className="mb-4 rounded border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-300">
+          This is a copy of {copiedFrom}. Quotes, engineering approvals and test results stayed with the original. Open a pump to change its duty point.
+        </p>
+      )}
+
+      {newName !== null && (
+        <form onSubmit={e => { e.preventDefault(); handleRename(); }} className="anim-rise mb-4 flex flex-wrap items-end gap-2">
+          <label className="min-w-0 flex-1 text-xs text-zinc-400 sm:max-w-md">
+            Project name
             <input
-              type="checkbox"
-              checked={copying.includeQuotes}
-              onChange={e => setCopying({ ...copying, includeQuotes: e.target.checked })}
-              className="mt-0.5"
+              value={newName}
+              maxLength={200}
+              onChange={e => setNewName(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Escape') setNewName(null); }}
+              className="mt-1 w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+              autoFocus
             />
-            <span>Copy the quotes as new drafts (customer, terms, discount and quantities)</span>
           </label>
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              onClick={handleDuplicateJob}
-              disabled={copyBusy}
-              className="px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50"
-            >
-              {copyBusy ? 'Duplicating\u2026' : 'Duplicate'}
-            </button>
-            <button type="button" onClick={() => setCopying(null)} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 rounded hover:bg-zinc-700">
-              Cancel
-            </button>
-          </div>
-        </div>
+          <button type="submit" disabled={!newName.trim()} className="px-3 py-2 text-sm rounded bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-50">Save name</button>
+          <button type="button" onClick={() => setNewName(null)} className="px-3 py-2 text-sm rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700">Cancel</button>
+        </form>
       )}
 
       <CertificationBar
@@ -296,7 +290,7 @@ export function ProjectDetailPage() {
                     <MoreMenu
                       label={`More for ${c.tagNumber || c.pumpSize.sizeDesignation}`}
                       items={[
-                        { label: busyId === c.id ? 'Duplicating\u2026' : 'Duplicate', disabled: busyId === c.id, title: 'Copy this pump with its duty, materials, motor and baseplate', onClick: () => handleDuplicate(c.id) },
+                        { label: busyId === c.id ? 'Duplicating\u2026' : 'Duplicate', disabled: busyId === c.id, title: 'Copy this pump with everything chosen on it and open the copy', onClick: () => handleDuplicate(c.id, c.tagNumber || c.pumpSize.model.modelCode) },
                         { label: 'Delete', danger: true, onClick: () => handleDelete(c.id) },
                       ]}
                     />
