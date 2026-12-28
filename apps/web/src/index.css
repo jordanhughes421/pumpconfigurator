@@ -2,8 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Overpass, served by the app itself. It comes from the lettering of road signs: quick to
-   read at a glance, and 0 and O, 1, l and I stay apart in part numbers and pump codes. */
 @layer base {
   html { background: theme('colors.ground'); color: theme('colors.ink.DEFAULT'); accent-color: theme('colors.brand.DEFAULT'); }
   h1, h2, h3 { text-wrap: balance; }
