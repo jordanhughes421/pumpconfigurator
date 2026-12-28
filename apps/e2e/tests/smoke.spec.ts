@@ -9,11 +9,15 @@ test('project list, catalog, geometry and quotes open', async ({ page }) => {
   await expect(page).toHaveURL(/\/catalog/);
   await expect(page.getByText(/SAMPLE/).first()).toBeVisible();
 
-  // Geometry is in the main menu in Full detail
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Geometry' })).toHaveCount(0);
+  // Engineering is in the main menu in Full detail, with Geometry and Sales requests inside
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Engineering/ })).toHaveCount(0);
   await page.getByRole('button', { name: /^Menu/ }).click();
   await page.getByRole('menuitemradio', { name: /Full detail/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Geometry' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Engineering/ }).click();
+  const tabs = page.getByRole('navigation', { name: 'Engineering' });
+  await tabs.getByRole('link', { name: /^Sales requests/ }).click();
+  await expect(page.getByRole('heading', { name: 'Sales requests', level: 1 })).toBeVisible();
+  await tabs.getByRole('link', { name: 'Geometry' }).click();
   await expect(page).toHaveURL(/\/geometry/);
   await expect(page.locator('main')).not.toBeEmpty();
 

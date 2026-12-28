@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Breadcrumbs } from './Breadcrumbs';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiDelete, apiGet, apiPost } from '../lib/api';
-import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { useAuth } from '../lib/auth';
 import { humanize } from '../lib/labels';
+import { useUnits } from '../lib/units';
+import { refreshRequestCount } from '../stores/salesRequestStore';
 import { confirmDialog } from './ConfirmDialog';
 
 export interface SpecialRequest {
@@ -23,8 +23,14 @@ export interface SpecialRequest {
   /** Only for people who see cost */
   cost_adder?: number | null;
   lead_time_adder_weeks: number | null;
+  /** With the list of every pump's requests only */
   pump?: string;
   project_id?: string;
+  project_name?: string;
+  duty_flow_m3h?: number;
+  duty_head_m?: number;
+  /** Quotes not decided yet that hold this pump */
+  quotes?: { id: string; number: string; customer_name: string | null }[];
 }
 
 const CATEGORIES = ['trim', 'material', 'test', 'documentation', 'paint', 'other'];
@@ -93,7 +99,9 @@ function DecideForm({ request, onDone }: { request: SpecialRequest; onDone: (err
 }
 
 /** One request with its state, and the actions the person looking may take. */
-export function RequestItem({ request, onChanged, showPump = false }: { request: SpecialRequest; onChanged: () => void; showPump?: boolean }) {
+export function RequestItem({ request, onChanged: changed, queue = false }: { request: SpecialRequest; onChanged: () => void; /** In the list of every pump's requests: say which pump, job and quotes it is for */ queue?: boolean }) {
+  const { fmt } = useUnits();
+  const onChanged = () => { changed(); refreshRequestCount(); };
   const auth = useAuth();
   const canDecide = useCanDecide();
   const [deciding, setDeciding] = useState(false);
@@ -105,11 +113,18 @@ export function RequestItem({ request, onChanged, showPump = false }: { request:
         <span className={`text-[11px] px-1.5 py-0.5 rounded border ${STATUS_STYLE[r.status]}`}>{STATUS_LABEL[r.status]}</span>
         <span className="font-medium text-zinc-100">{r.title}</span>
         <span className="text-xs text-zinc-500">{humanize(r.category)}</span>
-        {showPump && r.pump && r.project_id && (
-          <Link to={`/projects/${r.project_id}/configure/${r.configuration_id}`} className="text-xs text-blue-400 hover:text-blue-300 underline">{r.pump}</Link>
-        )}
         <span className="text-xs text-zinc-500">requested {day(r.requested_at)}{r.requested_by ? ` by ${r.requested_by}` : ''}</span>
       </div>
+      {queue && r.project_id && (
+        <p className="mt-1 text-xs text-zinc-400">
+          <Link to={`/projects/${r.project_id}/configure/${r.configuration_id}`} className="text-blue-400 hover:text-blue-300 underline">{r.pump}</Link>
+          {r.duty_flow_m3h !== undefined && r.duty_head_m !== undefined && <>, {fmt(r.duty_flow_m3h, 'flow')} at {fmt(r.duty_head_m, 'head')}</>}
+          {' in '}<Link to={`/projects/${r.project_id}`} className="text-blue-400 hover:text-blue-300 underline">{r.project_name}</Link>
+          {!!r.quotes?.length && <>{r.status === 'pending' ? '. Holds up ' : '. On '}{r.quotes.map((q, i) => (
+            <Fragment key={q.id}>{i > 0 && ', '}<Link to={`/quotes/${q.id}`} className="text-blue-400 hover:text-blue-300 underline">{q.number}</Link>{q.customer_name ? ` for ${q.customer_name}` : ''}</Fragment>
+          ))}</>}
+        </p>
+      )}
       {r.details && <p className="mt-1 text-sm text-zinc-400 whitespace-pre-wrap">{r.details}</p>}
       {r.status !== 'pending' && (
         <p className="mt-1 text-sm text-zinc-300">
@@ -123,7 +138,7 @@ export function RequestItem({ request, onChanged, showPump = false }: { request:
       <div className="mt-1 flex flex-wrap gap-3 text-xs">
         {canDecide && (
           <button type="button" onClick={() => setDeciding(d => !d)} className="text-blue-400 hover:text-blue-300 underline">
-            {deciding ? 'Close' : r.status === 'pending' ? 'Approve or reject' : 'Change decision'}
+            {deciding ? 'Close' : r.status === 'pending' ? 'Respond' : 'Change decision'}
           </button>
         )}
         {r.status === 'pending' && auth.can('projects') && (
@@ -161,6 +176,7 @@ export function SpecialRequests({ configId, quiet = false }: { configId: string;
     try {
       const d = await apiPost<{ requests: SpecialRequest[] }>(`/api/special-requests/pump/${configId}`, { category, title, details: details || null });
       setRequests(d.requests);
+      refreshRequestCount();
       setTitle(''); setDetails(''); setOpen(false); setError(null);
     } catch (err) { setError((err as Error).message); }
   };
@@ -208,47 +224,13 @@ export function SpecialRequests({ configId, quiet = false }: { configId: string;
   );
 }
 
-/** The engineering queue: every request waiting for an answer, then recent decisions. */
-export function SpecialRequestsPage() {
-  const [data, setData] = useState<{ pending: SpecialRequest[]; decided: SpecialRequest[] } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => {
-    Promise.all([
-      apiGet<{ requests: SpecialRequest[] }>('/api/special-requests?status=pending'),
-      apiGet<{ requests: SpecialRequest[] }>('/api/special-requests'),
-    ]).then(([p, all]) => setData({ pending: p.requests, decided: all.requests.filter(r => r.status !== 'pending').slice(0, 30) }))
-      .catch((e: Error) => setError(e.message));
-  }, []);
-  useEffect(load, [load]);
-  useDocumentTitle('Special requests');
-  if (!data) return <p className="text-sm text-zinc-500">{error ?? 'Loading special requests...'}</p>;
-  return (
-    <div className="max-w-4xl">
-      <Breadcrumbs className="!mb-2" items={[{ label: 'Quotes', to: '/quotes' }, { label: 'Special requests' }]} />
-      <h1 className="text-xl font-semibold text-zinc-100 mb-3">Special requests</h1>
-      <section className="border border-zinc-800 rounded-lg bg-zinc-900 p-4">
-        <h2 className="text-sm font-semibold text-zinc-100">In review ({data.pending.length})</h2>
-        {data.pending.length === 0
-          ? <p className="mt-1 text-sm text-zinc-500">No requests to review. New ones are made on a pump's configurator.</p>
-          : <ul className="divide-y divide-zinc-800">{data.pending.map(r => <RequestItem key={r.id} request={r} onChanged={load} showPump />)}</ul>}
-      </section>
-      {data.decided.length > 0 && (
-        <section className="mt-4 border border-zinc-800 rounded-lg bg-zinc-900 p-4">
-          <h2 className="text-sm font-semibold text-zinc-100">Recently decided</h2>
-          <ul className="divide-y divide-zinc-800">{data.decided.map(r => <RequestItem key={r.id} request={r} onChanged={load} showPump />)}</ul>
-        </section>
-      )}
-    </div>
-  );
-}
-
-/** A link to the queue with the count waiting, for the quotes list. */
+/** A link to every pump's requests with the count in review, for the quotes list. */
 export function SpecialRequestsLink() {
   const [pending, setPending] = useState<number | null>(null);
   useEffect(() => { apiGet<{ pending: number }>('/api/special-requests?status=pending').then(d => setPending(d.pending)).catch(() => setPending(null)); }, []);
   return (
     <Link to="/special-requests" className="text-sm text-zinc-400 hover:text-zinc-200">
-      Special requests{pending ? ` (${pending} in review)` : ''}
+      Sales requests{pending ? ` (${pending} in review)` : ''}
     </Link>
   );
 }

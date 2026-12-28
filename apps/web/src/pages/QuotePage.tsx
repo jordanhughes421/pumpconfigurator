@@ -355,7 +355,7 @@ export function QuotePage() {
       {error && <p className="print:hidden text-sm text-red-400 mb-3 mx-auto max-w-[820px]" role="alert">{error}</p>}
       {!viewingIssued && data.special_requests_waiting && (
         <p className="print:hidden mx-auto max-w-[820px] mb-3 text-sm text-amber-300 border border-amber-800/60 bg-amber-950/30 rounded-lg p-3" role="status">
-          {data.special_requests_waiting} <Link to="/special-requests" className="underline">Open special requests</Link>
+          {data.special_requests_waiting} <Link to="/special-requests" className="underline">Open sales requests</Link>
         </p>
       )}
 

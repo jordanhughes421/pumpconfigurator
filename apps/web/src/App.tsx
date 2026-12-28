@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, type ComponentType } from 'react';
 import { Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { installUnsavedGuard } from './lib/unsavedChanges';
-import { SpecialRequestsPage } from './components/SpecialRequests';
 import { ProjectListPage } from './pages/ProjectListPage';
 import { ProjectDetailPage } from './pages/ProjectDetailPage';
 import { QuoteListPage } from './components/QuoteList';
@@ -12,6 +11,8 @@ import { useViewMode } from './stores/viewModeStore';
 import { SlidePill } from './components/SlidePill';
 import { Loading } from './components/Loading';
 import { useEnter } from './lib/motion';
+import { EngineeringTabs, RequestCount } from './components/EngineeringTabs';
+import { useRequestsInReview } from './stores/salesRequestStore';
 import { AppMenu } from './components/AppMenu';
 import { GlobalSearch } from './components/GlobalSearch';
 import { AuthGate, ConfirmEmailNotice, UserMenu } from './components/SignIn';
@@ -65,6 +66,7 @@ const GeometryDashboard = lazyPage(() => import('./pages/GeometryDashboard'), 'G
 const ModelGeometryPage = lazyPage(() => import('./pages/ModelGeometryPage'), 'ModelGeometryPage');
 const ImpellerDetailPage = lazyPage(() => import('./pages/ImpellerDetailPage'), 'ImpellerDetailPage');
 const VoluteDetailPage = lazyPage(() => import('./pages/VoluteDetailPage'), 'VoluteDetailPage');
+const SalesRequestsPage = lazyPage(() => import('./pages/SalesRequestsPage'), 'SalesRequestsPage');
 const CorrelationsPage = lazyPage(() => import('./pages/CorrelationsPage'), 'CorrelationsPage');
 const CatalogPage = lazyPage(() => import('./pages/CatalogPage'), 'CatalogPage');
 const ModelSetupPage = lazyPage(() => import('./pages/ModelSetupPage'), 'ModelSetupPage');
@@ -99,14 +101,17 @@ function Shell() {
   }, []);
   const path = location.pathname;
   const page = useEnter<HTMLDivElement>(path);
-  const isGeometry = path.startsWith('/geometry');
+  const isEngineering = path.startsWith('/geometry') || path.startsWith('/special-requests');
   const isCatalog = path.startsWith('/catalog');
-  const isQuotes = path.startsWith('/quotes') || path.startsWith('/special-requests') || path.startsWith('/orders');
+  const isQuotes = path.startsWith('/quotes') || path.startsWith('/orders');
   const isSettings = path.startsWith('/settings');
-  const isProjects = !isGeometry && !isCatalog && !isQuotes && !isSettings;
+  const isProjects = !isEngineering && !isCatalog && !isQuotes && !isSettings;
   const { system, setSystem } = useUnitStore();
   const mode = useViewMode(s => s.mode);
   const openProblems = useOpenProblems();
+  // Full detail has the Engineering tab; in Simple it shows only while one of its pages is open
+  const showEngineering = mode === 'engineering' || isEngineering;
+  const inReview = useRequestsInReview(showEngineering, path);
 
   return (
     <div className="min-h-screen bg-zinc-950 print:bg-white">
@@ -125,7 +130,11 @@ function Shell() {
           <Link to="/" aria-current={isProjects || undefined} className={navClass(isProjects)}>Projects</Link>
           <Link to="/quotes" aria-current={isQuotes || undefined} className={navClass(isQuotes)}>Quotes</Link>
           <Link to="/catalog" aria-current={isCatalog || undefined} className={navClass(isCatalog)}>Catalog</Link>
-          {(mode === 'engineering' || isGeometry) && <Link to="/geometry" aria-current={isGeometry || undefined} className={navClass(isGeometry)}>Geometry</Link>}
+          {showEngineering && (
+            <Link to={inReview > 0 ? '/special-requests' : '/geometry'} aria-current={isEngineering || undefined} className={navClass(isEngineering)}>
+              Engineering{inReview > 0 && <RequestCount n={inReview} />}
+            </Link>
+          )}
         </nav>
         <span className="max-sm:ml-auto flex"><GlobalSearch /></span>
         <div role="group" aria-label="Display units" className="relative flex shrink-0 rounded border border-zinc-700 overflow-hidden text-xs">
@@ -148,6 +157,7 @@ function Shell() {
       </header>
       <ConfirmEmailNotice />
       <main id="main" tabIndex={-1} className="outline-none max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 print:p-0 print:max-w-none">
+        {isEngineering && <EngineeringTabs path={path} inReview={inReview} />}
         <div ref={page}>
         <ErrorBoundary resetKey={path}>
         <Suspense fallback={<Loading>Loading...</Loading>}>
@@ -165,7 +175,7 @@ function Shell() {
           <Route path="/quotes" element={<QuoteListPage />} />
           <Route path="/quotes/:quoteId" element={<QuotePage />} />
           <Route path="/orders/:orderId" element={<OrderPackPage />} />
-          <Route path="/special-requests" element={<SpecialRequestsPage />} />
+          <Route path="/special-requests" element={<SalesRequestsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/catalog/models/:modelId" element={<ModelSetupPage />} />
