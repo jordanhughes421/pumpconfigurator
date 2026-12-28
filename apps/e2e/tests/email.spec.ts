@@ -115,7 +115,7 @@ test('sign up, reset the password and invite a colleague by email', async ({ bro
   const resetLink = await linkFor(admin, 'reset-password');
   await follow(reset, resetLink);
   await reset.getByLabel(/^New password/).fill('another-long-password');
-  await reset.getByRole('button', { name: 'Save and sign in' }).click();
+  await reset.getByRole('button', { name: 'Save password' }).click();
   await expect(reset.getByRole('button', { name: 'Account: Gail Gamma' })).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();

@@ -39,6 +39,11 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     if (!user && await appIsOpen()) { runInCompany(MAIN_COMPANY, next); return; }
     if (isOpenPath(path)) { next(); return; }
     if (!user) { res.status(401).json({ error: 'Sign in to continue', code: 'SIGN_IN' }); return; }
+    // A company can require two-step sign-in: until it is set up, the data stays closed
+    if (user.company.two_step_required && !user.two_step && !path.startsWith('/api/auth/two-step') && path !== '/api/auth/logout') {
+      res.status(403).json({ error: 'Your company requires two-step sign-in. Reload the page to set it up.', code: 'TWO_STEP' });
+      return;
+    }
     const why = refusal(user.role, req.method, path);
     if (why) { res.status(403).json({ error: why, code: 'ROLE' }); return; }
     runInCompany(user.company.id, next);

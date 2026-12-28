@@ -103,7 +103,7 @@ export async function requestReset(emailIn: unknown): Promise<void> {
   await sendMail(email, { kind: 'reset', link: await makeLink('reset', email, { userId: user.id }) });
 }
 
-/** Set the new password, sign the person out everywhere else and in here. */
+/** Set the new password and sign the person out everywhere else and in here; with two-step sign-in on they still need their code. */
 export async function resetPassword(input: { token?: unknown; password?: unknown }) {
   const { link, user } = await openUserLink('reset', input.token);
   const { password } = parseUser({ password: input.password ?? '' }, false);
@@ -117,6 +117,7 @@ export async function resetPassword(input: { token?: unknown; password?: unknown
     });
   });
   clearThrottle(user.email);
+  if (user.twoStepOnAt) return { two_step: true as const };
   return { token: await startSession(user.id), user: publicUser(saved) };
 }
 
