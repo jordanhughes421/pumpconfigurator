@@ -184,7 +184,7 @@ export function SpecialRequests({ configId, quiet = false }: { configId: string;
   if (quiet && !requests?.length) return null;
   const pending = requests?.filter(r => r.status === 'pending').length ?? 0;
   return (
-    <section aria-label="Special requests" className="mt-6 card p-4 sm:p-5">
+    <section aria-label="Special requests" className="mt-6 card px-3 py-4">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
         <h2 className="text-base font-semibold text-ink">Special requests</h2>
         <p className="text-sm text-ink-muted max-sm:order-last max-sm:basis-full sm:min-w-0 sm:flex-1">

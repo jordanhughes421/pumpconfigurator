@@ -18,7 +18,8 @@ export default {
         xl: ['1.5rem', '1.875rem'],
         '2xl': ['1.875rem', '2.25rem'],
       },
-      borderRadius: { DEFAULT: '5px', md: '6px', lg: '8px' },
+      // Square corners throughout, softened only where a finger lands
+      borderRadius: { DEFAULT: '2px', md: '2px', lg: '2px' },
     },
   },
   plugins: [],

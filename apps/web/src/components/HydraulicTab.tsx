@@ -256,7 +256,7 @@ export function HydraulicTab({ config }: Props) {
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-6">
       {/* The curve, and what it means for this pump */}
       <div className="max-xl:contents min-w-0 xl:space-y-4">
-        <div className="card min-w-0 p-3 sm:p-4">
+        <div className="min-w-0">
           <HQChart
             curveSet={scaledCurves}
             referenceCurves={referenceCurves ?? scaledCurves}
@@ -282,7 +282,7 @@ export function HydraulicTab({ config }: Props) {
 
       {/* What is set here and its result. On a phone or a tablet it comes before the chart. */}
       <div className="max-xl:contents xl:space-y-4">
-        <div className="card max-xl:order-first max-xl:grid sm:max-xl:grid-cols-2 max-sm:divide-y xl:divide-y divide-line">
+        <div className="panel max-xl:order-first max-xl:grid sm:max-xl:grid-cols-2 max-sm:divide-y xl:divide-y divide-line">
         <section className="p-4">
           <div className="flex items-center gap-4">
             <LiveImpeller trimMm={trimMm} minMm={minD} maxMm={maxD} speedRpm={speedRpm}

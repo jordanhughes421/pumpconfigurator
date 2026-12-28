@@ -34,14 +34,14 @@ export function AppMenu({ openProblems }: { openProblems: number }) {
         aria-expanded={open}
         aria-label={openProblems > 0 ? `Menu, ${problemsText}` : 'Menu'}
         onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-1.5 rounded border border-white/35 px-2.5 py-1.5 text-xs font-medium text-white/85 hover:border-white/70 hover:text-white"
+        className="flex items-center gap-1.5 rounded border border-line-strong px-2.5 py-1.5 text-xs font-medium text-ink-soft hover:border-ink-muted hover:text-ink"
       >
         <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
           <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />
         </svg>
         <span className="max-md:hidden">{VIEW_LABELS[mode]}</span>
         {openProblems > 0 && (
-          <span aria-hidden="true" className="rounded-full bg-marker px-1.5 text-xs text-ink">{openProblems}</span>
+          <span aria-hidden="true" className="bg-marker px-1.5 text-xs text-white">{openProblems}</span>
         )}
       </button>
       {open && (

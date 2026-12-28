@@ -327,9 +327,9 @@ export function HQChart({
 
     if (bepFlow && bepFlow > 0) {
       plot.append('line').attr('x1', x(bepFlow)).attr('x2', x(bepFlow)).attr('y1', 0).attr('y2', mainInnerH)
-        .attr('stroke', PALETTE.ok.DEFAULT).attr('stroke-dasharray', '2,3');
+        .attr('stroke', PALETTE.brand.DEFAULT).attr('stroke-dasharray', '2,3');
       g.append('text').attr('x', x(bepFlow)).attr('y', -7).attr('text-anchor', 'middle')
-        .attr('fill', PALETTE.ok.DEFAULT).attr('font-size', CHART_TEXT).text(`BEP ${u.num(bepFlow, 'flow', 0)}`);
+        .attr('fill', PALETTE.brand.DEFAULT).attr('font-size', CHART_TEXT).text(`BEP ${u.num(bepFlow, 'flow', 0)}`);
     }
 
     // Axes. The grid shows the levels, so the head axis is only its numbers.
@@ -444,7 +444,7 @@ export function HQChart({
       const clear = !dutyShown || Math.abs(x(dutyFlow) - edge(POR_LIMITS_PCT.min) - 30) > 32;
       // Only inside a region wide enough for its name; the legend has both
       if (edge(POR_LIMITS_PCT.max) - edge(POR_LIMITS_PCT.min) > 60) {
-        label('Preferred', [{ x: (clear ? edge(POR_LIMITS_PCT.min) : x(dutyFlow)) + 5, y: mainInnerH - 8 }], { color: PALETTE.ok.DEFAULT });
+        label('Preferred', [{ x: (clear ? edge(POR_LIMITS_PCT.min) : x(dutyFlow)) + 5, y: mainInnerH - 8 }], { color: PALETTE.brand.DEFAULT });
       }
       if (edge(POR_LIMITS_PCT.min) - edge(AOR_LIMITS_PCT.min) > 60) {
         label('Allowable', [{ x: edge(AOR_LIMITS_PCT.min) + 5, y: mainInnerH - 8 }], { color: PALETTE.warn.DEFAULT });
@@ -713,8 +713,8 @@ export function HQChart({
         {showSystem && <LegendItem color={CHART.system} label="System curve / operating point" dash="8,4" />}
         {bepFlow !== null && (
           <>
-            <Band color={CHART.preferred} line={PALETTE.ok.line} label={`Preferred ${POR_LIMITS_PCT.min}–${POR_LIMITS_PCT.max}% BEP`} />
-            <Band color={CHART.allowable} line={PALETTE.warn.line} label={`Allowable ${AOR_LIMITS_PCT.min}–${AOR_LIMITS_PCT.max}% BEP`} />
+            <Band color={CHART.preferred} line={PALETTE.brand.line} label={`Preferred ${POR_LIMITS_PCT.min}–${POR_LIMITS_PCT.max}% BEP`} />
+            <Band color={CHART.allowable} line={PALETTE.line.strong} label={`Allowable ${AOR_LIMITS_PCT.min}–${AOR_LIMITS_PCT.max}% BEP`} />
           </>
         )}
       </div>

@@ -66,7 +66,7 @@ export function DriveChoice({ config, motor }: { config: ConfigurationData; moto
   if (!browse) {
     const warnings = selectedFit ? selectedFit.issues.filter(i => !selectedFit.ok || i === 'not_inverter_duty') : [];
     return (
-      <section aria-labelledby="drive-heading" className="card p-4 sm:p-5">
+      <section aria-labelledby="drive-heading" className="card px-3 py-4">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
             <h2 id="drive-heading" className="text-base font-semibold text-ink">Variable speed drive</h2>
@@ -97,7 +97,7 @@ export function DriveChoice({ config, motor }: { config: ConfigurationData; moto
 
   return (
     <section aria-labelledby="drive-heading">
-      <div className="card mb-3 space-y-3 p-4 sm:p-5">
+      <div className="card mb-3 space-y-3 px-3 py-4">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="min-w-0 max-w-prose">
             <h2 id="drive-heading" className="text-base font-semibold text-ink">Variable speed drive</h2>

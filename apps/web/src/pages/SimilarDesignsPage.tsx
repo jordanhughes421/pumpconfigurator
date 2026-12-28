@@ -87,7 +87,7 @@ export function SimilarDesignsPage() {
         Ranks existing designs as the starting point for a new duty: the closest best efficiency flow, once sized to the head, comes first.
       </p>
 
-      <div className="card p-4 sm:p-5">
+      <div className="card px-3 py-4">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 items-end">
           <UnitInput label="Flow" q="flow" value={flow} onChange={v => set('flow', v)} />
           <UnitInput label="Head" q="head" value={head} onChange={v => set('head', v)} />
@@ -120,7 +120,7 @@ export function SimilarDesignsPage() {
       ) : !ready ? (
         <p className="text-ink-muted text-sm">Enter the flow, head and speed of the duty. {designs.length} sizes will be compared.</p>
       ) : (
-        <div className="card space-y-3 p-4 sm:p-5">
+        <div className="card space-y-3 px-3 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-ink">
               {good.length === 0 ? 'No close match' : `${good.length} close ${good.length === 1 ? 'match' : 'matches'}`}

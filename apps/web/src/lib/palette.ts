@@ -1,25 +1,26 @@
 /**
  * The app's colors, in one place: tailwind.config.js turns them into classes
  * (bg-brand, text-muted, border-line) and the charts read them from here.
- * Machinery green on white, with a yellow marker for "you are here".
+ * Navy and white, with a red marker for "you are here". Green, amber and dark red
+ * are kept for verdicts (fine, look at this, wrong), never for decoration.
  * Text colors keep 4.5:1 or better on white, ground and tone.
  */
 export const PALETTE = {
-  /** The page behind everything */
-  ground: '#f1f3f0',
+  /** Insets and tool panels on the white page */
+  ground: '#f3f6fa',
   /** Quiet fill: hovered rows, secondary buttons, table heads */
-  tone: { DEFAULT: '#e8ece8', strong: '#d8ded9' },
+  tone: { DEFAULT: '#e8edf4', strong: '#d5dde8' },
   /** Hairlines, and the darker edge of things you can type in or press */
-  line: { DEFAULT: '#dbe0db', strong: '#87928a' },
+  line: { DEFAULT: '#d9e0ea', strong: '#8290a5' },
   /** Text: main, secondary, and labels or notes */
-  ink: { DEFAULT: '#16211c', soft: '#3a4740', muted: '#566259' },
+  ink: { DEFAULT: '#131c2e', soft: '#36435a', muted: '#546178' },
   /** Main action, links and what is chosen */
-  brand: { DEFAULT: '#1c5640', dark: '#123c2d', soft: '#dfebe4', line: '#a5c4b4' },
-  /** Marks the open page or step; a fill, never text */
-  marker: '#f3c32c',
+  brand: { DEFAULT: '#1d4283', dark: '#12264d', soft: '#e1eaf8', line: '#a6bde0' },
+  /** Marks the open page or step, and counts that wait for someone (white text on it); a fill, never text */
+  marker: '#dc2f36',
   ok: { DEFAULT: '#1f7035', soft: '#e0f1e3', line: '#a5d0ad' },
   warn: { DEFAULT: '#84500a', soft: '#fcf0d4', line: '#e2c179' },
-  bad: { DEFAULT: '#ab2a1f', soft: '#fbe7e3', line: '#e4a89f' },
+  bad: { DEFAULT: '#a51d20', soft: '#fce8e8', line: '#e8abab' },
 } as const;
 
 /**
@@ -28,24 +29,24 @@ export const PALETTE = {
  * Everything used for text keeps 4.5:1 on white and on the two bands.
  */
 export const CHART = {
-  head: '#1c5640',
-  efficiency: '#a35a00',
-  power: '#86358f',
-  npsh: '#1874b8',
-  system: '#566259',
-  duty: '#c42d1c',
+  head: '#17356e',
+  efficiency: '#1d6cad',
+  power: '#6f4a9e',
+  npsh: '#0b6b78',
+  system: '#546178',
+  duty: '#cc262d',
   /** Readings from a test, as against a published or calculated curve */
-  test: '#16211c',
+  test: '#131c2e',
   /** What a shop modification takes away or changes */
   changed: '#a8326b',
-  /** Curves shown beside the main one */
-  compare: ['#1c5640', '#a35a00', '#1874b8', '#86358f', '#6b6a12', '#a8326b'],
-  water: '#1874b8',
-  grid: '#e3e7e3',
-  axis: '#87928a',
-  label: '#566259',
-  ink: '#16211c',
-  other: '#87928a',
-  preferred: '#e4f3e7',
-  allowable: '#fbf4dd',
+  /** Curves shown beside the main one; never the red of the duty point */
+  compare: ['#17356e', '#1d6cad', '#8a4fb0', '#0b6b78', '#a8326b', '#546178'],
+  water: '#1d6cad',
+  grid: '#e2e7ef',
+  axis: '#8290a5',
+  label: '#546178',
+  ink: '#131c2e',
+  other: '#8290a5',
+  preferred: '#e0eafa',
+  allowable: '#f1f4f9',
 } as const;

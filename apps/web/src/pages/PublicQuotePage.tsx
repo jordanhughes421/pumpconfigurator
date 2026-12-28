@@ -248,7 +248,7 @@ export function PublicQuotePage() {
       </article>
 
       {!preview && data.can_accept && (
-        <form onSubmit={accept} aria-label="Accept this quotation" className="print:hidden mx-auto max-w-[820px] card mt-6 p-5 sm:p-8">
+        <form onSubmit={accept} aria-label="Accept this quotation" className="print:hidden mx-auto max-w-[820px] card mt-6 px-3 py-5">
           <h2 className="text-lg font-bold">Accept this quotation</h2>
           <p className="mt-1 text-sm text-ink-soft">
             Accepting orders the items above{data.totals ? ` for ${money(data.totals.total, currency)}` : ''} on the terms shown
@@ -275,10 +275,10 @@ export function PublicQuotePage() {
         </form>
       )}
       {!data.can_accept && !data.accepted && data.reason && (
-        <p className="print:hidden mx-auto max-w-[820px] card mt-6 px-4 py-3 text-sm text-ink-soft" role="status">{data.reason}</p>
+        <p className="print:hidden mx-auto max-w-[820px] card mt-6 px-3 py-3 text-sm text-ink-soft" role="status">{data.reason}</p>
       )}
       {preview && data.can_accept && (
-        <p className="print:hidden mx-auto max-w-[820px] card mt-6 px-4 py-3 text-sm text-ink-soft">
+        <p className="print:hidden mx-auto max-w-[820px] card mt-6 px-3 py-3 text-sm text-ink-soft">
           Your customer sees an "Accept this quotation" form here, asking for their name and an optional purchase order number.
         </p>
       )}
@@ -287,5 +287,5 @@ export function PublicQuotePage() {
 }
 
 function Page({ children }: { children: React.ReactNode }) {
-  return <main className="min-h-screen bg-ground print:bg-white px-3 sm:px-6 py-4 sm:py-8 print:p-0">{children}</main>;
+  return <main className="min-h-screen bg-white px-3 sm:px-6 py-4 sm:py-8 print:p-0">{children}</main>;
 }

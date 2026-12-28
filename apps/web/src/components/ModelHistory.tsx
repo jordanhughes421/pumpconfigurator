@@ -113,7 +113,7 @@ export function ModelHistory({ modelId, onRestored }: { modelId: string; onResto
         </div>
       )}
 
-      <section className="card p-4 sm:p-5">
+      <section className="card px-3 py-4">
         <h2 className="text-lg font-semibold text-ink">
           {!last ? 'Nothing recorded yet' : pending === 0 ? `Up to date with revision ${last.revision}` : `${pending} change${pending === 1 ? '' : 's'} since revision ${last.revision}`}
         </h2>
@@ -193,7 +193,7 @@ export function ModelHistory({ modelId, onRestored }: { modelId: string; onResto
       </section>
 
       {comparison && (
-        <section className="card p-4 sm:p-5" id="model-compare">
+        <section className="card px-3 py-4" id="model-compare">
           <div className="flex flex-wrap items-baseline gap-x-3 mb-3">
             <h2 className="text-lg font-semibold text-ink">{comparison.from} to {comparison.to.toLowerCase()}</h2>
             <span className="text-sm text-ink-muted">{comparison.changes.length} difference{comparison.changes.length === 1 ? '' : 's'}</span>

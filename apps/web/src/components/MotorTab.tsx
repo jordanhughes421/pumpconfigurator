@@ -150,7 +150,7 @@ export function MotorTab({ config, certs }: Props) {
 
   return (
     <div className={`space-y-6 ${simple ? 'max-w-5xl' : 'max-w-6xl'}`}>
-      <section aria-labelledby="motor-heading" className="card p-4 sm:p-5">
+      <section aria-labelledby="motor-heading" className="card px-3 py-4">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
             <h2 id="motor-heading" className="text-base font-semibold text-ink">Motor</h2>

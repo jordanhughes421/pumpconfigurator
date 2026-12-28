@@ -98,13 +98,13 @@ export function GlobalSearch() {
         type="button"
         onClick={e => { opener.current = e.currentTarget; setOpen(true); }}
         aria-label="Search"
-        className="flex shrink-0 items-center gap-2 rounded border border-white/35 px-2.5 py-1.5 text-xs font-medium text-white/85 hover:border-white/70 hover:text-white lg:w-56"
+        className="flex shrink-0 items-center gap-2 rounded border border-line-strong px-2.5 py-1.5 text-xs font-medium text-ink-soft hover:border-ink-muted hover:text-ink lg:w-56"
       >
         <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
           <circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" strokeLinecap="round" />
         </svg>
         <span className="hidden lg:inline flex-1 text-left">Search</span>
-        <kbd className="hidden lg:inline rounded border border-white/35 px-1 font-sans text-xs text-white/75">/</kbd>
+        <kbd className="hidden lg:inline rounded border border-line-strong px-1 font-sans text-xs text-ink-muted">/</kbd>
       </button>
 
       {open && (

@@ -244,7 +244,7 @@ export function ScaleModelPage() {
           {planError && <p className="rounded bg-warn-soft p-3 text-sm text-warn">{planError}</p>}
           {plan && (
             <>
-              <div className="card p-4 sm:p-5">
+              <div className="card px-3 py-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
                   <h2 className="text-base font-semibold text-ink">
                     Result: <span className="tabular-nums text-ink">{plan.model.model_code}</span>
@@ -272,7 +272,7 @@ export function ScaleModelPage() {
               </div>
 
               {plan.sizes.length > 0 && (
-                <div className="card p-4 sm:p-5">
+                <div className="card px-3 py-4">
                   <h2 className="text-base font-semibold text-ink mb-3">Best efficiency point, before and after</h2>
                   <div className="overflow-x-auto">
                     <table role="table" className="stack-table w-full text-sm">
@@ -316,7 +316,7 @@ export function ScaleModelPage() {
               )}
 
               {size && curveSet && curveSet.curves.length > 0 && (
-                <div className="card grid gap-8 p-4 sm:p-5 xl:grid-cols-2">
+                <div className="card grid gap-8 px-3 py-4 xl:grid-cols-2">
                   <div className="min-w-0">
                     <h2 className="text-base font-semibold text-ink mb-2">Tested: <span className="tabular-nums">{size.source_designation}</span></h2>
                     <CurveSetPreview curves={curveSet.source_curves} />
@@ -328,7 +328,7 @@ export function ScaleModelPage() {
                 </div>
               )}
 
-              <div className="card p-4 sm:p-5">
+              <div className="card px-3 py-4">
                 <h2 className="text-base font-semibold text-ink mb-3">What will be created</h2>
                 <ul className="text-sm text-ink-soft space-y-1.5">
                   <li>Model <span className="tabular-nums text-ink">{plan.model.model_code}</span> in {source.family_name}, impeller {u.plain(plan.model.min_impeller_mm, 'length')} to {u.val(plan.model.max_impeller_mm, 'length')}, {plan.model.rated_speed_rpm} rpm

@@ -21,7 +21,7 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div role="alert" className="max-w-xl mx-auto mt-10 card p-5 sm:p-6">
+      <div role="alert" className="max-w-xl mx-auto mt-10 card px-3 py-4">
         <h2 className="text-xl font-bold text-ink">This screen ran into a problem</h2>
         <p className="mt-2 text-sm text-ink-soft">
           Your saved work is safe. The problem has been reported so it can be fixed. Try again, or go to another screen from the menu above.

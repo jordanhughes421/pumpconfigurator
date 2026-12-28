@@ -18,7 +18,7 @@ const SLOWER = 120;
 // Slow to fast water, up to the tip speed
 const SPEED_COLORS = ['#1e40af', '#2563eb', '#3b82f6', '#38bdf8', '#67e8f9', '#d9f99d', '#fde047', '#fb923c'];
 const LINE = PALETTE.ink.soft, FAINT = PALETTE.line.strong, METAL = PALETTE.tone.strong, VANE = PALETTE.brand.dark;
-const U_COLOR = PALETTE.ink.muted, C_COLOR = CHART.efficiency, W_COLOR = CHART.water;
+const U_COLOR = PALETTE.ink.muted, C_COLOR = CHART.duty, W_COLOR = CHART.water;
 
 type View = 'casing' | 'impeller';
 
@@ -45,7 +45,7 @@ export function FlowLab({ imp, vol, prediction, geometric, doubleSuction }: {
   const at = pointAt(prediction.curve, flow);
 
   return (
-    <div className="card p-4 sm:p-5" data-testid="flow-lab">
+    <div className="card px-3 py-4" data-testid="flow-lab">
       <div className="flex flex-wrap items-start gap-3 mb-3">
         <div className="mr-auto">
           <h2 className="text-base font-semibold text-ink">Watch the flow</h2>

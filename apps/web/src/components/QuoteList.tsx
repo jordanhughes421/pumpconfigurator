@@ -122,11 +122,15 @@ export function QuoteList({ projectId, canCreate }: { projectId?: string; canCre
             <button type="button" onClick={() => { setQuery(''); setStatus(''); }} className="link">Show all quotes</button>
           </p>
         ) :
-        <ul ref={list} className="card divide-y divide-line">
+        <div className="card">
+        <div aria-hidden="true" className="list-head hidden grid-cols-[7.5rem_minmax(0,1fr)_4.5rem_19rem] gap-x-6 px-3 sm:grid">
+          <span>Quote</span><span>Customer</span><span>Status</span><span>Pumps and revision</span>
+        </div>
+        <ul ref={list} className="divide-y divide-line">
           {shown!.map((q, i) => (
             <li key={q.id} data-flip={q.id} style={{ '--i': i } as CSSProperties} className="anim-rise">
-              <Link to={`/quotes/${q.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-0.5 px-4 py-3.5 hover:bg-tone/50 sm:grid-cols-[7.5rem_minmax(0,1fr)_4.5rem_19rem]">
-                <span className="font-semibold tabular-nums text-ink">{q.number}</span>
+              <Link to={`/quotes/${q.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-0.5 px-3 py-2.5 hover:bg-tone/50 sm:grid-cols-[7.5rem_minmax(0,1fr)_4.5rem_19rem]">
+                <span className="font-semibold tabular-nums text-brand">{q.number}</span>
                 <span className="min-w-0 text-sm max-sm:order-last max-sm:col-span-2">
                   <span className="text-ink">{q.customer_name || 'No customer yet'}</span>
                   {!projectId && q.project_name && <span className="block text-ink-muted">{q.project_name}</span>}
@@ -140,6 +144,7 @@ export function QuoteList({ projectId, canCreate }: { projectId?: string; canCre
             </li>
           ))}
         </ul>
+        </div>
       )}
     </section>
   );
@@ -153,7 +158,7 @@ export function QuoteListPage() {
         <h1 className="text-2xl font-bold">Quotes</h1>
         <SpecialRequestsLink />
       </div>
-      <p className="text-sm text-ink-muted mt-1">Every quote, newest first. A new quote is started from its project.</p>
+      <p className="text-sm text-ink-muted mt-1">A new quote is started from its project.</p>
       <QuoteList />
     </div>
   );

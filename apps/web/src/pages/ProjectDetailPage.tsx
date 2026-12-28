@@ -247,7 +247,7 @@ export function ProjectDetailPage() {
         </p>
       ) : (
         <div className="card">
-          <div aria-hidden="true" className={`${ROW} hidden border-b border-line py-2 text-xs font-medium text-ink-muted lg:grid`}>
+          <div aria-hidden="true" className={`${ROW} list-head hidden lg:grid`}>
             <span>Pump</span>
             <span className="text-right">Duty flow</span>
             <span className="text-right">Duty head</span>
@@ -259,9 +259,9 @@ export function ProjectDetailPage() {
             {shown.map((c, i) => {
               const open = `/projects/${projectId}/configure/${c.id}`;
               return (
-                <div key={c.id} data-flip={c.id} style={{ '--i': i } as CSSProperties} className={`anim-rise ${ROW} py-4`}>
+                <div key={c.id} data-flip={c.id} style={{ '--i': i } as CSSProperties} className={`anim-rise ${ROW} py-3`}>
                   <Link to={open} className="group min-w-0 break-words">
-                    <span className="text-base font-semibold text-ink group-hover:underline group-hover:underline-offset-4">{c.tagNumber || c.pumpSize.model.modelCode}</span>
+                    <span className="text-base font-semibold text-brand group-hover:underline group-hover:underline-offset-4">{c.tagNumber || c.pumpSize.model.modelCode}</span>
                     {c.service && <span className="block text-sm text-ink">{c.service}</span>}
                     <span className="block text-xs text-ink-muted">{c.pumpSize.model.family.hiTypeCode}, {c.pumpSize.sizeDesignation}</span>
                   </Link>
@@ -340,7 +340,7 @@ function sortPumps(list: ProjectPump[], by: PumpSort): ProjectPump[] {
 }
 
 /** One pump: a line of aligned columns, or stacked on a phone and tablet. The header uses the same columns. */
-const ROW = 'grid gap-x-4 gap-y-3 px-4 sm:px-5 lg:items-center lg:grid-cols-[minmax(0,1fr)_6.5rem_5.5rem_5.5rem_6.5rem_11rem_10rem]';
+const ROW = 'grid gap-x-4 gap-y-3 px-3 lg:items-center lg:grid-cols-[minmax(0,1fr)_6.5rem_5.5rem_5.5rem_6.5rem_11rem_10rem]';
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (

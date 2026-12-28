@@ -79,7 +79,7 @@ export function CertificationBar({ projectId, activeCerts }: Props) {
         </button>
       </p>
       {open && (
-        <div id="certification-choices" className="card mt-2 p-4 sm:p-5">
+        <div id="certification-choices" className="card mt-2 px-3 py-4">
           <p className="mb-2 text-sm text-ink-soft">
             These apply to every pump of the project. Choosing one narrows the materials and motors offered.
           </p>

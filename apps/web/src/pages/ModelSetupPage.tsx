@@ -187,7 +187,7 @@ export function ModelSetupPage() {
       {view === 'parts' && error && <p className="text-sm text-bad mb-3" role="alert">{error}</p>}
 
       {view !== 'parts' ? null : !list.built ? (
-        <div className="card max-w-2xl p-5 sm:p-6">
+        <div className="card max-w-2xl px-3 py-4">
           <h2 className="mb-1 text-lg font-semibold text-ink">This model has no parts list yet</h2>
           <p className="mb-5 text-sm text-ink-soft">
             Building it adds the {list.missing_part_types.length} part types of pump type {list.model.hi_type_code}.
@@ -269,7 +269,7 @@ export function ModelSetupPage() {
           )}
 
           <div className="card divide-y divide-line">
-            <div aria-hidden="true" className={`hidden gap-x-4 px-4 py-2.5 text-xs font-medium text-ink-muted md:grid ${PART_COLUMNS}`}>
+            <div aria-hidden="true" className={`list-head hidden gap-x-4 px-4 md:grid ${PART_COLUMNS}`}>
               <span>Part</span><span>Use</span><span>Quantity</span><span>Spare part</span><span>Materials</span><span />
             </div>
             {list.parts.map(part => (

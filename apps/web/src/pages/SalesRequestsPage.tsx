@@ -31,7 +31,7 @@ export function SalesRequestsPage() {
         </p>
       </div>
       {error && <p role="alert" className="text-sm text-warn">{error}</p>}
-      <section aria-label="In review" className="card p-4 sm:p-5">
+      <section aria-label="In review" className="card px-3 py-4">
         <h2 className="text-base font-semibold text-ink">In review ({data.inReview.length})</h2>
         {data.inReview.length === 0
           ? <p className="mt-1 text-sm text-ink-muted">Nothing to answer. Sales makes requests on a pump's configurator.</p>

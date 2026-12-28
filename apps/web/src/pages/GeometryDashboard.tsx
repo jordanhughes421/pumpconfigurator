@@ -38,7 +38,7 @@ export function GeometryDashboard() {
       ) : (
         <>
           {withGeometry.length > 0 && (
-            <section className="card px-4 py-4 sm:px-5">
+            <section className="card px-3 py-4">
               <h2 className="mb-2 text-base font-semibold text-ink">Models with geometry data ({withGeometry.length})</h2>
               <table role="table" className="stack-table w-full text-sm">
                 <thead>

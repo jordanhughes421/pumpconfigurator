@@ -88,7 +88,7 @@ export function ModelGeometryPage() {
       )}
 
       {/* Impellers */}
-      <section className="card p-4 sm:p-5">
+      <section className="card px-3 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-ink">Impeller Geometries ({impellers.length})</h2>
           <button onClick={() => setShowImpForm(!showImpForm)}
@@ -148,7 +148,7 @@ export function ModelGeometryPage() {
       </section>
 
       {/* Volutes */}
-      <section className="card p-4 sm:p-5">
+      <section className="card px-3 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-ink">Volute Geometries ({volutes.length})</h2>
           <button onClick={() => setShowVolForm(!showVolForm)}

@@ -71,7 +71,7 @@ export function CurveThumb({ candidate, dutyFlow, dutyHead }: { candidate: PumpC
         <>
           {/* Preferred operating region, 80 to 110% of best efficiency flow */}
           <rect x={x(bep * 0.8)} y={PAD} width={Math.max(x(Math.min(bep * 1.1, qMax)) - x(bep * 0.8), 0)} height={H - 2 * PAD} fill={CHART.preferred} />
-          <line x1={x(bep)} x2={x(bep)} y1={PAD} y2={H - PAD} stroke={PALETTE.ok.DEFAULT} strokeWidth={0.75} strokeDasharray="2,2" />
+          <line x1={x(bep)} x2={x(bep)} y1={PAD} y2={H - PAD} stroke={PALETTE.brand.line} strokeWidth={0.75} strokeDasharray="2,2" />
         </>
       )}
       <polyline points={pts.map(p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')} fill="none" stroke={CHART.head} strokeWidth={2} strokeLinecap="round" pathLength={1} className="anim-draw" />

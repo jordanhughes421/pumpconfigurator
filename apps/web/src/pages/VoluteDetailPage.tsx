@@ -87,7 +87,7 @@ export function VoluteDetailPage() {
           reload();
         }} onCancel={() => setEditing(false)} />
       ) : (
-        <div className="card grid gap-6 p-4 sm:p-5 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+        <div className="card grid gap-6 px-3 py-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
           <div>
             <h2 className="mb-2 text-base font-semibold text-ink">Volute Parameters</h2>
           <div className="divide-y divide-line">
@@ -176,7 +176,7 @@ function EditVoluteForm({ volute, onSave, onCancel }: {
   };
 
   return (
-    <form onSubmit={submit} className="card p-4 sm:p-5 space-y-3">
+    <form onSubmit={submit} className="card px-3 py-4 space-y-3">
       <h2 className="text-base font-semibold text-ink">Edit Volute Parameters</h2>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Pattern #" name="patternNumber" value={f.patternNumber} onChange={set} />

@@ -21,5 +21,5 @@ export function EngineeringTabs({ path, inReview }: { path: string; inReview: nu
 }
 
 export function RequestCount({ n }: { n: number }) {
-  return <span className="ml-1.5 rounded-full bg-marker px-1.5 text-xs text-ink">{n}<span className="sr-only"> in review</span></span>;
+  return <span className="ml-1.5 bg-marker px-1.5 text-xs text-white">{n}<span className="sr-only"> in review</span></span>;
 }

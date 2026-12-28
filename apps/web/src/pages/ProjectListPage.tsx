@@ -88,17 +88,8 @@ export function ProjectListPage() {
         </div>
       </div>
 
-      {hasDemo && !touring && can('projects') && (
-        <p className="mb-5 text-sm text-ink-muted">
-          The project marked Demo is sample data from the guided tour.{' '}
-          <button type="button" onClick={removeDemo} className="link">Remove sample data</button>
-        </p>
-      )}
-
-      {!loading && <GettingStarted hasProject={projects.some(p => !p.isDemo)} onNewProject={() => setShowCreate(true)} />}
-
       {showCreate && (
-        <div className="anim-rise card mb-6 p-4 sm:p-5">
+        <div className="anim-rise card mb-6 px-3 py-4">
           <h2 className="mb-3 text-lg font-semibold text-ink">Create project</h2>
           <label className="field-label" htmlFor="new-project-name">Name</label>
           <input
@@ -155,7 +146,7 @@ export function ProjectListPage() {
           )}
           {shown.length > 0 && (
             <div className="card overflow-hidden">
-              <div aria-hidden="true" className={`${ROW} hidden border-b border-line py-2 text-xs font-medium text-ink-muted md:grid`}>
+              <div aria-hidden="true" className={`${ROW} list-head hidden md:grid`}>
                 <span>Project</span><span>Certifications</span><span className="text-right">Pumps</span><span className="text-right">Created</span>
               </div>
               <div ref={list} className="divide-y divide-line">
@@ -165,11 +156,11 @@ export function ProjectListPage() {
                     onClick={() => navigate(`/projects/${p.id}`)}
                     data-flip={p.id}
                     style={{ '--i': i } as CSSProperties}
-                    className={`anim-rise group ${ROW} w-full py-4 text-left hover:bg-tone/60 focus-visible:-outline-offset-2 active:!scale-100`}
+                    className={`anim-rise group ${ROW} w-full py-2.5 text-left hover:bg-tone/60 focus-visible:-outline-offset-2 active:!scale-100`}
                   >
-                    <span className="min-w-0 break-words text-lg font-semibold text-ink group-hover:underline group-hover:decoration-line-strong group-hover:underline-offset-4 max-md:col-span-2">
+                    <span className="min-w-0 break-words text-base font-semibold text-brand group-hover:underline group-hover:underline-offset-4 max-md:col-span-2">
                       {p.name}
-                      {p.isDemo && <>{' '}<span className="tag tag-brand align-middle">Demo</span></>}
+                      {p.isDemo && <>{' '}<span className="tag ml-1">Demo</span></>}
                       {p.archivedAt && <>{' '}<span className="tag align-middle">Archived</span></>}
                     </span>
                     <span className={`min-w-0 text-sm text-ink-soft max-md:col-span-2 ${p.certifications.length ? '' : 'max-md:hidden'}`}>
@@ -192,9 +183,19 @@ export function ProjectListPage() {
           )}
         </div>
       )}
+
+      {!loading && <GettingStarted hasProject={projects.some(p => !p.isDemo)} onNewProject={() => setShowCreate(true)} />}
+
+
+      {hasDemo && !touring && can('projects') && (
+        <p className="mt-6 text-sm text-ink-muted">
+          The project marked Demo is sample data from the guided tour.{' '}
+          <button type="button" onClick={removeDemo} className="link">Remove sample data</button>
+        </p>
+      )}
     </div>
   );
 }
 
 /** One line of the list: name, certifications, pumps, date; two lines or three on a phone. */
-const ROW = 'grid grid-cols-[1fr_auto] items-baseline gap-x-6 gap-y-1 px-4 sm:px-5 md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_6rem_7rem]';
+const ROW = 'grid grid-cols-[1fr_auto] items-baseline gap-x-6 gap-y-1 px-3 md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_6rem_7rem]';

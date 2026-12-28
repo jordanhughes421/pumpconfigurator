@@ -191,7 +191,7 @@ export function CorrelationsPage() {
         {loading && <span className="text-xs text-ink-muted">Loading...</span>}
       </div>
 
-      <div className="card p-4 sm:p-5">
+      <div className="card px-3 py-4">
         {correlation && correlation.n >= 2 && (
           <div className="mb-5 flex flex-wrap items-baseline gap-x-8 gap-y-2">
             <Stat label="R²" value={correlation.regression.r_squared.toFixed(4)} />

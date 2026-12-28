@@ -53,7 +53,7 @@ export function useFlash<T extends HTMLElement>(value: unknown): RefObject<T> {
   useEffect(() => {
     if (last.current === value) return;
     last.current = value;
-    if (!reducedMotion()) ref.current?.animate([{ backgroundColor: 'rgb(243,195,44,.5)' }, { backgroundColor: 'transparent' }], { duration: 900, easing: 'ease-out' });
+    if (!reducedMotion()) ref.current?.animate([{ backgroundColor: 'rgb(166,189,224,.6)' }, { backgroundColor: 'transparent' }], { duration: 900, easing: 'ease-out' });
   }, [value]);
   return ref;
 }
@@ -138,7 +138,7 @@ export function burst(from: Element | null, count = 26) {
   if (!from || reducedMotion()) return;
   const box = from.getBoundingClientRect();
   const x = box.left + box.width / 2, y = Math.min(Math.max(box.top + box.height / 2, 40), window.innerHeight - 40);
-  const colors = [PALETTE.brand.DEFAULT, PALETTE.brand.line, PALETTE.marker, PALETTE.ok.DEFAULT, CHART.water];
+  const colors = [PALETTE.brand.DEFAULT, PALETTE.brand.line, PALETTE.marker, CHART.water];
   for (let i = 0; i < count; i++) {
     const drop = document.createElement('span');
     drop.setAttribute('aria-hidden', 'true');

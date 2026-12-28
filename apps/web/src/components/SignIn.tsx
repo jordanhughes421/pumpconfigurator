@@ -15,13 +15,13 @@ const message = (err: unknown) => (err instanceof Error && err.message ? err.mes
 function Card({ title, children }: { title: string; children: ReactNode }) {
   useDocumentTitle(title);
   return (
-    <main className="flex min-h-screen flex-col items-center bg-ground px-4 py-8 sm:justify-center">
+    <main className="flex min-h-screen flex-col items-center bg-white px-4 py-8 sm:justify-center">
       <div className="w-full max-w-md">
         <p className="mb-5 flex items-center gap-2.5 text-xl font-bold text-brand-dark">
           <ImpellerMark className="h-8 w-8 text-brand" />
           Magnum Opus
         </p>
-        <div className="card p-5 sm:p-8">
+        <div className="card px-3 py-5">
           <h1 className="text-xl font-bold text-ink">{title}</h1>
           {children}
         </div>
@@ -312,10 +312,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   useEffect(() => { load(); }, [load]);
 
-  if (!ready) return <div className="min-h-screen bg-ground" aria-busy="true" />;
+  if (!ready) return <div className="min-h-screen bg-white" aria-busy="true" />;
   if (failed) {
     return (
-      <div className="min-h-screen bg-ground flex items-center justify-center px-4">
+      <div className="min-h-screen bg-white flex items-center justify-center px-4">
         <div className="text-center">
           <p className="text-lg font-semibold text-ink">The server could not be reached.</p>
           <button onClick={() => load()} className="btn mt-4">Try again</button>
@@ -383,7 +383,7 @@ export function UserMenu() {
   return (
     <div ref={box} className="relative shrink-0">
       <button type="button" aria-haspopup="menu" aria-expanded={open} aria-label={`Account: ${user.name}`} onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-2 rounded border border-white/35 px-2.5 py-1.5 text-xs font-medium text-white/85 hover:border-white/70 hover:text-white">
+        className="flex items-center gap-2 rounded border border-line-strong px-2.5 py-1.5 text-xs font-medium text-ink-soft hover:border-ink-muted hover:text-ink">
         <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-full bg-tone-strong text-xs font-semibold text-ink">{initials}</span>
         <span className="hidden lg:inline max-w-[10rem] truncate">{user.name}</span>
       </button>

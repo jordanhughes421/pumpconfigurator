@@ -86,7 +86,7 @@ export function ImpellerDetailPage() {
           reload();
         }} onCancel={() => setEditing(false)} />
       ) : (
-        <div className="card p-4 sm:p-5">
+        <div className="card px-3 py-4">
           <h2 className="mb-4 text-base font-semibold text-ink">Geometry Parameters</h2>
           <div className="grid gap-x-8 gap-y-5 sm:grid-cols-3">
             <GSection title="Inlet">
@@ -191,7 +191,7 @@ function EditImpellerForm({ impeller, onSave, onCancel }: {
   };
 
   return (
-    <form onSubmit={submit} className="card p-4 sm:p-5 space-y-3">
+    <form onSubmit={submit} className="card px-3 py-4 space-y-3">
       <h2 className="text-base font-semibold text-ink">Edit Geometry Parameters</h2>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Pattern #" name="patternNumber" value={f.patternNumber} onChange={set} />

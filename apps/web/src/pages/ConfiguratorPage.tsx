@@ -124,7 +124,7 @@ export function ConfiguratorPage() {
         title={
           // Which pump this is: tag and service first, then its duty and the model that meets it
           <div className="min-w-0 max-sm:basis-full">
-            <div className="flex flex-wrap items-baseline gap-x-3 text-xl font-bold text-ink">
+            <div className="flex flex-wrap items-baseline gap-x-3 text-xl font-bold text-ink sm:text-2xl">
               <EditableField
                 value={config.tagNumber || ''}
                 placeholder="Add a tag"
@@ -157,24 +157,24 @@ export function ConfiguratorPage() {
       {(!simple || certs.length > 0 || activeTab === 'Compliance') && <CertificationBar projectId={projectId!} activeCerts={certs} />}
 
       {/* Steps: name, state and what was chosen. All five fit a phone. */}
-      <div role="navigation" aria-label="Configuration steps" className="relative mt-2 flex justify-between border-b border-line sm:grid sm:grid-cols-5">
-        <SlidePill id="config-steps" className="border-b-[3px] border-marker" />
+      <div role="navigation" aria-label="Configuration steps" className="relative mt-2 grid grid-cols-5 divide-x divide-line-strong border border-line-strong">
+        <SlidePill id="config-steps" className="bg-brand-dark" />
         {TABS.map((tab, i) => (
           <button
             key={tab}
             aria-current={activeTab === tab ? 'step' : undefined}
             onClick={() => setActiveTab(tab)}
             title={steps[tab].done ? `${tab}: done` : `${tab}: ${steps[tab].hint}`}
-            className={`relative min-w-0 flex flex-col items-center gap-1.5 pb-2.5 pt-1.5 text-xs font-medium sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3 sm:gap-y-0 sm:pr-3 sm:pb-3 sm:text-left sm:text-base sm:font-semibold ${
-              activeTab === tab ? 'text-ink' : 'text-ink-soft hover:text-ink'
+            className={`relative min-w-0 px-1 py-2 text-xs max-sm:flex max-sm:flex-col-reverse max-sm:items-center max-sm:gap-1 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-2 sm:px-3 sm:py-2.5 sm:text-left active:!scale-100 focus-visible:-outline-offset-2 ${
+              activeTab === tab ? 'text-white' : 'text-ink-soft hover:bg-ground hover:text-ink'
             }`}
           >
-            <StepDot done={steps[tab].done} current={activeTab === tab} number={i + 1} />
-            <span className="max-w-full whitespace-nowrap">
+            <span className="max-w-full whitespace-nowrap max-sm:text-[0.75rem] max-sm:tracking-tight">
               {tab}
               <span className="sr-only">{steps[tab].done ? ' (done)' : ' (to do)'}</span>
             </span>
-            <span className="col-start-2 max-sm:hidden truncate text-xs font-normal text-ink-muted">{chosen[tab] ?? 'Not chosen'}</span>
+            <StepDot done={steps[tab].done} number={i + 1} />
+            <span className={`max-sm:hidden sm:col-span-2 truncate text-base font-semibold ${activeTab === tab ? '' : chosen[tab] ? 'text-ink' : 'font-normal text-ink-muted'}`}>{chosen[tab] ?? 'Not chosen'}</span>
           </button>
         ))}
         <AllDone key={configId} known={!!validation} done={remaining.length === 0} />
@@ -201,7 +201,7 @@ export function ConfiguratorPage() {
             onClick={() => { setActiveTab(prevTab); window.scrollTo({ top: 0 }); }}
             className="btn"
           >
-            {'\u2190'} {prevTab}
+            Back: {prevTab}
           </button>
         )}
         <p className="min-w-0 flex-1 text-sm text-ink-muted max-sm:order-first max-sm:basis-full">
@@ -219,7 +219,7 @@ export function ConfiguratorPage() {
             onClick={() => { setActiveTab(nextTab); window.scrollTo({ top: 0 }); }}
             className="btn btn-primary ml-auto"
           >
-            Next: {nextTab} {'\u2192'}
+            Next: {nextTab}
           </button>
         )}
         {!nextTab && (
@@ -235,7 +235,7 @@ export function ConfiguratorPage() {
               to={`/projects/${projectId}/configure/${configId}/datasheet`}
               className="btn btn-primary"
             >
-              Next: Data sheet {'\u2192'}
+              Next: Data sheet
             </Link>
           </div>
         )}
@@ -257,7 +257,7 @@ function AllDone({ known, done }: { known: boolean; done: boolean }) {
 }
 
 /** The number of a step, or its tick. The tick pops in when the step is finished while you watch. */
-function StepDot({ done, current, number }: { done: boolean; current: boolean; number: number }) {
+function StepDot({ done, number }: { done: boolean; number: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const was = useRef(done);
   useEffect(() => {
@@ -270,9 +270,7 @@ function StepDot({ done, current, number }: { done: boolean; current: boolean; n
     <span
       ref={ref}
       aria-hidden="true"
-      className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold leading-none transition-colors sm:row-span-2 sm:w-7 sm:h-7 ${
-        done ? 'bg-ok text-white' : `border-2 bg-white ${current ? 'border-ink text-ink' : 'border-line-strong text-ink-muted'}`
-      }`}
+      className="inline-flex h-[1.125rem] items-center justify-center text-xs leading-none"
     >
       {done
         ? <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8.5l3.4 3.4L13 4.8" /></svg>
@@ -285,18 +283,18 @@ function StepDot({ done, current, number }: { done: boolean; current: boolean; n
 function ValidationChip({ validation, validating, error, onClick }: {
   validation: ValidationResult | null; validating: boolean; error: string | null; onClick: () => void;
 }) {
-  let tone = 'bg-tone text-ink-soft';
+  let tone = 'text-ink-soft';
   let text = 'Checking\u2026';
   if (validation) {
     const result = checkSummary(validation.summary);
     text = result.text;
     tone = {
-      bad: 'bg-bad-soft text-bad',
-      warn: 'bg-warn-soft text-warn',
-      good: 'bg-ok-soft text-ok',
+      bad: 'tag-bad',
+      warn: 'tag-warn',
+      good: 'tag-ok',
     }[result.tone];
   } else if (error && !validating) {
-    tone = 'bg-tone text-warn';
+    tone = 'tag-warn';
     text = 'Validation unavailable';
   }
   const chip = usePop<HTMLButtonElement>(text);
@@ -307,7 +305,7 @@ function ValidationChip({ validation, validating, error, onClick }: {
       onClick={onClick}
       title="Open the Compliance tab"
       aria-live="polite"
-      className={`inline-flex min-h-[2.375rem] items-center gap-2 rounded px-3 text-sm font-medium transition-opacity hover:underline underline-offset-2 ${tone} ${validating && validation ? 'opacity-60' : ''}`}
+      className={`inline-flex min-h-[2.375rem] items-center gap-2 text-sm font-semibold transition-opacity hover:underline underline-offset-2 ${tone} ${validating && validation ? 'opacity-60' : ''}`}
     >
       {text}
       {validating && validation && <span className="font-normal">(checking)</span>}

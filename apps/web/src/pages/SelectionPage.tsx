@@ -298,7 +298,7 @@ function SelectionForm() {
         {/* Duty point form */}
         <div className="lg:sticky lg:top-4">
           {collapsed && searchedDuty && (
-            <div className="lg:hidden flex items-center justify-between gap-3 card px-4 py-3">
+            <div className="lg:hidden flex items-center justify-between gap-3 panel px-4 py-3">
               <div className="min-w-0">
                 <div className="text-base font-semibold tabular-nums text-ink">
                   {u.fmt(Number(searchedDuty.flow_m3h), 'flow')} at {u.fmt(Number(searchedDuty.head_m), 'head')}
@@ -319,7 +319,7 @@ function SelectionForm() {
           <form data-no-guard
             noValidate
             onSubmit={e => { e.preventDefault(); handleSearch(); }}
-            className={`card divide-y divide-line ${collapsed ? 'max-lg:hidden' : ''}`}
+            className={`panel divide-y divide-line ${collapsed ? 'max-lg:hidden' : ''}`}
           >
             <div className="p-4 sm:p-5">
               <h2 className="mb-3 text-lg font-semibold text-ink">Duty point</h2>
@@ -737,7 +737,7 @@ function ComparePanel({ candidates, npsha, dutyFlow, dutyHead, onSelect, onRemov
     { label: 'Score', cells: candidates.map(c => c.score.toFixed(0)), best: best(candidates.map(c => c.score), true) },
   ];
   return (
-    <section className="card p-4 sm:p-5">
+    <section className="card px-3 py-4">
       <div className="flex items-center justify-between gap-2 mb-2">
         <h3 className="text-base font-semibold text-ink">Comparison</h3>
         <button type="button" onClick={onClear} className="link text-sm max-sm:py-2">Clear</button>
@@ -782,7 +782,7 @@ function ComparePanel({ candidates, npsha, dutyFlow, dutyHead, onSelect, onRemov
               <tr key={l.label} className="border-t border-line">
                 <td className="py-1.5 pr-2 text-ink-muted sm:whitespace-nowrap">{l.label}</td>
                 {l.cells.map((v, i) => (
-                  <td key={i} className={`py-1.5 px-1 sm:px-2 text-right tabular-nums ${l.best === i ? 'font-bold text-ok' : 'text-ink'}`}>{v}</td>
+                  <td key={i} className={`py-1.5 px-1 sm:px-2 text-right tabular-nums ${l.best === i ? 'font-bold text-brand' : 'text-ink'}`}>{v}</td>
                 ))}
               </tr>
             ))}
@@ -800,7 +800,7 @@ function ComparePanel({ candidates, npsha, dutyFlow, dutyHead, onSelect, onRemov
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-ink-muted">Bold green marks the best value in a row.</p>
+      <p className="mt-2 text-xs text-ink-muted">Bold blue marks the best value in a row.</p>
     </section>
   );
 }
@@ -847,7 +847,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
   const names = (c: PumpCandidate) => (
     <>
       {best(c) && <div className="text-sm font-semibold text-brand">Best match</div>}
-      <div className={`font-semibold text-ink break-words ${best(c) ? 'text-lg' : 'text-base'}`}>{c.model_code}</div>
+      <div className={"text-base font-semibold text-ink break-words"}>{c.model_code}</div>
       <div className="text-xs text-ink-muted break-words">{c.size_designation}</div>
       <div className="text-xs text-ink-muted">{c.hi_type_code}, {speedText(c)}</div>
       <DoeTag c={c} />
@@ -901,7 +901,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
               <th className={`${th} ${sales ? 'w-36' : 'w-24'} text-right`}>NPSH margin{unit('head')}</th>
               {!sales && <th className={`${th} w-20 text-right`}>BEP flow{unit('%')}</th>}
               <th className={`${th} w-16 text-right`}>Score</th>
-              <th className="sticky right-0 w-32 bg-white"></th>
+              <th className="sticky right-0 w-32 bg-tone"></th>
             </tr>
           </thead>
           <tbody>

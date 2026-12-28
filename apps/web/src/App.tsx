@@ -74,7 +74,7 @@ const ModelSetupPage = lazyPage(() => import('./pages/ModelSetupPage'), 'ModelSe
 const SettingsPage = lazyPage(() => import('./pages/SettingsPage'), 'SettingsPage');
 
 function navClass(active: boolean) {
-  return `relative px-1 pb-2.5 pt-2 sm:py-4 font-medium ${active ? 'text-white' : 'text-white/75 hover:text-white'}`;
+  return `relative px-3 py-2 sm:flex sm:h-[3.25rem] sm:items-center sm:px-5 sm:py-0 font-semibold ${active ? 'text-white' : 'text-ink hover:text-brand'}`;
 }
 
 export default function App() {
@@ -115,20 +115,20 @@ function Shell() {
   const inReview = useRequestsInReview(showEngineering, path);
 
   return (
-    <div className="min-h-screen bg-ground print:bg-white">
+    <div className="min-h-screen bg-white">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded focus:bg-brand focus:text-white focus:text-sm"
       >
         Skip to content
       </a>
-      <header className="print:hidden bg-brand-dark px-3 sm:px-6 pt-3 sm:pt-0 flex flex-wrap items-center gap-x-2 sm:gap-x-3">
-        <Link to="/" className="mr-2 flex items-center gap-2 whitespace-nowrap text-base font-bold text-white sm:mr-5 sm:text-lg">
-          <ImpellerMark className="h-6 w-6 text-marker" />
-          Magnum Opus
+      <header className="print:hidden border-b-4 border-brand-dark bg-white pr-3 sm:pr-6 flex flex-wrap items-center gap-x-2 sm:gap-x-3">
+        <Link to="/" className="mr-auto flex items-center gap-2 sm:gap-3 whitespace-nowrap text-base font-extrabold text-brand-dark sm:mr-6 sm:text-lg">
+          <span className="flex h-12 w-12 sm:h-[3.25rem] sm:w-[3.25rem] items-center justify-center bg-marker"><ImpellerMark className="h-7 w-7 text-white" /></span>
+          <span className="max-[379px]:sr-only">Magnum Opus</span>
         </Link>
-        <nav aria-label="Main" className="max-sm:order-last max-sm:w-full relative flex gap-5 text-sm sm:mr-auto sm:gap-6">
-          <SlidePill id="main" className="border-b-[3px] border-marker" />
+        <nav aria-label="Main" className="max-sm:order-last max-sm:w-full relative flex text-sm sm:mr-auto max-sm:border-t max-sm:border-line">
+          <SlidePill id="main" className="bg-brand-dark" />
           <Link to="/" aria-current={isProjects || undefined} className={navClass(isProjects)}>Projects</Link>
           <Link to="/quotes" aria-current={isQuotes || undefined} className={navClass(isQuotes)}>Quotes</Link>
           <Link to="/catalog" aria-current={isCatalog || undefined} className={navClass(isCatalog)}>Catalog</Link>
@@ -139,8 +139,8 @@ function Shell() {
           )}
         </nav>
         <span className="max-sm:ml-auto flex"><GlobalSearch /></span>
-        <div role="group" aria-label="Display units" className="relative flex shrink-0 rounded border border-white/35 overflow-hidden text-xs">
-          <SlidePill id="units" className="bg-white" />
+        <div role="group" aria-label="Display units" className="relative flex shrink-0 rounded border border-line-strong overflow-hidden text-xs">
+          <SlidePill id="units" className="bg-brand-dark" />
           {(['metric', 'us'] as const).map(u => (
             <button
               key={u}
@@ -148,7 +148,7 @@ function Shell() {
               aria-pressed={system === u}
               onClick={() => setSystem(u)}
               title={u === 'metric' ? 'Metric: m³/h, m, kW, mm' : 'US customary: gpm, ft, hp, in'}
-              className={`relative px-2.5 py-1.5 font-medium ${system === u ? 'text-brand-dark' : 'text-white/80 hover:text-white'}`}
+              className={`relative px-2.5 py-1.5 font-medium ${system === u ? 'text-white' : 'text-ink-soft hover:text-ink'}`}
             >
               {u === 'metric' ? 'SI' : 'US'}
             </button>

@@ -47,8 +47,7 @@ export function GettingStarted({ hasProject, onNewProject }: { hasProject: boole
       action: <button type="button" onClick={onNewProject} className="link whitespace-nowrap">New project</button>,
     },
   ];
-  const left = steps.filter(s => !s.done).length;
-  if (left === 0) return null;
+  if (steps.every(s => s.done)) return null;
 
   const hide = () => {
     try { localStorage.setItem(KEY, '1'); } catch { /* hidden for this visit only */ }
@@ -56,15 +55,14 @@ export function GettingStarted({ hasProject, onNewProject }: { hasProject: boole
   };
 
   return (
-    <section aria-label="Getting started" className="card mb-6 px-4 py-4 sm:px-5">
-      <div className="flex items-baseline gap-3">
-        <h2 className="text-base font-semibold text-ink">Getting started</h2>
-        <span className="text-sm text-ink-muted">{steps.length - left} of {steps.length} done</span>
-        <button type="button" onClick={hide} className="ml-auto text-sm text-ink-muted underline decoration-line underline-offset-2 hover:text-ink">Hide this</button>
+    <section aria-label="Getting started" className="mt-10 max-w-3xl text-sm">
+      <div className="flex items-baseline justify-between gap-3 border-b border-line-strong pb-1">
+        <h2 className="text-base font-semibold text-ink">Still to set up</h2>
+        <button type="button" onClick={hide} className="text-ink-muted underline decoration-line underline-offset-2 hover:text-ink">Hide this</button>
       </div>
-      <ul className="mt-1.5 divide-y divide-line">
+      <ul className="divide-y divide-line">
         {steps.filter(s => !s.done).map(s => (
-          <li key={s.title} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-2.5 text-sm">
+          <li key={s.title} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-2.5">
             <p className="min-w-0">
               <span className="font-medium text-ink">{s.title}</span>
               <span className="block text-ink-muted">{s.text}</span>
@@ -73,12 +71,6 @@ export function GettingStarted({ hasProject, onNewProject }: { hasProject: boole
           </li>
         ))}
       </ul>
-      {left < steps.length && (
-        <p className="text-sm text-ink-muted">
-          <span aria-hidden="true" className="mr-1.5 font-bold text-ok">✓</span>
-          Done: {steps.filter(s => s.done).map(s => s.title.charAt(0).toLowerCase() + s.title.slice(1)).join('; ')}.
-        </p>
-      )}
     </section>
   );
 }
