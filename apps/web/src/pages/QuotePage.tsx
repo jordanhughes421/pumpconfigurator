@@ -360,7 +360,7 @@ export function QuotePage() {
       {error && <p className="print:hidden text-sm text-bad mb-3 mx-auto max-w-[820px]" role="alert">{error}</p>}
       {!viewingIssued && data.special_requests_waiting && (
         <p className="print:hidden mx-auto max-w-[820px] mb-4 rounded-lg bg-warn-soft px-5 py-3 text-sm text-warn" role="status">
-          {data.special_requests_waiting} <Link to="/special-requests" className="link">Open special requests</Link>
+          {data.special_requests_waiting} <Link to="/special-requests" className="link">Open sales requests</Link>
         </p>
       )}
 

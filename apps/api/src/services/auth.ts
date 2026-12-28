@@ -17,8 +17,9 @@ import type { Prisma } from '@prisma/client';
 import { MAIN_COMPANY, currentCompanyId, prisma, systemPrisma } from '../lib/prisma.js';
 import { copySampleCatalog } from './companies.js';
 import { ModelPartError } from './modelParts.js';
+import { cleanCode, matchingStep } from './totp.js';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // --- Pure rules --------------------------------------------------------------
 
@@ -170,22 +171,26 @@ export class LoginThrottle {
 const SESSION_DAYS = 14;
 const DUMMY_HASH = hashPassword(randomBytes(16).toString('hex'));
 const throttle = new LoginThrottle();
+/** Wrong codes, and wrong passwords typed while signed in, per account. Six digits can be guessed, so the wait is long. */
+export const codeThrottle = new LoginThrottle(5, 15 * 60_000);
 /** After a password reset the person need not wait for earlier wrong passwords. */
 export const clearThrottle = (email: string) => throttle.clear(email);
 
 export interface SessionUser {
   id: string; name: string; email: string; role: Role;
-  company: { id: string; name: string };
+  company: { id: string; name: string; two_step_required: boolean };
   /** Belongs to the company that runs the site, which looks after the problem list */
   runs_site: boolean;
   /** Has opened a link sent to their address */
   email_verified: boolean;
+  /** Signs in with a code from an authenticator app as well */
+  two_step: boolean;
 }
-type UserRow = { id: string; name: string; email: string; role: string; emailVerifiedAt: Date | null; company: { id: string; name: string } };
+type UserRow = { id: string; name: string; email: string; role: string; emailVerifiedAt: Date | null; twoStepOnAt: Date | null; company: { id: string; name: string; twoStepRequired: boolean } };
 export const publicUser = (u: UserRow): SessionUser => ({
   id: u.id, name: u.name, email: u.email, role: u.role as Role,
-  company: { id: u.company.id, name: u.company.name }, runs_site: u.company.id === MAIN_COMPANY,
-  email_verified: u.emailVerifiedAt !== null,
+  company: { id: u.company.id, name: u.company.name, two_step_required: u.company.twoStepRequired }, runs_site: u.company.id === MAIN_COMPANY,
+  email_verified: u.emailVerifiedAt !== null, two_step: u.twoStepOnAt !== null,
 });
 
 /** SIGN_IN=off: for development and tests only, and ignored on Render. Otherwise sign-in is needed. */
@@ -328,7 +333,31 @@ export async function acceptInvite(token: string, input: UserInput) {
   return { token: await startSession(user.id), user: publicUser(user) };
 }
 
-export async function login(emailIn: unknown, password: unknown) {
+/**
+ * Whether a typed code is the one the person's app shows, or one of their backup codes. A code
+ * that matches is used up in the same statement, so two sign-ins cannot share it.
+ */
+export async function secondStepMatches(user: { id: string; twoStepSecret: string | null; twoStepLastUsed: number | null; twoStepCodes: string[] }, typed: unknown): Promise<boolean> {
+  const wait = codeThrottle.blockedFor(user.id);
+  if (wait > 0) throw new ModelPartError(429, `Too many attempts. Try again in ${Math.ceil(wait / 60)} minutes.`);
+  const code = cleanCode(typed);
+  let used = 0;
+  const step = user.twoStepSecret ? matchingStep(user.twoStepSecret, code, user.twoStepLastUsed) : null;
+  if (step !== null) {
+    used = (await prisma.appUser.updateMany({
+      where: { id: user.id, OR: [{ twoStepLastUsed: null }, { twoStepLastUsed: { lt: step } }] }, data: { twoStepLastUsed: step },
+    })).count;
+  } else if (user.twoStepCodes.includes(hashToken(code))) {
+    used = (await prisma.appUser.updateMany({
+      where: { id: user.id, twoStepCodes: { equals: user.twoStepCodes } }, data: { twoStepCodes: user.twoStepCodes.filter(c => c !== hashToken(code)) },
+    })).count;
+  }
+  if (used === 0) codeThrottle.fail(user.id); else codeThrottle.clear(user.id);
+  return used > 0;
+}
+
+/** Sign in. With two-step sign-in on, the answer to a right password alone is that a code is needed. */
+export async function login(emailIn: unknown, password: unknown, code?: unknown) {
   const email = typeof emailIn === 'string' ? emailIn.trim().toLowerCase() : '';
   const wait = throttle.blockedFor(email);
   if (wait > 0) throw new ModelPartError(429, `Too many attempts. Try again in ${wait} seconds.`);
@@ -341,6 +370,10 @@ export async function login(emailIn: unknown, password: unknown) {
     throw new ModelPartError(401, 'The email or password is not right');
   }
   throttle.clear(email);
+  if (user.twoStepOnAt) {
+    if (code === undefined) return { two_step: true as const };
+    if (!(await secondStepMatches(user, code))) throw new ModelPartError(401, 'That code is not right or was used already. Type the one the app shows now.');
+  }
   await prisma.appUser.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await prisma.appSession.deleteMany({ where: { expiresAt: { lt: new Date() } } });
   return { token: await startSession(user.id), user: publicUser(user) };
@@ -357,7 +390,7 @@ export async function listUsers() {
     prisma.appInvite.findMany({ where: { companyId, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'asc' } }),
   ]);
   return {
-    users: rows.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role, active: u.active, last_login_at: u.lastLoginAt, created_at: u.createdAt })),
+    users: rows.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role, active: u.active, two_step: u.twoStepOnAt !== null, last_login_at: u.lastLoginAt, created_at: u.createdAt })),
     invites: invites.map(i => ({ id: i.id, email: i.email, role: i.role, created_by: i.createdBy, expires_at: i.expiresAt })),
   };
 }

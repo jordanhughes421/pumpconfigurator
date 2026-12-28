@@ -4,8 +4,9 @@ import { tokenOf } from '../middleware/auth.js';
 import { ModelPartError } from '../services/modelParts.js';
 import {
   AREA_ROLES, ROLE_LABELS, acceptInvite, appIsOpen, claimMainCompany, claimOpen, createUser, deleteInvite,
-  getInvite, listUsers, login, logout, signUp, signUpOpen, updateUser, userForToken,
+  getInvite, listUsers, login, logout, signUp, signUpOpen, updateUser, userForToken, type SessionUser,
 } from '../services/auth.js';
+import { clearTwoStep, confirmTwoStep, renewBackupCodes, requireTwoStep, startTwoStep, stopTwoStep, twoStepState } from '../services/twoStep.js';
 import { emailOn } from '../services/email.js';
 import { confirmSignUp, getSignUp, invite, requestReset, requestSignUp, requestVerify, resetPassword, verifyEmail } from '../services/emailLinks.js';
 
@@ -108,9 +109,9 @@ router.post('/setup', limited, async (req, res, next) => {
   try { res.status(201).json(await claimMainCompany(req.body ?? {})); } catch (err) { fail(err, res, next); }
 });
 
-// POST /api/auth/login — { email, password }
+// POST /api/auth/login — { email, password, code } answers { two_step: true } when the code is still to be typed
 router.post('/login', limited, async (req, res, next) => {
-  try { res.json(await login(req.body?.email, req.body?.password)); } catch (err) { fail(err, res, next); }
+  try { res.json(await login(req.body?.email, req.body?.password, req.body?.code)); } catch (err) { fail(err, res, next); }
 });
 
 // POST /api/auth/logout — End this session
@@ -118,6 +119,37 @@ router.post('/logout', async (req, res, next) => {
   try {
     await logout(tokenOf(req));
     res.json({ ok: true });
+  } catch (err) { fail(err, res, next); }
+});
+
+/** Routes about the signed-in person's own two-step sign-in. */
+const own = (work: (req: Request & { user: SessionUser }) => Promise<unknown>) => async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user) { res.status(401).json({ error: 'Sign in to continue' }); return; }
+    res.json((await work(req as Request & { user: SessionUser })) ?? { ok: true });
+  } catch (err) { fail(err, res, next); }
+};
+// GET /api/auth/two-step — Since when it is on, and how many backup codes are left
+router.get('/two-step', own(req => twoStepState(req.user)));
+// POST /api/auth/two-step/start — { password } a secret for the authenticator app
+router.post('/two-step/start', limited, own(req => startTwoStep(req.user, req.body ?? {})));
+// POST /api/auth/two-step/confirm — { code } turns it on and answers the backup codes
+router.post('/two-step/confirm', limited, own(req => confirmTwoStep(req.user, req.body ?? {}, tokenOf(req) ?? '')));
+// POST /api/auth/two-step/codes — { password, code } new backup codes; the old ones stop working
+router.post('/two-step/codes', limited, own(req => renewBackupCodes(req.user, req.body ?? {})));
+// POST /api/auth/two-step/off — { password, code }
+router.post('/two-step/off', limited, own(req => stopTwoStep(req.user, req.body ?? {})));
+// PUT /api/auth/two-step/required — { required } for everyone in the company (admin)
+router.put('/two-step/required', own(req => {
+  if (req.user.role !== 'admin') throw new ModelPartError(403, 'Only an admin can change this');
+  return requireTwoStep(req.user, req.body?.required);
+}));
+// DELETE /api/auth/users/:id/two-step — Turn it off for a colleague who lost their phone (admin)
+router.delete('/users/:id/two-step', async (req, res, next) => {
+  try {
+    if (req.user?.role !== 'admin') { res.status(403).json({ error: 'Only an admin can change users' }); return; }
+    await clearTwoStep(req.params.id, req.user);
+    res.json(await listUsers());
   } catch (err) { fail(err, res, next); }
 });
 

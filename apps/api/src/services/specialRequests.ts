@@ -7,7 +7,7 @@
 //
 // The pure functions at the top hold the rules; the functions below load and save.
 
-import { type SpecialRequest } from '@prisma/client';
+import type { Prisma, SpecialRequest } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { ModelPartError } from './modelParts.js';
 import { seesCost } from './auth.js';
@@ -117,7 +117,12 @@ export function specialPriceItem(r: { title: string; priceAdder: number | null; 
 // --- Data access -------------------------------------------------------------
 
 /** A request as the person looking may see it. */
-export function toApi(r: SpecialRequest & { configuration?: { tagNumber: string | null; projectId: string; pumpSize: { sizeDesignation: string; model: { modelCode: string } } } }, role: string | null) {
+type RequestPump = {
+  tagNumber: string | null; projectId: string; pumpSize: { sizeDesignation: string; model: { modelCode: string } };
+  dutyFlowM3h: unknown; dutyHeadM: unknown; project: { name: string };
+  quoteLines: { quote: { id: string; number: string; customerName: string | null } }[];
+};
+export function toApi(r: SpecialRequest & { configuration?: RequestPump }, role: string | null) {
   const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
   return {
     id: r.id,
@@ -137,11 +142,24 @@ export function toApi(r: SpecialRequest & { configuration?: { tagNumber: string 
     ...(r.configuration ? {
       pump: r.configuration.tagNumber || `${r.configuration.pumpSize.model.modelCode} ${r.configuration.pumpSize.sizeDesignation}`,
       project_id: r.configuration.projectId,
+      project_name: r.configuration.project.name,
+      duty_flow_m3h: n(r.configuration.dutyFlowM3h),
+      duty_head_m: n(r.configuration.dutyHeadM),
+      quotes: r.configuration.quoteLines.map(l => ({ id: l.quote.id, number: l.quote.number, customer_name: l.quote.customerName })),
     } : {}),
   };
 }
 
-const PUMP = { configuration: { select: { tagNumber: true, projectId: true, pumpSize: { select: { sizeDesignation: true, model: { select: { modelCode: true } } } } } } } as const;
+const PUMP = {
+  configuration: {
+    select: {
+      tagNumber: true, projectId: true, dutyFlowM3h: true, dutyHeadM: true, project: { select: { name: true } },
+      pumpSize: { select: { sizeDesignation: true, model: { select: { modelCode: true } } } },
+      // Quotes still open; a won or lost one waits for nothing
+      quoteLines: { where: { quote: { status: { in: ['draft', 'issued'] } } }, select: { quote: { select: { id: true, number: true, customerName: true } } }, orderBy: { quote: { number: 'asc' } } },
+    },
+  },
+} satisfies Prisma.SpecialRequestInclude;
 
 async function loadRequest(id: string) {
   const r = UUID.test(id) ? await prisma.specialRequest.findUnique({ where: { id } }) : null;

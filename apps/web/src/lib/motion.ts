@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { CHART, PALETTE } from './palette';
 
 // Motion that needs a script: anything that depends on what was on screen before.
 // The rest is plain CSS (the "Motion" part of index.css). All of it respects the
@@ -137,7 +138,7 @@ export function burst(from: Element | null, count = 26) {
   if (!from || reducedMotion()) return;
   const box = from.getBoundingClientRect();
   const x = box.left + box.width / 2, y = Math.min(Math.max(box.top + box.height / 2, 40), window.innerHeight - 40);
-  const colors = ['#60a5fa', '#3b82f6', '#22d3ee', '#4ade80', '#fbbf24'];
+  const colors = [PALETTE.brand.DEFAULT, PALETTE.brand.line, PALETTE.marker, PALETTE.ok.DEFAULT, CHART.water];
   for (let i = 0; i < count; i++) {
     const drop = document.createElement('span');
     drop.setAttribute('aria-hidden', 'true');

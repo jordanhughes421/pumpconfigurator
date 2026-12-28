@@ -6,7 +6,7 @@ import { confirmDialog } from './ConfirmDialog';
 import { SettingsSection } from './catalog/SettingsSection';
 import { ROW_ACTION, ROW_DELETE } from './catalog/fields';
 
-interface UserRow { id: string; name: string; email: string; role: Role; active: boolean; last_login_at: string | null }
+interface UserRow { id: string; name: string; email: string; role: Role; active: boolean; two_step: boolean; last_login_at: string | null }
 
 const field = 'field';
 const label = 'block text-xs font-medium text-ink-soft [&_:is(input,select)]:font-normal';
@@ -79,7 +79,7 @@ function FirstAdmin() {
   );
 }
 
-function Row({ u, self, onChange }: { u: UserRow; self: boolean; onChange: (patch: Record<string, unknown>) => Promise<boolean> }) {
+function Row({ u, self, onChange, onClearTwoStep }: { u: UserRow; self: boolean; onChange: (patch: Record<string, unknown>) => Promise<boolean>; onClearTwoStep: () => void }) {
   const labels = useAuthStore(s => s.roleLabels);
   const [name, setName] = useState(u.name);
   const [newPassword, setNewPassword] = useState<string | null>(null);
@@ -97,14 +97,14 @@ function Row({ u, self, onChange }: { u: UserRow; self: boolean; onChange: (patc
         <div className="min-w-0">
           <p className="truncate text-sm text-ink">{u.email}{self && <span className="text-ink-muted"> (you)</span>}</p>
           <p className="text-xs text-ink-muted">
-            {!u.active ? 'Switched off' : u.last_login_at ? `Last signed in ${new Date(u.last_login_at).toLocaleDateString()}` : 'Has not signed in yet'}
+            {!u.active ? 'Switched off' : u.last_login_at ? `Last signed in ${new Date(u.last_login_at).toLocaleDateString()}` : 'Has not signed in yet'}{u.two_step && ', two-step on'}
           </p>
         </div>
         <select aria-label={`Role of ${u.name}`} value={u.role} onChange={e => onChange({ role: e.target.value })} className={field}>
           {ROLE_ORDER.map(r => <option key={r} value={r}>{labels[r]}</option>)}
         </select>
         <div className="flex gap-4 whitespace-nowrap text-sm">
-          <button type="button" onClick={() => setNewPassword(newPassword === null ? '' : null)} className={ROW_ACTION}>Set password</button>
+          <button type="button" onClick={() => setNewPassword(newPassword === null ? '' : null)} className={ROW_ACTION}>{u.two_step && !self ? 'Password and two-step' : 'Set password'}</button>
           {!self && (
             <button type="button" className={ROW_DELETE} onClick={async () => {
               if (u.active && !(await confirmDialog(
@@ -124,6 +124,12 @@ function Row({ u, self, onChange }: { u: UserRow; self: boolean; onChange: (patc
           <button type="submit" className="btn btn-primary">Save password</button>
           <button type="button" onClick={() => setNewPassword(null)} className="btn">Cancel</button>
           <p className="basis-full text-xs text-ink-muted">{self ? 'You will be asked to sign in again with the new password.' : 'They are signed out everywhere and sign in with the new password. Tell them what it is.'}</p>
+          {u.two_step && !self && (
+            <p className="basis-full text-xs text-ink-muted">
+              Lost their phone and backup codes?{' '}
+              <button type="button" onClick={onClearTwoStep} className="link">Turn off two-step sign-in for them</button>
+            </p>
+          )}
         </form>
       )}
     </li>
@@ -272,6 +278,15 @@ function Manage() {
     catch (err) { setError(message(err)); return false; }
   };
 
+  const clearTwoStep = async (u: UserRow) => {
+    if (!(await confirmDialog(
+      `Turn off two-step sign-in for ${u.name}? Make sure it is really them asking. They are signed out everywhere and then sign in with their password alone, until they set it up again.`,
+      'Turn off',
+    ))) return;
+    setError('');
+    try { setTeam(await apiDelete<Team>(`/api/auth/users/${u.id}/two-step`)); } catch (err) { setError(message(err)); }
+  };
+
   return (
     <>
       <p className="mb-5 max-w-2xl text-sm text-ink-soft">
@@ -280,7 +295,7 @@ function Manage() {
       {team === null && !error && <p className="text-xs text-ink-muted mt-4">Loading...</p>}
       {team && (
         <ul aria-label="People" className="mt-4 card divide-y divide-line">
-          {team.users.map(u => <Row key={`${u.id}:${u.name}`} u={u} self={u.id === me?.id} onChange={patch => change(u.id, patch)} />)}
+          {team.users.map(u => <Row key={`${u.id}:${u.name}`} u={u} self={u.id === me?.id} onChange={patch => change(u.id, patch)} onClearTwoStep={() => clearTwoStep(u)} />)}
         </ul>
       )}
       {error && <p className="mt-2 text-sm text-warn" role="alert">{error}</p>}

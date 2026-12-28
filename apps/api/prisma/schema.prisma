@@ -1432,6 +1432,14 @@ model AppUser {
 
   companyId String       @map("company_id")
   company   Company      @relation(fields: [companyId], references: [id])
+  // Two-step sign-in. The secret is there from the start of setting it up; it counts once on_at is set.
+  twoStepSecret   String?   @map("two_step_secret") @db.VarChar(64)
+  twoStepOnAt     DateTime? @map("two_step_on_at") @db.Timestamptz()
+  // The 30 second period of the last code used, so that no code works twice
+  twoStepLastUsed Int?      @map("two_step_last_used")
+  // SHA-256 of the backup codes not used yet
+  twoStepCodes    String[]  @default([]) @map("two_step_codes")
+
   sessions AppSession[]
   emailLinks AppEmailLink[]
 
@@ -1614,6 +1622,8 @@ model Company {
   id        String   @id @default(uuid())
   name      String   @db.VarChar(100)
   kind      String   @default("customer") @db.VarChar(20)
+  // Everyone in the company must use two-step sign-in
+  twoStepRequired Boolean @default(false) @map("two_step_required")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
 
   users   AppUser[]

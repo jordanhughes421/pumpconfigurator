@@ -1,22 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  flowGeometry, flowState, moveDrop, newDrop, transitTime,
-  type Drop, type FlowGeometry, type FlowState, type ImpellerDims, type Prediction, type VoluteDims,
+  flowGeometry, flowState,
+  type FlowGeometry, type FlowState, type ImpellerDims, type Prediction, type VoluteDims,
 } from '@magnum-opus/shared';
 import { reducedMotion } from '../../lib/motion';
+import { CHART, PALETTE } from '../../lib/palette';
 import { useUnits } from '../../lib/units';
 import { SlidePill } from '../SlidePill';
+import type { FlowFrame, ToFlowWorker } from './flowWorker';
 
-// The impeller turning in its casing with water running through it, at the velocities
-// worked out from the dimensions. The physics is in packages/shared/src/flowField.ts.
+// The impeller turning in its casing with simulated water running through it. The
+// simulation is packages/shared/src/flowSim.ts, run in flowWorker.ts; the numbers beside
+// it are mean velocities from packages/shared/src/flowField.ts.
 
 /** Real pump time runs this many times slower, so 1750 rpm is one turn in about four seconds. */
 const SLOWER = 120;
-const DROPS = 460;
 // Slow to fast water, up to the tip speed
 const SPEED_COLORS = ['#1e40af', '#2563eb', '#3b82f6', '#38bdf8', '#67e8f9', '#d9f99d', '#fde047', '#fb923c'];
-const LINE = '#d4d4d8', FAINT = '#52525b', METAL = '#27272a', VANE = '#a1a1aa';
-const U_COLOR = '#a1a1aa', C_COLOR = '#fbbf24', W_COLOR = '#38bdf8';
+const LINE = PALETTE.ink.soft, FAINT = PALETTE.line.strong, METAL = PALETTE.tone.strong, VANE = PALETTE.brand.dark;
+const U_COLOR = PALETTE.ink.muted, C_COLOR = CHART.efficiency, W_COLOR = CHART.water;
 
 type View = 'casing' | 'impeller';
 
@@ -43,28 +45,28 @@ export function FlowLab({ imp, vol, prediction, geometric, doubleSuction }: {
   const at = pointAt(prediction.curve, flow);
 
   return (
-    <div className="p-4 border border-line rounded-lg bg-white" data-testid="flow-lab">
+    <div className="card p-4 sm:p-5" data-testid="flow-lab">
       <div className="flex flex-wrap items-start gap-3 mb-3">
         <div className="mr-auto">
-          <h3 className="text-sm font-medium text-ink-soft">Watch the flow</h3>
-          <p className="text-xs text-ink-muted mt-0.5">Water moving at the velocities worked out from the dimensions, slowed down {SLOWER} times.</p>
+          <h2 className="text-base font-semibold text-ink">Watch the flow</h2>
+          <p className="text-xs text-ink-muted mt-0.5">The turning vanes push simulated water through the casing. Particles drift with it, slowed down {SLOWER} times.</p>
         </div>
         <div className="relative flex rounded border border-line-strong p-0.5 text-xs" role="group" aria-label="Point of view">
           <SlidePill id="flow-view" className="rounded bg-tone-strong" />
           {([['casing', 'Stand outside'], ['impeller', 'Ride the impeller']] as const).map(([v, label]) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
-              className={`relative px-2.5 py-1 rounded ${view === v ? 'text-white' : 'text-ink-muted hover:text-ink-soft'}`}>{label}</button>
+              className={`relative px-2.5 py-1 rounded ${view === v ? 'text-ink' : 'text-ink-muted hover:text-ink-soft'}`}>{label}</button>
           ))}
         </div>
         <button type="button" onClick={() => setPlaying(p => !p)}
-          className="text-xs px-3 py-1.5 border border-line-strong text-ink-soft rounded hover:bg-tone w-16">
+          className="btn btn-sm w-16">
           {playing ? 'Pause' : 'Play'}
         </button>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-center">
         <div>
-          <FlowCanvas g={g} s={s} speedRpm={geometric.speedRpm} view={view} playing={playing} />
+          <FlowCanvas g={g} tipSpeed={s.outlet.u} speedRpm={geometric.speedRpm} flow={(geometric.qBepM3h * pct) / 100 / 3600} view={view} playing={playing} />
           <div className="mt-2 flex items-center justify-center gap-2 text-xs text-ink-muted">
             <span>0</span>
             <span className="h-1.5 w-32 rounded-full" style={{ background: `linear-gradient(90deg, ${SPEED_COLORS.join(',')})` }} aria-hidden="true" />
@@ -88,8 +90,8 @@ export function FlowLab({ imp, vol, prediction, geometric, doubleSuction }: {
         </div>
       </div>
       <p className="text-xs text-ink-muted mt-3">
-        Schematic: the water follows the vanes and fills the casing evenly. Wakes and recirculation at low flow are not shown.
-        Velocities come from the dimensions alone, without the test correction.
+        A quick simulation in the plane of the impeller, not a full CFD study: it shows wakes, slip and recirculation, but simplifies friction
+        and leaves out what happens across the passage width. The numbers are average velocities from the dimensions, without the test correction.
       </p>
     </div>
   );
@@ -111,8 +113,8 @@ function OperatingPoint({ curve, q, h, text }: { curve: Prediction['curve']; q: 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-44 shrink-0" aria-hidden="true">
-        <path d={`M4 3V${H - 3}H${W - 4}`} fill="none" stroke="#3f3f46" />
-        <path d={curve.map((p, k) => `${k ? 'L' : 'M'}${x(p.q).toFixed(1)},${y(p.h).toFixed(1)}`).join('')} fill="none" stroke="#3b82f6" strokeWidth="2" />
+        <path d={`M4 3V${H - 3}H${W - 4}`} fill="none" stroke={CHART.axis} />
+        <path d={curve.map((p, k) => `${k ? 'L' : 'M'}${x(p.q).toFixed(1)},${y(p.h).toFixed(1)}`).join('')} fill="none" stroke={CHART.head} strokeWidth="2" />
         <path d={`M${x(q)},${H - 3}V${y(h)}`} stroke={FAINT} strokeDasharray="2 2" />
         <circle cx={x(q)} cy={y(h)} r="4" fill={C_COLOR} />
       </svg>
@@ -147,8 +149,10 @@ function Triangle({ uLen, cu, cm, ghost, label, children }: {
   ghost?: [number, number]; label: string; children: React.ReactNode;
 }) {
   const left = Math.min(0, cu), right = Math.max(uLen, cu);
-  const k = (TRI_W - 16) / (right - left);
-  const h = Math.max(cm * k, (ghost?.[1] ?? 0) * k, 24);
+  const top = Math.max(cm, ghost?.[1] ?? 0);
+  // As wide as there is room for, unless that makes it too tall
+  const k = Math.min((TRI_W - 16) / (right - left), 120 / top);
+  const h = Math.max(top * k, 24);
   const pt = (x: number, y: number): [number, number] => [8 + (x - left) * k, h + 8 - y * k];
   return (
     <div>
@@ -207,7 +211,7 @@ function Match({ s }: { s: FlowState }) {
   return (
     <div className="text-xs">
       <div className="text-ink-muted mb-1">At the casing throat</div>
-      {([['The impeller delivers', s.cThroat, C_COLOR], ['The throat carries', s.c3, '#4ade80']] as const).map(([name, v, color]) => (
+      {([['The impeller delivers', s.cThroat, C_COLOR], ['The throat carries', s.c3, PALETTE.ok.DEFAULT]] as const).map(([name, v, color]) => (
         <div key={name} className="grid grid-cols-[8.5rem_minmax(0,1fr)_4.5rem] items-center gap-2 py-0.5">
           <span className="text-ink-soft">{name}</span>
           <span className="h-1.5 rounded-full bg-tone overflow-hidden"><span className="block h-full w-full rounded-full origin-left" style={{ background: color, transform: `scaleX(${Math.max(v, 0) / max})` }} /></span>
@@ -221,35 +225,83 @@ function Match({ s }: { s: FlowState }) {
 
 // --- The moving picture ---------------------------------------------------------------
 
-interface Scene { g: FlowGeometry; s: FlowState; omega: number; view: View }
+interface Scene { g: FlowGeometry; view: View; tipSpeed: number; omega: number }
 
-function FlowCanvas({ g, s, speedRpm, view, playing }: { g: FlowGeometry; s: FlowState; speedRpm: number; view: View; playing: boolean }) {
+function FlowCanvas({ g, tipSpeed, speedRpm, flow, view, playing }: {
+  g: FlowGeometry; tipSpeed: number; speedRpm: number;
+  /** m³/s */
+  flow: number; view: View; playing: boolean;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const scene = useRef<Scene>({ g, s, omega: 0, view });
-  scene.current = { g, s, omega: (speedRpm * 2 * Math.PI) / 60, view };
-  const sim = useRef<Simulation | null>(null);
+  const omega = (speedRpm * 2 * Math.PI) / 60;
+  const [failed, setFailed] = useState(false);
+  const live = useRef<{ worker: Worker; run: number; flow: number; busy: boolean; frame: FlowFrame | null } | null>(null);
+  const scene = useRef<Scene>({ g, view, tipSpeed, omega });
+  useEffect(() => { scene.current = { g, view, tipSpeed, omega }; });
+  const latest = useRef({ flow, playing });
+  useEffect(() => { latest.current = { flow, playing }; });
 
-  // A new shape starts with a full pump; a new flow runs on with the same water
+  const redraw = () => { if (canvas.current) paint(canvas.current, scene.current, live.current?.frame ?? null); };
+  const send = (m: ToFlowWorker) => live.current?.worker.postMessage(m);
+
   useEffect(() => {
-    sim.current = new Simulation(scene.current);
-    if (canvas.current) paint(canvas.current, scene.current, sim.current);
-  }, [g]);
-  useEffect(() => { if (canvas.current && sim.current) paint(canvas.current, scene.current, sim.current); }, [s, view]);
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL('./flowWorker.ts', import.meta.url), { type: 'module' });
+    } catch { setFailed(true); return; }
+    const state = { worker, run: 0, flow: 0, busy: false, frame: null as FlowFrame | null };
+    live.current = state;
+    worker.onmessage = ({ data }: MessageEvent<FlowFrame>) => {
+      if (data.run !== state.run) return;
+      state.busy = false;
+      state.frame = data;
+      redraw();
+    };
+    worker.onerror = () => setFailed(true);
+    return () => { worker.terminate(); live.current = null; };
+  }, []);
+
+  // A new shape or speed starts afresh, with a turn or so run before the first picture
+  useEffect(() => {
+    const state = live.current;
+    if (!state) return;
+    state.run++;
+    state.frame = null;
+    state.busy = true;
+    state.flow = latest.current.flow;
+    send({ kind: 'start', run: state.run, g, omega, flow: state.flow });
+    send({ kind: 'step', dt: 1 / 60 / SLOWER, times: 90 });
+    redraw();
+  }, [g, omega]);
+
+  // Another flow runs on with the same water; standing still, it settles and shows the result
+  useEffect(() => {
+    const state = live.current;
+    if (!state || state.flow === flow) return;
+    state.flow = flow;
+    send({ kind: 'flow', flow });
+    if (latest.current.playing) return;
+    const settle = setTimeout(() => { state.busy = true; send({ kind: 'step', dt: 1 / 60 / SLOWER, times: 90 }); }, 250);
+    return () => clearTimeout(settle);
+  }, [flow]);
+
+  useEffect(redraw, [view, tipSpeed]);
 
   useEffect(() => {
     const el = canvas.current;
     if (!el) return;
-    const redraw = () => { if (sim.current) paint(el, scene.current, sim.current); };
     const resized = new ResizeObserver(redraw);
     resized.observe(el);
     let frame = 0, last = 0, visible = false;
     const tick = (now: number) => {
-      if (last && sim.current) {
-        sim.current.step(scene.current, Math.min(now - last, 50) / 1000 / SLOWER);
-        redraw();
+      frame = requestAnimationFrame(tick);
+      const state = live.current;
+      if (!state || state.busy) return;
+      if (last) {
+        state.busy = true;
+        send({ kind: 'step', dt: Math.min(now - last, 34) / 1000 / SLOWER, times: 1 });
       }
       last = now;
-      frame = requestAnimationFrame(tick);
     };
     // Runs only while it can be seen
     const seen = new IntersectionObserver(([e]) => {
@@ -263,169 +315,173 @@ function FlowCanvas({ g, s, speedRpm, view, playing }: { g: FlowGeometry; s: Flo
     return () => { cancelAnimationFrame(frame); seen.disconnect(); resized.disconnect(); };
   }, [playing]);
 
+  if (failed) return <p className="py-10 text-center text-sm text-ink-muted">This browser cannot run the flow simulation. The numbers are still right.</p>;
   const box = extent(g);
   return (
-    <canvas ref={canvas} role="img" aria-label="Moving picture of water running through the impeller and round the casing to the discharge"
+    <canvas ref={canvas} role="img" aria-label="Moving picture of simulated water running through the impeller and round the casing to the discharge"
       className="block w-full max-w-lg mx-auto" style={{ aspectRatio: `${box.w} / ${box.h}` }} />
   );
 }
 
+/** What the picture shows, mm */
 function extent(g: FlowGeometry) {
-  const pad = g.rOuter * 0.05;
-  return { x: -g.rOuter - pad, top: g.rOuter + pad, w: 2 * (g.rOuter + pad), h: 2 * (g.rOuter + pad) };
+  const pad = g.rOuter * 0.03;
+  return { x: -g.rOuter - pad, top: g.nozzle, w: 2 * (g.rOuter + pad), h: g.nozzle + g.rOuter + pad };
 }
 
-/** Where a drop has been, and where the impeller stood then. */
-interface Past { x: number; y: number; angle: number }
+/** Red, green and blue along the speed scale, in 256 steps. */
+const SPEED_RGB = (() => {
+  const stops = SPEED_COLORS.map(c => [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)));
+  return Array.from({ length: 256 }, (_, n) => {
+    const at = (n / 255) * (stops.length - 1), k = Math.min(stops.length - 2, Math.floor(at));
+    return stops[k].map((v, m) => v + (stops[k + 1][m] - v) * (at - k));
+  });
+})();
 
-/** The drops now in the pump, each with where it was a moment ago so it leaves a streak. */
-class Simulation {
-  angle = 0;
-  /** Length of the last step, seconds of real pump time */
-  dt = 1;
-  drops: Array<{ d: Drop; trail: Past[] }> = [];
-  private due = 0;
-  private entry = 0;
+let speedMap: HTMLCanvasElement | null = null;
 
-  constructor(scene: Scene) {
-    // Run it full before it is first shown
-    const time = transitTime(scene.g, scene.s) * 1.8, dt = 1 / 60 / SLOWER;
-    for (let t = 0; t < time; t += dt) this.step(scene, dt);
-  }
-
-  step({ g, s, omega }: Scene, dt: number) {
-    const before = this.angle;
-    this.angle += omega * dt;
-    this.dt = dt;
-    this.drops = this.drops.filter(p => {
-      p.trail.push({ x: p.d.x, y: p.d.y, angle: before });
-      if (p.trail.length > 5) p.trail.shift();
-      return moveDrop(p.d, dt, this.angle, g, s);
-    });
-    // As many drops enter as leave, so the picture stays equally full at any flow
-    this.due += (DROPS * dt) / transitTime(g, s);
-    for (; this.due >= 1; this.due--) {
-      // Golden angle: evenly spread round the eye without a visible pattern
-      this.entry += 2.399963;
-      this.drops.push({ d: newDrop(g, this.entry, this.angle), trail: [] });
+/** The speed in every cell as a small picture, one pixel a cell. */
+function drawSpeeds(f: FlowFrame, { g, view, tipSpeed, omega }: Scene): HTMLCanvasElement {
+  speedMap ??= document.createElement('canvas');
+  if (speedMap.width !== f.nx || speedMap.height !== f.ny) { speedMap.width = f.nx; speedMap.height = f.ny; }
+  const ctx = speedMap.getContext('2d')!;
+  const image = ctx.createImageData(f.nx, f.ny), px = image.data, r2 = g.r2 / 1000;
+  const cell = (i: number, j: number) => 2 * (j * f.nx + i);
+  for (let j = 0; j < f.ny; j++) for (let i = 0; i < f.nx; i++) {
+    let c = cell(i, j);
+    // The rim of a wall takes the color beside it, so that no dark edge shows
+    if (Number.isNaN(f.field[c])) {
+      const beside = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => i + a >= 0 && i + a < f.nx && j + b >= 0 && j + b < f.ny && !Number.isNaN(f.field[cell(i + a, j + b)]));
+      if (!beside) continue;
+      c = cell(i + beside[0], j + beside[1]);
     }
+    const x = f.x0 + (i + 0.5) * f.h, y = f.y0 + (j + 0.5) * f.h, turning = view === 'impeller' ? omega : 0;
+    const speed = Math.hypot(f.field[c] + turning * y, f.field[c + 1] - turning * x);
+    const color = SPEED_RGB[Math.min(255, Math.floor((speed / tipSpeed) * 255))], o = 4 * (j * f.nx + i);
+    px[o] = color[0]; px[o + 1] = color[1]; px[o + 2] = color[2];
+    // Riding along, the water between the vanes is what to look at
+    const outside = view === 'impeller' ? Math.min(1, Math.max(0, (Math.hypot(x, y) - r2) / (4 * f.h))) : 0;
+    px[o + 3] = 185 - 125 * outside;
   }
+  ctx.putImageData(image, 0, 0);
+  return speedMap;
 }
 
-function paint(canvas: HTMLCanvasElement, { g, s, view }: Scene, sim: Simulation) {
+function paint(canvas: HTMLCanvasElement, scene: Scene, frame: FlowFrame | null) {
+  const { g, view } = scene;
   const ctx = canvas.getContext('2d');
   const width = canvas.clientWidth, height = canvas.clientHeight;
   if (!ctx || !width) return;
-  ctx.restore();
-  ctx.save();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   if (canvas.width !== Math.round(width * dpr)) { canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr); }
+  const angle = frame?.angle ?? 0;
   const box = extent(g);
   const k = (width / box.w) * dpr;
   const px = dpr / k; // one screen pixel in mm
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
   // y up, shaft at the origin; riding the impeller turns everything else backward
   ctx.setTransform(k, 0, 0, -k, -box.x * k, box.top * k);
   if (view === 'impeller') {
     // The casing goes round, so look at it through a round window
     ctx.beginPath();
-    ctx.arc(0, 0, g.rOuter * 1.03, 0, 2 * Math.PI);
+    ctx.arc(0, 0, g.rOuter * 0.99, 0, 2 * Math.PI);
     ctx.clip();
-    ctx.rotate(-sim.angle);
+    ctx.rotate(-angle);
   }
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
 
   const polar = (r: number, t: number): [number, number] => [r * Math.cos(t), r * Math.sin(t)];
   const trace = (pts: Array<{ r: number; theta: number }>, turn = 0) => pts.forEach((p, n) => (n ? ctx.lineTo(...polar(p.r, p.theta + turn)) : ctx.moveTo(...polar(p.r, p.theta + turn))));
   const ring = (r: number) => { ctx.beginPath(); ctx.arc(0, 0, r, 0, 2 * Math.PI); };
 
-  // Casing: cutwater, up the nozzle, across, down to the throat and back round the wall
-  ctx.beginPath();
-  ctx.moveTo(g.r3, 0);
+  // The casing: down the outside of the discharge, back round the wall to the cutwater, and up
+  const casing = () => {
+    ctx.beginPath();
+    ctx.moveTo(g.rOuter, g.nozzle);
+    ctx.lineTo(g.rOuter, 0);
+    for (let n = g.wall.length - 1; n >= 0; n--) {
+      const [x, y] = polar(g.wall[n].r, g.wall[n].theta);
+      if (n < g.wall.length / 4 && x >= g.r3) { ctx.lineTo(g.r3, y); break; }
+      ctx.lineTo(x, y);
+    }
+  };
+  casing();
   ctx.lineTo(g.r3, g.nozzle);
-  ctx.lineTo(g.rOuter, g.nozzle);
-  ctx.lineTo(g.rOuter, 0);
-  for (let n = g.wall.length - 1; n >= 0; n--) ctx.lineTo(...polar(g.wall[n].r, g.wall[n].theta));
   ctx.closePath();
-  ctx.fillStyle = '#101013';
+  ctx.fillStyle = PALETTE.tone.DEFAULT;
   ctx.fill();
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
+
+  if (frame) {
+    ctx.save();
+    ctx.clip();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(drawSpeeds(frame, scene), frame.x0 * 1000, frame.y0 * 1000, frame.nx * frame.h * 1000, frame.ny * frame.h * 1000);
+    drawParticles(ctx, frame, scene, px);
+    ctx.restore();
+  }
+
+  // Walls, a little thinner than the two cells the simulation needs them to be
   ctx.strokeStyle = LINE;
   ctx.lineWidth = 2 * px;
+  casing();
+  ctx.stroke();
+  const wall = frame ? frame.h * 1000 : g.rOuter / 62;
+  ctx.lineWidth = 1.7 * wall;
+  ctx.beginPath();
+  ctx.moveTo(g.r3 + 0.9 * wall, 0);
+  ctx.lineTo(g.r3 + 0.9 * wall, g.nozzle);
   ctx.stroke();
   if (g.splitter) {
+    ctx.lineWidth = 1.6 * wall;
     ctx.beginPath();
     trace(g.splitter);
     ctx.lineTo(g.splitter[g.splitter.length - 1].r, g.nozzle * 0.6);
-    ctx.lineWidth = 3 * px;
     ctx.stroke();
   }
 
-  // Impeller
-  ring(g.r2);
-  ctx.fillStyle = '#1b1b20';
+  // Vanes, the eye and the shaft
+  ctx.strokeStyle = VANE;
+  ctx.lineWidth = Math.max(g.vaneThickness, 1.5 * wall);
+  for (let n = 0; n < g.z; n++) { ctx.beginPath(); trace(g.vane, angle + (n * 2 * Math.PI) / g.z); ctx.stroke(); }
+  ring(g.r1);
+  ctx.fillStyle = METAL;
   ctx.fill();
   ctx.strokeStyle = FAINT;
   ctx.lineWidth = px;
   ctx.stroke();
-
-  // Water, drawn a color at a time
-  ctx.lineWidth = 2.2 * px;
-  // A streak is where the drop has been as seen by whoever is watching: riding along,
-  // an earlier place turns on with the impeller
-  const seen = ({ x, y, angle }: Past): [number, number] => {
-    if (view === 'casing') return [x, y];
-    const turn = sim.angle - angle, cos = Math.cos(turn), sin = Math.sin(turn);
-    return [x * cos - y * sin, x * sin + y * cos];
-  };
-  // Riding along, the water between the vanes is what to look at; the casing rushing past is faint
-  const layers = view === 'casing' ? [{ drops: sim.drops, alpha: 1 }] : [
-    { drops: sim.drops.filter(p => p.d.zone !== 'impeller'), alpha: 0.3 },
-    { drops: sim.drops.filter(p => p.d.zone === 'impeller'), alpha: 1 },
-  ];
-  for (const { drops, alpha } of layers) {
-    ctx.globalAlpha = alpha;
-    const buckets = SPEED_COLORS.map(() => [] as typeof drops);
-    for (const p of drops) {
-      let speed = p.d.speed;
-      if (view === 'impeller' && p.trail.length) {
-        const [x, y] = seen(p.trail[p.trail.length - 1]);
-        speed = Math.hypot(p.d.x - x, p.d.y - y) / 1000 / sim.dt;
-      }
-      buckets[Math.min(SPEED_COLORS.length - 1, Math.floor((speed / s.outlet.u) * SPEED_COLORS.length))].push(p);
-    }
-    buckets.forEach((list, c) => {
-      ctx.beginPath();
-      for (const { d, trail } of list) {
-        if (!trail.length) continue;
-        trail.forEach((past, n) => (n ? ctx.lineTo(...seen(past)) : ctx.moveTo(...seen(past))));
-        ctx.lineTo(d.x, d.y);
-      }
-      ctx.strokeStyle = SPEED_COLORS[c];
-      ctx.stroke();
-    });
-  }
-  ctx.globalAlpha = 1;
-
-  // Vanes over the water, then the eye and the shaft
-  ctx.strokeStyle = VANE;
-  ctx.lineWidth = Math.max(3 * px, g.r2 * 0.022);
-  for (let n = 0; n < g.z; n++) { ctx.beginPath(); trace(g.vane, sim.angle + (n * 2 * Math.PI) / g.z); ctx.stroke(); }
-  ring(g.r1 * 0.97);
-  ctx.fillStyle = METAL;
-  ctx.fill();
-  ctx.strokeStyle = LINE;
-  ctx.lineWidth = px;
-  ctx.stroke();
   // A keyway, so the turning shows at the center too
   ring(g.r1 * 0.4);
-  ctx.fillStyle = '#18181b';
+  ctx.fillStyle = '#ffffff';
   ctx.fill();
   ctx.stroke();
-  ctx.save();
-  ctx.rotate(sim.angle);
+  ctx.rotate(angle);
   ctx.fillStyle = LINE;
   ctx.fillRect(g.r1 * 0.28, -g.r1 * 0.07, g.r1 * 0.14, g.r1 * 0.14);
   ctx.restore();
+}
+
+/** Each particle with a short tail against its velocity, as seen by whoever is watching. */
+function drawParticles(ctx: CanvasRenderingContext2D, { particles: p }: FlowFrame, { g, view, tipSpeed, omega }: Scene, px: number) {
+  const tail = (g.rOuter * 0.075) / tipSpeed; // mm for each m/s
+  const turning = view === 'impeller' ? omega : 0;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.3 * px;
+  // By brightness, so that a few strokes draw them all
+  for (let level = 1; level <= 4; level++) {
+    ctx.globalAlpha = level * 0.21;
+    ctx.beginPath();
+    for (let o = 0; o < p.length; o += 5) {
+      if (Math.ceil(p[o + 4] * 4) !== level) continue;
+      const x = p[o] * 1000, y = p[o + 1] * 1000;
+      if (turning && x * x + y * y > g.r2 * g.r2 * 1.04 && o % 3) continue; // fewer of those rushing past
+      ctx.moveTo(x - (p[o + 2] + turning * p[o + 1]) * tail, y - (p[o + 3] - turning * p[o]) * tail);
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 }

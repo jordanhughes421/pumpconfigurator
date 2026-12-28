@@ -66,6 +66,14 @@ Settings of the API service:
 - `CLAIM_CODE` (12 characters or more) lets the owner of the data from before accounts existed take it over at `/claim`. It works only while that company has no account; remove it afterwards.
 - `SIGN_IN=off` opens the main company without an account. It is for development and tests only; never set it here.
 
+## Two-step sign-in
+
+An admin can turn it off for a colleague in Settings, under Users and sign-in. When the only admin of a company has lost both the phone and the backup codes, check that it is really them, then turn it off in the database:
+
+```sql
+UPDATE app_user SET two_step_secret = NULL, two_step_on_at = NULL, two_step_last_used = NULL, two_step_codes = '{}' WHERE email = '...';
+```
+
 ## Email
 
 The app sends email to confirm a sign-up, reset a forgotten password, confirm an address and invite colleagues. It uses SMTP, so any mail provider works. Set these on the API service in Render, under Environment; the service redeploys by itself:
