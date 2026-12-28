@@ -8,13 +8,13 @@ import { useUnits } from '../lib/units';
 import { UnitInput } from '../components/UnitInput';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
-const INPUT = 'w-full px-3 py-1.5 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand';
-const LABEL = 'text-xs text-ink-muted mb-1 block';
+const INPUT = 'field';
+const LABEL = 'field-label';
 
 const FIT: Record<SimilarMatch<Row>['fit'], { label: string; cls: string; help: string }> = {
-  as_is: { label: 'Fits by trim', cls: 'bg-ok-soft text-ok border-ok-line', help: 'The existing casting meets the duty with an impeller trim.' },
-  scale: { label: 'Fits by scaling', cls: 'bg-brand-soft text-brand border-brand-line', help: 'Scaled to the size shown, best efficiency lands near the duty.' },
-  poor: { label: 'Different shape', cls: 'bg-tone text-ink-muted border-line-strong', help: 'Its specific speed is too far from the duty: scaled to the head, best efficiency is well away from the duty flow.' },
+  as_is: { label: 'Fits by trim', cls: 'tag-ok', help: 'The existing casting meets the duty with an impeller trim.' },
+  scale: { label: 'Fits by scaling', cls: 'tag-brand', help: 'Scaled to the size shown, best efficiency lands near the duty.' },
+  poor: { label: 'Different shape', cls: '', help: 'Its specific speed is too far from the duty: scaled to the head, best efficiency is well away from the duty flow.' },
 };
 
 type Row = SizeDesign & { stageCounts: number[] };
@@ -81,15 +81,13 @@ export function SimilarDesignsPage() {
     <div className="space-y-6">
       <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, { label: 'Find a similar design' }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold text-ink">Find a similar design</h1>
+        <h1 className="text-2xl font-bold text-ink">Find a similar design</h1>
       </div>
-      <p className="text-sm text-ink-muted max-w-3xl">
-        Enter a new duty to see which existing designs are the best starting point. A design with the same specific speed
-        can be trimmed or scaled onto the duty and keep its efficiency. The list is ranked by how close best efficiency
-        lands to the duty flow once the design is sized to the head.
+      <p className="!mt-1 max-w-3xl text-sm text-ink-muted">
+        Ranks existing designs as the starting point for a new duty: the closest best efficiency flow, once sized to the head, comes first.
       </p>
 
-      <div className="p-4 border border-line rounded-lg bg-white">
+      <div className="card p-4 sm:p-5">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 items-end">
           <UnitInput label="Flow" q="flow" value={flow} onChange={v => set('flow', v)} />
           <UnitInput label="Head" q="head" value={head} onChange={v => set('head', v)} />
@@ -122,13 +120,13 @@ export function SimilarDesignsPage() {
       ) : !ready ? (
         <p className="text-ink-muted text-sm">Enter the flow, head and speed of the duty. {designs.length} sizes will be compared.</p>
       ) : (
-        <div className="p-4 border border-line rounded-lg bg-white space-y-3">
+        <div className="card space-y-3 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-medium text-ink-soft">
+            <h2 className="text-base font-semibold text-ink">
               {good.length === 0 ? 'No close match' : `${good.length} close ${good.length === 1 ? 'match' : 'matches'}`}
               <span className="text-ink-muted font-normal"> of {matches.length} designs compared</span>
-            </h3>
-            <label className="flex items-center gap-2 text-xs text-ink-muted">
+            </h2>
+            <label className="flex items-center gap-2 text-sm text-ink-soft">
               <input type="checkbox" checked={showPoor} onChange={e => setShowPoor(e.target.checked)} />
               Show designs of a different shape
             </label>
@@ -140,7 +138,7 @@ export function SimilarDesignsPage() {
           )}
           {shown.length > 0 && (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table role="table" className="stack-table w-full text-sm">
                 <thead>
                   <tr className="text-xs text-ink-muted text-left">
                     <th className="font-normal py-1 pr-3">Design</th>
@@ -153,46 +151,46 @@ export function SimilarDesignsPage() {
                     <th className="font-normal py-1 pl-3"></th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {shown.slice(0, 40).map(m => {
                     const c = m.candidate;
                     const fit = FIT[m.fit];
                     const scaleLink = `/geometry/models/${c.modelId}/scale?factor=${m.sizeFactor.toFixed(3)}&speed=${Number(speed)}`;
                     return (
-                      <tr key={c.id} className="border-t border-line align-top">
-                        <td className="py-2 pr-3">
-                          <Link to={`/geometry/models/${c.modelId}`} className="tabular-nums text-ink hover:text-brand-dark">{c.stageCounts.length > 1 ? c.modelCode : c.sizeDesignation}</Link>
+                      <tr key={c.id} role="row" className="border-t border-line align-top">
+                        <td role="cell" className="py-2 pr-3">
+                          <Link to={`/geometry/models/${c.modelId}`} className="link font-medium">{c.stageCounts.length > 1 ? c.modelCode : c.sizeDesignation}</Link>
                           <div className="text-xs text-ink-muted">
                             {c.hiTypeCode}, {c.speedRpm} rpm{c.stageCounts.some(n => n > 1) ? `, ${c.stageCounts.slice().sort((a, b) => a - b).join(', ')} stages` : ''}
                             {c.scaled ? ', scaled design' : ''}
                             {c.tests > 0 ? `, ${c.tests} ${c.tests === 1 ? 'test' : 'tests'}` : ''}
                           </div>
                         </td>
-                        <td className="py-2 px-3">
-                          <span title={fit.help} className={`inline-block whitespace-nowrap text-xs px-1.5 py-0.5 rounded border ${fit.cls}`}>{fit.label}</span>
+                        <td role="cell" data-label="Fit" className="py-2 px-3">
+                          <span title={fit.help} className={`tag ${fit.cls}`}>{fit.label}</span>
                           {m.fit === 'as_is' && Math.abs(Number(speed) / c.speedRpm - 1) > 0.03 && (
                             <div className="text-xs text-ink-muted mt-0.5">run at {Number(speed)} rpm</div>
                           )}
                         </td>
-                        <td className="py-2 px-3 text-right tabular-nums text-ink-soft whitespace-nowrap">
+                        <td role="cell" data-label="nq" className="py-2 px-3 text-right tabular-nums text-ink whitespace-nowrap">
                           {m.nq.toFixed(1)}
                           <div className="text-xs text-ink-muted">{m.nqDeviationPct >= 0 ? '+' : ''}{m.nqDeviationPct.toFixed(0)}%</div>
                         </td>
-                        <td className="py-2 px-3 text-right tabular-nums text-ink-soft">{m.sizeFactor.toFixed(3)}</td>
-                        <td className="py-2 px-3 text-right tabular-nums text-ink-soft whitespace-nowrap">
+                        <td role="cell" data-label="Size factor" className="py-2 px-3 text-right tabular-nums text-ink-soft">{m.sizeFactor.toFixed(3)}</td>
+                        <td role="cell" data-label="Impeller" className="py-2 px-3 text-right tabular-nums text-ink whitespace-nowrap">
                           {u.val(Number(m.d2Mm.toFixed(1)), 'length')}
                           <div className="text-xs text-ink-muted">now {u.val(c.d2Mm, 'length')}</div>
                         </td>
-                        <td className="py-2 px-3 text-right tabular-nums text-ink-soft whitespace-nowrap">
+                        <td role="cell" data-label="Best flow" className="py-2 px-3 text-right tabular-nums text-ink whitespace-nowrap">
                           {u.fmt((m.flowPctOfTarget / 100) * Number(flow), 'flow')}
                           <div className="text-xs text-ink-muted">{m.flowPctOfTarget.toFixed(0)}% of duty</div>
                         </td>
-                        <td className="py-2 px-3 text-right tabular-nums text-ink-soft">{c.ratedEfficiency == null ? '--' : c.ratedEfficiency.toFixed(1)}</td>
-                        <td className="py-2 pl-3 text-right whitespace-nowrap">
+                        <td role="cell" data-label="Efficiency (%)" className="py-2 px-3 text-right tabular-nums text-ink-soft">{c.ratedEfficiency == null ? '--' : c.ratedEfficiency.toFixed(1)}</td>
+                        <td role="cell" className="py-2 pl-3 text-right whitespace-nowrap">
                           {m.fit === 'as_is' ? (
-                            <Link to={`/catalog/models/${c.modelId}`} className="text-brand hover:text-brand-dark text-xs">Model setup</Link>
+                            <Link to={`/catalog/models/${c.modelId}`} className="link">Model setup</Link>
                           ) : (
-                            <Link to={scaleLink} className="text-brand hover:text-brand-dark text-xs">Scale to this size</Link>
+                            <Link to={scaleLink} className="link">Scale to this size</Link>
                           )}
                         </td>
                       </tr>

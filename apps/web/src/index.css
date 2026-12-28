@@ -11,7 +11,7 @@
 
 /* The shared pieces. Use these for new work; utilities can still adjust them. */
 @layer components {
-  .btn { @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded border border-line-strong bg-white px-3.5 py-2 text-sm font-medium text-ink no-underline hover:border-ink-muted hover:bg-tone disabled:opacity-50 disabled:pointer-events-none; }
+  .btn { @apply inline-flex max-sm:min-h-[2.5rem] items-center justify-center gap-1.5 whitespace-nowrap rounded border border-line-strong bg-white px-3.5 py-2 text-sm font-medium text-ink no-underline hover:border-ink-muted hover:bg-tone disabled:opacity-50 disabled:pointer-events-none; }
   /* One per screen, for the next step */
   .btn-primary { @apply border-brand bg-brand text-white hover:border-brand-dark hover:bg-brand-dark; }
   .btn-danger { @apply border-bad-line text-bad hover:border-bad hover:bg-bad-soft; }
@@ -19,6 +19,7 @@
   /* Anything typed in or picked from */
   .field { @apply w-full rounded border border-line-strong bg-white px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-line; }
   .field-label { @apply mb-1 block text-xs font-medium text-ink-soft; }
+  /* The panel for a table, a list of rows or a form */
   .card { @apply rounded-lg border border-line bg-white; }
   /* A small fact next to a name */
   .tag { @apply inline-flex items-center whitespace-nowrap rounded bg-tone px-1.5 py-0.5 text-xs font-medium text-ink-soft; }
@@ -27,6 +28,31 @@
   .tag-bad { @apply bg-bad-soft text-bad; }
   .tag-brand { @apply bg-brand-soft text-brand; }
   .link { @apply text-brand underline decoration-brand-line underline-offset-2 hover:text-brand-dark hover:decoration-brand; }
+}
+
+/* Printable sheets (components/Sheet.tsx): one look for every document. Sizes are in
+   rem, so the smaller root size in print makes the paper version compact. */
+@layer components {
+  .datasheet { @apply mx-auto bg-white p-5 text-sm leading-snug text-ink sm:p-9 print:p-0; }
+  /* Facts of the title block, with a hairline between them; the first of a row has none */
+  .sheet-facts { @apply -ml-[calc(0.75rem+1px)] grid grid-cols-2 gap-y-2 py-2.5 sm:flex sm:flex-wrap print:flex print:flex-wrap print:gap-y-1 print:py-1.5; }
+  .sheet-facts > div { @apply min-w-0 flex-auto shrink-0 border-l border-line pl-3 pr-3; }
+  .sheet-facts > .sheet-fact-long { flex: 4 1 9rem; }
+  .sheet-section { @apply mt-7 print:mt-3; }
+  .sheet-heading { @apply mb-1 border-b border-ink-soft pb-1 text-base font-bold leading-snug text-ink print:pb-0.5 print:text-sm; }
+  .sheet-row { @apply flex justify-between gap-4 border-b border-line py-1.5 print:py-px print:leading-[1.2]; }
+  .sheet-table { @apply w-full border-collapse text-left tabular-nums; }
+  .sheet-table th { @apply py-1.5 pr-3 align-bottom text-xs font-semibold text-ink-soft print:py-1; }
+  .sheet-table thead tr { @apply border-b border-ink-soft; }
+  .sheet-table tbody tr { @apply border-b border-line align-top; }
+  .sheet-table td { @apply py-1.5 pr-3 print:py-0.5 print:leading-tight; }
+  .sheet-table :is(th, td):last-child { @apply pr-0; }
+  /* A figure and its unit stay together */
+  td.num { white-space: nowrap; }
+  .num { @apply text-right; }
+}
+@media screen {
+  .datasheet { border: 1px solid theme('colors.line.DEFAULT'); border-radius: 3px; box-shadow: 0 1px 2px rgb(22 33 28 / .05), 0 10px 30px rgb(22 33 28 / .06); }
 }
 
 /* Printing (data sheet): white page, real margins, keep light backgrounds. */
@@ -53,7 +79,7 @@
   .sheet-cols > * { display: inline-block; vertical-align: top; width: calc(50% - 1.01rem); }
   .sheet-cols > *:nth-child(odd) { margin-right: 2rem; }
   @page {
-    margin: 14mm 14mm 16mm;
+    margin: 12mm 14mm 15mm;
     /* Page numbers on every printed sheet. */
     @bottom-right {
       content: "Page " counter(page) " of " counter(pages);
@@ -79,7 +105,7 @@
   .stack-table .stack-end { grid-row: 1; grid-column: -2; text-align: right; }
   .stack-table td[data-label] { position: relative; grid-column: 1 / -1; padding-left: 6.5rem; min-height: 1.25rem; }
   .stack-table tr:has(> .stack-lead) td[data-label] { grid-column: 2 / -1; }
-  .stack-table td[data-label]::before { content: attr(data-label); position: absolute; left: 0; font: 12px/1.4 'Overpass Variable', system-ui, sans-serif; color: theme('colors.ink.muted'); }
+  .stack-table td[data-label]::before { content: attr(data-label); position: absolute; left: 0; font: 13px/1.4 'Overpass Variable', system-ui, sans-serif; color: theme('colors.ink.muted'); }
   .stack-table td[data-empty='true'] { display: none; }
   .stack-table td[colspan] { grid-column: 1 / -2; }
 }

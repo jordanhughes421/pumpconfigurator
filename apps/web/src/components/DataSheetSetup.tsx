@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { useUnits } from '../lib/units';
 import { confirmDialog } from './ConfirmDialog';
+import { Fold } from './Fold';
 
 // Model setup, Dimensions and data sheets: the data sheet formats this model offers
 // and the outline dimensions printed on them. Dimensions start from the list of the
@@ -22,7 +23,7 @@ export interface DataSheetSetupData {
   formats_customized: boolean;
 }
 
-const field = 'bg-white border border-line-strong rounded px-2 py-1 text-sm text-ink-soft w-full focus:outline-none focus:border-brand';
+const field = 'field py-1.5';
 
 /** One value, saved when the field is left. Lengths are typed in the chosen units and stored in millimetres. */
 function ValueField({ row, save }: { row: DimensionRow; save: (value: number | string | null) => Promise<boolean> }) {
@@ -87,54 +88,26 @@ export function DataSheetSetup({ modelId }: { modelId: string }) {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="max-w-4xl space-y-8">
       {error && <p className="text-sm text-bad" role="alert">{error}</p>}
 
-      <section className="border border-line rounded-lg bg-white p-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
-          <h3 className="text-sm font-semibold text-ink">Data sheet formats</h3>
-          {data.formats_customized && (
-            <button type="button" disabled={busy} onClick={() => run(() => apiPut(`${base}/data-sheet-formats`, { formats: null }))} className="text-xs text-ink-muted hover:text-ink-soft underline">
-              Back to the defaults for {data.hi_type_code}
-            </button>
-          )}
-        </div>
-        <p className="text-xs text-ink-muted mb-3">
-          The formats a person can choose on the data sheet of a pump of this model. Only formats that fit {data.hi_type_code} pumps are listed.
+      <section>
+        <h2 className="text-lg font-semibold text-ink">Dimensions: {filled} of {data.dimensions.length} filled in</h2>
+        <p className="mb-4 mt-0.5 text-sm text-ink-soft">
+          Fill in what you know. Only rows with a value print on the data sheets, and a value saves when you leave the field.
         </p>
-        <ul className="grid gap-2 sm:grid-cols-2">
-          {data.formats.map(f => (
-            <li key={f.code}>
-              <label className={`flex gap-3 rounded border px-3 py-2 ${f.offered ? 'border-line-strong bg-tone/60' : 'border-line'} ${f.always ? '' : 'cursor-pointer'}`}>
-                <input type="checkbox" className="mt-0.5" checked={f.offered} disabled={f.always || busy} onChange={() => toggle(f.code)} />
-                <span className="min-w-0">
-                  <span className="block text-sm text-ink-soft">{f.name}{f.always && <span className="text-xs text-ink-muted"> (always offered)</span>}</span>
-                  <span className="block text-xs text-ink-muted">{f.description}</span>
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="border border-line rounded-lg bg-white p-4">
-        <h3 className="text-sm font-semibold text-ink mb-1">Dimensions</h3>
-        <p className="text-xs text-ink-muted mb-3">
-          The list for {data.hi_type_code} pumps. Fill in what you know: only rows with a value print on the data sheets. {filled} of {data.dimensions.length} filled in.
-          Lengths are in {u.label('length')}; a value saves when you leave the field.
-        </p>
-        <ul className="divide-y divide-line">
+        <ul className="card divide-y divide-line">
           {data.dimensions.map(row => (
-            <li key={row.key} className="grid items-center gap-x-3 gap-y-1 py-1.5 grid-cols-[1fr_9rem_4rem] sm:grid-cols-[1fr_12rem_4rem]">
-              <span className="text-sm text-ink-soft min-w-0 break-words">
+            <li key={row.key} className="grid items-center gap-x-3 gap-y-1 px-4 py-1.5 grid-cols-[1fr_8rem_3.5rem] sm:grid-cols-[1fr_12rem_6rem]">
+              <span className="min-w-0 break-words text-sm text-ink">
                 {row.label}
-                {!row.standard && <span className="ml-2 text-xs text-ink-muted">added for this model</span>}
+                {!row.standard && <span className="block text-xs text-ink-muted sm:ml-2 sm:inline">added for this model</span>}
               </span>
               <ValueField row={row} save={value => run(() => apiPut(`${base}/dimensions/${row.key}`, { value }))} />
-              <span className="text-xs text-ink-muted">
+              <span className="text-sm text-ink-soft">
                 {row.kind === 'length' ? u.label('length') : ''}
                 {!row.standard && (
-                  <button type="button" disabled={busy} className="ml-2 text-ink-muted hover:text-bad" aria-label={`Remove ${row.label}`}
+                  <button type="button" disabled={busy} className="text-xs text-ink-muted hover:text-bad hover:underline sm:ml-2" aria-label={`Remove ${row.label}`}
                     onClick={async () => { if (await confirmDialog(`Remove "${row.label}" from this model?`, 'Remove')) run(() => apiDelete(`${base}/dimensions/${row.key}`) as unknown as Promise<DataSheetSetupData>); }}>
                     Remove
                   </button>
@@ -143,19 +116,43 @@ export function DataSheetSetup({ modelId }: { modelId: string }) {
             </li>
           ))}
         </ul>
-        <form onSubmit={addOwn} className="mt-3 grid gap-3 items-end grid-cols-1 sm:grid-cols-[1fr_10rem_auto] border border-dashed border-line-strong rounded p-3">
-          <label className="flex flex-col gap-0.5 text-xs text-ink-muted">Another dimension or detail
+        <form onSubmit={addOwn} className="mt-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_10rem_auto]">
+          <label><span className="field-label">Another dimension or detail</span>
             <input value={own.label} maxLength={120} onChange={e => setOwn({ ...own, label: e.target.value })} placeholder="e.g. Drain connection height" className={field} />
           </label>
-          <label className="flex flex-col gap-0.5 text-xs text-ink-muted">Kind
+          <label><span className="field-label">Kind</span>
             <select value={own.kind} onChange={e => setOwn({ ...own, kind: e.target.value as 'length' | 'text' })} className={field}>
               <option value="length">Length</option>
               <option value="text">Text</option>
             </select>
           </label>
-          <button type="submit" disabled={busy || !own.label.trim()} className="px-3 py-1.5 text-xs font-medium rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-40">Add row</button>
+          <button type="submit" disabled={busy || !own.label.trim()} className="btn py-1.5">Add row</button>
         </form>
       </section>
+
+      <Fold title="Data sheet formats" note={data.formats.filter(f => f.offered).map(f => f.name).join(', ')}>
+        <p className="mb-3 text-sm text-ink-soft">
+          The formats a person can choose on the data sheet of a pump of this model. Only formats that fit {data.hi_type_code} pumps are listed.
+        </p>
+        <ul className="divide-y divide-line border-y border-line">
+          {data.formats.map(f => (
+            <li key={f.code}>
+              <label className={`flex gap-3 py-2.5 text-sm ${f.always ? '' : 'cursor-pointer'}`}>
+                <input type="checkbox" className="mt-1 self-start" checked={f.offered} disabled={f.always || busy} onChange={() => toggle(f.code)} />
+                <span className="min-w-0">
+                  <span className="block font-medium text-ink">{f.name}{f.always && <span className="font-normal text-ink-muted"> (always offered)</span>}</span>
+                  <span className="block text-ink-soft">{f.description}</span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        {data.formats_customized && (
+          <button type="button" disabled={busy} onClick={() => run(() => apiPut(`${base}/data-sheet-formats`, { formats: null }))} className="link mt-3 text-sm">
+            Back to the defaults for {data.hi_type_code}
+          </button>
+        )}
+      </Fold>
     </div>
   );
 }

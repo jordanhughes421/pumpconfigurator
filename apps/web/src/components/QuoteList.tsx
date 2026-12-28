@@ -11,12 +11,7 @@ import { usePersistentState } from '../lib/usePersistentState';
 
 // The quotes of one project (with a "New quote" button), or every quote.
 
-const STATUS_COLORS: Record<QuoteSummary['status'], string> = {
-  draft: 'bg-tone text-ink-soft border-line-strong',
-  issued: 'bg-brand-soft text-brand border-brand-line',
-  won: 'bg-ok-soft text-ok border-ok-line',
-  lost: 'bg-white text-ink-muted border-line',
-};
+const STATUS_TAG: Record<QuoteSummary['status'], string> = { draft: 'tag', issued: 'tag tag-brand', won: 'tag tag-ok', lost: 'tag' };
 
 type QuoteSort = 'updated' | 'number' | 'customer' | 'status';
 const QUOTE_SORTS: { key: QuoteSort; label: string }[] = [
@@ -60,6 +55,8 @@ export function QuoteList({ projectId, canCreate }: { projectId?: string; canCre
       .catch(() => setQuotes([]));
   }, [projectId]);
 
+  const count = quotes && shown ? (shown.length === quotes.length ? String(quotes.length) : `${shown.length} of ${quotes.length}`) : null;
+
   const create = async () => {
     setBusy(true);
     try {
@@ -72,36 +69,35 @@ export function QuoteList({ projectId, canCreate }: { projectId?: string; canCre
 
   return (
     <section>
-      <div className="flex flex-wrap items-center gap-3 mt-8 mb-3">
-        <h3 className="text-sm font-medium text-ink-muted">
-          Quotes{quotes && shown ? ` (${shown.length === quotes.length ? quotes.length : `${shown.length} of ${quotes.length}`})` : ''}
-        </h3>
+      <div className="flex flex-wrap items-center gap-3 mb-3 mt-8">
+        {/* The page of all quotes has its own heading */}
+        {projectId ? <h3 className="text-base font-semibold">Quotes{count && ` (${count})`}</h3> : <p className="text-sm text-ink-muted">{count && `${count} quote${quotes?.length === 1 ? '' : 's'}`}</p>}
         {projectId && (
           <button onClick={create} disabled={busy || !canCreate}
             title={canCreate ? 'A draft quote with every pump of this project' : 'Add a pump to the project first'}
-            className="px-3 py-1.5 text-xs font-medium rounded border border-line-strong text-ink-soft hover:bg-tone disabled:opacity-40">
+            className="btn">
             {busy ? 'Creating...' : 'New quote'}
           </button>
         )}
         {quotes && quotes.length > 1 && (
-          <div role="search" className="flex flex-wrap items-center gap-2 text-xs ml-auto">
+          <div role="search" className="flex flex-wrap items-center gap-2 text-sm sm:ml-auto">
             <input
               type="search"
               aria-label="Find a quote"
               placeholder={projectId ? 'Find number, customer...' : 'Find number, customer, project...'}
               value={query}
               onChange={e => setQuery(e.target.value)}
-              className="w-48 px-2 py-1.5 bg-white border border-line-strong rounded text-ink focus:outline-none focus:border-brand"
+              className="field w-full sm:w-64"
             />
             <select aria-label="Quote status" value={status} onChange={e => setStatus(e.target.value as typeof status)}
-              className="px-2 py-1.5 bg-white border border-line-strong rounded text-ink-soft">
+              className="field w-auto">
               <option value="">Any status</option>
               {(Object.keys(QUOTE_STATUS_LABELS) as QuoteSummary['status'][]).map(k => <option key={k} value={k}>{QUOTE_STATUS_LABELS[k]}</option>)}
             </select>
-            <label className="flex items-center gap-1 text-ink-muted">
+            <label className="flex items-center gap-2 text-ink-soft">
               Sort
               <select aria-label="Sort quotes" value={sort} onChange={e => setSort(e.target.value as QuoteSort)}
-                className="px-2 py-1.5 bg-white border border-line-strong rounded text-ink-soft">
+                className="field w-auto">
                 {QUOTE_SORTS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
               </select>
             </label>
@@ -123,18 +119,20 @@ export function QuoteList({ projectId, canCreate }: { projectId?: string; canCre
         shown!.length === 0 ? (
           <p className="text-sm text-ink-muted">
             No quote matches.{' '}
-            <button type="button" onClick={() => { setQuery(''); setStatus(''); }} className="text-brand hover:text-brand-dark">Show all quotes</button>
+            <button type="button" onClick={() => { setQuery(''); setStatus(''); }} className="link">Show all quotes</button>
           </p>
         ) :
-        <ul ref={list} className="border border-line rounded-lg bg-white divide-y divide-line">
+        <ul ref={list} className="card divide-y divide-line">
           {shown!.map((q, i) => (
             <li key={q.id} data-flip={q.id} style={{ '--i': i } as CSSProperties} className="anim-rise">
-              <Link to={`/quotes/${q.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-tone/50">
-                <span className="tabular-nums text-ink">{q.number}</span>
-                <span className={`px-2 py-0.5 text-xs rounded border ${STATUS_COLORS[q.status]}`}>{QUOTE_STATUS_LABELS[q.status]}</span>
-                <span className="text-sm text-ink-soft">{q.customer_name || 'No customer yet'}</span>
-                {!projectId && q.project_name && <span className="text-sm text-ink-muted">{q.project_name}</span>}
-                <span className="text-xs text-ink-muted ml-auto">
+              <Link to={`/quotes/${q.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-0.5 px-4 py-3.5 hover:bg-tone/50 sm:grid-cols-[7.5rem_minmax(0,1fr)_4.5rem_19rem]">
+                <span className="font-semibold tabular-nums text-ink">{q.number}</span>
+                <span className="min-w-0 text-sm max-sm:order-last max-sm:col-span-2">
+                  <span className="text-ink">{q.customer_name || 'No customer yet'}</span>
+                  {!projectId && q.project_name && <span className="block text-ink-muted">{q.project_name}</span>}
+                </span>
+                <span className="justify-self-start"><span className={STATUS_TAG[q.status]}>{QUOTE_STATUS_LABELS[q.status]}</span></span>
+                <span className="text-sm text-ink-soft max-sm:order-last max-sm:col-span-2">
                   {q.lines ?? 0} pump{q.lines === 1 ? '' : 's'}
                   {q.revision !== null ? `, revision ${q.revision} issued ${new Date(q.issued_at!).toLocaleDateString()}` : ', not issued'}
                 </span>
@@ -151,8 +149,8 @@ export function QuoteListPage() {
   useDocumentTitle('Quotes');
   return (
     <div>
-      <div className="flex flex-wrap items-baseline gap-x-4">
-        <h1 className="text-xl font-semibold text-ink">Quotes</h1>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h1 className="text-2xl font-bold">Quotes</h1>
         <SpecialRequestsLink />
       </div>
       <p className="text-sm text-ink-muted mt-1">Every quote, newest first. A new quote is started from its project.</p>

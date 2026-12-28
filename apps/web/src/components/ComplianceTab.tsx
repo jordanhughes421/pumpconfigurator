@@ -48,7 +48,6 @@ export const COUPLING_LABELS: Record<string, string> = {
 
 interface Props {
   config: ConfigurationData;
-  /** Jump to the Materials tab, where every current validation message is fixed. */
   /** Open the step a message belongs to */
   onFix?: (area: CheckArea) => void;
 }
@@ -63,11 +62,7 @@ export function ComplianceTab({ config, onFix }: Props) {
 
   const isMechSeal = !!config.sealType && config.sealType !== 'packed' && config.sealType !== 'dynamic_expeller';
 
-  const statusColor = (status: string) => ({
-    valid: 'bg-ok-soft text-ok border-ok-line',
-    warning: 'bg-warn-soft text-warn border-warn-line',
-    invalid: 'bg-bad-soft text-bad border-bad-line',
-  }[status] || 'bg-tone text-ink-muted border-line-strong');
+  const statusColor = { valid: 'text-ok', warning: 'text-warn', invalid: 'text-bad' };
 
   // Group messages by tier
   const grouped = validation?.messages.reduce((acc, m) => {
@@ -76,29 +71,26 @@ export function ComplianceTab({ config, onFix }: Props) {
   }, {} as Record<string, typeof validation.messages>) ?? {};
 
   const tiers = [
-    { key: 'hard_block', summaryKey: 'hard_blocks', label: 'Hard blocks', icon: '\uD83D\uDD34', desc: 'Must fix before proceeding' },
-    { key: 'cert_block', summaryKey: 'cert_blocks', label: 'Certification blocks', icon: '\uD83D\uDFE0', desc: 'Certification violation' },
-    { key: 'warning', summaryKey: 'warnings', label: 'Warnings', icon: '\uD83D\uDFE1', desc: 'Should review' },
-    { key: 'advisory', summaryKey: 'advisories', label: 'Advisories', icon: '\uD83D\uDD35', desc: 'Informational' },
+    { key: 'hard_block', summaryKey: 'hard_blocks', label: 'Hard blocks', tag: 'tag-bad', desc: 'Fix before this pump can be quoted.' },
+    { key: 'cert_block', summaryKey: 'cert_blocks', label: 'Certification blocks', tag: 'tag-bad', desc: 'A certification of the project is not met.' },
+    { key: 'warning', summaryKey: 'warnings', label: 'Warnings', tag: 'tag-warn', desc: 'Look at these before you quote.' },
+    { key: 'advisory', summaryKey: 'advisories', label: 'Advisories', tag: '', desc: 'Good to know.' },
   ];
 
   return (
-    <div className="max-w-4xl space-y-6">
-      {/* Section 1: Overall Status */}
-      <div className="flex flex-wrap items-center gap-4">
-        {validation && (
-          <span className={`px-4 py-2 text-base font-semibold rounded border ${statusColor(validation.status)}`}>
-            {checkSummary(validation.summary).text}
-          </span>
-        )}
-        <button
-          onClick={handleValidate}
-          disabled={running}
-          className="px-3 py-1.5 bg-tone text-ink-soft text-sm rounded border border-line-strong hover:bg-tone-strong disabled:opacity-50 transition-colors"
-        >
+    <div className="max-w-4xl space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <div>
+          {validation && (
+            <h2 className={`text-xl font-bold ${statusColor[validation.status as keyof typeof statusColor] ?? 'text-ink'}`}>
+              {checkSummary(validation.summary).text}
+            </h2>
+          )}
+          <p className="text-sm text-ink-muted">Checked automatically after every change.</p>
+        </div>
+        <button type="button" onClick={handleValidate} disabled={running} className="btn">
           {running ? 'Checking...' : 'Re-check now'}
         </button>
-        <span className="text-xs text-ink-muted">Checked automatically after every change.</span>
       </div>
       {validationError && (
         <p className="text-sm text-warn">Validation could not run: {validationError}</p>
@@ -107,8 +99,8 @@ export function ComplianceTab({ config, onFix }: Props) {
 
       {validation && (
         <>
-          {/* Section 3: Messages by tier */}
-          <div className="space-y-4">
+          {/* Messages by tier */}
+          {validation.messages.length > 0 && <div className="card divide-y divide-line">
             {tiers.map(t => {
               const all = grouped[t.key];
               if (!all || all.length === 0) return null;
@@ -124,48 +116,49 @@ export function ComplianceTab({ config, onFix }: Props) {
                 return [{ ...group[0], component_key: undefined, message: `${what}: ${names}.` }];
               });
               return (
-                <div key={t.key}>
-                  <h4 className="text-sm font-medium text-ink-soft mb-2">{t.icon} {t.label}</h4>
-                  <div className="space-y-1">
+                <section key={t.key} className="p-4 sm:p-5">
+                  <div className="flex flex-wrap items-baseline gap-x-3">
+                    <h3 className={`tag !text-sm ${t.tag}`}>{t.label}</h3>
+                    <p className="text-xs text-ink-muted">{t.desc}</p>
+                  </div>
+                  <ul className="mt-1 divide-y divide-line">
                     {msgs.map((m, i) => (
-                      <div key={i} className={`px-3 py-2 rounded text-sm ${tierBg(t.key)}`}>
-                        {m.component_key && (
-                          <span className="font-medium mr-2">{humanize(m.component_key)}:</span>
-                        )}
-                        <span>{checkText(m, u)}</span>
-                        {m.suggestion && (
-                          <span className="block text-xs text-ink-muted mt-0.5">{humanizeText(m.suggestion)}</span>
-                        )}
-                        {!simple && <span className="block text-xs tabular-nums text-ink-muted mt-1 break-all" title="Rule code">{m.code}</span>}
+                      <li key={i} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1 py-2.5 text-sm last:pb-0">
+                        <div className="min-w-0 text-ink sm:flex-1">
+                          {m.component_key && (
+                            <span className="mr-1.5 font-semibold">{humanize(m.component_key)}:</span>
+                          )}
+                          <span>{checkText(m, u)}</span>
+                          {m.suggestion && (
+                            <span className="mt-0.5 block text-ink-muted">{humanizeText(m.suggestion)}</span>
+                          )}
+                          {!simple && <span className="block break-all text-xs text-ink-muted" title="Rule code">{m.code}</span>}
+                        </div>
                         {/* "Not evaluated" lacks data of the model, which no choice on this pump can supply */}
                         {m.code.endsWith('_NOT_EVALUATED') ? (
-                          <Link to={`/catalog/models/${config.pumpSize.model.id}?tab=certification`} className="block text-xs text-brand hover:text-brand-dark mt-1">
-                            Open certification data {'\u2192'}
+                          <Link to={`/catalog/models/${config.pumpSize.model.id}?tab=certification`} className="link shrink-0 py-1">
+                            Open certification data
                           </Link>
                         ) : onFix && (
-                          <button
-                            type="button"
-                            onClick={() => onFix(m.area ?? 'materials')}
-                            className="block text-xs text-brand hover:text-brand-dark mt-1"
-                          >
-                            {t.key === 'warning' || t.key === 'advisory' ? 'Open' : 'Fix in'} {m.area === 'hydraulic' ? 'Hydraulic' : m.area === 'motor' ? 'Motor' : 'Materials'} {'\u2192'}
+                          <button type="button" onClick={() => onFix(m.area ?? 'materials')} className="link shrink-0 py-1">
+                            {t.key === 'warning' || t.key === 'advisory' ? 'Open' : 'Fix in'} {m.area === 'hydraulic' ? 'Hydraulic' : m.area === 'motor' ? 'Motor' : 'Materials'}
                           </button>
                         )}
-                      </div>
+                      </li>
                     ))}
-                  </div>
-                </div>
+                  </ul>
+                </section>
               );
             })}
-          </div>
+          </div>}
 
           {validation.messages.length === 0 && (
             <p className="text-sm text-ink-muted">The duty point, NPSH, motor, materials and certifications were checked. Nothing needs attention.</p>
           )}
 
-          {/* Section 4: Configuration Summary */}
+          {/* Configuration summary */}
           <Fold title="Configuration summary" note="Everything chosen for this pump">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 text-sm">
               <SummaryRow label="Pump" value={`${config.pumpSize.model.modelCode} ${config.pumpSize.sizeDesignation}`} />
               <SummaryRow label="HI type" value={config.pumpSize.model.family.hiTypeCode} />
               <SummaryRow label="Duty flow" value={u.fmt(Number(config.dutyFlowM3h), 'flow')} />
@@ -187,8 +180,8 @@ export function ComplianceTab({ config, onFix }: Props) {
 
             {config.materialSelections.length > 0 && (
               <div className="mt-4">
-                <h5 className="text-xs text-ink-muted mb-2">Material selections</h5>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs">
+                <h3 className="mb-1 text-sm font-semibold text-ink">Material selections</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 text-sm">
                   {config.materialSelections.map(ms => {
                     let label = humanize(ms.componentKey);
                     if (ms.componentKey === 'mechanical_seal' || ms.componentKey.startsWith('mechanical_seal_')) {
@@ -197,9 +190,9 @@ export function ComplianceTab({ config, onFix }: Props) {
                       else if (config.sealType === 'dynamic_expeller') label = `Dynamic seal / expeller${end}`;
                     }
                     return (
-                      <div key={ms.componentKey} className="flex justify-between gap-3 py-0.5">
+                      <div key={ms.componentKey} className="flex justify-between gap-4 border-b border-line py-1.5">
                         <span className="text-ink-muted">{label}</span>
-                        <span className="text-ink-soft text-right">{ms.material.commonName}</span>
+                        <span className="text-right text-ink">{ms.material.commonName}</span>
                       </div>
                     );
                   })}
@@ -215,18 +208,9 @@ export function ComplianceTab({ config, onFix }: Props) {
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-4">
+    <div className="flex justify-between gap-4 border-b border-line py-1.5">
       <span className="text-ink-muted shrink-0">{label}</span>
       <span className="text-ink tabular-nums text-right min-w-0 break-words">{value}</span>
     </div>
   );
-}
-
-function tierBg(tier: string) {
-  return {
-    hard_block: 'bg-bad-soft text-bad',
-    cert_block: 'bg-warn-soft text-warn',
-    warning: 'bg-warn-soft text-warn',
-    advisory: 'bg-brand-soft text-brand',
-  }[tier] || 'bg-tone text-ink-soft';
 }

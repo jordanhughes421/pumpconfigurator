@@ -67,8 +67,8 @@ export function PumpSwitcher({ job, configId, subPath }: { job: Job | null; conf
     if (hasUnsavedChanges() && !(await confirmDialog('You have changes that are not saved. Leave this page and lose them?', 'Leave'))) return;
     navigate(hrefFor(id));
   };
-  const arrow = 'inline-flex h-7 w-7 items-center justify-center rounded border border-line-strong text-ink-soft hover:bg-tone hover:text-ink';
-  const off = 'inline-flex h-7 w-7 items-center justify-center rounded border border-line text-ink-soft';
+  const arrow = 'inline-flex h-9 w-8 items-center justify-center rounded text-lg leading-none text-ink-soft hover:bg-tone hover:text-ink';
+  const off = 'inline-flex h-9 w-8 items-center justify-center text-lg leading-none text-line-strong';
 
   return (
     <span className="inline-flex items-center gap-1" data-no-guard>
@@ -80,7 +80,7 @@ export function PumpSwitcher({ job, configId, subPath }: { job: Job | null; conf
         id="pump-switcher"
         value={configId}
         onChange={e => { void go(e.target.value); }}
-        className="max-w-[12rem] sm:max-w-[16rem] truncate rounded border border-line-strong bg-white py-1 pl-2 pr-7 text-sm text-ink focus:outline-none focus:border-brand"
+        className="max-w-[12rem] sm:max-w-[16rem] truncate rounded border border-line-strong bg-white py-1.5 pl-2 pr-7 text-sm font-medium text-ink focus:outline-none focus:border-brand"
       >
         {pumps.map((p, i) => <option key={p.id} value={p.id}>{p.label}{` (${i + 1} of ${pumps.length})`}</option>)}
       </select>

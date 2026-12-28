@@ -42,28 +42,28 @@ export function ModelGeometryPage() {
     <div className="space-y-6">
       <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, { label: modelCode }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold text-ink">{modelCode}</h1>
+        <h1 className="text-2xl font-bold text-ink">{modelCode}</h1>
         <div className="ml-auto flex flex-wrap gap-2">
           <Link to={`/catalog/models/${modelId}`}
-            className="text-xs px-3 py-1.5 border border-line-strong text-ink-soft rounded hover:bg-tone">Model setup</Link>
+            className="btn">Model setup</Link>
           <Link to={`/geometry/models/${modelId}/scale`}
-            className="text-xs px-3 py-1.5 border border-line-strong text-ink-soft rounded hover:bg-tone">Scale to a new size</Link>
+            className="btn">Scale to a new size</Link>
         </div>
       </div>
 
       {justScaled && info?.scaled_from && (
-        <div role="status" className="p-3 border border-ok-line bg-ok-soft rounded-lg text-sm text-ok">
+        <div role="status" className="rounded-lg bg-ok-soft p-3 text-sm text-ok">
           {modelCode} was created with its sizes, curves and castings. Next, build its parts list and part numbers in{' '}
-          <Link to={`/catalog/models/${modelId}`} className="underline hover:text-ink">Model setup</Link>.
+          <Link to={`/catalog/models/${modelId}`} className="link">Model setup</Link>.
         </div>
       )}
 
       {info && (info.scaled_from || info.scaled_versions.length > 0) && (
-        <div className="p-3 border border-line rounded-lg bg-white text-sm text-ink-soft space-y-1">
+        <div className="space-y-1 text-sm text-ink-soft">
           {info.scaled_from && (
             <p>
               Scaled from{' '}
-              <Link to={`/geometry/models/${info.scaled_from.id}`} className="tabular-nums underline hover:text-ink">{info.scaled_from.model_code}</Link>
+              <Link to={`/geometry/models/${info.scaled_from.id}`} className="link">{info.scaled_from.model_code}</Link>
               {scalingText(info.scale_factor, info.scale_speed_ratio) && <span className="text-ink-muted"> ({scalingText(info.scale_factor, info.scale_speed_ratio)})</span>}
               . Curves are predicted by similarity until replaced by test curves.
             </p>
@@ -74,7 +74,7 @@ export function ModelGeometryPage() {
               {info.scaled_versions.map((v, i) => (
                 <span key={v.id}>
                   {i > 0 && ', '}
-                  <Link to={`/geometry/models/${v.id}`} className="tabular-nums underline hover:text-ink">{v.model_code}</Link>
+                  <Link to={`/geometry/models/${v.id}`} className="link">{v.model_code}</Link>
                   {scalingText(v.scale_factor, v.scale_speed_ratio) && <span className="text-ink-muted"> ({scalingText(v.scale_factor, v.scale_speed_ratio)})</span>}
                 </span>
               ))}
@@ -88,11 +88,11 @@ export function ModelGeometryPage() {
       )}
 
       {/* Impellers */}
-      <section>
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h3 className="text-sm font-medium text-ink-soft">Impeller Geometries ({impellers.length})</h3>
+      <section className="card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-ink">Impeller Geometries ({impellers.length})</h2>
           <button onClick={() => setShowImpForm(!showImpForm)}
-            className="text-xs px-3 py-1.5 bg-brand text-white rounded hover:bg-brand-dark">
+            className="btn">
             {showImpForm ? 'Cancel' : '+ Add Impeller'}
           </button>
         </div>
@@ -105,43 +105,54 @@ export function ModelGeometryPage() {
           }} />
         )}
 
-        <div className="grid gap-3">
-          {impellers.map(imp => (
-            <div key={imp.id} className="p-4 border border-line rounded-lg bg-white hover:border-ink-muted transition-colors">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Link to={`/geometry/impellers/${imp.id}`} className="flex-1">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="tabular-nums text-ink">{imp.patternNumber}</span>
-                    <span className="text-xs px-1.5 py-0.5 bg-tone text-ink-muted rounded">Rev {imp.revision}</span>
-                  </div>
-                  <div className="flex gap-4 text-sm text-ink-muted mt-1">
-                    <span>D2={u.val(imp.d2MaxMm, 'length')}</span>
-                    {imp.z && <span>Z={imp.z}</span>}
-                    {imp.beta2Deg && <span>&beta;2={imp.beta2Deg}&deg;</span>}
-                    <span className="text-ink-muted">{imp.testResults.length} tests</span>
-                    <span className="text-ink-muted">{imp.modifications.length} mods</span>
-                  </div>
-                </Link>
-                <button onClick={async () => {
-                  if (await confirmDialog(`Delete impeller ${imp.patternNumber}? This will also delete associated modifications and test results.`)) {
-                    await deleteImpeller(imp.id);
-                  }
-                }} className="text-xs text-bad hover:text-bad px-2 py-1 ml-3">Delete</button>
-              </div>
-            </div>
-          ))}
-          {impellers.length === 0 && !loading && !showImpForm && (
-            <p className="text-ink-muted text-sm">No impeller geometries recorded.</p>
-          )}
-        </div>
+        {impellers.length > 0 && (
+          <table role="table" className="stack-table mt-2 w-full text-sm">
+            <thead>
+              <tr className="border-b border-line-strong text-left text-xs text-ink-muted">
+                <th className="py-2 pr-4 font-normal">Pattern</th>
+                <th className="px-4 py-2 text-right font-normal">D2</th>
+                <th className="px-4 py-2 text-right font-normal">Vanes</th>
+                <th className="px-4 py-2 text-right font-normal">Outlet angle</th>
+                <th className="px-4 py-2 text-right font-normal">Tests</th>
+                <th className="px-4 py-2 text-right font-normal">Modifications</th>
+                <th className="py-2 pl-4"><span className="sr-only">Delete</span></th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup" className="divide-y divide-line">
+              {impellers.map(imp => (
+                <tr key={imp.id} role="row">
+                  <td role="cell" className="py-3 pr-4">
+                    <Link to={`/geometry/impellers/${imp.id}`} className="link text-base font-semibold">{imp.patternNumber}</Link>
+                    <span className="ml-2 text-sm text-ink-muted">Rev {imp.revision}</span>
+                  </td>
+                  <td role="cell" data-label="D2" className="px-4 py-3 text-right text-ink">{u.val(imp.d2MaxMm, 'length')}</td>
+                  <td role="cell" data-label="Vanes" className="px-4 py-3 text-right text-ink">{imp.z ?? '--'}</td>
+                  <td role="cell" data-label="Outlet angle" className="px-4 py-3 text-right text-ink">{imp.beta2Deg ? `${imp.beta2Deg}°` : '--'}</td>
+                  <td role="cell" data-label="Tests" className="px-4 py-3 text-right text-ink">{imp.testResults.length}</td>
+                  <td role="cell" data-label="Modifications" className="px-4 py-3 text-right text-ink">{imp.modifications.length}</td>
+                  <td role="cell" className="stack-end py-3 pl-4 text-right">
+                    <button onClick={async () => {
+                      if (await confirmDialog(`Delete impeller ${imp.patternNumber}? This will also delete associated modifications and test results.`)) {
+                        await deleteImpeller(imp.id);
+                      }
+                    }} className="py-1 text-xs text-bad underline decoration-bad-line underline-offset-2">Delete</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {impellers.length === 0 && !loading && !showImpForm && (
+          <p className="mt-2 text-sm text-ink-muted">No impeller geometries recorded.</p>
+        )}
       </section>
 
       {/* Volutes */}
-      <section>
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h3 className="text-sm font-medium text-ink-soft">Volute Geometries ({volutes.length})</h3>
+      <section className="card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-ink">Volute Geometries ({volutes.length})</h2>
           <button onClick={() => setShowVolForm(!showVolForm)}
-            className="text-xs px-3 py-1.5 bg-brand text-white rounded hover:bg-brand-dark">
+            className="btn">
             {showVolForm ? 'Cancel' : '+ Add Volute'}
           </button>
         </div>
@@ -154,34 +165,44 @@ export function ModelGeometryPage() {
           }} />
         )}
 
-        <div className="grid gap-3">
-          {volutes.map(vol => (
-            <div key={vol.id} className="p-4 border border-line rounded-lg bg-white hover:border-ink-muted transition-colors">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Link to={`/geometry/volutes/${vol.id}`} className="flex-1">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="tabular-nums text-ink">{vol.patternNumber}</span>
-                    {vol.voluteType && <span className="text-xs px-1.5 py-0.5 bg-tone text-ink-muted rounded">{vol.voluteType}</span>}
-                  </div>
-                  <div className="flex gap-4 text-sm text-ink-muted mt-1">
-                    {vol.a3Mm2 && <span>A3={u.val(vol.a3Mm2, 'area')}</span>}
-                    {vol.deltaCwMm && <span>&delta;cw={u.val(vol.deltaCwMm, 'length')}</span>}
-                    <span className="text-ink-muted">{vol.testResults.length} tests</span>
-                    <span className="text-ink-muted">{vol.modifications.length} mods</span>
-                  </div>
-                </Link>
-                <button onClick={async () => {
-                  if (await confirmDialog(`Delete volute ${vol.patternNumber}? This will also delete associated modifications and test results.`)) {
-                    await deleteVolute(vol.id);
-                  }
-                }} className="text-xs text-bad hover:text-bad px-2 py-1 ml-3">Delete</button>
-              </div>
-            </div>
-          ))}
-          {volutes.length === 0 && !loading && !showVolForm && (
-            <p className="text-ink-muted text-sm">No volute geometries recorded.</p>
-          )}
-        </div>
+        {volutes.length > 0 && (
+          <table role="table" className="stack-table mt-2 w-full text-sm">
+            <thead>
+              <tr className="border-b border-line-strong text-left text-xs text-ink-muted">
+                <th className="py-2 pr-4 font-normal">Pattern</th>
+                <th className="px-4 py-2 text-right font-normal">Throat area</th>
+                <th className="px-4 py-2 text-right font-normal">Cutwater gap</th>
+                <th className="px-4 py-2 text-right font-normal">Tests</th>
+                <th className="px-4 py-2 text-right font-normal">Modifications</th>
+                <th className="py-2 pl-4"><span className="sr-only">Delete</span></th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup" className="divide-y divide-line">
+              {volutes.map(vol => (
+                <tr key={vol.id} role="row">
+                  <td role="cell" className="py-3 pr-4">
+                    <Link to={`/geometry/volutes/${vol.id}`} className="link text-base font-semibold">{vol.patternNumber}</Link>
+                    {vol.voluteType && <span className="ml-2 text-sm text-ink-muted">{vol.voluteType}</span>}
+                  </td>
+                  <td role="cell" data-label="Throat area" className="px-4 py-3 text-right text-ink">{vol.a3Mm2 ? u.val(vol.a3Mm2, 'area') : '--'}</td>
+                  <td role="cell" data-label="Cutwater gap" className="px-4 py-3 text-right text-ink">{vol.deltaCwMm ? u.val(vol.deltaCwMm, 'length') : '--'}</td>
+                  <td role="cell" data-label="Tests" className="px-4 py-3 text-right text-ink">{vol.testResults.length}</td>
+                  <td role="cell" data-label="Modifications" className="px-4 py-3 text-right text-ink">{vol.modifications.length}</td>
+                  <td role="cell" className="stack-end py-3 pl-4 text-right">
+                    <button onClick={async () => {
+                      if (await confirmDialog(`Delete volute ${vol.patternNumber}? This will also delete associated modifications and test results.`)) {
+                        await deleteVolute(vol.id);
+                      }
+                    }} className="py-1 text-xs text-bad underline decoration-bad-line underline-offset-2">Delete</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {volutes.length === 0 && !loading && !showVolForm && (
+          <p className="mt-2 text-sm text-ink-muted">No volute geometries recorded.</p>
+        )}
       </section>
     </div>
   );
@@ -193,9 +214,9 @@ function Chk({ label, name, checked, onChange }: {
   label: string; name: string; checked: boolean; onChange: (n: string, v: boolean) => void;
 }) {
   return (
-    <label className="flex items-center gap-2 text-xs text-ink-muted">
+    <label className="flex items-center gap-2 text-sm text-ink-soft">
       <input type="checkbox" checked={checked} onChange={e => onChange(name, e.target.checked)}
-        className="rounded border-line-strong bg-white" />
+ />
       {label}
     </label>
   );
@@ -243,8 +264,8 @@ function ImpellerForm({ modelId, onCreate }: { modelId: string; onCreate: (data:
   };
 
   return (
-    <form onSubmit={submit} className="p-4 border border-line-strong rounded-lg bg-ground mb-4 space-y-3">
-      <h4 className="text-xs font-medium text-ink-soft">New Impeller Geometry</h4>
+    <form onSubmit={submit} className="my-4 space-y-4 rounded-lg bg-ground p-4">
+      <h3 className="text-sm font-semibold text-ink">New Impeller Geometry</h3>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Pattern Number *" name="patternNumber" value={f.patternNumber} onChange={set} required />
         <Inp label="Revision" name="revision" value={f.revision} onChange={set} />
@@ -266,7 +287,7 @@ function ImpellerForm({ modelId, onCreate }: { modelId: string; onCreate: (data:
       <div className="flex flex-wrap items-center gap-4">
         <Chk label="Has back vanes" name="hasBackVanes" checked={f.hasBackVanes} onChange={(n, v) => set(n, v)} />
         <button type="submit" disabled={saving}
-          className="ml-auto text-xs px-4 py-1.5 bg-brand text-white rounded hover:bg-brand-dark disabled:opacity-50">
+          className="btn btn-primary ml-auto">
           {saving ? 'Saving...' : 'Create Impeller'}
         </button>
       </div>
@@ -307,8 +328,8 @@ function VoluteForm({ modelId, onCreate }: { modelId: string; onCreate: (data: a
   };
 
   return (
-    <form onSubmit={submit} className="p-4 border border-line-strong rounded-lg bg-ground mb-4 space-y-3">
-      <h4 className="text-xs font-medium text-ink-soft">New Volute Geometry</h4>
+    <form onSubmit={submit} className="my-4 space-y-4 rounded-lg bg-ground p-4">
+      <h3 className="text-sm font-semibold text-ink">New Volute Geometry</h3>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Pattern Number *" name="patternNumber" value={f.patternNumber} onChange={set} required />
         <Inp label="Volute type" name="voluteType" value={f.voluteType} onChange={set} />
@@ -323,7 +344,7 @@ function VoluteForm({ modelId, onCreate }: { modelId: string; onCreate: (data: a
         <Chk label="Has splitter" name="hasSplitter" checked={f.hasSplitter} onChange={(n, v) => set(n, v)} />
         <Chk label="Has diffuser vanes" name="hasDiffuserVanes" checked={f.hasDiffuserVanes} onChange={(n, v) => set(n, v)} />
         <button type="submit" disabled={saving}
-          className="ml-auto text-xs px-4 py-1.5 bg-brand text-white rounded hover:bg-brand-dark disabled:opacity-50">
+          className="btn btn-primary ml-auto">
           {saving ? 'Saving...' : 'Create Volute'}
         </button>
       </div>

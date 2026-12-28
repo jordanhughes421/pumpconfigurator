@@ -3,9 +3,6 @@ import { runChecks, type CurveSet, type EngineeringStatus } from '@magnum-opus/s
 import type { ConfigurationData } from '../stores/configurationStore';
 import { useUnits } from '../lib/units';
 
-const DOT: Record<EngineeringStatus, string> = {
-  ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad', info: 'bg-line-strong', na: 'bg-tone-strong',
-};
 const WORD: Record<EngineeringStatus, string> = { ok: 'OK', warn: 'Check', bad: 'Problem', info: 'Note', na: 'Not checked' };
 
 interface Row { label: string; status: EngineeringStatus; value: string; detail: string }
@@ -109,35 +106,35 @@ export function EngineeringChecks({ config, curves, bepFlow, compact = false }: 
   const shown = compact && !open ? rows.filter(x => x.status === 'bad' || x.status === 'warn') : rows;
 
   return (
-    <div className="p-4 border border-line rounded-lg bg-white">
-      <div className="flex items-baseline justify-between gap-2 mb-2">
-        <h4 className="text-xs text-ink-muted font-medium">Engineering checks</h4>
-        <span className={`text-xs ${counts.bad > 0 ? 'text-bad' : counts.warn > 0 ? 'text-warn' : 'text-ok'}`}>{headline}</span>
+    <section className="card p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h2 className="text-base font-semibold text-ink">Engineering checks</h2>
+        <span className={`text-sm font-medium ${counts.bad > 0 ? 'text-bad' : counts.warn > 0 ? 'text-warn' : 'text-ok'}`}>{headline}</span>
       </div>
-      <ul className="divide-y divide-line">
+      {shown.length > 0 && <ul className="mt-2 divide-y divide-line">
         {shown.map(row => (
-          <li key={row.label} className="py-2 first:pt-1 last:pb-0">
-            <div className="flex items-center gap-2">
-              <span className={`shrink-0 w-2 h-2 rounded-full ${DOT[row.status]}`} aria-hidden="true" />
-              <span className="sr-only">{WORD[row.status]}:</span>
-              <span className={`text-sm ${row.status === 'na' ? 'text-ink-muted' : 'text-ink-soft'}`}>{row.label}</span>
-              <span className={`ml-auto tabular-nums text-sm ${row.status === 'bad' ? 'text-bad' : row.status === 'warn' ? 'text-warn' : row.status === 'na' ? 'text-ink-muted' : 'text-ink'}`}>
-                {row.value}
-              </span>
-            </div>
-            <p className="mt-0.5 pl-4 text-xs leading-relaxed text-ink-muted">{row.detail}</p>
+          <li key={row.label} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-2 last:pb-0 md:grid-cols-[13rem_6rem_minmax(0,1fr)] md:items-baseline">
+            <span className={`text-sm ${row.status === 'na' ? 'text-ink-muted' : 'text-ink'}`}>
+              {row.status === 'bad' || row.status === 'warn'
+                ? <span className={`tag mr-2 ${row.status === 'bad' ? 'tag-bad' : 'tag-warn'}`}>{WORD[row.status]}</span>
+                : <span className="sr-only">{WORD[row.status]}: </span>}
+              {row.label}
+            </span>
+            <span className={`text-right text-sm font-semibold tabular-nums ${row.status === 'bad' ? 'text-bad' : row.status === 'warn' ? 'text-warn' : row.status === 'na' ? 'text-ink-muted' : 'text-ink'}`}>
+              {row.value}
+            </span>
+            <p className="text-xs text-ink-muted max-md:col-span-2">{row.detail}</p>
           </li>
         ))}
-      </ul>
+      </ul>}
       {compact && shown.length === 0 && (
-        <p className="text-xs text-ink-muted">Flow, suction, pressure, temperature and power are within the limits of this pump.</p>
+        <p className="mt-1 text-sm text-ink-muted">Flow, suction, pressure, temperature and power are within the limits of this pump.</p>
       )}
       {compact && (
-        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
-          className="mt-2 text-xs text-brand hover:text-brand-dark">
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="link mt-1 py-1.5 text-sm">
           {open ? 'Show less' : `Show all ${rows.length} checks`}
         </button>
       )}
-    </div>
+    </section>
   );
 }

@@ -1,11 +1,10 @@
-import { Link, useNavigate } from 'react-router-dom';
 import { NumberingPanel } from '../components/NumberingPanel';
 import { PricesPanel } from '../components/PricesPanel';
 import { ImportPanel } from '../components/ImportPanel';
 import { DrivesPanel } from '../components/DrivesPanel';
 import { PumpTypesPanel } from '../components/PumpTypesPanel';
 import { useSalesView } from '../stores/viewModeStore';
-import { MoreMenu } from '../components/MoreMenu';
+import { SectionTabs } from '../components/catalog/SectionTabs';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { useTabParam, tabSlug } from '../lib/tabParam';
 import { PumpsPanel } from '../components/catalog/PumpsPanel';
@@ -24,36 +23,15 @@ export function CatalogPage() {
   const [openKey, searchFor] = useTabParam(SUB_TABS.map(tabSlug), 'pumps');
   const activeTab = SUB_TABS.find(t => tabSlug(t) === openKey) ?? 'Pumps';
 
-  const navigate = useNavigate();
   const sales = useSalesView();
   const shown = SUB_TABS.filter(t => !sales || !SETUP_TABS.includes(t) || t === activeTab);
   const folded = SUB_TABS.filter(t => !shown.includes(t));
 
   return (
     <div>
-      <h1 className="text-xl font-semibold text-ink mb-4">Catalog</h1>
-      <nav aria-label="Catalog sections" className="flex flex-wrap items-center border-b border-line mb-6">
-        {shown.map(tab => (
-          <Link
-            key={tab}
-            to={{ search: searchFor(tabSlug(tab)) }}
-            aria-current={activeTab === tab ? 'page' : undefined}
-            className={`px-3 sm:px-4 py-2 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
-              activeTab === tab
-                ? 'border-brand text-brand'
-                : 'border-transparent text-ink-muted hover:text-ink-soft'
-            }`}
-          >
-            {tab}
-          </Link>
-        ))}
-        <MoreMenu
-          label="More catalog tabs"
-          button={<>More <span aria-hidden="true">▾</span></>}
-          buttonClassName="px-3 sm:px-4 py-2 text-sm font-medium whitespace-nowrap text-ink-muted hover:text-ink-soft"
-          items={folded.map(t => ({ label: t, onClick: () => navigate({ search: searchFor(tabSlug(t)) }) }))}
-        />
-      </nav>
+      <h1 className="mb-3 text-2xl font-bold text-ink">Catalog</h1>
+      <SectionTabs label="Catalog sections" moreLabel="More catalog tabs" active={openKey} searchFor={searchFor}
+        tabs={shown.map(t => [tabSlug(t), t] as const)} folded={folded.map(t => [tabSlug(t), t] as const)} />
       {activeTab === 'Pumps' && <PumpsPanel />}
       {activeTab === 'Pump types' && <PumpTypesPanel />}
       {activeTab === 'Materials' && <MaterialsPanel />}

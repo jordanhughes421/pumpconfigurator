@@ -24,7 +24,7 @@ export function TourButton({ className, children = 'Take the tour' }: { classNam
         disabled={starting}
         title="About two minutes, with sample data you can remove afterwards"
         onClick={() => { setError(null); start().catch((e: Error) => setError(e.message)); }}
-        className={className ?? 'px-4 py-2 text-sm font-medium rounded border border-line-strong text-ink-soft hover:bg-tone disabled:opacity-50'}
+        className={className ?? 'btn'}
       >
         {starting ? 'Preparing sample data...' : children}
       </button>
@@ -103,40 +103,40 @@ export function TourPanel() {
   return (
     <>
       {/* Room for the panel, so it never covers the end of a page */}
-      <div aria-hidden="true" className="print:hidden h-56 sm:h-44" />
+      <div aria-hidden="true" className="print:hidden h-64 sm:h-52" />
       <section
         aria-label="Guided tour"
-        className="anim-sheet print:hidden fixed z-40 inset-x-0 bottom-0 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[420px] border-t sm:border border-brand-line sm:rounded-lg bg-white shadow-2xl shadow-black/60 p-4"
+        className="anim-sheet print:hidden fixed z-40 inset-x-0 bottom-0 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[420px] border-t sm:border border-line-strong sm:rounded-lg bg-white shadow-xl p-4 sm:p-5"
       >
         <div className="flex items-center gap-3">
-          <span className="text-xs text-brand">Tour · step {Math.min(index, steps.length - 1) + 1} of {steps.length}</span>
+          <span className="text-xs font-medium text-ink-soft">Tour, step {Math.min(index, steps.length - 1) + 1} of {steps.length}</span>
           <div className="flex-1 h-1 rounded bg-tone" aria-hidden="true">
             <div className="h-1 rounded bg-brand transition-all duration-300" style={{ width: `${((Math.min(index, steps.length - 1) + 1) / steps.length) * 100}%` }} />
           </div>
-          <button type="button" onClick={end} className="text-xs text-ink-muted hover:text-ink-soft" title="Close the tour. The sample project stays until you remove it.">
+          <button type="button" onClick={end} className="text-sm text-ink-muted underline decoration-line underline-offset-2 hover:text-ink max-sm:py-1.5" title="Close the tour. The sample project stays until you remove it.">
             End tour
           </button>
         </div>
-        <h2 ref={heading} tabIndex={-1} className="mt-2 text-base font-semibold text-ink outline-none">{step.title}</h2>
-        <p className="mt-1 text-[13px] sm:text-sm leading-snug text-ink-soft" aria-live="polite">{step.text}</p>
+        <h2 ref={heading} tabIndex={-1} className="mt-2.5 text-lg font-semibold text-ink outline-none">{step.title}</h2>
+        <p className="mt-1 text-sm text-ink-soft" aria-live="polite">{step.text}</p>
         {step.link && (
-          <a href={step.link.href} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm text-brand hover:text-brand-dark underline">{step.link.label}</a>
+          <a href={step.link.href} target="_blank" rel="noreferrer" className="link mt-2 inline-block text-sm">{step.link.label}</a>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {index > 0 && (
-            <button type="button" onClick={() => go(index - 1)} className="px-3 py-1.5 text-sm rounded border border-line-strong text-ink-soft hover:bg-tone">Back</button>
+            <button type="button" onClick={() => go(index - 1)} className="btn">Back</button>
           )}
           {away && (
-            <button type="button" onClick={() => navigate(step.path)} className="px-3 py-1.5 text-sm rounded border border-line-strong text-ink-soft hover:bg-tone">Show me this step</button>
+            <button type="button" onClick={() => navigate(step.path)} className="btn">Show me this step</button>
           )}
           <span className="flex-1" />
           {last ? (
             <>
-              <button type="button" disabled={busy} onClick={remove} className="px-3 py-1.5 text-sm rounded border border-line-strong text-ink-soft hover:bg-tone disabled:opacity-50">Remove sample data</button>
-              <button type="button" disabled={busy} onClick={end} className="px-4 py-1.5 text-sm font-medium rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-50">Finish</button>
+              <button type="button" disabled={busy} onClick={remove} className="btn">Remove sample data</button>
+              <button type="button" disabled={busy} onClick={end} className="btn btn-primary">Finish</button>
             </>
           ) : (
-            <button type="button" onClick={() => go(index + 1)} className="px-4 py-1.5 text-sm font-medium rounded bg-brand hover:bg-brand-dark text-white">Next</button>
+            <button type="button" onClick={() => go(index + 1)} className="btn btn-primary px-5">Next</button>
           )}
         </div>
       </section>

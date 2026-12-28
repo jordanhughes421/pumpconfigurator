@@ -29,6 +29,10 @@ for (const own of ['impeller', 'volute'] as const) {
     await expect(page.getByRole('heading', { name: `Test Results (${before.length})` })).toBeVisible();
     await expect(page.getByRole('heading', { name: /^Modification History \(\d+\)$/ })).toBeVisible();
 
+    // Both sections are folded in the Simple view.
+    await page.getByRole('heading', { name: /^Test Results/ }).click();
+    await page.getByRole('heading', { name: /^Modification History/ }).click();
+
     // Test result: the form offers the parts of the other kind and saves both sides.
     await page.getByRole('button', { name: '+ Add Test Result' }).click();
     const partnerSelect = page.getByLabel(`${other === 'volute' ? 'Volute' : 'Impeller'} *`);
@@ -51,7 +55,7 @@ for (const own of ['impeller', 'volute'] as const) {
     await page.getByLabel('Code *').fill(code);
     await page.getByRole('button', { name: 'Add Modification', exact: true }).click();
     await expect(page.getByRole('heading', { name: `Modification History (${modsBefore + 1})` })).toBeVisible();
-    const modCard = page.locator('div.bg-zinc-950').filter({ hasText: code });
+    const modCard = page.getByTestId('modification').filter({ hasText: code });
     await expect(modCard.getByText(own === 'impeller' ? 'trim' : 'cutwater', { exact: true })).toBeVisible();
     await modCard.getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByText('Delete this modification?')).toBeVisible();

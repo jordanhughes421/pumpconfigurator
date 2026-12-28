@@ -23,11 +23,11 @@ export function Breadcrumbs({ items, className = '' }: { items: (Crumb | ReactNo
           const crumb = isCrumb(item) ? item : null;
           return (
             <li key={i} className="flex items-center gap-x-1.5 min-w-0">
-              {i > 0 && <span aria-hidden="true" className="text-ink-muted">›</span>}
+              {i > 0 && <span aria-hidden="true" className="text-line-strong">›</span>}
               {!crumb ? (item as ReactNode)
                 : crumb.to && !last
-                  ? <Link to={crumb.to} state={crumb.state} className="truncate max-w-[16rem] hover:text-ink hover:underline">{crumb.label}</Link>
-                  : <span aria-current={last ? 'page' : undefined} className={`truncate max-w-[16rem] ${last ? 'text-ink' : ''}`}>{crumb.label}</span>}
+                  ? <Link to={crumb.to} state={crumb.state} className="truncate max-w-[16rem] hover:text-ink hover:underline max-sm:py-1">{crumb.label}</Link>
+                  : <span aria-current={last ? 'page' : undefined} className={`truncate max-w-[16rem] ${last ? 'text-ink-soft' : ''}`}>{crumb.label}</span>}
             </li>
           );
         })}

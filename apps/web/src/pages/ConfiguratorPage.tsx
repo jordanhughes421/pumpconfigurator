@@ -10,6 +10,7 @@ import { MaterialsTab } from '../components/MaterialsTab';
 import { MotorTab } from '../components/MotorTab';
 import { BaseplateTab } from '../components/BaseplateTab';
 import { ComplianceTab, SEAL_TYPE_LABELS } from '../components/ComplianceTab';
+import { SlidePill } from '../components/SlidePill';
 import { SpecialRequests } from '../components/SpecialRequests';
 import { useSalesView } from '../stores/viewModeStore';
 import { burst, reducedMotion, useEnter, usePop } from '../lib/motion';
@@ -116,55 +117,60 @@ export function ConfiguratorPage() {
 
   return (
     <div>
-      <PumpPageTabs projectId={projectId!} configId={configId!} active="configure" />
-
-      {/* Which pump this is: tag and service first, then the model and its duty */}
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-1">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-3 text-lg font-semibold text-ink">
-            <EditableField
-              value={config.tagNumber || ''}
-              placeholder="Add a tag"
-              onSave={v => updateConfiguration(configId!, { tag_number: v })}
-            />
-            <EditableField
-              value={config.service || ''}
-              placeholder="Add a service"
-              muted
-              onSave={v => updateConfiguration(configId!, { service: v })}
-            />
-            {saving && <span className="text-xs font-normal text-ink-muted">saving...</span>}
+      <PumpPageTabs
+        projectId={projectId!}
+        configId={configId!}
+        active="configure"
+        title={
+          // Which pump this is: tag and service first, then its duty and the model that meets it
+          <div className="min-w-0 max-sm:basis-full">
+            <div className="flex flex-wrap items-baseline gap-x-3 text-xl font-bold text-ink">
+              <EditableField
+                value={config.tagNumber || ''}
+                placeholder="Add a tag"
+                onSave={v => updateConfiguration(configId!, { tag_number: v })}
+              />
+              <EditableField
+                value={config.service || ''}
+                placeholder="Add a service"
+                muted
+                onSave={v => updateConfiguration(configId!, { service: v })}
+              />
+              {saving && <span className="text-xs font-normal text-ink-muted">saving...</span>}
+            </div>
+            <p className="mt-1 flex flex-wrap gap-x-4 text-sm text-ink-muted break-words">
+              <span className="font-medium text-ink">{u.fmt(Number(config.dutyFlowM3h), 'flow')} at {u.fmt(Number(config.dutyHeadM), 'head')}</span>
+              <span className="min-w-0">{modelCode}, size {ps.sizeDesignation}, type {hiType}</span>
+            </p>
           </div>
-          <p className="mt-0.5 text-sm text-ink-muted break-words">
-            {modelCode} {'\u00B7'} {ps.sizeDesignation} {'\u00B7'} {hiType} {'\u00B7'}{' '}
-            <span className="text-ink-soft">{u.fmt(Number(config.dutyFlowM3h), 'flow')} at {u.fmt(Number(config.dutyHeadM), 'head')}</span>
-          </p>
-        </div>
+        }
+      >
         <ValidationChip
           validation={validation}
           validating={validating}
           error={validationError}
           onClick={() => setActiveTab('Compliance')}
         />
-      </div>
+      </PumpPageTabs>
 
       {/* The project's certifications: in the Simple view only when there are any, or on the last step */}
       {(!simple || certs.length > 0 || activeTab === 'Compliance') && <CertificationBar projectId={projectId!} activeCerts={certs} />}
 
       {/* Steps: name, state and what was chosen. All five fit a phone. */}
-      <div role="navigation" aria-label="Configuration steps" className="relative mt-3 grid grid-cols-5 border-b border-line">
+      <div role="navigation" aria-label="Configuration steps" className="relative mt-2 flex justify-between border-b border-line sm:grid sm:grid-cols-5">
+        <SlidePill id="config-steps" className="border-b-[3px] border-marker" />
         {TABS.map((tab, i) => (
           <button
             key={tab}
             aria-current={activeTab === tab ? 'step' : undefined}
             onClick={() => setActiveTab(tab)}
             title={steps[tab].done ? `${tab}: done` : `${tab}: ${steps[tab].hint}`}
-            className={`min-w-0 flex flex-col items-center gap-1 px-0.5 py-2 text-xs font-medium sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-x-2 sm:gap-y-0 sm:px-3 sm:text-left sm:text-sm ${
-              activeTab === tab ? 'text-brand' : 'text-ink-muted hover:text-ink-soft'
+            className={`relative min-w-0 flex flex-col items-center gap-1.5 pb-2.5 pt-1.5 text-xs font-medium sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3 sm:gap-y-0 sm:pr-3 sm:pb-3 sm:text-left sm:text-base sm:font-semibold ${
+              activeTab === tab ? 'text-ink' : 'text-ink-soft hover:text-ink'
             }`}
           >
-            <StepDot done={steps[tab].done} number={i + 1} />
-            <span className="max-w-full truncate">
+            <StepDot done={steps[tab].done} current={activeTab === tab} number={i + 1} />
+            <span className="max-w-full whitespace-nowrap">
               {tab}
               <span className="sr-only">{steps[tab].done ? ' (done)' : ' (to do)'}</span>
             </span>
@@ -172,12 +178,10 @@ export function ConfiguratorPage() {
           </button>
         ))}
         <AllDone key={configId} known={!!validation} done={remaining.length === 0} />
-        {/* One marker that slides to the open step */}
-        <span aria-hidden="true" className="absolute -bottom-px left-0 h-0.5 w-1/5 bg-brand transition-transform duration-200 ease-out" style={{ transform: `translateX(${tabIndex * 100}%)` }} />
       </div>
 
       {/* Tab content: slides in from the side it is on */}
-      <div ref={content} className="mt-4">
+      <div ref={content} className="mt-6">
         {activeTab === 'Hydraulic' && <HydraulicTab config={config} />}
         {activeTab === 'Materials' && <MaterialsTab config={config} certs={certs} />}
         {activeTab === 'Motor' && <MotorTab config={config} certs={certs} />}
@@ -190,17 +194,17 @@ export function ConfiguratorPage() {
       <SpecialRequests configId={configId!} quiet={simple && activeTab !== 'Compliance'} />
 
       {/* Step footer: what this step still needs, and where to go next */}
-      <div className="mt-6 pt-4 border-t border-line flex flex-wrap items-center gap-3">
+      <div className="mt-8 pt-4 border-t border-line flex flex-wrap items-center gap-3">
         {prevTab && (
           <button
             type="button"
             onClick={() => { setActiveTab(prevTab); window.scrollTo({ top: 0 }); }}
-            className="px-3 py-2 text-sm rounded bg-tone text-ink-soft hover:bg-tone-strong"
+            className="btn"
           >
             {'\u2190'} {prevTab}
           </button>
         )}
-        <p className="text-xs text-ink-muted min-w-0 flex-1">
+        <p className="min-w-0 flex-1 text-sm text-ink-muted max-sm:order-first max-sm:basis-full">
           {activeTab === 'Compliance'
             ? remaining.length === 0
               ? 'Every step is complete.'
@@ -213,7 +217,7 @@ export function ConfiguratorPage() {
           <button
             type="button"
             onClick={() => { setActiveTab(nextTab); window.scrollTo({ top: 0 }); }}
-            className="ml-auto px-3 py-2 text-sm rounded bg-brand text-white hover:bg-brand-dark"
+            className="btn btn-primary ml-auto"
           >
             Next: {nextTab} {'\u2192'}
           </button>
@@ -222,14 +226,14 @@ export function ConfiguratorPage() {
           <div className="ml-auto flex flex-wrap gap-2">
             <Link
               to={`/projects/${projectId}`}
-              className="px-3 py-2 text-sm rounded bg-tone text-ink-soft hover:bg-tone-strong"
+              className="btn"
               title="Quotes for this project are on the project page"
             >
               Project and quotes
             </Link>
             <Link
               to={`/projects/${projectId}/configure/${configId}/datasheet`}
-              className="px-3 py-2 text-sm rounded bg-brand text-white hover:bg-brand-dark"
+              className="btn btn-primary"
             >
               Next: Data sheet {'\u2192'}
             </Link>
@@ -253,7 +257,7 @@ function AllDone({ known, done }: { known: boolean; done: boolean }) {
 }
 
 /** The number of a step, or its tick. The tick pops in when the step is finished while you watch. */
-function StepDot({ done, number }: { done: boolean; number: number }) {
+function StepDot({ done, current, number }: { done: boolean; current: boolean; number: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const was = useRef(done);
   useEffect(() => {
@@ -266,11 +270,13 @@ function StepDot({ done, number }: { done: boolean; number: number }) {
     <span
       ref={ref}
       aria-hidden="true"
-      className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-xs leading-none transition-colors ${
-        done ? 'bg-ok text-ok' : 'border border-line-strong text-ink-muted'
+      className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold leading-none transition-colors sm:row-span-2 sm:w-7 sm:h-7 ${
+        done ? 'bg-ok text-white' : `border-2 bg-white ${current ? 'border-ink text-ink' : 'border-line-strong text-ink-muted'}`
       }`}
     >
-      {done ? '\u2713' : number}
+      {done
+        ? <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8.5l3.4 3.4L13 4.8" /></svg>
+        : number}
     </span>
   );
 }
@@ -279,18 +285,18 @@ function StepDot({ done, number }: { done: boolean; number: number }) {
 function ValidationChip({ validation, validating, error, onClick }: {
   validation: ValidationResult | null; validating: boolean; error: string | null; onClick: () => void;
 }) {
-  let tone = 'bg-tone text-ink-muted border-line-strong';
+  let tone = 'bg-tone text-ink-soft';
   let text = 'Checking\u2026';
   if (validation) {
     const result = checkSummary(validation.summary);
     text = result.text;
     tone = {
-      bad: 'bg-bad-soft text-bad border-bad-line',
-      warn: 'bg-warn-soft text-warn border-warn-line',
-      good: 'bg-ok-soft text-ok border-ok-line',
+      bad: 'bg-bad-soft text-bad',
+      warn: 'bg-warn-soft text-warn',
+      good: 'bg-ok-soft text-ok',
     }[result.tone];
   } else if (error && !validating) {
-    tone = 'bg-tone text-warn border-line-strong';
+    tone = 'bg-tone text-warn';
     text = 'Validation unavailable';
   }
   const chip = usePop<HTMLButtonElement>(text);
@@ -301,11 +307,10 @@ function ValidationChip({ validation, validating, error, onClick }: {
       onClick={onClick}
       title="Open the Compliance tab"
       aria-live="polite"
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border transition-opacity ${tone} ${validating && validation ? 'opacity-60' : ''}`}
+      className={`inline-flex min-h-[2.375rem] items-center gap-2 rounded px-3 text-sm font-medium transition-opacity hover:underline underline-offset-2 ${tone} ${validating && validation ? 'opacity-60' : ''}`}
     >
-      <span className="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true" />
       {text}
-      {validating && validation && <span className="font-normal">{'\u00B7'} checking</span>}
+      {validating && validation && <span className="font-normal">(checking)</span>}
     </button>
   );
 }
@@ -333,7 +338,7 @@ function EditableField({ value, placeholder, muted = false, onSave }: { value: s
       onBlur={() => { onSave(text); setEditing(false); }}
       onKeyDown={e => { if (e.key === 'Enter') { onSave(text); setEditing(false); } }}
       placeholder={placeholder}
-      className="px-2 py-0.5 bg-white border border-line-strong rounded text-sm tabular-nums text-ink focus:outline-none focus:border-brand"
+      className="field !w-auto"
       autoFocus
     />
   );

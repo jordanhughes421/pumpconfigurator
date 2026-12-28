@@ -5,8 +5,8 @@ import { apiGet, apiPut } from '../lib/api';
 import { useUnits } from '../lib/units';
 import { humanize } from '../lib/labels';
 import { useAuth } from '../lib/auth';
-import { SheetBrand } from '../components/SheetBrand';
 import { SheetFooter } from '../components/SheetFooter';
+import { SheetHead, SheetNotice, SheetRow, SheetSection } from '../components/Sheet';
 import { DOCUMENT_KIND_LABELS, DocumentRef, type DocumentRow } from '../components/DocumentLinks';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
@@ -73,16 +73,16 @@ export function OrderPackPage() {
           { label: `Quote ${s.quote.number}`, to: `/quotes/${s.quote.id}` },
           { label: `Order pack ${pack.number}` },
         ]} />
-        <Link to={`/projects/${s.project.id}`} className="text-sm text-ink-muted hover:text-ink-soft">Project {s.project.name}</Link>
-        <button type="button" onClick={() => window.print()} className="ml-auto px-4 py-2 bg-brand text-white text-sm font-medium rounded hover:bg-brand-dark">
+        <Link to={`/projects/${s.project.id}`} className="link text-sm sm:ml-auto">Project {s.project.name}</Link>
+        <button type="button" onClick={() => window.print()} className="btn btn-primary">
           Print or save as PDF
         </button>
       </div>
 
       {pack.changes_since.length > 0 && (
-        <section aria-label="Changed since the order" className="print:hidden mx-auto max-w-[980px] mb-4 rounded-lg border border-warn-line bg-warn-soft p-4 text-sm text-warn">
-          <h2 className="font-semibold mb-1">The pumps have changed since this pack was made</h2>
-          <p className="text-warn mb-2">The pack below is unchanged and still shows the order. {pack.changes_since.length === 1 ? 'Check this change' : `Check these ${pack.changes_since.length} changes`} with the customer before building to them.</p>
+        <section aria-label="Changed since the order" className="print:hidden mx-auto max-w-[980px] mb-5 rounded-lg bg-warn-soft p-5 text-sm">
+          <h2 className="mb-1 text-base font-semibold text-warn">The pumps have changed since this pack was made</h2>
+          <p className="mb-2">The pack below is unchanged and still shows the order. {pack.changes_since.length === 1 ? 'Check this change' : `Check these ${pack.changes_since.length} changes`} with the customer before building to them.</p>
           <ul className="space-y-0.5">
             {pack.changes_since.map((c, i) => (
               <li key={i}><span className="font-medium">{c.where}:</span> {c.what}{c.before !== null || c.after !== null ? ` (${c.before ?? dash} to ${c.after ?? dash})` : ''}</li>
@@ -92,102 +92,97 @@ export function OrderPackPage() {
       )}
       {error && <p role="alert" className="print:hidden mx-auto max-w-[980px] mb-3 text-sm text-bad">{error}</p>}
 
-      <article className="datasheet mx-auto max-w-[980px] bg-white text-ink rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
-        <SheetBrand />
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-ink pb-3">
-          <div className="min-w-0">
-            <p className="text-xs text-ink-muted">Order pack</p>
-            <h1 className="text-xl font-semibold break-words">{pack.number}</h1>
-            <p className="text-ink-muted break-words">{[s.quote.customer_name, s.project.name].filter(Boolean).join(' · ')}</p>
-          </div>
-          <dl className="text-right text-xs">
-            <Meta label="Purchase order" value={pack.customer_po || 'Not given'} />
-            <Meta label="Quote" value={`${s.quote.number} revision ${s.quote.revision}`} />
-            <Meta label="Ordered" value={[s.order.at ? day(s.order.at) : null, s.order.by && `by ${s.order.by}`, pack.source === 'link' ? 'online' : null].filter(Boolean).join(' ') || dash} />
-            <Meta label="Pack made" value={`${day(pack.created_at)}${pack.created_by ? ` by ${pack.created_by}` : ''}`} />
-          </dl>
-        </header>
+      <article className="datasheet max-w-[980px]">
+        <SheetHead
+          kind="Order pack"
+          title={pack.number}
+          sub={[s.quote.customer_name, s.project.name].filter(Boolean).join(', ')}
+          facts={[
+            ['Purchase order', pack.customer_po || 'Not given'],
+            ['Quote', `${s.quote.number} revision ${s.quote.revision}`],
+            ['Ordered', [s.order.at ? day(s.order.at) : null, s.order.by && `by ${s.order.by}`, pack.source === 'link' ? 'online' : null].filter(Boolean).join(' ')],
+            ['Pack made', `${day(pack.created_at)}${pack.created_by ? ` by ${pack.created_by}` : ''}`],
+          ]}
+        />
 
-        <section className="mt-3 grid gap-x-6 sm:grid-cols-2 text-xs">
+        <section className="mt-3 grid gap-x-10 sm:grid-cols-2 print:grid-cols-2">
           <div>
-            <Row label="Customer reference" value={s.quote.customer_ref || dash} />
-            <Row label="Certifications" value={s.project.certifications.length ? s.project.certifications.join(', ') : 'None'} />
-            <Row label="Lead time quoted" value={s.quote.lead_time || dash} />
+            <SheetRow label="Customer reference" value={s.quote.customer_ref || dash} />
+            <SheetRow label="Certifications" value={s.project.certifications.length ? s.project.certifications.join(', ') : 'None'} />
+            <SheetRow label="Lead time quoted" value={s.quote.lead_time || dash} />
           </div>
           <div>
-            <Row label="Customer contact" value={[s.order.by, s.order.email].filter(Boolean).join(', ') || dash} />
-            {s.order.note && <Row label="Customer note" value={s.order.note} />}
-            {s.quote.notes && <Row label="Quote notes" value={s.quote.notes} />}
+            <SheetRow label="Customer contact" value={[s.order.by, s.order.email].filter(Boolean).join(', ') || dash} />
+            {s.order.note && <SheetRow label="Customer note" value={s.order.note} />}
+            {s.quote.notes && <SheetRow label="Quote notes" value={s.quote.notes} />}
           </div>
         </section>
 
         {s.differences.length > 0 && (
-          <div className="mt-3 border border-warn-line bg-warn-soft text-warn rounded px-3 py-2 text-xs">
-            <p className="font-semibold">Pumps changed after revision {s.quote.revision} was issued</p>
-            <p>When the pack was made, these pumps differed from the revision the customer ordered. The pack holds the pumps as they were then.</p>
-            <ul className="list-disc pl-5">{s.differences.map((d, i) => <li key={i}>{d.where}: {d.what} ({d.before ?? dash} to {d.after ?? dash})</li>)}</ul>
-          </div>
+          <SheetNotice lead={`Pumps changed after revision ${s.quote.revision} was issued.`}>
+            When the pack was made, these pumps differed from the revision the customer ordered. The pack holds the pumps as they were then.
+            <ul className="mt-1 list-disc pl-5">{s.differences.map((d, i) => <li key={i}>{d.where}: {d.what} ({d.before ?? dash} to {d.after ?? dash})</li>)}</ul>
+          </SheetNotice>
         )}
 
-        <section className="mt-3">
-          <h2 className="text-xs text-ink-muted font-semibold">Engineering notes</h2>
+        <SheetSection title="Engineering notes">
           {auth.can('projects') ? (
             <textarea key={pack.notes ?? ''} defaultValue={pack.notes ?? ''} onBlur={saveNotes} rows={2} maxLength={4000} aria-label="Engineering notes"
-              placeholder="Notes for the shop, kept with the pack" className="print:hidden mt-1 w-full rounded border border-line-strong px-2 py-1 text-[13px]" />
+              placeholder="Notes for the shop, kept with the pack" className="field mt-1 print:hidden" />
           ) : null}
           <p className="hidden print:block whitespace-pre-wrap">{pack.notes || dash}</p>
-        </section>
+        </SheetSection>
 
         {s.pumps.map((p, i) => (
-          <section key={p.configuration_id} className="mt-6 break-before-page first-of-type:break-before-auto">
-            <div className="flex flex-wrap items-baseline gap-x-3 border-b border-ink pb-1">
-              <h2 className="text-base font-semibold">{i + 1}. {p.tag || p.model_code} {'·'} {p.quantity} x {p.model_code} {p.size}</h2>
-              <span className="text-ink-muted text-xs">{p.hi_type_code}{p.model_revision !== null ? ` · model data revision ${p.model_revision}` : ''}</span>
-              <span className="print:hidden ml-auto flex gap-3 text-xs">
-                <Link to={`${pumpBase(p)}/datasheet`} className="underline text-ink-muted">Live data sheet</Link>
-                <Link to={`${pumpBase(p)}/bom`} className="underline text-ink-muted">Live BOM</Link>
-                <Link to={`${pumpBase(p)}/test`} className="underline text-ink-muted">Test results</Link>
+          <section key={p.configuration_id} className="mt-10 break-before-page print:mt-0 print:text-xs">
+            <div className="flex flex-wrap items-baseline gap-x-3 border-b-2 border-brand-dark pb-1.5">
+              <h2 className="text-lg font-bold">{i + 1}. {p.tag || p.model_code}, {p.quantity} x {p.model_code} {p.size}</h2>
+              <span className="text-ink-muted text-xs">type {p.hi_type_code}{p.model_revision !== null ? `, model data revision ${p.model_revision}` : ''}</span>
+              <span className="print:hidden ml-auto flex flex-wrap gap-x-4 text-sm">
+                <Link to={`${pumpBase(p)}/datasheet`} className="link">Live data sheet</Link>
+                <Link to={`${pumpBase(p)}/bom`} className="link">Live BOM</Link>
+                <Link to={`${pumpBase(p)}/test`} className="link">Test results</Link>
               </span>
             </div>
 
-            <div className="mt-2 grid gap-x-6 sm:grid-cols-3 text-xs">
+            <div className="mt-2 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3 print:text-xs">
               <div>
-                <h3 className="font-semibold text-ink-soft mt-1">Duty</h3>
-                <Row label="Service" value={p.service || dash} />
-                <Row label="Flow" value={u.val(p.duty_flow_m3h, 'flow')} />
-                <Row label="Head" value={u.val(p.duty_head_m, 'head')} />
-                <Row label="Speed" value={p.speed_rpm ? `${p.speed_rpm} rpm` : dash} />
-                <Row label="Impeller diameter" value={u.val(p.impeller_trim_mm, 'length')} />
-                {p.num_stages > 1 && <Row label="Stages" value={String(p.num_stages)} />}
-                <Row label="Efficiency" value={p.rated ? `${p.rated.efficiency_pct} %` : dash} />
-                <Row label="Power" value={p.rated ? u.val(p.rated.power_kw, 'power') : dash} />
-                <Row label="NPSH required" value={p.rated ? u.val(p.rated.npshr_m, 'head') : dash} />
+                <h3 className="mt-3 border-b border-ink-soft pb-1 font-bold">Duty</h3>
+                <SheetRow label="Service" value={p.service || dash} />
+                <SheetRow label="Flow" value={u.val(p.duty_flow_m3h, 'flow')} />
+                <SheetRow label="Head" value={u.val(p.duty_head_m, 'head')} />
+                <SheetRow label="Speed" value={p.speed_rpm ? `${p.speed_rpm} rpm` : dash} />
+                <SheetRow label="Impeller diameter" value={u.val(p.impeller_trim_mm, 'length')} />
+                {p.num_stages > 1 && <SheetRow label="Stages" value={String(p.num_stages)} />}
+                <SheetRow label="Efficiency" value={p.rated ? `${p.rated.efficiency_pct} %` : dash} />
+                <SheetRow label="Power" value={p.rated ? u.val(p.rated.power_kw, 'power') : dash} />
+                <SheetRow label="NPSH required" value={p.rated ? u.val(p.rated.npshr_m, 'head') : dash} />
               </div>
               <div>
-                <h3 className="font-semibold text-ink-soft mt-1">Liquid</h3>
-                <Row label="Liquid" value={p.liquid.name || dash} />
-                <Row label="Specific gravity" value={String(p.liquid.sg)} />
-                <Row label="Temperature" value={u.val(p.liquid.temp_c, 'temp')} />
-                <Row label="Viscosity" value={u.val(p.liquid.viscosity_cst, 'viscosity')} />
-                <Row label="Vapor pressure, absolute" value={u.val(p.liquid.vapor_pressure_bar, 'pressure')} />
-                <Row label="Suction pressure, gauge" value={u.val(p.liquid.suction_pressure_bar, 'pressure')} />
-                <Row label="NPSH available" value={u.val(p.liquid.npsha_m, 'head')} />
+                <h3 className="mt-3 border-b border-ink-soft pb-1 font-bold">Liquid</h3>
+                <SheetRow label="Liquid" value={p.liquid.name || dash} />
+                <SheetRow label="Specific gravity" value={String(p.liquid.sg)} />
+                <SheetRow label="Temperature" value={u.val(p.liquid.temp_c, 'temp')} />
+                <SheetRow label="Viscosity" value={u.val(p.liquid.viscosity_cst, 'viscosity')} />
+                <SheetRow label="Vapor pressure, absolute" value={u.val(p.liquid.vapor_pressure_bar, 'pressure')} />
+                <SheetRow label="Suction pressure, gauge" value={u.val(p.liquid.suction_pressure_bar, 'pressure')} />
+                <SheetRow label="NPSH available" value={u.val(p.liquid.npsha_m, 'head')} />
               </div>
               <div>
-                <h3 className="font-semibold text-ink-soft mt-1">Build</h3>
-                <Row label="Impeller and volute" value={p.hydraulic_code || dash} />
-                <Row label="Construction" value={p.construction || dash} />
-                <Row label="Motor" value={p.driver.motor ? `${p.driver.motor}${p.driver.motor_power_kw ? `, ${u.val(p.driver.motor_power_kw, 'power')}` : ''}` : dash} />
-                <Row label="Variable speed drive" value={p.driver.drive || 'None'} />
-                {p.options.map(o => <Row key={o.item} label={o.item} value={humanize(o.description)} />)}
-                {p.data_sheet_format && <Row label="Data sheet format" value={humanize(p.data_sheet_format)} />}
+                <h3 className="mt-3 border-b border-ink-soft pb-1 font-bold">Build</h3>
+                <SheetRow label="Impeller and volute" value={p.hydraulic_code || dash} />
+                <SheetRow label="Construction" value={p.construction || dash} />
+                <SheetRow label="Motor" value={p.driver.motor ? `${p.driver.motor}${p.driver.motor_power_kw ? `, ${u.val(p.driver.motor_power_kw, 'power')}` : ''}` : dash} />
+                <SheetRow label="Variable speed drive" value={p.driver.drive || 'None'} />
+                {p.options.map(o => <SheetRow key={o.item} label={o.item} value={humanize(o.description)} />)}
+                {p.data_sheet_format && <SheetRow label="Data sheet format" value={humanize(p.data_sheet_format)} />}
               </div>
             </div>
 
             {(p.specials ?? []).length > 0 && (
               <>
-                <h3 className="mt-3 font-semibold text-ink-soft text-xs">Special requests approved by engineering</h3>
-                <ul className="text-xs list-disc pl-5">
+                <h3 className="mb-1 mt-5 font-bold print:mt-3">Special requests approved by engineering</h3>
+                <ul className="list-disc space-y-0.5 pl-5">
                   {p.specials!.map((x, k) => (
                     <li key={k}>
                       <span className="font-medium">{x.title}</span> <span className="text-ink-muted">({humanize(x.category)})</span>
@@ -199,56 +194,54 @@ export function OrderPackPage() {
               </>
             )}
 
-            <h3 className="mt-3 font-semibold text-ink-soft text-xs">Tests and documents</h3>
-            <ul className="text-xs list-disc pl-5">
+            <h3 className="mb-1 mt-5 font-bold print:mt-3">Tests and documents</h3>
+            <ul className="list-disc space-y-0.5 pl-5">
               {p.requirements.map(r => (
                 <li key={r.key}>{r.text} <span className="text-ink-muted">({r.kind === 'test' ? 'test' : 'document'}; {r.because})</span></li>
               ))}
             </ul>
 
             {p.open_items.length > 0 && (
-              <div className="mt-2 border border-warn-line bg-warn-soft text-warn rounded px-3 py-1.5 text-xs">
-                <span className="font-semibold">Open items: </span>{p.open_items.join('; ')}
-              </div>
+              <SheetNotice lead="Open items:">{p.open_items.join('; ')}</SheetNotice>
             )}
 
-            <h3 className="mt-3 font-semibold text-ink-soft text-xs">Bill of materials and drawings</h3>
+            <h3 className="mb-1 mt-5 font-bold print:mt-3">Bill of materials and drawings</h3>
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[640px] text-xs">
-                <thead>
-                  <tr className="text-xs text-ink-muted border-b border-line-strong">
-                    <th scope="col" className="py-1 pr-2 font-semibold w-8">#</th>
-                    <th scope="col" className="py-1 pr-2 font-semibold">Description</th>
-                    <th scope="col" className="py-1 pr-2 font-semibold text-right w-10">Qty</th>
-                    <th scope="col" className="py-1 pr-2 font-semibold">Material</th>
-                    <th scope="col" className="py-1 pr-2 font-semibold">Part number and drawings</th>
-                    <th scope="col" className="py-1 font-semibold">Pattern</th>
+              <table role="table" className="sheet-table stack-table min-w-[640px]">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader" scope="col" className="w-8">#</th>
+                    <th role="columnheader" scope="col">Description</th>
+                    <th role="columnheader" scope="col" className="num w-10">Qty</th>
+                    <th role="columnheader" scope="col">Material</th>
+                    <th role="columnheader" scope="col">Part number and drawings</th>
+                    <th role="columnheader" scope="col">Pattern</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {p.bom.map(l => (
-                    <tr key={`${l.line}-${l.description}`} className="border-b border-line align-top break-inside-avoid">
-                      <td className="py-[3px] pr-2 text-ink-muted">{l.line}</td>
-                      <td className="py-[3px] pr-2 font-medium">{l.description}</td>
-                      <td className="py-[3px] pr-2 text-right">{l.quantity}</td>
-                      <td className="py-[3px] pr-2">{l.material ?? <span className="text-warn">Not chosen</span>}</td>
-                      <td className="py-[3px] pr-2 tabular-nums">
+                    <tr key={`${l.line}-${l.description}`} role="row">
+                      <td role="cell" className="stack-lead text-ink-muted">{l.line}</td>
+                      <td role="cell" className="font-semibold">{l.description}</td>
+                      <td role="cell" className="stack-end num whitespace-nowrap"><span className="text-ink-muted sm:hidden print:hidden">Qty </span>{l.quantity}</td>
+                      <td role="cell" data-label="Material">{l.material ?? <span className="text-warn">Not chosen</span>}</td>
+                      <td role="cell" data-label="Part number">
                         {l.part_number ? <>{l.part_number}{l.revision && <span className="text-ink-muted"> rev {l.revision}</span>}</> : dash}
                         {l.documents.map((d, k) => (
                           <div key={k} className="text-xs text-ink-muted">{DOCUMENT_KIND_LABELS[d.kind]} <DocumentRef doc={{ ...d, id: String(k) }} className="text-ink" /></div>
                         ))}
                       </td>
-                      <td className="py-[3px] tabular-nums">{l.pattern_number || dash}</td>
+                      <td role="cell" data-label="Pattern">{l.pattern_number || dash}</td>
                     </tr>
                   ))}
                   {p.misc.map((m, k) => (
-                    <tr key={`misc-${k}`} className="border-b border-line align-top break-inside-avoid">
-                      <td className="py-[3px] pr-2 text-ink-muted" />
-                      <td className="py-[3px] pr-2">{m.description}</td>
-                      <td className="py-[3px] pr-2 text-right">{m.quantity}{m.unit && m.unit !== 'ea' ? ` ${m.unit}` : ''}</td>
-                      <td className="py-[3px] pr-2">{m.material || dash}</td>
-                      <td className="py-[3px] pr-2 tabular-nums">{m.part_number || dash}</td>
-                      <td className="py-[3px]">{dash}</td>
+                    <tr key={`misc-${k}`} role="row">
+                      <td role="cell" className="stack-lead" />
+                      <td role="cell">{m.description}</td>
+                      <td role="cell" className="stack-end num whitespace-nowrap"><span className="text-ink-muted sm:hidden print:hidden">Qty </span>{m.quantity}{m.unit && m.unit !== 'ea' ? ` ${m.unit}` : ''}</td>
+                      <td role="cell" data-label="Material">{m.material || dash}</td>
+                      <td role="cell" data-label="Part number">{m.part_number || dash}</td>
+                      <td role="cell" data-empty="true">{dash}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -257,29 +250,11 @@ export function OrderPackPage() {
           </section>
         ))}
 
-        <SheetFooter document="Order pack" reference={[pack.number, s.quote.customer_name, pack.customer_po && `PO ${pack.customer_po}`].filter(Boolean).join(' · ')}>
+        <SheetFooter document="Order pack" reference={[pack.number, s.quote.customer_name, pack.customer_po && `PO ${pack.customer_po}`].filter(Boolean).join(', ')}>
           Frozen on {day(pack.created_at)} from quote {s.quote.number} revision {s.quote.revision}. Later changes to the pumps do not change this pack.
           Tests and documents are listed from the project's certifications; check them against the purchase order.
         </SheetFooter>
       </article>
-    </div>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-4 py-[2px] border-b border-line">
-      <span className="text-ink-muted">{label}</span>
-      <span className="text-right font-medium min-w-0 break-words">{value}</span>
-    </div>
-  );
-}
-
-function Meta({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-end gap-2">
-      <dt className="text-ink-muted">{label}</dt>
-      <dd className="font-medium">{value}</dd>
     </div>
   );
 }

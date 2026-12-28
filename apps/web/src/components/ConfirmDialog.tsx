@@ -67,23 +67,23 @@ export function ConfirmHost() {
         aria-modal="true"
         aria-describedby="confirm-dialog-message"
         onClick={(e) => e.stopPropagation()}
-        className="anim-sheet w-full max-w-sm rounded-lg border border-line-strong bg-white p-4 shadow-xl"
+        className="anim-sheet w-full max-w-md rounded-lg bg-white p-5 shadow-xl"
       >
-        <p id="confirm-dialog-message" className="text-sm text-ink break-words">{pending.message}</p>
-        <p className="mt-1 text-xs text-ink-muted">This cannot be undone.</p>
-        <div className="mt-4 flex justify-end gap-2">
+        <p id="confirm-dialog-message" className="text-base text-ink break-words">{pending.message}</p>
+        <p className="mt-1.5 text-sm text-ink-muted">This cannot be undone.</p>
+        <div className="mt-5 flex justify-end gap-2">
           <button
             ref={cancelRef}
             type="button"
             onClick={() => close(false)}
-            className="px-3 py-2 text-sm rounded bg-tone text-ink-soft hover:bg-tone-strong focus:outline-none focus:ring-2 focus:ring-line-strong"
+            className="btn focus:outline-none focus:ring-2 focus:ring-brand-line"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={() => close(true)}
-            className="px-3 py-2 text-sm rounded bg-bad text-white hover:bg-bad/90 focus:outline-none focus:ring-2 focus:ring-bad-line"
+            className="btn border-bad bg-bad text-white hover:border-bad hover:bg-bad/90 focus:outline-none focus:ring-2 focus:ring-bad-line"
           >
             {pending.confirmLabel}
           </button>

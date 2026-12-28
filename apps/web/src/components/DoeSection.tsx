@@ -15,7 +15,7 @@ export interface DoeSetup {
   sizes: (DoeValues & { id: string; size_designation: string; speed_rpm: number; rating: DoeRating })[];
 }
 
-const field = 'bg-white border border-line-strong rounded px-2 py-1 text-sm text-ink-soft w-full focus:outline-none focus:border-brand';
+const field = 'field py-1.5';
 
 /** A text or PEI field saved when it is left; a refused value goes back to what was saved */
 function SaveField({ value, label, kind, placeholder, save }: {
@@ -79,17 +79,17 @@ export function DoeSection({ modelId }: { modelId: string }) {
   const flagged = data.sizes.filter(s => ['missing', 'unset', 'above_limit'].includes(s.rating.status)).length;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-8">
       {error && <p className="text-sm text-bad" role="alert">{error}</p>}
 
-      <section className="border border-line rounded-lg bg-white p-4" data-tour="doe">
-        <h3 className="text-sm font-semibold text-ink mb-1">US DOE pump efficiency (PEI)</h3>
-        <p className="text-xs text-ink-muted mb-3">
+      <section data-tour="doe">
+        <h2 className="text-lg font-semibold text-ink">US DOE pump efficiency (PEI)</h2>
+        <p className="mb-4 mt-0.5 max-w-3xl text-sm text-ink-soft">
           Enter the class, basic model number and PEI you have rated and certified for this model. The app does not calculate PEI.
           The standard is met at a PEI of 1.00 or less. {data.likely_class && !m.doe_class && <>{data.hi_type_code} pumps are usually {data.likely_class} pumps.</>}
         </p>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_7rem_7rem]">
-          <label className="flex flex-col gap-0.5 text-xs text-ink-muted">Equipment class
+          <label><span className="field-label">Equipment class</span>
             <select aria-label="Equipment class" value={m.doe_class ?? ''} className={field}
               onChange={e => run(base, { doe_class: e.target.value || null })}>
               <option value="">Not decided</option>
@@ -97,39 +97,39 @@ export function DoeSection({ modelId }: { modelId: string }) {
               <option value={DOE_NOT_COVERED}>Not covered by the DOE standard</option>
             </select>
           </label>
-          <label className="flex flex-col gap-0.5 text-xs text-ink-muted">Basic model number
+          <label><span className="field-label">Basic model number</span>
             <SaveField kind="text" label="Basic model number" value={m.basic_model} placeholder="As certified to DOE" save={v => run(base, { basic_model: v })} />
           </label>
-          <label className="flex flex-col gap-0.5 text-xs text-ink-muted">PEIcl
+          <label><span className="field-label">PEIcl</span>
             <SaveField kind="pei" label="PEIcl" value={m.pei_cl} placeholder="0.00" save={v => run(base, { pei_cl: v })} />
           </label>
-          <label className="flex flex-col gap-0.5 text-xs text-ink-muted">PEIvl
+          <label><span className="field-label">PEIvl</span>
             <SaveField kind="pei" label="PEIvl" value={m.pei_vl} placeholder="0.00" save={v => run(base, { pei_vl: v })} />
           </label>
         </div>
-        <p className="text-xs text-ink-muted mt-2">
+        <p className="mt-3 max-w-3xl text-xs text-ink-muted">
           PEIcl is for a pump sold with a motor and no speed control, PEIvl with a variable speed drive. Fill in one or both.
           The nominal speed of the class (1800 or 3600) follows each size's speed.
         </p>
       </section>
 
       {!notCovered && (
-        <section className="border border-line rounded-lg bg-white p-4">
-          <h3 className="text-sm font-semibold text-ink mb-1">Sizes</h3>
-          <p className="text-xs text-ink-muted mb-3">
+        <section>
+          <h2 className="text-lg font-semibold text-ink">Sizes</h2>
+          <p className="mb-4 mt-0.5 max-w-3xl text-sm text-ink-soft">
             Each size uses the model values unless you type its own, for example a size at another nominal speed with its own basic model.
             {flagged > 0 ? ` ${flagged} of ${data.sizes.length} sizes need attention.` : ''}
           </p>
-          <ul className="divide-y divide-line">
+          <ul className="card divide-y divide-line">
             {data.sizes.map(s => {
               const b = doeBadge(s.rating);
               const at = `/api/pumps/models/${modelId}/doe/sizes/${s.id}`;
               return (
-                <li key={s.id} className="py-2 grid gap-2 items-center grid-cols-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1.6fr)_6rem_6rem]">
+                <li key={s.id} className="px-4 py-2.5 grid gap-x-4 gap-y-2 items-center grid-cols-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1.6fr)_6rem_6rem]">
                   <div className="col-span-2 sm:col-span-1 min-w-0">
-                    <span className="text-sm text-ink-soft break-words">{s.size_designation}</span>
-                    <span className="text-xs text-ink-muted"> · {s.speed_rpm} rpm</span>
-                    {b && <span className={`ml-2 inline-block rounded border px-1.5 py-px text-xs ${BADGE_TONE[b.tone]}`}>{b.text}</span>}
+                    <span className="break-words text-sm font-medium text-ink">{s.size_designation}</span>
+                    <span className="text-sm text-ink-soft">, {s.speed_rpm} rpm</span>
+                    {b && <span className={`tag ml-2 ${b.tone === 'muted' ? '' : `tag-${b.tone}`}`}>{b.text}</span>}
                     {s.rating.note && <p className="text-xs text-warn mt-0.5">{s.rating.note}</p>}
                   </div>
                   <div className="col-span-2 sm:col-span-1">

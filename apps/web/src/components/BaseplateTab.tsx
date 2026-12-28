@@ -1,7 +1,7 @@
 import { Loading } from './Loading';
 import { useEffect, useState } from 'react';
 import { humanize } from '../lib/labels';
-import { useSalesView } from '../stores/viewModeStore';
+import { RadioMark } from './RadioMark';
 import { Fold } from './Fold';
 import { apiGet } from '../lib/api';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
@@ -57,8 +57,6 @@ export function BaseplateTab({ config, certs }: Props) {
   const [presets, setPresets] = useState<BaseplatePreset[]>([]);
   const [loadingPresets, setLoadingPresets] = useState(true);
   const { updateConfiguration } = useConfigurationStore();
-
-  const simple = useSalesView();
 
   // Local form state
   const [frameType, setFrameType] = useState(config.baseplateFrameType || '');
@@ -120,53 +118,55 @@ export function BaseplateTab({ config, certs }: Props) {
   );
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-4xl space-y-4">
       {/* Presets */}
-      <section>
-        <h3 className="text-sm font-medium text-ink-soft">Start from a standard baseplate</h3>
-        <p className="text-xs text-ink-muted mt-0.5 mb-3">
-          Pick the closest one. You can adjust the details afterwards.
-        </p>
+      <section aria-labelledby="baseplate-heading" className="card">
+        <div className="px-4 pb-3 pt-4 sm:px-5">
+          <h2 id="baseplate-heading" className="text-base font-semibold text-ink">Start from a standard baseplate</h2>
+          <p className="text-sm text-ink-muted">
+            Pick the closest one. You can adjust the details afterwards.
+          </p>
+        </div>
         {loadingPresets ? (
-          <Loading blocks={0}>Loading...</Loading>
+          <div className="px-4 pb-4 sm:px-5"><Loading blocks={0}>Loading...</Loading></div>
         ) : presets.length === 0 ? (
-          <p className="text-xs text-warn">
+          <p className="px-4 pb-4 text-sm text-warn sm:px-5">
             No standard baseplate meets the selected certifications. Fill in the details below by hand.
           </p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="divide-y divide-line border-t border-line">
             {presets.map(p => {
               const selected = config.baseplateId === p.id;
               const features = [
+                p.material,
                 p.hasDripRim && 'drip rim',
                 p.hasDrain && 'drain',
                 p.groutType && p.groutType !== 'none' && `${p.groutType} grout`,
                 p.domesticManufactured && 'domestic',
-              ].filter(Boolean).join(' · ');
+              ].filter(Boolean).join(', ');
               return (
                 <button
                   key={p.id}
                   type="button"
                   aria-pressed={selected}
                   onClick={() => applyPreset(p)}
-                  className={`text-left p-3 rounded-lg border ${
-                    selected
-                      ? 'border-brand bg-brand-soft'
-                      : 'border-line-strong bg-white hover:border-ink-muted'
-                  }`}
+                  className={`flex w-full items-start gap-3 px-4 py-3 text-left last:rounded-b-lg sm:px-5 ${selected ? 'bg-brand-soft' : 'hover:bg-ground'}`}
                 >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className={`text-sm font-medium ${selected ? 'text-brand' : 'text-ink'}`}>
+                  <RadioMark on={selected} />
+                  <span className="grid min-w-0 flex-1 gap-x-6 sm:grid-cols-[11rem_minmax(0,1fr)]">
+                    <span className="text-sm font-semibold text-ink">
                       {humanize(p.type)}
+                      {selected && (
+                        <span className="block text-xs font-medium text-brand">
+                          {customised ? 'Selected, adjusted' : 'Selected'}
+                        </span>
+                      )}
                     </span>
-                    {selected && (
-                      <span className="anim-rise text-xs text-brand">
-                        {customised ? 'Selected, adjusted' : 'Selected'}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-xs text-ink-muted mt-0.5">{p.material}{features && ` · ${features}`}</div>
-                  {p.description && <div className="text-xs text-ink-muted mt-1">{p.description}</div>}
+                    <span className="text-sm text-ink-soft">
+                      {p.description && <span className="block">{p.description}</span>}
+                      <span className="block text-xs text-ink-muted">{features}</span>
+                    </span>
+                  </span>
                 </button>
               );
             })}
@@ -177,19 +177,22 @@ export function BaseplateTab({ config, certs }: Props) {
       {/* Configuration form */}
       <Fold
         title="Adjust the details"
-        note={frameType ? [FRAME_TYPES.find(f => f.value === frameType)?.label, material].filter(Boolean).join(', ') : 'Frame, material, grout, drip rim and drain'}
+        note={frameType ? [
+          FRAME_TYPES.find(f => f.value === frameType)?.label || frameType, material || 'no material',
+          groutType === 'none' ? 'no grout' : `${groutType} grout`, hasDripRim ? 'drip rim' : 'no drip rim', hasDrain ? 'drain' : 'no drain',
+          domestic ? 'domestic' : 'not domestic',
+        ].join(', ') : 'Frame, material, grout, drip rim and drain'}
         open={!loadingPresets && presets.length === 0 ? true : undefined}
       >
-      <div className="space-y-4">
-
+      <div className="grid gap-x-6 gap-y-4 pt-1 sm:grid-cols-3">
         {/* Frame Type */}
         <Field label="Frame construction" hint={FRAME_TYPES.find(f => f.value === frameType)?.hint}>
           <select
             value={frameType}
             onChange={e => { setFrameType(e.target.value); save({ baseplate_frame_type: e.target.value }); }}
-            className="w-full px-3 py-2 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand"
+            className="field"
           >
-            <option value="">-- Select frame type --</option>
+            <option value="">Select frame type</option>
             {FRAME_TYPES.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
           </select>
         </Field>
@@ -199,9 +202,9 @@ export function BaseplateTab({ config, certs }: Props) {
           <select
             value={material}
             onChange={e => { setMaterial(e.target.value); save({ baseplate_material: e.target.value }); }}
-            className="w-full px-3 py-2 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand"
+            className="field"
           >
-            <option value="">-- Select material --</option>
+            <option value="">Select material</option>
             {MATERIALS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
           </select>
         </Field>
@@ -211,14 +214,14 @@ export function BaseplateTab({ config, certs }: Props) {
           <select
             value={groutType}
             onChange={e => { setGroutType(e.target.value); save({ baseplate_grout_type: e.target.value }); }}
-            className="w-full px-3 py-2 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand"
+            className="field"
           >
             {GROUT_TYPES.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
           </select>
         </Field>
 
         {/* Toggles */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-1 sm:col-span-3 sm:grid-cols-3">
           <Toggle
             label="Drip rim"
             checked={hasDripRim}
@@ -239,21 +242,6 @@ export function BaseplateTab({ config, certs }: Props) {
         </div>
       </div>
       </Fold>
-
-      {/* Summary */}
-      {!simple && frameType && (
-        <section className="p-4 border border-line rounded-lg bg-white">
-          <h3 className="text-sm font-medium text-ink-soft mb-3">Baseplate summary</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
-            <SummaryRow label="Frame" value={FRAME_TYPES.find(f => f.value === frameType)?.label || frameType} />
-            <SummaryRow label="Material" value={material || '--'} />
-            <SummaryRow label="Grout" value={GROUT_TYPES.find(g => g.value === groutType)?.label || groutType} />
-            <SummaryRow label="Drip rim" value={hasDripRim ? 'Yes' : 'No'} />
-            <SummaryRow label="Drain" value={hasDrain ? 'Yes' : 'No'} />
-            <SummaryRow label="Domestic" value={domestic ? 'Yes' : 'No'} />
-          </div>
-        </section>
-      )}
     </div>
   );
 }
@@ -261,7 +249,7 @@ export function BaseplateTab({ config, certs }: Props) {
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="block text-xs text-ink-muted mb-1">{label}</span>
+      <span className="field-label">{label}</span>
       {children}
       {hint && <span className="block text-xs text-ink-muted mt-1">{hint}</span>}
     </label>
@@ -282,25 +270,16 @@ function Toggle({ label, checked, onChange, warn, warnText }: {
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
-        className="flex items-center gap-2 py-1 text-left rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="flex items-center gap-3 py-2 text-left rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
-        <span className={`shrink-0 w-9 h-5 rounded-full transition-colors relative ${checked ? 'bg-brand' : 'bg-tone-strong'}`}>
+        <span className={`shrink-0 w-9 h-5 rounded-full transition-colors relative ${checked ? 'bg-brand' : 'bg-line-strong'}`}>
           <span className={`block w-3.5 h-3.5 rounded-full bg-white absolute top-[3px] transition-transform ${checked ? 'translate-x-[18px]' : 'translate-x-[3px]'}`} />
         </span>
-        <span className="text-sm text-ink-soft">{label}</span>
+        <span className="text-sm text-ink">{label}</span>
       </button>
       {warn && warnText && (
-        <p className="text-xs text-warn mt-0.5 ml-11">{warnText}</p>
+        <p className="ml-12 text-sm text-warn">{warnText}</p>
       )}
-    </div>
-  );
-}
-
-function SummaryRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between">
-      <span className="text-ink-muted">{label}</span>
-      <span className="text-ink tabular-nums">{value}</span>
     </div>
   );
 }

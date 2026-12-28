@@ -2,22 +2,28 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, useLocation } from 'react-router-dom';
 import { apiGet, apiPost } from '../lib/api';
 import { useAuth, useAuthStore, type Invitation } from '../lib/auth';
+import { ImpellerMark } from './Impeller';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
-const field = 'w-full px-3 py-2 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand';
-const primary = 'w-full px-3 py-2 bg-brand text-white text-sm font-medium rounded hover:bg-brand-dark disabled:opacity-50';
-const textLink = 'text-brand hover:text-brand-dark';
+const field = 'field';
+const primary = 'btn btn-primary w-full';
+const textLink = 'link';
 const message = (err: unknown) => (err instanceof Error && err.message ? err.message : 'That did not work. Try again.');
 
 /** The card every screen before sign-in is shown in. */
 function Card({ title, children }: { title: string; children: ReactNode }) {
   useDocumentTitle(title);
   return (
-    <main className="min-h-screen bg-ground flex items-center justify-center px-4 py-8">
-      <div className="w-full max-w-sm border border-line bg-white rounded-lg p-6">
-        <p className="text-sm text-ink-muted">Magnum Opus</p>
-        <h1 className="mt-1 text-lg font-semibold text-ink">{title}</h1>
-        {children}
+    <main className="flex min-h-screen flex-col items-center bg-ground px-4 py-8 sm:justify-center">
+      <div className="w-full max-w-md">
+        <p className="mb-5 flex items-center gap-2.5 text-xl font-bold text-brand-dark">
+          <ImpellerMark className="h-8 w-8 text-brand" />
+          Magnum Opus
+        </p>
+        <div className="card p-5 sm:p-8">
+          <h1 className="text-xl font-bold text-ink">{title}</h1>
+          {children}
+        </div>
       </div>
     </main>
   );
@@ -44,15 +50,15 @@ function AccountForm({ fields, action, busyAction, send }: {
     setBusy(false);
   };
   return (
-    <form data-no-guard onSubmit={submit} className="mt-4 space-y-4">
+    <form data-no-guard onSubmit={submit} className="mt-5 space-y-4">
       {fields.map((f, i) => (
         <label key={f.key} className="block">
-          <span className="text-xs text-ink-muted mb-1 block">{f.label}</span>
+          <span className="field-label">{f.label}</span>
           <input type={f.type ?? 'text'} autoComplete={f.autoComplete} autoFocus={i === 0} required minLength={f.minLength} maxLength={f.maxLength}
             value={values[f.key]} onChange={e => setValues({ ...values, [f.key]: e.target.value })} className={field} />
         </label>
       ))}
-      {error && <p className="text-xs text-warn" role="alert">{error}</p>}
+      {error && <p className="text-sm text-bad" role="alert">{error}</p>}
       <button type="submit" disabled={busy} className={primary}>{busy ? busyAction : action}</button>
     </form>
   );
@@ -68,7 +74,7 @@ function SignInScreen() {
       ]} />
       {signUpOpen && <p className="mt-4 text-sm text-ink-muted">New here? <Link to="/signup" className={textLink}>Create a company account</Link></p>}
       {emailOn && <p className="mt-3 text-sm text-ink-muted"><Link to="/forgot-password" className={textLink}>Forgot your password?</Link></p>}
-      <p className="mt-3 text-xs text-ink-muted">{emailOn ? 'Need an account in your company?' : 'Forgot your password, or need an account in your company?'} Ask an admin of your company.</p>
+      <p className="mt-3 text-sm text-ink-muted">{emailOn ? 'Need an account in your company?' : 'Forgot your password, or need an account in your company?'} Ask an admin of your company.</p>
     </Card>
   );
 }
@@ -81,10 +87,10 @@ function SignUpScreen() {
   if (sentTo) {
     return (
       <Card title="Look in your inbox">
-        <p className="mt-2 text-sm text-ink-muted" role="status">
+        <p className="mt-2 text-sm text-ink-soft" role="status">
           We sent an email to {sentTo}. Open the link in it to choose a password and finish your account. It works for 24 hours.
         </p>
-        <p className="mt-3 text-xs text-ink-muted">Nothing there after a few minutes? Look in the spam folder, or <button type="button" onClick={() => setSentTo('')} className={textLink}>try again</button>.</p>
+        <p className="mt-3 text-sm text-ink-muted">Nothing there after a few minutes? Look in the spam folder, or <button type="button" onClick={() => setSentTo('')} className={textLink}>try again</button>.</p>
         <BackToSignIn />
       </Card>
     );
@@ -93,7 +99,7 @@ function SignUpScreen() {
     <Card title="Create a company account">
       {signUpOpen ? (
         <>
-          <p className="mt-2 text-sm text-ink-muted">
+          <p className="mt-2 text-sm text-ink-soft">
             Your company gets its own private library, starting with a sample catalog. You are its admin and can invite your engineers and sales people.
           </p>
           {emailOn ? (
@@ -104,7 +110,7 @@ function SignUpScreen() {
               send={v => signup({ company: v.company, name: v.name, email: v.email, password: v.password })} />
           )}
         </>
-      ) : <p className="mt-2 text-sm text-ink-muted">New accounts are closed at the moment. To join a company that is already here, ask its admin for an invitation.</p>}
+      ) : <p className="mt-2 text-sm text-ink-soft">New accounts are closed at the moment. To join a company that is already here, ask its admin for an invitation.</p>}
       <BackToSignIn />
     </Card>
   );
@@ -126,16 +132,16 @@ function ConfirmSignUpScreen() {
   if (error) {
     return (
       <Card title="Create a company account">
-        <p className="mt-2 text-sm text-warn" role="alert">{error}</p>
+        <p className="mt-2 text-sm text-bad" role="alert">{error}</p>
         <p className="mt-4 text-sm"><Link to="/signup" className={textLink}>Start again</Link></p>
         <BackToSignIn />
       </Card>
     );
   }
-  if (!request) return <Card title="Create a company account"><p className="mt-2 text-sm text-ink-muted" aria-live="polite">Loading...</p></Card>;
+  if (!request) return <Card title="Create a company account"><p className="mt-2 text-sm text-ink-soft" aria-live="polite">Loading...</p></Card>;
   return (
     <Card title="Finish your account">
-      <p className="mt-2 text-sm text-ink-muted">{request.email} is confirmed. Check the names and choose a password.</p>
+      <p className="mt-2 text-sm text-ink-soft">{request.email} is confirmed. Check the names and choose a password.</p>
       <AccountForm action="Create account" busyAction="Creating your library..."
         fields={[{ ...COMPANY, value: request.company ?? '' }, { ...NAME, value: request.name ?? '' }, NEW_PASSWORD]}
         send={v => confirmSignup({ token, company: v.company, name: v.name, password: v.password })} />
@@ -148,14 +154,14 @@ function ForgotPasswordScreen() {
   const [sentTo, setSentTo] = useState('');
   return (
     <Card title="Reset your password">
-      {!emailOn ? <p className="mt-2 text-sm text-ink-muted">Ask an admin of your company to set a new password for you.</p>
+      {!emailOn ? <p className="mt-2 text-sm text-ink-soft">Ask an admin of your company to set a new password for you.</p>
         : sentTo ? (
-          <p className="mt-2 text-sm text-ink-muted" role="status">
+          <p className="mt-2 text-sm text-ink-soft" role="status">
             If {sentTo} has an account, a link to choose a new password is on its way. It works for one hour. Look in the spam folder if it does not arrive.
           </p>
         ) : (
           <>
-            <p className="mt-2 text-sm text-ink-muted">Enter the email address you sign in with, and we send you a link to choose a new password.</p>
+            <p className="mt-2 text-sm text-ink-soft">Enter the email address you sign in with, and we send you a link to choose a new password.</p>
             <AccountForm action="Send the link" busyAction="Sending..." fields={[{ ...EMAIL, label: 'Email' }]}
               send={async v => { await apiPost('/api/auth/password/forgot', { email: v.email }); setSentTo(v.email.trim()); }} />
           </>
@@ -170,7 +176,7 @@ function ResetPasswordScreen() {
   const resetPassword = useAuthStore(s => s.resetPassword);
   return (
     <Card title="Choose a new password">
-      <p className="mt-2 text-sm text-ink-muted">You are signed out on every other device and signed in here.</p>
+      <p className="mt-2 text-sm text-ink-soft">You are signed out on every other device and signed in here.</p>
       <AccountForm action="Save and sign in" busyAction="Saving..." fields={[{ ...NEW_PASSWORD, label: 'New password (10 characters or more)' }]}
         send={v => resetPassword(token, v.password)} />
       <p className="mt-4 text-sm"><Link to="/forgot-password" className={textLink}>Send a new link</Link></p>
@@ -187,7 +193,7 @@ function VerifyEmailScreen() {
     <Card title="Confirm your email address">
       {done ? (
         <>
-          <p className="mt-2 text-sm text-ink-muted" role="status">Thank you, your address is confirmed.</p>
+          <p className="mt-2 text-sm text-ink-soft" role="status">Thank you, your address is confirmed.</p>
           <p className="mt-4 text-sm"><Link to="/" className={textLink}>Go to your projects</Link></p>
         </>
       ) : <AccountForm action="Confirm my address" busyAction="Confirming..." fields={[]} send={async () => { await apiPost('/api/auth/email/confirm', { token }); setDone(true); await load(); }} />}
@@ -206,16 +212,16 @@ function JoinScreen({ token }: { token: string }) {
   if (error) {
     return (
       <Card title="Invitation">
-        <p className="mt-2 text-sm text-warn" role="alert">{error}</p>
+        <p className="mt-2 text-sm text-bad" role="alert">{error}</p>
         {user ? <p className="mt-4 text-sm"><Link to="/" className={textLink}>Go to your projects</Link></p> : <BackToSignIn />}
       </Card>
     );
   }
-  if (!invitation) return <Card title="Invitation"><p className="mt-2 text-sm text-ink-muted" aria-live="polite">Loading...</p></Card>;
+  if (!invitation) return <Card title="Invitation"><p className="mt-2 text-sm text-ink-soft" aria-live="polite">Loading...</p></Card>;
   if (user) {
     return (
       <Card title={`Join ${invitation.company}`}>
-        <p className="mt-2 text-sm text-ink-muted">
+        <p className="mt-2 text-sm text-ink-soft">
           You are signed in as {user.name} ({user.email}) at {user.company.name}. This invitation is for {invitation.email}. Sign out to use it.
         </p>
         <button type="button" onClick={() => logout(`/join/${encodeURIComponent(token)}`)} className={`mt-4 ${primary}`}>Sign out and use the invitation</button>
@@ -225,7 +231,7 @@ function JoinScreen({ token }: { token: string }) {
   }
   return (
     <Card title={`Join ${invitation.company}`}>
-      <p className="mt-2 text-sm text-ink-muted">You will sign in with {invitation.email}. Your role: {roleLabels[invitation.role]}.</p>
+      <p className="mt-2 text-sm text-ink-soft">You will sign in with {invitation.email}. Your role: {roleLabels[invitation.role]}.</p>
       <AccountForm action="Join" busyAction="Joining..." fields={[NAME, NEW_PASSWORD]} send={v => join(token, { name: v.name, password: v.password })} />
       <BackToSignIn />
     </Card>
@@ -238,7 +244,7 @@ function ClaimScreen() {
   const code = new URLSearchParams(useLocation().hash.slice(1)).get('code') ?? '';
   return (
     <Card title="Take over the existing library">
-      <p className="mt-2 text-sm text-ink-muted">
+      <p className="mt-2 text-sm text-ink-soft">
         The projects, quotes and catalog made before accounts existed are waiting for their owner. The claim code is set on the server.
       </p>
       <AccountForm action="Create admin account" busyAction="Creating account..."
@@ -260,8 +266,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return (
       <div className="min-h-screen bg-ground flex items-center justify-center px-4">
         <div className="text-center">
-          <p className="text-sm text-ink-soft">The server could not be reached.</p>
-          <button onClick={() => load()} className="mt-3 px-3 py-1.5 bg-tone text-ink-soft text-sm rounded hover:bg-tone-strong">Try again</button>
+          <p className="text-lg font-semibold text-ink">The server could not be reached.</p>
+          <button onClick={() => load()} className="btn mt-4">Try again</button>
         </div>
       </div>
     );
@@ -331,15 +337,15 @@ export function UserMenu() {
         <span className="hidden lg:inline max-w-[10rem] truncate">{user.name}</span>
       </button>
       {open && (
-        <div role="menu" className="anim-pop absolute right-0 z-40 mt-1 w-56 rounded-lg border border-line-strong bg-white p-3 shadow-xl">
-          <p className="text-sm text-ink truncate">{user.name}</p>
+        <div role="menu" className="anim-pop absolute right-0 z-40 mt-1 w-56 rounded-lg border border-line bg-white p-3 shadow-xl">
+          <p className="text-sm font-semibold text-ink truncate">{user.name}</p>
           <p className="text-xs text-ink-muted truncate">{user.email}</p>
           <p className="mt-1 text-xs text-ink-muted truncate">{user.company.name}, {roleLabel}</p>
           <div className="mt-3 flex flex-col gap-1 border-t border-line pt-2">
             {user.role === 'admin' && (
-              <Link role="menuitem" to="/settings#users" onClick={() => setOpen(false)} className="rounded px-2 py-1 text-sm text-ink-soft hover:bg-tone">Manage users</Link>
+              <Link role="menuitem" to="/settings#users" onClick={() => setOpen(false)} className="rounded px-2 py-2 text-sm text-ink hover:bg-tone">Manage users</Link>
             )}
-            <button role="menuitem" type="button" onClick={() => { setOpen(false); logout(); }} className="rounded px-2 py-1 text-left text-sm text-ink-soft hover:bg-tone">Sign out</button>
+            <button role="menuitem" type="button" onClick={() => { setOpen(false); logout(); }} className="rounded px-2 py-2 text-left text-sm text-ink hover:bg-tone">Sign out</button>
           </div>
         </div>
       )}

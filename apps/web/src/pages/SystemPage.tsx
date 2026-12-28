@@ -13,8 +13,8 @@ import { useConfigurationStore } from '../stores/configurationStore';
 import { useCurveStore, liquidFor } from '../stores/curveStore';
 import { useProjectStore } from '../stores/projectStore';
 import { PumpPageTabs } from '../components/PumpPageTabs';
-import { SheetBrand } from '../components/SheetBrand';
 import { SheetFooter } from '../components/SheetFooter';
+import { SheetHead, SheetRow, SheetSection } from '../components/Sheet';
 import { SystemChart } from '../components/SystemChart';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
@@ -66,7 +66,6 @@ export function SystemPage() {
   const sg = Number(config.fluidSg) || 1;
   const ps = config.pumpSize;
   const base = `/projects/${projectId}/configure/${configId}`;
-  const dash = '—';
   const today = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   const multi = sys.arrangement !== 'single';
 
@@ -115,38 +114,38 @@ export function SystemPage() {
   return (
     <div>
       <PumpPageTabs projectId={projectId!} configId={configId!} active="system">
-        <button type="button" onClick={() => window.print()} className="px-4 py-2 text-sm font-medium rounded border border-line-strong text-ink-soft hover:bg-tone">
+        <button type="button" onClick={() => window.print()} className="btn">
           Print or save as PDF
         </button>
       </PumpPageTabs>
 
-      <section className="print:hidden mx-auto max-w-[820px] border border-line rounded-lg bg-white p-4 mb-4">
-        <h2 className="text-sm font-semibold text-ink mb-1">The system this pump runs against</h2>
-        <p className="text-xs text-ink-muted mb-3">
+      <section className="card print:hidden mx-auto mb-5 max-w-[820px] p-5">
+        <h2 className="text-base font-semibold">The system this pump runs against</h2>
+        <p className="mb-4 text-xs text-ink-muted">
           {saved
             ? 'Saved with this pump as you leave each field.'
             : 'Nothing is saved yet, so half of the duty head is assumed to be static. Change any value to save your own system with this pump.'}
         </p>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
-          <div role="group" aria-label="Arrangement" className="inline-flex rounded-md border border-line-strong bg-tone p-0.5 text-sm">
+          <div role="group" aria-label="Arrangement" className="inline-flex rounded border border-line-strong bg-white text-sm">
             {(['single', 'parallel', 'series'] as Arrangement[]).map(a => (
               <button
                 key={a} type="button" aria-pressed={sys.arrangement === a}
                 onClick={() => setArrangement(a, a === 'single' ? 1 : Math.max(2, sys.pumps))}
-                className={`rounded px-3 py-1.5 font-medium ${sys.arrangement === a ? 'bg-brand text-white' : 'text-ink-soft hover:bg-tone-strong'}`}
+                className={`rounded px-3.5 py-2 font-medium ${sys.arrangement === a ? 'bg-brand-soft text-brand' : 'text-ink-soft hover:bg-tone'}`}
               >
                 {ARRANGEMENT_LABELS[a]}
               </button>
             ))}
           </div>
           {multi && (
-            <label className="flex items-center gap-2 text-xs text-ink-muted">
+            <label className="flex items-center gap-2 text-sm text-ink-soft">
               Pumps
               <select
                 value={sys.pumps}
                 onChange={e => setArrangement(sys.arrangement, Number(e.target.value))}
-                className="bg-white border border-line-strong rounded px-2 py-1.5 text-sm text-ink"
+                className="field w-auto"
               >
                 {Array.from({ length: MAX_SYSTEM_PUMPS - 1 }, (_, i) => i + 2).map(n => <option key={n} value={n}>{n}</option>)}
               </select>
@@ -158,7 +157,7 @@ export function SystemPage() {
           </label>
         </div>
 
-        <div className="grid gap-x-4 gap-y-3 grid-cols-2 md:grid-cols-4">
+        <div className="grid grid-cols-1 items-start gap-4 min-[360px]:grid-cols-2 md:grid-cols-4">
           <HeadField
             label="Static head" help="Lift and pressure difference with no flow"
             metric={sys.staticHeadM} onSave={v => save({ staticHeadM: v })} allowNegative
@@ -173,7 +172,7 @@ export function SystemPage() {
             metric={sys.staticRangeM} onSave={v => save({ staticRangeM: v })}
           />
           {sys.variableSpeed && (
-            <label className="flex flex-col gap-0.5 text-xs text-ink-muted min-w-0">
+            <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-soft">
               <span>Lowest speed (%)</span>
               <input
                 key={`min-${sys.minSpeedPct}`}
@@ -183,29 +182,29 @@ export function SystemPage() {
                   if (e.target.value.trim() === '' || !Number.isFinite(v) || v < 10 || v > 100) { e.target.value = String(sys.minSpeedPct); return; }
                   if (v !== sys.minSpeedPct) save({ minSpeedPct: v });
                 }}
-                className="bg-tone border border-line-strong rounded px-2 py-1 text-sm text-ink w-full"
+                className="field"
               />
-              <span className="text-ink-muted">What the drive and motor allow</span>
+              <span className="font-normal text-ink-muted">What the drive and motor allow</span>
             </label>
           )}
         </div>
-        <p className="mt-3 text-xs text-ink-muted">
+        <p className="mt-4 text-sm text-ink-soft">
           The system needs {u.fmt(designHead, 'head')} at {u.fmt(designFlow, 'flow', 0)}
           {Math.abs(designHead - dutyHead * (sys.arrangement === 'series' ? sys.pumps : 1)) < 0.05
             ? `, which is ${multi ? `the duty point of each pump (${u.fmt(dutyFlow, 'flow', 0)} at ${u.fmt(dutyHead, 'head')})` : 'the duty point'}.`
             : `. Each pump was selected for ${u.fmt(dutyFlow, 'flow', 0)} at ${u.fmt(dutyHead, 'head')}.`}{' '}
-          Impeller trim and speed are set on the <Link to={base} className="text-brand hover:text-brand-dark">Hydraulic step</Link>.
+          Impeller trim and speed are set on the <Link to={base} className="link">Hydraulic step</Link>.
           {sys.variableSpeed && (
             <>
               {' '}
               {config.drive ? `Drive: ${config.drive.modelNumber}, chosen on the ` : 'No drive is chosen yet. Choose one on the '}
-              <Link to={`${base}?tab=motor`} className="text-brand hover:text-brand-dark">Motor step</Link>.
+              <Link to={`${base}?tab=motor`} className="link">Motor step</Link>.
             </>
           )}
           {saved && (
             <>
               {' '}
-              <button type="button" onClick={() => updateConfiguration(config.id, { system_curve: null })} className="underline hover:text-ink-soft">
+              <button type="button" onClick={() => updateConfiguration(config.id, { system_curve: null })} className="link">
                 Remove the system
               </button>
             </>
@@ -213,42 +212,39 @@ export function SystemPage() {
         </p>
       </section>
 
-      <article className="datasheet mx-auto max-w-[820px] bg-white text-ink rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
-        <SheetBrand />
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-ink pb-3">
-          <div className="min-w-0">
-            <p className="text-xs text-ink-muted">System analysis</p>
-            <h1 className="text-xl font-semibold break-words">{ps.model.modelCode}</h1>
-            <p className="text-ink-muted break-words">{ps.model.family.name} {'·'} {ps.sizeDesignation} {'·'} {arrangementLine}</p>
-          </div>
-          <dl className="text-right text-xs">
-            <Meta label="Project" value={activeProject?.name || dash} />
-            <Meta label="Tag" value={config.tagNumber || dash} />
-            <Meta label="Service" value={config.service || dash} />
-            <Meta label="Date" value={today} />
-          </dl>
-        </header>
+      <article className="datasheet max-w-[820px]">
+        <SheetHead
+          kind="System analysis"
+          title={ps.model.modelCode}
+          sub={`${ps.model.family.name}, size ${ps.sizeDesignation}. ${arrangementLine}.`}
+          facts={[
+            ['Project', activeProject?.name],
+            ['Tag', config.tagNumber],
+            ['Service', config.service],
+            ['Date', today],
+          ]}
+        />
 
         {!scaledCurves ? (
           <p className="mt-4 text-ink-muted">{curvesLoading ? 'Calculating...' : 'This pump has no curves, so the system cannot be worked out.'}</p>
         ) : (
           <>
-            <div className="sheet-cols grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-8">
-              <Section title="System">
-                <Row label="Static head" value={u.fmt(sys.staticHeadM, 'head')} />
-                <Row label={`Friction loss at ${u.fmt(designFlow, 'flow', 0)}`} value={u.fmt(sys.frictionHeadM, 'head')} />
-                <Row label="Head at the design flow" value={u.fmt(designHead, 'head')} />
-                {sys.staticRangeM > 0 && <Row label="Static head varies by" value={`± ${u.fmt(sys.staticRangeM, 'head')}`} />}
-              </Section>
-              <Section title="Pumps">
-                <Row label="Arrangement" value={arrangementLine} />
-                <Row label="Each pump" value={`${u.fmt(dutyFlow, 'flow', 0)} at ${u.fmt(dutyHead, 'head')}`} />
-                <Row label="Impeller and speed" value={`${u.fmt(scaledCurves.impeller_diameter_mm, 'length')}, ${scaledCurves.speed_rpm} rpm`} />
-                <Row label="Speed control" value={sys.variableSpeed ? `Variable speed, down to ${sys.minSpeedPct} %` : 'Fixed speed'} />
-              </Section>
+            <div className="sheet-cols grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-10">
+              <SheetSection title="System">
+                <SheetRow label="Static head" value={u.fmt(sys.staticHeadM, 'head')} />
+                <SheetRow label={`Friction loss at ${u.fmt(designFlow, 'flow', 0)}`} value={u.fmt(sys.frictionHeadM, 'head')} />
+                <SheetRow label="Head at the design flow" value={u.fmt(designHead, 'head')} />
+                {sys.staticRangeM > 0 && <SheetRow label="Static head varies by" value={`± ${u.fmt(sys.staticRangeM, 'head')}`} />}
+              </SheetSection>
+              <SheetSection title="Pumps">
+                <SheetRow label="Arrangement" value={arrangementLine} />
+                <SheetRow label="Each pump" value={`${u.fmt(dutyFlow, 'flow', 0)} at ${u.fmt(dutyHead, 'head')}`} />
+                <SheetRow label="Impeller and speed" value={`${u.fmt(scaledCurves.impeller_diameter_mm, 'length')}, ${scaledCurves.speed_rpm} rpm`} />
+                <SheetRow label="Speed control" value={sys.variableSpeed ? `Variable speed, down to ${sys.minSpeedPct} %` : 'Fixed speed'} />
+              </SheetSection>
             </div>
 
-            <Section title="System and pump curves">
+            <SheetSection title="System and pump curves">
               <div className="pt-2">
                 <SystemChart
                   curves={scaledCurves} system={sys} dutyFlow={dutyFlow}
@@ -256,74 +252,74 @@ export function SystemPage() {
                   speedPoints={speeds.flatMap(r => (r.point && r.speed_pct < 100 ? [r.point] : []))}
                 />
               </div>
-            </Section>
+            </SheetSection>
 
-            <Section title={multi ? 'Pumps running, at full speed' : 'Operating point, at full speed'}>
+            <SheetSection title={multi ? 'Pumps running, at full speed' : 'Operating point, at full speed'}>
               <div className="overflow-x-auto">
-                <table className="w-full text-left tabular-nums max-sm:whitespace-nowrap">
+                <table className="sheet-table max-sm:whitespace-nowrap">
                   <thead>
-                    <tr className="text-xs text-ink-muted border-b border-line">
-                      {multi && <Th>Running</Th>}
-                      <Th right>{sys.arrangement === 'parallel' ? 'Total flow' : 'Flow'}</Th>
-                      <Th right>Head</Th>
-                      {sys.arrangement === 'parallel' && <Th right>Flow each</Th>}
-                      {sys.arrangement === 'series' && <Th right>Head each</Th>}
-                      <Th right>% of BEP</Th>
-                      <Th right>Efficiency</Th>
-                      <Th right>{multi ? 'Power each' : 'Power'}</Th>
-                      {multi && <Th right>Total power</Th>}
-                      <Th right>NPSH required</Th>
-                      <Th>Region</Th>
+                    <tr>
+                      {multi && <th scope="col">Running</th>}
+                      <th scope="col" className="num">{sys.arrangement === 'parallel' ? 'Total flow' : 'Flow'}</th>
+                      <th scope="col" className="num">Head</th>
+                      {sys.arrangement === 'parallel' && <th scope="col" className="num">Flow each</th>}
+                      {sys.arrangement === 'series' && <th scope="col" className="num">Head each</th>}
+                      <th scope="col" className="num">% of BEP</th>
+                      <th scope="col" className="num">Efficiency</th>
+                      <th scope="col" className="num">{multi ? 'Power each' : 'Power'}</th>
+                      {multi && <th scope="col" className="num">Total power</th>}
+                      <th scope="col" className="num">NPSH required</th>
+                      <th scope="col">Region</th>
                     </tr>
                   </thead>
                   <tbody>
                     {staging.map(r => (
-                      <tr key={r.running} className="border-b border-line">
-                        {multi && <td className="py-1 pr-3 font-medium">{r.running} of {sys.pumps}</td>}
+                      <tr key={r.running}>
+                        {multi && <td className="font-semibold">{r.running} of {sys.pumps}</td>}
                         {r.point ? (
                           <PointCells p={r.point} sys={sys} power={power} />
                         ) : (
-                          <td colSpan={9} className="py-1 text-bad whitespace-normal">{REASON_TEXT[r.reason]}</td>
+                          <td colSpan={9} className="text-bad whitespace-normal">{REASON_TEXT[r.reason]}</td>
                         )}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </Section>
+            </SheetSection>
 
             {sys.variableSpeed && (
-              <Section title={multi ? `Variable speed, ${sys.pumps} pumps running` : 'Variable speed'}>
+              <SheetSection title={multi ? `Variable speed, ${sys.pumps} pumps running` : 'Variable speed'}>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left tabular-nums max-sm:whitespace-nowrap">
+                  <table className="sheet-table max-sm:whitespace-nowrap">
                     <thead>
-                      <tr className="text-xs text-ink-muted border-b border-line">
-                        <Th>Speed</Th>
-                        <Th right>{sys.arrangement === 'parallel' ? 'Total flow' : 'Flow'}</Th>
-                        <Th right>Head</Th>
-                        <Th right>% of BEP</Th>
-                        <Th right>Efficiency</Th>
-                        <Th right>{multi ? 'Total power' : 'Power'}</Th>
-                        <Th right>NPSH required</Th>
-                        <Th>Region</Th>
+                      <tr>
+                        <th scope="col">Speed</th>
+                        <th scope="col" className="num">{sys.arrangement === 'parallel' ? 'Total flow' : 'Flow'}</th>
+                        <th scope="col" className="num">Head</th>
+                        <th scope="col" className="num">% of BEP</th>
+                        <th scope="col" className="num">Efficiency</th>
+                        <th scope="col" className="num">{multi ? 'Total power' : 'Power'}</th>
+                        <th scope="col" className="num">NPSH required</th>
+                        <th scope="col">Region</th>
                       </tr>
                     </thead>
                     <tbody>
                       {speeds.map(r => (
-                        <tr key={r.speed_pct} className="border-b border-line">
-                          <td className="py-1 pr-3 font-medium whitespace-nowrap">{r.speed_pct} %, {Math.round((scaledCurves.speed_rpm * r.speed_pct) / 100)} rpm</td>
+                        <tr key={r.speed_pct}>
+                          <td className="font-semibold whitespace-nowrap">{r.speed_pct} %, {Math.round((scaledCurves.speed_rpm * r.speed_pct) / 100)} rpm</td>
                           {r.point ? (
                             <>
-                              <Td>{u.fmt(r.point.flow_m3h, 'flow', 0)}</Td>
-                              <Td>{u.fmt(r.point.head_m, 'head')}</Td>
-                              <Td>{r.point.pct_of_bep.toFixed(0)} %</Td>
-                              <Td>{r.point.efficiency_pct.toFixed(1)} %</Td>
-                              <Td>{power(r.point.total_power_kw)}</Td>
-                              <Td>{u.fmt(r.point.npshr_m, 'head')}</Td>
-                              <td className={`py-1 ${REGION[r.point.operating_region].tone}`}>{REGION[r.point.operating_region].text}</td>
+                              <td className="num">{u.fmt(r.point.flow_m3h, 'flow', 0)}</td>
+                              <td className="num">{u.fmt(r.point.head_m, 'head')}</td>
+                              <td className="num">{r.point.pct_of_bep.toFixed(0)} %</td>
+                              <td className="num">{r.point.efficiency_pct.toFixed(1)} %</td>
+                              <td className="num">{power(r.point.total_power_kw)}</td>
+                              <td className="num">{u.fmt(r.point.npshr_m, 'head')}</td>
+                              <td className={`${REGION[r.point.operating_region].tone}`}>{REGION[r.point.operating_region].text}</td>
                             </>
                           ) : (
-                            <td colSpan={7} className="py-1 text-bad whitespace-normal">{REASON_TEXT[r.reason]}</td>
+                            <td colSpan={7} className="text-bad whitespace-normal">{REASON_TEXT[r.reason]}</td>
                           )}
                         </tr>
                       ))}
@@ -348,20 +344,20 @@ export function SystemPage() {
                         )}
                   </p>
                 )}
-              </Section>
+              </SheetSection>
             )}
 
             {notes.length > 0 && (
-              <Section title="Things to check">
+              <SheetSection title="Things to check">
                 <ul className="list-disc pl-5 py-1 space-y-0.5">
                   {notes.map((n, i) => <li key={i}>{n}</li>)}
                 </ul>
-              </Section>
+              </SheetSection>
             )}
           </>
         )}
 
-        <SheetFooter document="System analysis" reference={[ps.model.modelCode, config.tagNumber].filter(Boolean).join(' · ')}>
+        <SheetFooter document="System analysis" reference={[ps.model.modelCode, config.tagNumber].filter(Boolean).join(', ')}>
           The system curve is static head plus friction that grows with the square of flow. Pumps in parallel or series are taken as
           identical and sharing equally. Reduced speed follows the affinity laws, with efficiency unchanged along the scaled curve.
           Calculated from catalog curves; an estimate until the piping losses and a certified test confirm it.
@@ -378,16 +374,16 @@ function PointCells({ p, sys, power }: { p: SystemPoint; sys: SystemInputs; powe
   const multi = sys.arrangement !== 'single';
   return (
     <>
-      <Td>{u.fmt(p.flow_m3h, 'flow', 0)}</Td>
-      <Td>{u.fmt(p.head_m, 'head')}</Td>
-      {sys.arrangement === 'parallel' && <Td>{u.fmt(p.pump_flow_m3h, 'flow', 0)}</Td>}
-      {sys.arrangement === 'series' && <Td>{u.fmt(p.pump_head_m, 'head')}</Td>}
-      <Td>{p.pct_of_bep.toFixed(0)} %</Td>
-      <Td>{p.efficiency_pct.toFixed(1)} %</Td>
-      <Td>{power(p.pump_power_kw)}</Td>
-      {multi && <Td>{power(p.total_power_kw)}</Td>}
-      <Td>{u.fmt(p.npshr_m, 'head')}</Td>
-      <td className={`py-1 ${REGION[p.operating_region].tone}`}>{REGION[p.operating_region].text}</td>
+      <td className="num">{u.fmt(p.flow_m3h, 'flow', 0)}</td>
+      <td className="num">{u.fmt(p.head_m, 'head')}</td>
+      {sys.arrangement === 'parallel' && <td className="num">{u.fmt(p.pump_flow_m3h, 'flow', 0)}</td>}
+      {sys.arrangement === 'series' && <td className="num">{u.fmt(p.pump_head_m, 'head')}</td>}
+      <td className="num">{p.pct_of_bep.toFixed(0)} %</td>
+      <td className="num">{p.efficiency_pct.toFixed(1)} %</td>
+      <td className="num">{power(p.pump_power_kw)}</td>
+      {multi && <td className="num">{power(p.total_power_kw)}</td>}
+      <td className="num">{u.fmt(p.npshr_m, 'head')}</td>
+      <td className={`${REGION[p.operating_region].tone}`}>{REGION[p.operating_region].text}</td>
     </>
   );
 }
@@ -398,7 +394,7 @@ function HeadField({ label, help, metric, onSave, allowNegative }: {
   const u = useUnits();
   const shown = u.num(metric, 'head');
   return (
-    <label className="flex flex-col gap-0.5 text-xs text-ink-muted min-w-0">
+    <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-soft">
       <span>{label} ({u.label('head')})</span>
       <input
         key={`${shown}-${u.system}`}
@@ -409,44 +405,9 @@ function HeadField({ label, help, metric, onSave, allowNegative }: {
           if (e.target.value === shown) return;
           onSave(Math.round(u.from(v, 'head') * 1000) / 1000);
         }}
-        className="bg-tone border border-line-strong rounded px-2 py-1 text-sm text-ink w-full"
+        className="field"
       />
-      <span className="text-ink-muted">{help}</span>
+      <span className="font-normal text-ink-muted">{help}</span>
     </label>
-  );
-}
-
-function Th({ children, right }: { children: React.ReactNode; right?: boolean }) {
-  return <th scope="col" className={`py-1 pr-3 font-medium ${right ? 'text-right' : ''}`}>{children}</th>;
-}
-function Td({ children }: { children: React.ReactNode }) {
-  return <td className="py-1 pr-3 text-right">{children}</td>;
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-4 break-inside-avoid">
-      <h2 className="text-xs font-semibold text-ink-muted border-b border-line-strong pb-1 mb-1">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-4 py-[3px] border-b border-line">
-      <span className="text-ink-muted">{label}</span>
-      <span className="text-right font-medium min-w-0 break-words">{value}</span>
-    </div>
-  );
-}
-
-function Meta({ label, value }: { label: string; value: string }) {
-  const empty = !value || value === '—';
-  return (
-    <div className={`flex justify-end gap-2 ${empty ? 'print:hidden' : ''}`}>
-      <dt className="text-ink-muted">{label}</dt>
-      <dd className={empty ? 'text-ink-muted italic' : 'font-medium break-words'}>{empty ? 'Not set' : value}</dd>
-    </div>
   );
 }

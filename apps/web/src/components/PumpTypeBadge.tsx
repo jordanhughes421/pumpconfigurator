@@ -5,9 +5,9 @@ export function PumpTypeBadge({ code, className = '' }: { code: string; classNam
   const custom = isCustomType(code);
   return (
     <span className={`inline-flex items-center gap-1 ${className}`}>
-      <span className="px-1.5 py-0.5 text-xs tabular-nums bg-tone text-ink-soft rounded border border-line-strong">{code}</span>
+      <span className="tag tabular-nums">{code}</span>
       {custom && (
-        <span title={`Custom pump type based on ${standardTypeOf(code)}`} className="px-1.5 py-0.5 text-xs rounded border border-warn-line bg-warn-soft text-warn">
+        <span title={`Custom pump type based on ${standardTypeOf(code)}`} className="tag tag-warn">
           Custom
         </span>
       )}

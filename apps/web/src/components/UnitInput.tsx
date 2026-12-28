@@ -60,7 +60,7 @@ export function UnitInput({ label, q, value, onChange, required, className, labe
   const [text, setText] = useUnitText(value, q, onChange);
   return (
     <label className={wrapperClassName ?? 'block'}>
-      <span className={labelClassName ?? 'text-xs text-ink-muted mb-1 block'}>{unitLabel(label, u.label(q))}</span>
+      <span className={labelClassName ?? 'field-label'}>{unitLabel(label, u.label(q))}</span>
       <input
         type="number"
         inputMode="decimal"
@@ -68,7 +68,7 @@ export function UnitInput({ label, q, value, onChange, required, className, labe
         value={text}
         required={required}
         onChange={e => setText(e.target.value)}
-        className={className ?? 'w-full px-3 py-1.5 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand'}
+        className={className ?? 'field'}
       />
     </label>
   );

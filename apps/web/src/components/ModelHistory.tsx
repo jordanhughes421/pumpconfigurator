@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { apiGet, apiPost } from '../lib/api';
 import { confirmDialog } from './ConfirmDialog';
+import { ROW_ACTION } from './catalog/fields';
 import { ChangeList, type Change } from '../pages/QuotePage';
 
 // Model setup, History: the recorded revisions of a model's engineering data, what
@@ -17,8 +18,8 @@ interface History {
 interface Comparison { from: string; to: string; changes: ModelChange[] }
 
 const AUTHOR_KEY = 'magnum-opus.author';
-const field = 'bg-tone border border-line-strong rounded px-2 py-1 text-sm text-ink w-full';
-const label = 'flex flex-col gap-0.5 text-xs text-ink-muted min-w-0';
+const field = 'field';
+const label = 'block min-w-0 text-xs font-medium text-ink-soft [&>input]:mt-1 [&>input]:font-normal';
 const when = (d: string) => new Date(d).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 function GroupedChanges({ changes, sections }: { changes: ModelChange[]; sections: History['sections'] }) {
@@ -27,7 +28,7 @@ function GroupedChanges({ changes, sections }: { changes: ModelChange[]; section
     <div className="space-y-3">
       {sections.filter(s => changes.some(c => c.section === s.key)).map(s => (
         <div key={s.key}>
-          <h4 className="text-xs text-ink-muted mb-1">{s.label}</h4>
+          <h4 className="mb-1 text-sm font-semibold text-ink">{s.label}</h4>
           <ChangeList changes={changes.filter(c => c.section === s.key)} currency="USD" />
         </div>
       ))}
@@ -103,38 +104,32 @@ export function ModelHistory({ modelId, onRestored }: { modelId: string; onResto
   };
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <p className="text-sm text-ink-muted">
-        Each revision is a complete record of this model's engineering data: sizes, parts and allowed materials, part numbers,
-        constructions, impeller and volute combinations, miscellaneous items and performance curves. Record a revision when a
-        change is finished, with your name and the reason. Issuing a quote records one automatically, so the quote can always
-        be traced to the data it was built on.
-      </p>
+    <div className="max-w-4xl space-y-8">
       {error && <p className="text-sm text-bad" role="alert">{error}</p>}
       {kept && kept.length > 0 && (
-        <div className="border border-warn-line bg-warn-soft rounded p-3 text-sm text-warn" role="status">
+        <div className="rounded bg-warn-soft px-4 py-3 text-sm text-warn" role="status">
           Restored, with these exceptions:
           <ul className="list-disc pl-5 mt-1 text-xs text-warn">{kept.map((k, i) => <li key={i}>{k}</li>)}</ul>
         </div>
       )}
 
-      <section className="border border-line rounded-lg bg-white p-4">
-        <h3 className="text-sm font-semibold text-ink mb-1">
+      <section className="card p-4 sm:p-5">
+        <h2 className="text-lg font-semibold text-ink">
           {!last ? 'Nothing recorded yet' : pending === 0 ? `Up to date with revision ${last.revision}` : `${pending} change${pending === 1 ? '' : 's'} since revision ${last.revision}`}
-        </h3>
-        {!last && <p className="text-xs text-ink-muted mb-3">Record the data as it stands now as revision 0, the baseline that later changes are compared with.</p>}
-        {last && pending > 0 && <div className="mb-4"><GroupedChanges changes={history.unrecorded} sections={history.sections} /></div>}
+        </h2>
+        {!last && <p className="mb-4 mt-0.5 max-w-2xl text-sm text-ink-soft">Record the data as it stands now as revision 0, the baseline that later changes are compared with.</p>}
+        {last && pending > 0 && <div className="mb-5 mt-3"><GroupedChanges changes={history.unrecorded} sections={history.sections} /></div>}
         {(!last || pending > 0) && (
-          <form onSubmit={record} className="grid gap-3 items-end grid-cols-1 sm:grid-cols-[12rem_1fr_auto]">
+          <form onSubmit={record} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[12rem_1fr_auto]">
             {signedIn
-              ? <p className="text-xs text-ink-muted pb-2">Recorded as <span className="text-ink-soft">{signedIn.name}</span></p>
+              ? <p className="pb-2 text-sm text-ink-soft">Recorded as <span className="text-ink-soft">{signedIn.name}</span></p>
               : <label className={label}>Your name
                 <input value={author} onChange={e => setAuthor(e.target.value)} maxLength={100} className={field} />
               </label>}
             <label className={label}>Reason for the change
               <input value={reason} onChange={e => setReason(e.target.value)} maxLength={500} placeholder={last ? 'e.g. New impeller pattern released' : 'e.g. Baseline'} className={field} />
             </label>
-            <button type="submit" disabled={busy || !canRecord} className="px-4 py-1.5 text-sm font-medium rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-40">
+            <button type="submit" disabled={busy || !canRecord} className="btn btn-primary">
               Record revision {next}
             </button>
           </form>
@@ -142,33 +137,37 @@ export function ModelHistory({ modelId, onRestored }: { modelId: string; onResto
       </section>
 
       <section>
-        <h3 className="text-sm font-semibold text-ink mb-2">Revisions</h3>
+        <h2 className="text-lg font-semibold text-ink">Revisions</h2>
+        <p className="mb-3 mt-0.5 max-w-3xl text-sm text-ink-soft">
+          Each one is a complete record of this model's engineering data. Record one when a change is finished. Issuing a quote records
+          one automatically, so a quote can always be traced to the data it was built on.
+        </p>
         {history.revisions.length === 0 ? <p className="text-sm text-ink-muted">No revisions yet.</p> : (
-          <ul className="border border-line rounded-lg bg-white divide-y divide-line">
+          <ul className="card divide-y divide-line">
             {[...history.revisions].reverse().map(r => (
-              <li key={r.revision} className="p-3">
+              <li key={r.revision} className="px-4 py-3">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <span className="text-sm font-medium text-ink">Revision {r.revision}</span>
-                  <span className="text-xs text-ink-muted">{when(r.created_at)}</span>
-                  <span className="text-xs text-ink-soft">{r.author}</span>
-                  {r.changes !== null && <span className="text-xs text-ink-muted">{r.changes} change{r.changes === 1 ? '' : 's'}</span>}
-                  <span className="ml-auto flex flex-wrap gap-x-3 text-xs">
-                    {r.revision > 0 && <button onClick={() => compare(r.revision - 1, r.revision)} className="text-ink-muted hover:text-ink-soft underline">What changed</button>}
-                    {(r.revision !== last!.revision || pending > 0) && <button onClick={() => compare(r.revision, 'live')} className="text-ink-muted hover:text-ink-soft underline">Compare with current</button>}
+                  <span className="text-sm text-ink-soft">
+                    {when(r.created_at)}, {r.author}{r.changes !== null && `, ${r.changes} change${r.changes === 1 ? '' : 's'}`}
+                  </span>
+                  <span className="flex flex-wrap gap-x-5 sm:ml-auto">
+                    {r.revision > 0 && <button onClick={() => compare(r.revision - 1, r.revision)} className={ROW_ACTION}>What changed</button>}
+                    {(r.revision !== last!.revision || pending > 0) && <button onClick={() => compare(r.revision, 'live')} className={ROW_ACTION}>Compare with current</button>}
                     {(r.revision !== last!.revision || pending > 0) && (
-                      <button onClick={() => { setRestoring(restoring === r.revision ? null : r.revision); setChosen(history.sections.map(s => s.key)); }} className="text-ink-muted hover:text-ink-soft underline">
+                      <button onClick={() => { setRestoring(restoring === r.revision ? null : r.revision); setChosen(history.sections.map(s => s.key)); }} className={ROW_ACTION}>
                         Restore
                       </button>
                     )}
                   </span>
                 </div>
-                <p className="text-sm text-ink-soft mt-1">{r.reason}</p>
+                <p className="mt-0.5 text-sm text-ink">{r.reason}</p>
                 {restoring === r.revision && (
-                  <div className="mt-3 border border-line rounded bg-ground/40 p-3">
-                    <p className="text-xs text-ink-muted mb-2">Choose what to put back to revision {r.revision}. Parts, combinations and constructions that configured pumps use are never deleted.</p>
+                  <div className="mt-3 rounded bg-ground p-4">
+                    <p className="mb-2 text-sm text-ink-soft">Choose what to put back to revision {r.revision}. Parts, combinations and constructions that configured pumps use are never deleted.</p>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 mb-3">
                       {history.sections.map(s => (
-                        <label key={s.key} className="flex items-center gap-1.5 text-xs text-ink-soft">
+                        <label key={s.key} className="flex items-center gap-2 text-sm text-ink">
                           <input type="checkbox" checked={chosen.includes(s.key)} className="rounded border-line-strong bg-white"
                             onChange={e => setChosen(e.target.checked ? [...chosen, s.key] : chosen.filter(k => k !== s.key))} />
                           {s.label}
@@ -180,10 +179,10 @@ export function ModelHistory({ modelId, onRestored }: { modelId: string; onResto
                         <input value={author} onChange={e => setAuthor(e.target.value)} maxLength={100} className={field} />
                       </label>}
                       <button onClick={() => restore(r.revision)} disabled={busy || chosen.length === 0 || author.trim() === ''}
-                        className="px-3 py-1.5 text-sm font-medium rounded bg-warn hover:bg-warn/90 text-white disabled:opacity-40">
+                        className="btn btn-primary">
                         Restore revision {r.revision}
                       </button>
-                      <button onClick={() => setRestoring(null)} className="text-xs text-ink-muted hover:text-ink-soft">Cancel</button>
+                      <button onClick={() => setRestoring(null)} className="btn">Cancel</button>
                     </div>
                   </div>
                 )}
@@ -194,11 +193,11 @@ export function ModelHistory({ modelId, onRestored }: { modelId: string; onResto
       </section>
 
       {comparison && (
-        <section className="border border-line rounded-lg bg-white p-4" id="model-compare">
+        <section className="card p-4 sm:p-5" id="model-compare">
           <div className="flex flex-wrap items-baseline gap-x-3 mb-3">
-            <h3 className="text-sm font-semibold text-ink">{comparison.from} to {comparison.to.toLowerCase()}</h3>
-            <span className="text-xs text-ink-muted">{comparison.changes.length} difference{comparison.changes.length === 1 ? '' : 's'}</span>
-            <button onClick={() => setComparison(null)} className="ml-auto text-xs text-ink-muted hover:text-ink-soft">Close</button>
+            <h2 className="text-lg font-semibold text-ink">{comparison.from} to {comparison.to.toLowerCase()}</h2>
+            <span className="text-sm text-ink-muted">{comparison.changes.length} difference{comparison.changes.length === 1 ? '' : 's'}</span>
+            <button onClick={() => setComparison(null)} className="link ml-auto text-sm">Close</button>
           </div>
           <GroupedChanges changes={comparison.changes} sections={history.sections} />
         </section>

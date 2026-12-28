@@ -38,7 +38,7 @@ export function MoreMenu({ items, label, button, buttonClassName, align = 'right
   if (items.length === 0) return null;
 
   const itemClass = (i: MoreItem) =>
-    `block w-full rounded px-3 py-1.5 text-left text-sm disabled:opacity-50 hover:bg-tone ${i.danger ? 'text-bad hover:text-bad' : 'text-ink-soft hover:text-ink'}`;
+    `block w-full rounded px-3 py-2 text-left text-sm disabled:opacity-50 hover:bg-tone ${i.danger ? 'text-bad hover:text-bad' : 'text-ink'}`;
 
   return (
     <div ref={box} className="relative">
@@ -48,12 +48,12 @@ export function MoreMenu({ items, label, button, buttonClassName, align = 'right
         aria-expanded={open}
         aria-label={button ? undefined : label}
         onClick={() => setOpen(o => !o)}
-        className={buttonClassName ?? 'px-2.5 py-1.5 text-xs font-medium rounded border border-line-strong text-ink-soft hover:bg-tone'}
+        className={buttonClassName ?? 'btn btn-sm min-h-[2rem]'}
       >
         {button ?? <span aria-hidden="true">•••</span>}
       </button>
       {open && (
-        <div role="menu" aria-label={label} className={`anim-pop absolute ${align === 'right' ? 'right-0' : 'left-0'} z-30 mt-1 min-w-[12rem] rounded-lg border border-line-strong bg-white p-1 shadow-xl`}>
+        <div role="menu" aria-label={label} className={`anim-pop absolute ${align === 'right' ? 'right-0' : 'left-0'} z-30 mt-1 min-w-[12rem] rounded-lg border border-line bg-white p-1 shadow-xl`}>
           {items.map(i => i.to ? (
             <Link key={i.label} role="menuitem" to={i.to} title={i.title} onClick={() => setOpen(false)} className={itemClass(i)}>
               {i.label}

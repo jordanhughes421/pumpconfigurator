@@ -4,6 +4,7 @@ import { useCompanyStore } from '../stores/companyStore';
 import { SheetBrand } from '../components/SheetBrand';
 import { UsersPanel } from '../components/UsersPanel';
 import { ErrorsPanel } from '../components/ErrorsPanel';
+import { SettingsSection } from '../components/catalog/SettingsSection';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 /** Longest side of the stored logo in pixels: sharp in print at the size it is shown, small to store. */
@@ -32,8 +33,6 @@ async function toLogoDataUrl(file: File): Promise<string> {
   return canvas.toDataURL('image/png');
 }
 
-const inputCls = 'w-full px-3 py-2 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand';
-
 export function SettingsPage() {
   const { company, loaded, load, save } = useCompanyStore();
   useDocumentTitle('Settings');
@@ -61,71 +60,70 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="max-w-3xl">
-      <h1 className="text-xl font-semibold text-ink">Settings</h1>
-      <p className="text-sm text-ink-muted mt-1 mb-6">
-        Your company details appear at the top of every printed document: data sheets, bills of materials, pump schedules and life cycle cost sheets.
-      </p>
+    <div className="max-w-4xl">
+      <h1 className="mb-6 text-2xl font-bold text-ink">Settings</h1>
 
-      <section className="p-4 sm:p-5 border border-line rounded-lg bg-white space-y-5">
-        <div>
-          <h3 className="text-sm font-medium text-ink-soft">Company logo</h3>
-          <p className="text-xs text-ink-muted mt-0.5">PNG, JPEG, WebP or SVG. A wide logo on a white or clear background prints best.</p>
-          <div className="mt-3 flex flex-wrap items-center gap-4">
-            <div className="flex h-20 w-56 items-center justify-center rounded border border-line-strong bg-white p-2">
-              {company?.logoDataUrl
-                ? <img src={company.logoDataUrl} alt="Current logo" className="max-h-full max-w-full object-contain" />
-                : <span className="text-xs text-ink-muted">{loaded ? 'No logo yet' : 'Loading...'}</span>}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="sr-only" aria-label="Logo file"
-                onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
-              <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="px-3 py-1.5 bg-brand text-white text-sm rounded hover:bg-brand-dark disabled:opacity-50">
-                {company?.logoDataUrl ? 'Replace logo' : 'Upload logo'}
-              </button>
+      <SettingsSection title="Your company" note="Printed at the top of every data sheet, bill of materials, pump schedule and life cycle cost sheet.">
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <label className="block">
+              <span className="field-label">Company name</span>
+              <input value={name} onChange={e => setName(e.target.value)} onBlur={() => saveText('name', name, company?.name)} maxLength={200} className="field" />
+            </label>
+            <label className="block">
+              <span className="field-label">Contact line</span>
+              <input value={contact} onChange={e => setContact(e.target.value)} onBlur={() => saveText('contact_line', contact, company?.contactLine)}
+                maxLength={300} placeholder="Address, phone, email or website" className="field" />
+            </label>
+          </div>
+
+          <div>
+            <h3 className="field-label">Company logo</h3>
+            <div className="flex flex-wrap items-center gap-4">
               {company?.logoDataUrl && (
-                <button type="button" disabled={busy} onClick={() => run(() => save({ logo_data_url: null }))} className="px-3 py-1.5 bg-tone text-ink-soft text-sm rounded hover:bg-tone-strong disabled:opacity-50">
-                  Remove
-                </button>
+                <div className="flex h-20 w-56 items-center justify-center rounded border border-line bg-white p-2">
+                  <img src={company.logoDataUrl} alt="Current logo" className="max-h-full max-w-full object-contain" />
+                </div>
               )}
+              <div className="flex flex-wrap items-center gap-2">
+                <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="sr-only" aria-label="Logo file"
+                  onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
+                <button type="button" disabled={busy || !loaded} onClick={() => fileRef.current?.click()} className="btn">
+                  {company?.logoDataUrl ? 'Replace logo' : 'Upload logo'}
+                </button>
+                {company?.logoDataUrl && (
+                  <button type="button" disabled={busy} onClick={() => run(() => save({ logo_data_url: null }))} className="btn">
+                    Remove
+                  </button>
+                )}
+              </div>
             </div>
+            <p className="mt-2 text-xs text-ink-muted">PNG, JPEG, WebP or SVG. A wide logo on a white or clear background prints best.</p>
+          </div>
+          {error && <p className="text-sm text-warn" role="alert">{error}</p>}
+
+          <div>
+            <h3 className="field-label">How it prints</h3>
+            <div className="border border-line bg-white p-5 text-ink sm:p-8">
+              <SheetBrand />
+              {!company?.logoDataUrl && !company?.name && !company?.contactLine && (
+                <p className="mb-3 border-b border-line pb-3 text-xs text-ink-muted">Nothing set yet, so sheets print without a company block.</p>
+              )}
+              <div className="flex items-start justify-between gap-3 border-b-2 border-ink pb-3">
+                <div>
+                  <p className="text-xs text-ink-muted">Pump data sheet</p>
+                  <p className="text-xl font-semibold">Pump model</p>
+                  <p className="text-xs text-ink-muted">Family, size, type</p>
+                </div>
+                <div className="text-right text-xs text-ink-muted">Project, tag, service, date</div>
+              </div>
+            </div>
+            <p className="mt-2 text-xs text-ink-muted">
+              Open a pump's <Link to="/" className="link">data sheet</Link> from its project to see the whole page.
+            </p>
           </div>
         </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <label className="block">
-            <span className="text-xs text-ink-muted mb-1 block">Company name</span>
-            <input value={name} onChange={e => setName(e.target.value)} onBlur={() => saveText('name', name, company?.name)} maxLength={200} className={inputCls} />
-          </label>
-          <label className="block">
-            <span className="text-xs text-ink-muted mb-1 block">Contact line</span>
-            <input value={contact} onChange={e => setContact(e.target.value)} onBlur={() => saveText('contact_line', contact, company?.contactLine)}
-              maxLength={300} placeholder="Address, phone, email or website" className={inputCls} />
-          </label>
-        </div>
-        {error && <p className="text-xs text-warn" role="alert">{error}</p>}
-      </section>
-
-      <section className="mt-6">
-        <h3 className="text-sm font-medium text-ink-soft">How it prints</h3>
-        <p className="text-xs text-ink-muted mt-0.5 mb-3">
-          The top of a sheet as a customer sees it. Open a pump's <Link to="/" className="text-brand hover:text-brand-dark">data sheet</Link> from its project to see the whole page.
-        </p>
-        <div className="rounded-lg bg-white p-5 sm:p-8 text-ink">
-          <SheetBrand />
-          {!company?.logoDataUrl && !company?.name && !company?.contactLine && (
-            <p className="text-xs text-ink-muted pb-3 mb-3 border-b border-line">Nothing set yet, so sheets print without a company block.</p>
-          )}
-          <div className="flex items-start justify-between gap-3 border-b-2 border-ink pb-3">
-            <div>
-              <p className="text-xs text-ink-muted">Pump data sheet</p>
-              <p className="text-xl font-semibold">Pump model</p>
-              <p className="text-[13px] text-ink-muted">Family · size · type</p>
-            </div>
-            <div className="text-right text-xs text-ink-muted">Project, tag, service, date</div>
-          </div>
-        </div>
-      </section>
+      </SettingsSection>
 
       <UsersPanel />
       <ErrorsPanel />

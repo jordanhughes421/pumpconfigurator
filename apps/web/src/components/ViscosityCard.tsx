@@ -19,20 +19,20 @@ export function ViscosityCard({ viscous, water, liquid, sg, viscosityCst }: {
     <tr className="border-t border-line">
       <td className="py-1 text-ink-muted">{label}</td>
       <td className="py-1 text-right tabular-nums text-ink-muted">{w}</td>
-      <td className="py-1 text-right tabular-nums text-ink">{l}</td>
+      <td className="py-1 text-right font-semibold tabular-nums text-ink">{l}</td>
     </tr>
   );
   return (
-    <div className="p-4 border border-line rounded-lg bg-white" data-testid="viscosity-card">
-      <h4 className="text-xs text-ink-muted font-medium mb-1">
+    <section className="p-4" data-testid="viscosity-card">
+      <h2 className="mb-1 text-base font-semibold text-ink">
         Viscosity correction <span className="text-ink-muted font-normal">(ANSI/HI 9.6.7)</span>
-      </h4>
-      <p className="text-xs text-ink-muted mb-2">
+      </h2>
+      <p className="mb-2 text-xs text-ink-muted">
         {u.fmt(viscosityCst, 'viscosity')}, SG {sg}. B = {viscous.b.toFixed(2)}: flow {'×'} {viscous.cQ.toFixed(3)},
         head at BEP {'×'} {viscous.cH.toFixed(3)}, efficiency {'×'} {viscous.cEta.toFixed(3)}.
       </p>
       {(water || liquid) && (
-        <table className="w-full text-xs">
+        <table className="w-full text-sm">
           <thead>
             <tr className="text-ink-muted">
               <th className="text-left font-normal pb-1">At duty</th>
@@ -51,7 +51,7 @@ export function ViscosityCard({ viscous, water, liquid, sg, viscosityCst }: {
       <p className="mt-2 text-xs text-ink-muted">
         Water power is at SG 1; the liquid's includes its specific gravity. NPSH required is the water value.
       </p>
-      {outside && <p className="mt-1 text-xs text-warn" role="alert">{viscous.note}</p>}
-    </div>
+      {outside && <p className="mt-1 text-sm text-warn" role="alert">{viscous.note}</p>}
+    </section>
   );
 }

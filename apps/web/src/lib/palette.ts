@@ -22,22 +22,30 @@ export const PALETTE = {
   bad: { DEFAULT: '#ab2a1f', soft: '#fbe7e3', line: '#e4a89f' },
 } as const;
 
-/** Lines and marks of the charts, on screen and in print. */
+/**
+ * Lines and marks of the charts, on screen and in print. A color means the same
+ * thing in every chart, and no two lines on one chart differ by color alone.
+ * Everything used for text keeps 4.5:1 on white and on the two bands.
+ */
 export const CHART = {
   head: '#1c5640',
-  efficiency: '#b4580c',
-  power: '#6d4a9c',
-  npsh: '#1b6a9e',
+  efficiency: '#a35a00',
+  power: '#86358f',
+  npsh: '#1874b8',
   system: '#566259',
   duty: '#c42d1c',
+  /** Readings from a test, as against a published or calculated curve */
+  test: '#16211c',
+  /** What a shop modification takes away or changes */
+  changed: '#a8326b',
   /** Curves shown beside the main one */
-  compare: ['#1c5640', '#b4580c', '#1b6a9e', '#6d4a9c', '#a03a68', '#6b6a12'],
-  water: '#1b6a9e',
+  compare: ['#1c5640', '#a35a00', '#1874b8', '#86358f', '#6b6a12', '#a8326b'],
+  water: '#1874b8',
   grid: '#e3e7e3',
   axis: '#87928a',
   label: '#566259',
   ink: '#16211c',
   other: '#87928a',
-  preferred: '#dcefdf',
-  allowable: '#faf0d3',
+  preferred: '#e4f3e7',
+  allowable: '#fbf4dd',
 } as const;

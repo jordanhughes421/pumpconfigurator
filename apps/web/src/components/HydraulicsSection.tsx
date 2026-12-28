@@ -4,7 +4,9 @@ import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { confirmDialog } from './ConfirmDialog';
 import { UnitInput } from './UnitInput';
 import { useUnits } from '../lib/units';
-import { humanize } from '../lib/labels';
+import { count, humanize } from '../lib/labels';
+import { Fold } from './Fold';
+import { ROW_ACTION, ROW_DELETE } from './catalog/fields';
 
 // Model setup: the model's impellers, its volutes (casings, diffusers), and which
 // pairs of them are valid. Each carries a pattern number and a part number.
@@ -77,10 +79,8 @@ interface CurveSetRow {
 const KIND_LABELS: Record<string, string> = { volute: 'Volute', casing: 'Casing', diffuser: 'Diffuser' };
 const STATUS_LABELS: Record<Hydraulic['status'], string> = { development: 'In development', released: 'Released', obsolete: 'Obsolete' };
 
-const field = 'bg-tone border border-line-strong rounded px-2 py-1 text-xs text-ink-soft w-full';
-const label = 'flex flex-col gap-0.5 text-xs text-ink-muted min-w-0';
-const smallButton = 'px-2 py-1 text-xs bg-tone rounded text-ink-soft hover:text-ink disabled:opacity-40';
-const primaryButton = 'px-3 py-1.5 text-xs font-medium rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-40';
+const field = 'field py-1.5';
+const label = 'min-w-0 text-xs font-medium text-ink-soft [&>:is(input,select)]:mt-1 [&>:is(input,select)]:font-normal';
 
 function describe(item: { pattern_number: string | null; part_number: string | null }, fallback: string) {
   return item.pattern_number || item.part_number || fallback;
@@ -93,6 +93,7 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
   const [borrowed, setBorrowed] = useState<{ impellers: Impeller[]; volutes: Volute[] }>({ impellers: [], volutes: [] });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const u = useUnits();
 
   const reload = useCallback(() => apiGet<HydraulicsData>(base).then(setData), [base]);
@@ -157,46 +158,127 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
     return v ? `${KIND_LABELS[v.kind] ?? 'Volute'} ${describe(v, '')}`.trim() : 'Removed volute';
   };
 
+  const noCastings = data.impellers.length === 0 || data.volutes.length === 0;
+  const trimText = (h: Hydraulic) => {
+    const lo = h.min_trim_mm == null ? null : u.val(h.min_trim_mm, 'length');
+    const hi = h.max_trim_mm == null ? null : u.val(h.max_trim_mm, 'length');
+    return lo && hi ? `trim ${lo} to ${hi}` : lo ? `trim from ${lo}` : hi ? `trim up to ${hi}` : 'no trim range';
+  };
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       {error && <p className="text-sm text-bad" role="alert">{error}</p>}
 
-      <section>
-        <h3 className="text-sm font-semibold text-ink mb-1">Impellers</h3>
-        <p className="text-xs text-ink-muted mb-3">The pattern number identifies the casting pattern. The part number is the machined part. One pattern can serve several part numbers.</p>
-        <ul className="space-y-2 mb-3">
+      <section className="pb-4">
+        <h2 className="text-lg font-semibold text-ink">Valid combinations</h2>
+        <p className="mb-4 mt-0.5 max-w-3xl text-sm text-ink-soft">
+          Which impeller runs in which volute, and how far it may be trimmed. Only released combinations are meant for quoting, and one is the default.
+        </p>
+        {data.hydraulics.length === 0 && (
+          <p className="mb-4 text-sm text-ink-soft">
+            {noCastings ? 'No combinations yet. Add an impeller and a volute below, then pair them here.' : 'No combinations yet. Pair the first impeller and volute here.'}
+          </p>
+        )}
+        <ul className={data.hydraulics.length > 0 ? 'card mb-5 divide-y divide-line' : ''}>
+          {data.hydraulics.map(h => (
+            <li key={h.id} className="text-sm">
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3">
+                <span className="min-w-0">
+                  <span className="font-medium text-ink">{h.code}{h.name && `, ${h.name}`}</span>
+                  {h.is_default && <span className="tag tag-brand ml-2">Default</span>}
+                  <span className="mt-0.5 block text-ink">{impellerName(h.impeller_id)} in {voluteName(h.volute_id)}</span>
+                  <span className="block text-ink-soft">
+                    {STATUS_LABELS[h.status]}, {trimText(h)}, {curveSets.some(c => c.hydraulic_id === h.id) ? `own curves for ${ownSizes(h.id)}` : "uses the size's catalog curves"}
+                    {h.configurations > 0 && `, used by ${h.configurations} configured pump${h.configurations === 1 ? '' : 's'}`}
+                  </span>
+                </span>
+                <span className="flex flex-wrap gap-5 sm:ml-auto">
+                  {!h.is_default && h.status !== 'obsolete' && (
+                    <button disabled={busy} className={ROW_ACTION} onClick={() => run(() => apiPut(`${base}/${h.id}`, { is_default: true }))}>Make default</button>
+                  )}
+                  <button className={ROW_ACTION} aria-expanded={editing === h.id} onClick={() => setEditing(editing === h.id ? null : h.id)}>{editing === h.id ? 'Close' : 'Edit'}</button>
+                  <button disabled={busy} className={ROW_DELETE}
+                    onClick={async () => {
+                      if (await confirmDialog(`Remove combination ${h.code} from this model? The impeller and volute themselves are kept.`, 'Remove')) {
+                        run(() => apiDelete(`${base}/${h.id}`));
+                      }
+                    }}>
+                    Remove
+                  </button>
+                </span>
+              </div>
+              {editing === h.id && (
+                <div className="grid grid-cols-2 items-end gap-x-4 gap-y-3 border-t border-line bg-ground p-4 md:grid-cols-[6rem_1fr_10rem_10rem_10rem]">
+                  <label className={label}>
+                    Code
+                    <input key={`c-${h.code}`} defaultValue={h.code} maxLength={20} disabled={busy} className={field}
+                      onBlur={e => { const v = e.target.value.trim(); if (v && v.toUpperCase() !== h.code) run(() => apiPut(`${base}/${h.id}`, { code: v })); else e.target.value = h.code; }} />
+                  </label>
+                  <label className={label}>
+                    Name
+                    <input key={`n-${h.name}`} defaultValue={h.name ?? ''} maxLength={100} disabled={busy} placeholder="e.g. Low flow" className={field}
+                      onBlur={e => { const v = e.target.value.trim(); if (v !== (h.name ?? '')) run(() => apiPut(`${base}/${h.id}`, { name: v || null })); }} />
+                  </label>
+                  <label className={label}>
+                    Min diameter ({u.label('length')})
+                    <input key={`mn-${h.min_trim_mm}-${u.system}`} type="number" step="any" defaultValue={u.plain(h.min_trim_mm, 'length')} disabled={busy} className={field}
+                      onBlur={e => { const v = typedLength(e.target.value, h.min_trim_mm); if (v !== h.min_trim_mm) run(() => apiPut(`${base}/${h.id}`, { min_trim_mm: v })); }} />
+                  </label>
+                  <label className={label}>
+                    Max diameter ({u.label('length')})
+                    <input key={`mx-${h.max_trim_mm}-${u.system}`} type="number" step="any" defaultValue={u.plain(h.max_trim_mm, 'length')} disabled={busy} className={field}
+                      onBlur={e => { const v = typedLength(e.target.value, h.max_trim_mm); if (v !== h.max_trim_mm) run(() => apiPut(`${base}/${h.id}`, { max_trim_mm: v })); }} />
+                  </label>
+                  <label className={label}>
+                    Status
+                    <select value={h.status} disabled={busy} className={field}
+                      onChange={e => run(() => apiPut(`${base}/${h.id}`, { status: e.target.value }))}>
+                      {Object.entries(STATUS_LABELS).map(([k, text]) => <option key={k} value={k}>{text}</option>)}
+                    </select>
+                  </label>
+                  <p className="col-span-full text-xs text-ink-muted">A change saves when you leave the field.</p>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+        <AddHydraulic data={data} busy={busy} impellerName={impellerName} voluteName={voluteName} run={action => run(action)} base={base} />
+      </section>
+
+      <Fold title="Impellers" note={count(data.impellers.length, 'impeller')} open={data.impellers.length === 0 ? true : undefined}>
+        <p className="mb-3 text-sm text-ink-soft">The pattern number is the casting pattern, the part number the machined part. One pattern can serve several part numbers.</p>
+        <ul className="mb-4 divide-y divide-line border-y border-line">
           {data.impellers.map(i => (
-            <li key={i.id} className="grid gap-x-3 gap-y-2 items-end grid-cols-2 md:grid-cols-[1fr_1fr_8rem_auto] border border-line rounded bg-white p-3">
+            <li key={i.id} className="grid grid-cols-2 items-end gap-x-4 gap-y-2 py-3 md:grid-cols-[1fr_1fr_8rem_7rem]">
               <label className={label}>
                 Pattern number
                 <input key={`pt-${i.pattern_number}`} defaultValue={i.pattern_number ?? ''} maxLength={50} disabled={busy} placeholder="e.g. D-5727"
-                  onBlur={saveOnBlur(`/api/geometry/impellers/${i.id}`, 'patternNumber', i.pattern_number)} className={`${field} tabular-nums`} />
+                  onBlur={saveOnBlur(`/api/geometry/impellers/${i.id}`, 'patternNumber', i.pattern_number)} className={field} />
               </label>
               <label className={label}>
                 Part number
                 <input key={`pn-${i.part_number}`} defaultValue={i.part_number ?? ''} maxLength={100} disabled={busy}
-                  onBlur={saveOnBlur(`/api/geometry/impellers/${i.id}`, 'partNumber', i.part_number)} className={`${field} tabular-nums`} />
+                  onBlur={saveOnBlur(`/api/geometry/impellers/${i.id}`, 'partNumber', i.part_number)} className={field} />
               </label>
               <div className={label}>
                 Full diameter
-                <span className="text-xs text-ink-soft py-1">{u.val(i.full_diameter_mm, 'length')}</span>
+                <span className="block py-1.5 text-sm font-normal text-ink">{u.val(i.full_diameter_mm, 'length')}</span>
               </div>
-              <Link to={`/geometry/impellers/${i.id}`} className={`${smallButton} text-center`}>Geometry</Link>
+              <Link to={`/geometry/impellers/${i.id}`} className="link py-1.5 text-sm md:text-right">Geometry</Link>
               <SharedNote item={i} what="impeller" />
             </li>
           ))}
-          {data.impellers.length === 0 && <li className="text-xs text-ink-muted">No impellers yet.</li>}
+          {data.impellers.length === 0 && <li className="py-3 text-sm text-ink-muted">No impellers yet.</li>}
         </ul>
         <AddImpeller modelId={modelId} busy={busy} defaultDiameter={data.model.max_impeller_mm} run={run} />
         <BorrowCasting kind="impeller" modelId={modelId} have={data.impellers.map(i => i.id)} onPick={borrow} />
-      </section>
+      </Fold>
 
-      <section>
-        <h3 className="text-sm font-semibold text-ink mb-1">Volutes, casings and diffusers</h3>
-        <p className="text-xs text-ink-muted mb-3">The stationary part the impeller runs in. Each has its own pattern number and part number.</p>
-        <ul className="space-y-2 mb-3">
+      <Fold title="Volutes, casings and diffusers" note={`${data.volutes.length} on this model`} open={data.volutes.length === 0 ? true : undefined}>
+        <p className="mb-3 text-sm text-ink-soft">The stationary part the impeller runs in.</p>
+        <ul className="mb-4 divide-y divide-line border-y border-line">
           {data.volutes.map(v => (
-            <li key={v.id} className="grid gap-x-3 gap-y-2 items-end grid-cols-2 md:grid-cols-[8rem_1fr_1fr_auto] border border-line rounded bg-white p-3">
+            <li key={v.id} className="grid grid-cols-2 items-end gap-x-4 gap-y-2 py-3 md:grid-cols-[8rem_1fr_1fr_7rem]">
               <label className={label}>
                 Kind
                 <select value={v.kind} disabled={busy} className={field}
@@ -207,120 +289,50 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
               <label className={label}>
                 Pattern number
                 <input key={`pt-${v.pattern_number}`} defaultValue={v.pattern_number ?? ''} maxLength={50} disabled={busy} placeholder="e.g. C02-166782"
-                  onBlur={saveOnBlur(`/api/geometry/volutes/${v.id}`, 'patternNumber', v.pattern_number)} className={`${field} tabular-nums`} />
+                  onBlur={saveOnBlur(`/api/geometry/volutes/${v.id}`, 'patternNumber', v.pattern_number)} className={field} />
               </label>
               <label className={label}>
                 Part number
                 <input key={`pn-${v.part_number}`} defaultValue={v.part_number ?? ''} maxLength={100} disabled={busy}
-                  onBlur={saveOnBlur(`/api/geometry/volutes/${v.id}`, 'partNumber', v.part_number)} className={`${field} tabular-nums`} />
+                  onBlur={saveOnBlur(`/api/geometry/volutes/${v.id}`, 'partNumber', v.part_number)} className={field} />
               </label>
-              <Link to={`/geometry/volutes/${v.id}`} className={`${smallButton} text-center`}>Geometry</Link>
+              <Link to={`/geometry/volutes/${v.id}`} className="link py-1.5 text-sm md:text-right">Geometry</Link>
               <SharedNote item={v} what={(KIND_LABELS[v.kind] ?? 'Volute').toLowerCase()} />
             </li>
           ))}
-          {data.volutes.length === 0 && <li className="text-xs text-ink-muted">No volutes, casings or diffusers yet.</li>}
+          {data.volutes.length === 0 && <li className="py-3 text-sm text-ink-muted">No volutes, casings or diffusers yet.</li>}
         </ul>
         <AddVolute modelId={modelId} busy={busy} run={run} />
         <BorrowCasting kind="volute" modelId={modelId} have={data.volutes.map(v => v.id)} onPick={borrow} />
-      </section>
+      </Fold>
 
-      <section>
-        <h3 className="text-sm font-semibold text-ink mb-1">Valid combinations</h3>
-        <p className="text-xs text-ink-muted mb-3">
-          Which impeller runs in which volute on this model. Each combination has its own trim range. Only released
-          combinations are meant for quoting, and one is the default.
-        </p>
-        <ul className="space-y-2 mb-3">
-          {data.hydraulics.map(h => (
-            <li key={h.id} className={`border border-line rounded bg-white p-3 ${h.status === 'obsolete' ? 'opacity-60' : ''}`}>
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-2">
-                <span className="text-sm tabular-nums text-ink">{h.code}</span>
-                <span className="text-xs text-ink-soft">{impellerName(h.impeller_id)} <span className="text-ink-muted">in</span> {voluteName(h.volute_id)}</span>
-                {h.is_default && <span className="text-xs px-1.5 py-0.5 rounded bg-brand-soft text-brand">Default</span>}
-                {h.configurations > 0 && <span className="text-xs text-ink-muted">used by {h.configurations} configured pump{h.configurations === 1 ? '' : 's'}</span>}
-                {curveSets.some(c => c.hydraulic_id === h.id)
-                  ? <span className="text-xs text-ok">own curves for {ownSizes(h.id)}</span>
-                  : <span className="text-xs text-ink-muted">uses the size's catalog curves</span>}
-              </div>
-              <div className="grid gap-x-3 gap-y-2 items-end grid-cols-2 md:grid-cols-[6rem_1fr_7rem_7rem_9rem_auto]">
-                <label className={label}>
-                  Code
-                  <input key={`c-${h.code}`} defaultValue={h.code} maxLength={20} disabled={busy} className={`${field} tabular-nums`}
-                    onBlur={e => { const v = e.target.value.trim(); if (v && v.toUpperCase() !== h.code) run(() => apiPut(`${base}/${h.id}`, { code: v })); else e.target.value = h.code; }} />
-                </label>
-                <label className={label}>
-                  Name
-                  <input key={`n-${h.name}`} defaultValue={h.name ?? ''} maxLength={100} disabled={busy} placeholder="e.g. Low flow" className={field}
-                    onBlur={e => { const v = e.target.value.trim(); if (v !== (h.name ?? '')) run(() => apiPut(`${base}/${h.id}`, { name: v || null })); }} />
-                </label>
-                <label className={label}>
-                  Min diameter ({u.label('length')})
-                  <input key={`mn-${h.min_trim_mm}-${u.system}`} type="number" step="any" defaultValue={u.plain(h.min_trim_mm, 'length')} disabled={busy} className={field}
-                    onBlur={e => { const v = typedLength(e.target.value, h.min_trim_mm); if (v !== h.min_trim_mm) run(() => apiPut(`${base}/${h.id}`, { min_trim_mm: v })); }} />
-                </label>
-                <label className={label}>
-                  Max diameter ({u.label('length')})
-                  <input key={`mx-${h.max_trim_mm}-${u.system}`} type="number" step="any" defaultValue={u.plain(h.max_trim_mm, 'length')} disabled={busy} className={field}
-                    onBlur={e => { const v = typedLength(e.target.value, h.max_trim_mm); if (v !== h.max_trim_mm) run(() => apiPut(`${base}/${h.id}`, { max_trim_mm: v })); }} />
-                </label>
-                <label className={label}>
-                  Status
-                  <select value={h.status} disabled={busy} className={field}
-                    onChange={e => run(() => apiPut(`${base}/${h.id}`, { status: e.target.value }))}>
-                    {Object.entries(STATUS_LABELS).map(([k, text]) => <option key={k} value={k}>{text}</option>)}
-                  </select>
-                </label>
-                <div className="col-span-2 md:col-span-1 flex gap-1">
-                  <button disabled={busy || h.is_default || h.status === 'obsolete'} className={smallButton}
-                    onClick={() => run(() => apiPut(`${base}/${h.id}`, { is_default: true }))}>
-                    Make default
-                  </button>
-                  <button disabled={busy} className={`${smallButton} text-bad hover:text-bad`}
-                    onClick={async () => {
-                      if (await confirmDialog(`Remove combination ${h.code} from this model? The impeller and volute themselves are kept.`, 'Remove')) {
-                        run(() => apiDelete(`${base}/${h.id}`));
-                      }
-                    }}>
-                    Remove
-                  </button>
-                </div>
-              </div>
-            </li>
-          ))}
-          {data.hydraulics.length === 0 && <li className="text-xs text-ink-muted">No combinations yet. Add an impeller and a volute above, then pair them here.</li>}
-        </ul>
-        <AddHydraulic data={data} busy={busy} impellerName={impellerName} voluteName={voluteName} run={action => run(action)} base={base} />
-      </section>
-
-      <section>
-        <h3 className="text-sm font-semibold text-ink mb-1">Performance curves</h3>
-        <p className="text-xs text-ink-muted mb-3 max-w-3xl">
-          Tie each set of curves to the combination it was tested or calculated for. A pump with that combination is then
-          selected, drawn and printed on those curves. A combination without curves of its own uses the size's catalog
-          curves, the ones that belong to no combination, and the configurator says so. Curves are drawn and edited
-          under <Link to="/catalog?tab=pumps" className="text-brand hover:text-brand-dark underline">Catalog, Pumps</Link>.
+      <Fold title="Performance curves" note="Which combination each set of curves belongs to">
+        <p className="mb-3 max-w-3xl text-sm text-ink-soft">
+          Tie a set of curves to the combination it was tested or calculated for, and pumps with that combination use it.
+          A combination without curves of its own uses the size's catalog curves, and the configurator says so. Curves are
+          drawn and edited under <Link to="/catalog?tab=pumps" className="link">Catalog, Pumps</Link>.
         </p>
         {curveSets.length === 0 ? (
-          <p className="text-xs text-ink-muted">The sizes of this model have no curves yet.</p>
+          <p className="text-sm text-ink-muted">The sizes of this model have no curves yet.</p>
         ) : (
-          <div className="overflow-x-auto border border-line rounded">
-            <table className="w-full text-left text-xs min-w-[560px]">
+          <div className="overflow-x-auto border-y border-line">
+            <table className="w-full min-w-[640px] text-left text-sm">
               <thead>
-                <tr className="text-ink-muted border-b border-line bg-white">
+                <tr className="border-b border-line text-xs text-ink-muted">
                   <th scope="col" className="px-3 py-2 font-medium">Size</th>
                   <th scope="col" className="px-3 py-2 font-medium text-right">Impeller</th>
                   <th scope="col" className="px-3 py-2 font-medium text-right">Speed</th>
                   <th scope="col" className="px-3 py-2 font-medium">Source</th>
-                  <th scope="col" className="px-3 py-2 font-medium w-64">Belongs to</th>
+                  <th scope="col" className="px-3 py-2 font-medium w-72">Belongs to</th>
                 </tr>
               </thead>
               <tbody>
                 {curveSets.map(c => (
-                  <tr key={c.id} className="border-b border-ink last:border-0">
-                    <td className="px-3 py-1.5 text-ink-soft">{c.size}</td>
+                  <tr key={c.id} className="border-b border-line last:border-0">
+                    <td className="px-3 py-1.5 font-medium text-ink">{c.size}</td>
                     <td className="px-3 py-1.5 text-right text-ink-soft tabular-nums">{u.fmt(c.impeller_diameter_mm, 'length')}</td>
                     <td className="px-3 py-1.5 text-right text-ink-soft tabular-nums">{c.speed_rpm} rpm</td>
-                    <td className="px-3 py-1.5 text-ink-muted">
+                    <td className="px-3 py-1.5 text-ink-soft">
                       {humanize(c.source)}{c.is_reference ? ', reference' : ''}
                       {!c.complete && <span className="text-warn" title="Head, efficiency, power and NPSHr are all needed before a pump can use these curves">, incomplete</span>}
                     </td>
@@ -338,7 +350,7 @@ export function HydraulicsSection({ modelId }: { modelId: string }) {
             </table>
           </div>
         )}
-      </section>
+      </Fold>
     </div>
   );
 }
@@ -349,11 +361,11 @@ function SharedNote({ item, what }: { item: Impeller | Volute; what: string }) {
   const users = item.used_by_models ?? [];
   if (!owner && users.length === 0) return null;
   const link = (m: ModelRef) => m.id
-    ? <Link key={m.id} to={`/catalog/models/${m.id}?tab=hydraulics`} className="tabular-nums underline hover:text-ink">{m.model_code}</Link>
+    ? <Link key={m.id} to={`/catalog/models/${m.id}?tab=hydraulics`} className="tabular-nums link">{m.model_code}</Link>
     : <span key={m.model_code} className="tabular-nums">{m.model_code}</span>;
   const alsoUsed = users.filter(m => m.id !== owner?.id);
   return (
-    <p className="col-span-full text-xs text-brand">
+    <p className="col-span-full text-xs text-ink">
       {owner && <>Shared {what} of model {link(owner)}. </>}
       {alsoUsed.length > 0 && <>Also used by {alsoUsed.map((m, n) => <span key={m.id}>{n > 0 ? ', ' : ''}{link(m)}</span>)}. </>}
       <span className="text-ink-muted">
@@ -386,35 +398,35 @@ function BorrowCasting({ kind, modelId, have, onPick }: { kind: 'impeller' | 'vo
 
   if (!open) {
     return (
-      <button onClick={() => setOpen(true)} className="mt-2 text-xs text-ink-muted hover:text-ink-soft underline">
+      <button onClick={() => setOpen(true)} className="link mt-3 text-sm">
         Use {article} {noun} of another model
       </button>
     );
   }
   const results = (found ?? []).filter(f => !have.includes(f.id));
   return (
-    <div className="mt-3 border border-line rounded bg-white p-3 text-xs">
+    <div className="mt-4 rounded bg-ground p-4 text-sm">
       <label className={label}>
         Find {article} {noun} of another model by pattern number or part number
-        <input autoFocus value={query} onChange={e => setQuery(e.target.value)} className={`${field} max-w-sm tabular-nums`} />
+        <input autoFocus value={query} onChange={e => setQuery(e.target.value)} className={`${field} block max-w-sm`} />
       </label>
       {found && results.length === 0 && <p className="text-ink-muted mt-2">Nothing on another model matches.</p>}
       {results.length > 0 && (
-        <ul className="mt-2 divide-y divide-line border border-line rounded">
+        <ul className="mt-3 divide-y divide-line border-y border-line">
           {results.map(f => (
-            <li key={f.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1.5">
+            <li key={f.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
               <span className="tabular-nums text-ink">{f.pattern_number || f.part_number}</span>
               {f.pattern_number && f.part_number && <span className="text-ink-muted">part <span className="tabular-nums">{f.part_number}</span></span>}
               <span className="text-ink-muted">
                 {kind === 'volute' ? `${KIND_LABELS[f.kind] ?? 'Volute'}, ` : ''}model <span className="tabular-nums">{f.model_code ?? 'none'}</span>
                 {f.full_diameter_mm ? `, ${u.val(f.full_diameter_mm, 'length')}` : ''}
               </span>
-              <button onClick={() => { onPick(f); setQuery(''); setOpen(false); }} className={`${primaryButton} ml-auto`}>Use on this model</button>
+              <button onClick={() => { onPick(f); setQuery(''); setOpen(false); }} className="btn btn-sm ml-auto">Use on this model</button>
             </li>
           ))}
         </ul>
       )}
-      <button onClick={() => { setOpen(false); setQuery(''); }} className="mt-2 text-ink-muted hover:text-ink-soft">Cancel</button>
+      <button onClick={() => { setOpen(false); setQuery(''); }} className="link mt-3">Cancel</button>
     </div>
   );
 }
@@ -440,14 +452,14 @@ function AddImpeller({ modelId, busy, defaultDiameter, run }: { modelId: string;
       }}
     >
       <label className={label}>New impeller: pattern number
-        <input value={pattern} onChange={e => setPattern(e.target.value)} maxLength={50} className={`${field} tabular-nums`} />
+        <input value={pattern} onChange={e => setPattern(e.target.value)} maxLength={50} className={field} />
       </label>
       <label className={label}>Part number
-        <input value={part} onChange={e => setPart(e.target.value)} maxLength={100} className={`${field} tabular-nums`} />
+        <input value={part} onChange={e => setPart(e.target.value)} maxLength={100} className={field} />
       </label>
       <UnitInput label="Full diameter" q="length" value={diameter} onChange={setDiameter}
-        className={field} wrapperClassName={label} labelClassName="" />
-      <button type="submit" disabled={busy || !ok} className={primaryButton}>Add impeller</button>
+        className={field} wrapperClassName={label} labelClassName="block" />
+      <button type="submit" disabled={busy || !ok} className="btn py-1.5">Add impeller</button>
     </form>
   );
 }
@@ -475,12 +487,12 @@ function AddVolute({ modelId, busy, run }: { modelId: string; busy: boolean; run
         </select>
       </label>
       <label className={label}>Pattern number
-        <input value={pattern} onChange={e => setPattern(e.target.value)} maxLength={50} className={`${field} tabular-nums`} />
+        <input value={pattern} onChange={e => setPattern(e.target.value)} maxLength={50} className={field} />
       </label>
       <label className={label}>Part number
-        <input value={part} onChange={e => setPart(e.target.value)} maxLength={100} className={`${field} tabular-nums`} />
+        <input value={part} onChange={e => setPart(e.target.value)} maxLength={100} className={field} />
       </label>
-      <button type="submit" disabled={busy || !ok} className={primaryButton}>Add</button>
+      <button type="submit" disabled={busy || !ok} className="btn py-1.5">Add</button>
     </form>
   );
 }
@@ -507,7 +519,7 @@ function AddHydraulic({
 
   return (
     <form
-      className="grid gap-x-3 gap-y-2 items-end grid-cols-1 sm:grid-cols-[1fr_1fr_auto]"
+      className="grid max-w-4xl gap-x-4 gap-y-2 items-end grid-cols-1 sm:grid-cols-[1fr_1fr_auto]"
       onSubmit={e => { e.preventDefault(); if (!exists) run(() => apiPost(base, { impeller_id: imp, volute_id: vol })); }}
     >
       <label className={label}>New combination: impeller
@@ -520,7 +532,7 @@ function AddHydraulic({
           {data.volutes.map(v => <option key={v.id} value={v.id}>{voluteName(v.id)}</option>)}
         </select>
       </label>
-      <button type="submit" disabled={busy || exists} className={primaryButton}>{exists ? 'Already paired' : 'Add combination'}</button>
+      <button type="submit" disabled={busy || exists} className="btn btn-primary py-1.5">{exists ? 'Already paired' : 'Add combination'}</button>
     </form>
   );
 }

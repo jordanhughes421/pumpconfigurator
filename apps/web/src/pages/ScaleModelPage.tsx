@@ -56,8 +56,8 @@ interface Plan {
   model_code_taken: boolean;
 }
 
-const INPUT = 'w-full px-3 py-1.5 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand';
-const LABEL = 'text-xs text-ink-muted mb-1 block';
+const INPUT = 'field';
+const LABEL = 'field-label';
 
 /** "×1.25" with no trailing zeros. */
 export function factorText(k: number | null | undefined): string {
@@ -162,19 +162,17 @@ export function ScaleModelPage() {
     <div className="space-y-6">
       <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, { label: source.model_code, to: `/geometry/models/${source.id}` }, { label: 'Scale to a new size' }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold text-ink">Scale to a new size</h1>
+        <h1 className="text-2xl font-bold text-ink">Scale to a new size</h1>
       </div>
-      <p className="text-sm text-ink-muted max-w-3xl">
-        Makes a new model from <span className="tabular-nums text-ink-soft">{source.model_code}</span> by the similarity laws:
-        every length is multiplied by the size factor, and the curves follow the new size and speed.
-        The new model keeps a link to this one. Nothing here changes {source.model_code} itself.
+      <p className="!mt-1 max-w-3xl text-sm text-ink-muted">
+        Makes a new model from <span className="font-medium text-ink">{source.model_code}</span> by the similarity laws. {source.model_code} itself does not change.
       </p>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] items-start">
         {/* Inputs */}
-        <div className="space-y-4">
-          <div className="p-4 border border-line rounded-lg bg-white space-y-3">
-            <h3 className="text-sm font-medium text-ink-soft">New size</h3>
+        <div className="card divide-y divide-line lg:sticky lg:top-4">
+          <div className="space-y-3 p-4 sm:p-5">
+            <h2 className="text-base font-semibold text-ink">New size</h2>
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
                 <span className={LABEL}>Size factor</span>
@@ -208,8 +206,8 @@ export function ScaleModelPage() {
             </label>
           </div>
 
-          <div className="p-4 border border-line rounded-lg bg-white space-y-3">
-            <h3 className="text-sm font-medium text-ink-soft">Size it from a target duty</h3>
+          <div className="space-y-3 p-4 sm:p-5">
+            <h2 className="text-base font-semibold text-ink">Size it from a target duty</h2>
             <div className="grid grid-cols-2 gap-3">
               <UnitInput label="Target flow" q="flow" value={targetFlow} onChange={setTargetFlow} />
               <UnitInput label="Target head" q="head" value={targetHead} onChange={setTargetHead} />
@@ -221,7 +219,7 @@ export function ScaleModelPage() {
                   Best efficiency is then at {u.fmt(duty.flowM3h, 'flow')}, {duty.flowPctOfTarget.toFixed(0)}% of the target flow.
                 </p>
                 <button type="button" onClick={() => setFactor(String(Number(duty.sizeFactor.toFixed(3))))}
-                  className="text-xs px-3 py-1.5 border border-line-strong text-ink-soft rounded hover:bg-tone">
+                  className="btn">
                   Use {duty.sizeFactor.toFixed(3)}
                 </button>
                 {Math.abs(duty.flowPctOfTarget - 100) > 10 && (
@@ -243,14 +241,14 @@ export function ScaleModelPage() {
 
         {/* Preview */}
         <div className="space-y-4 min-w-0">
-          {planError && <p className="p-3 border border-warn-line bg-warn-soft rounded text-sm text-warn">{planError}</p>}
+          {planError && <p className="rounded bg-warn-soft p-3 text-sm text-warn">{planError}</p>}
           {plan && (
             <>
-              <div className="p-4 border border-line rounded-lg bg-white">
+              <div className="card p-4 sm:p-5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-                  <h3 className="text-sm font-medium text-ink-soft">
+                  <h2 className="text-base font-semibold text-ink">
                     Result: <span className="tabular-nums text-ink">{plan.model.model_code}</span>
-                  </h3>
+                  </h2>
                   <span className="text-xs text-ink-muted">{scalingText(plan.size_factor, plan.speed_ratio)}</span>
                 </div>
                 {source.max_impeller_mm != null && (
@@ -259,7 +257,7 @@ export function ScaleModelPage() {
                     to={{ code: plan.model.model_code, d2Mm: plan.model.max_impeller_mm, speedRpm: plan.model.rated_speed_rpm }}
                   />
                 )}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+                <div className="mx-auto grid max-w-3xl grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
                   <Tile label="Flow" value={<Factor k={plan.ratios.flow} />} />
                   <Tile label="Head and NPSHr" value={<Factor k={plan.ratios.head} />} />
                   <Tile label="Power" value={<Factor k={plan.ratios.power} />} />
@@ -269,18 +267,18 @@ export function ScaleModelPage() {
                   <p className="mt-3 text-sm text-warn">This model code is already used in {source.family_name}. Enter another one.</p>
                 )}
                 {plan.warnings.map(w => (
-                  <p key={w} className="mt-3 text-sm text-warn border-l-2 border-warn-line pl-3">{w}</p>
+                  <p key={w} className="mt-3 text-sm rounded bg-warn-soft px-3 py-2 text-warn">{w}</p>
                 ))}
               </div>
 
               {plan.sizes.length > 0 && (
-                <div className="p-4 border border-line rounded-lg bg-white">
-                  <h3 className="text-sm font-medium text-ink-soft mb-3">Best efficiency point, before and after</h3>
+                <div className="card p-4 sm:p-5">
+                  <h2 className="text-base font-semibold text-ink mb-3">Best efficiency point, before and after</h2>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table role="table" className="stack-table w-full text-sm">
                       <thead>
                         <tr className="text-xs text-ink-muted text-left">
-                          <th className="font-normal py-1 pr-3">Size</th>
+                          <th className="font-normal py-1 pl-2 pr-3">Size</th>
                           <Th q="length" label="Impeller" />
                           <th className="font-normal py-1 px-3 text-right">Speed (rpm)</th>
                           <Th q="flow" label="Flow" />
@@ -290,48 +288,48 @@ export function ScaleModelPage() {
                           <Th q="head" label="NPSHr" />
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody role="rowgroup">
                         {plan.sizes.map((s, i) => (
-                          <tr key={s.source_id}
+                          <tr key={s.source_id} role="row"
                             onClick={() => setSizeIndex(i)}
-                            className={`border-t border-line cursor-pointer ${size === s ? 'bg-tone/50' : 'hover:bg-tone/30'}`}>
-                            <td className="py-2 pr-3">
+                            className={`border-t border-line cursor-pointer ${size === s ? 'bg-brand-soft' : 'hover:bg-ground'}`}>
+                            <td role="cell" className="py-2 pl-2 pr-3">
                               <button type="button" onClick={() => setSizeIndex(i)} aria-pressed={size === s} className="text-left">
-                                <span className="block tabular-nums text-ink">{s.size_designation}</span>
+                                <span className="block font-medium text-ink">{s.size_designation}</span>
                                 <span className="block text-xs text-ink-muted tabular-nums">from {s.source_designation}</span>
                               </button>
                             </td>
-                            <Pair a={u.plain(s.source_impeller_diameter_mm, 'length')} b={u.plain(s.impeller_diameter_mm, 'length')} />
-                            <Pair a={String(s.source_speed_rpm)} b={String(s.speed_rpm)} />
-                            <Pair a={u.num(s.source_rated.flowM3h, 'flow')} b={u.num(s.rated.flowM3h, 'flow')} />
-                            <Pair a={u.num(s.source_rated.headM, 'head')} b={u.num(s.rated.headM, 'head')} />
-                            <Pair a={pct(s.source_rated.efficiencyPct)} b={pct(s.rated.efficiencyPct)} />
-                            <Pair a={u.num(s.source_rated.powerKw, 'power')} b={u.num(s.rated.powerKw, 'power')} />
-                            <Pair a={u.num(s.source_rated.npshrM, 'head')} b={u.num(s.rated.npshrM, 'head')} />
+                            <Pair label={`Impeller (${u.label('length')})`} a={u.plain(s.source_impeller_diameter_mm, 'length')} b={u.plain(s.impeller_diameter_mm, 'length')} />
+                            <Pair label={'Speed (rpm)'} a={String(s.source_speed_rpm)} b={String(s.speed_rpm)} />
+                            <Pair label={`Flow (${u.label('flow')})`} a={u.num(s.source_rated.flowM3h, 'flow')} b={u.num(s.rated.flowM3h, 'flow')} />
+                            <Pair label={`Head (${u.label('head')})`} a={u.num(s.source_rated.headM, 'head')} b={u.num(s.rated.headM, 'head')} />
+                            <Pair label={'Efficiency (%)'} a={pct(s.source_rated.efficiencyPct)} b={pct(s.rated.efficiencyPct)} />
+                            <Pair label={`Power (${u.label('power')})`} a={u.num(s.source_rated.powerKw, 'power')} b={u.num(s.rated.powerKw, 'power')} />
+                            <Pair label={`NPSHr (${u.label('head')})`} a={u.num(s.source_rated.npshrM, 'head')} b={u.num(s.rated.npshrM, 'head')} />
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                  <p className="text-xs text-ink-muted mt-2">Top value: {source.model_code}. Bottom value: {plan.model.model_code}.</p>
+                  <p className="mt-2 text-xs text-ink-muted max-sm:hidden">Top value: {source.model_code}. Bottom value: {plan.model.model_code}.</p>
                 </div>
               )}
 
               {size && curveSet && curveSet.curves.length > 0 && (
-                <div className="grid gap-4 xl:grid-cols-2">
-                  <div className="p-4 border border-line rounded-lg bg-white min-w-0">
-                    <h3 className="text-sm font-medium text-ink-soft mb-2">Tested: <span className="tabular-nums">{size.source_designation}</span></h3>
+                <div className="card grid gap-8 p-4 sm:p-5 xl:grid-cols-2">
+                  <div className="min-w-0">
+                    <h2 className="text-base font-semibold text-ink mb-2">Tested: <span className="tabular-nums">{size.source_designation}</span></h2>
                     <CurveSetPreview curves={curveSet.source_curves} />
                   </div>
-                  <div className="p-4 border border-brand-line rounded-lg bg-white min-w-0">
-                    <h3 className="text-sm font-medium text-ink-soft mb-2">Scaled: <span className="tabular-nums">{size.size_designation}</span></h3>
+                  <div className="min-w-0">
+                    <h2 className="text-base font-semibold text-ink mb-2">Scaled: <span className="tabular-nums">{size.size_designation}</span></h2>
                     <CurveSetPreview curves={curveSet.curves} />
                   </div>
                 </div>
               )}
 
-              <div className="p-4 border border-line rounded-lg bg-white">
-                <h3 className="text-sm font-medium text-ink-soft mb-3">What will be created</h3>
+              <div className="card p-4 sm:p-5">
+                <h2 className="text-base font-semibold text-ink mb-3">What will be created</h2>
                 <ul className="text-sm text-ink-soft space-y-1.5">
                   <li>Model <span className="tabular-nums text-ink">{plan.model.model_code}</span> in {source.family_name}, impeller {u.plain(plan.model.min_impeller_mm, 'length')} to {u.val(plan.model.max_impeller_mm, 'length')}, {plan.model.rated_speed_rpm} rpm
                     {plan.model.suction_size_mm != null && plan.model.discharge_size_mm != null && <>, nozzles DN {plan.model.suction_size_mm} / DN {plan.model.discharge_size_mm}</>}
@@ -353,7 +351,7 @@ export function ScaleModelPage() {
                 </p>
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   <button type="button" onClick={create} disabled={saving || plan.model_code_taken}
-                    className="px-4 py-2 bg-brand text-white text-sm font-medium rounded hover:bg-brand-dark disabled:opacity-50 disabled:cursor-not-allowed">
+                    className="btn btn-primary">
                     {saving ? 'Creating...' : 'Create scaled model'}
                   </button>
                   <span className="text-xs text-ink-muted">Predicted by similarity. Confirm by test before releasing.</span>
@@ -383,9 +381,9 @@ function Factor({ k }: { k: number }) {
 
 function Tile({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="p-3 rounded bg-ground border border-line">
-      <div className="text-lg tabular-nums text-ink">{value}</div>
+    <div>
       <div className="text-xs text-ink-muted">{label}</div>
+      <div className="text-lg font-semibold tabular-nums text-ink">{value}</div>
     </div>
   );
 }
@@ -395,11 +393,12 @@ function Th({ q, label }: { q: Quantity; label: string }) {
   return <th className="font-normal py-1 px-3 text-right whitespace-nowrap">{label} ({u.label(q)})</th>;
 }
 
-function Pair({ a, b }: { a: string; b: string }) {
+function Pair({ label, a, b }: { label: string; a: string; b: string }) {
   return (
-    <td className="py-2 px-3 text-right tabular-nums whitespace-nowrap">
-      <span className="block text-ink-muted">{a || '--'}</span>
-      <span className="block text-ink">{b || '--'}</span>
+    <td role="cell" data-label={label} className="py-2 px-3 text-right tabular-nums whitespace-nowrap">
+      <span className="text-ink-muted sm:block">{a || '--'}</span>
+      <span className="text-ink-muted sm:hidden"> to </span>
+      <span className="font-medium text-ink sm:block">{b || '--'}</span>
     </td>
   );
 }

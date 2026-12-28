@@ -3,6 +3,9 @@ import { Breadcrumbs } from '../components/Breadcrumbs';
 import * as d3 from 'd3';
 import { useGeometryStore } from '../stores/geometryStore';
 import { useUnits, type Quantity, type UnitFormat } from '../lib/units';
+import { CHART } from '../lib/palette';
+import { gridLines, styleAxis } from '../lib/chartStyle';
+import { Fold } from '../components/Fold';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 interface Field { value: string; label: string; q?: Quantity }
@@ -31,7 +34,7 @@ const TARGETS: Field[] = [
 const fieldLabel = (f: Field | undefined, fallback: string, u: UnitFormat) =>
   f ? (f.q ? `${f.label} (${u.label(f.q)})` : f.label) : fallback;
 
-const MARGIN = { top: 20, right: 20, bottom: 50, left: 60 };
+const MARGIN = { top: 34, right: 12, bottom: 48, left: 44 };
 
 export function CorrelationsPage() {
   useDocumentTitle('Correlations');
@@ -83,7 +86,7 @@ export function CorrelationsPage() {
     if (correlation.points.length < 2) {
       g.append('text')
         .attr('x', innerW / 2).attr('y', innerH / 2)
-        .attr('text-anchor', 'middle').attr('fill', '#9a9aa4')
+        .attr('text-anchor', 'middle').attr('fill', CHART.label).attr('font-size', 14)
         .text('Not enough data points for correlation');
       return;
     }
@@ -100,41 +103,17 @@ export function CorrelationsPage() {
       .domain([yExt[0] - yPad, yExt[1] + yPad])
       .range([innerH, 0]);
 
-    // Grid
-    g.append('g').attr('class', 'grid')
-      .selectAll('line')
-      .data(yScale.ticks(6))
-      .join('line')
-      .attr('x1', 0).attr('x2', innerW)
-      .attr('y1', d => yScale(d)).attr('y2', d => yScale(d))
-      .attr('stroke', '#27272a').attr('stroke-dasharray', '2,2');
+    const xTicks = Math.max(3, Math.min(8, Math.floor(innerW / 60)));
+    gridLines(g, 'y', yScale, 6, innerW);
+    gridLines(g, 'x', xScale, xTicks, innerH);
+    g.append('g').attr('transform', `translate(0,${innerH})`)
+      .call(d3.axisBottom(xScale).ticks(xTicks).tickSize(4).tickSizeOuter(0)).call(s => styleAxis(s));
+    g.append('g').call(d3.axisLeft(yScale).ticks(6).tickSize(0).tickPadding(8)).call(s => styleAxis(s, { line: false }));
 
-    // Axes
-    g.append('g')
-      .attr('transform', `translate(0,${innerH})`)
-      .call(d3.axisBottom(xScale).ticks(Math.max(3, Math.min(8, Math.floor(innerW / 60)))))
-      .call(g => g.selectAll('text').attr('fill', '#a1a1aa').attr('font-size', '11px'))
-      .call(g => g.selectAll('line,path').attr('stroke', '#3f3f46'));
-
-    g.append('g')
-      .call(d3.axisLeft(yScale).ticks(6))
-      .call(g => g.selectAll('text').attr('fill', '#a1a1aa').attr('font-size', '11px'))
-      .call(g => g.selectAll('line,path').attr('stroke', '#3f3f46'));
-
-    // Axis labels
-    const featureLabel = fieldLabel(FEATURES.find(f => f.value === correlation.feature), correlation.feature, u);
-    const targetLabel = fieldLabel(TARGETS.find(t => t.value === correlation.target), correlation.target, u);
-
-    g.append('text')
-      .attr('x', innerW / 2).attr('y', innerH + 40)
-      .attr('text-anchor', 'middle').attr('fill', '#a1a1aa').attr('font-size', '12px')
-      .text(featureLabel);
-
-    g.append('text')
-      .attr('transform', 'rotate(-90)')
-      .attr('x', -innerH / 2).attr('y', -45)
-      .attr('text-anchor', 'middle').attr('fill', '#a1a1aa').attr('font-size', '12px')
-      .text(targetLabel);
+    const title = (text: string, x: number, y: number, anchor: string) => g.append('text').attr('x', x).attr('y', y)
+      .attr('text-anchor', anchor).attr('fill', CHART.ink).attr('font-size', 13).attr('font-weight', 600).text(text);
+    title(fieldLabel(TARGETS.find(t => t.value === correlation.target), correlation.target, u), -MARGIN.left, -18, 'start');
+    title(fieldLabel(FEATURES.find(f => f.value === correlation.feature), correlation.feature, u), innerW / 2, innerH + 40, 'middle');
 
     // Regression line
     const { slope, intercept } = correlation.regression;
@@ -147,8 +126,7 @@ export function CorrelationsPage() {
     g.append('line')
       .attr('x1', xScale(regLine[0].x)).attr('y1', yScale(regLine[0].y))
       .attr('x2', xScale(regLine[1].x)).attr('y2', yScale(regLine[1].y))
-      .attr('stroke', '#ef4444').attr('stroke-width', 2).attr('stroke-dasharray', '6,3')
-      .attr('opacity', 0.8);
+      .attr('stroke', CHART.system).attr('stroke-width', 2).attr('stroke-dasharray', '7,4');
 
     // Data points
     g.selectAll('circle')
@@ -157,23 +135,9 @@ export function CorrelationsPage() {
       .attr('cx', d => xScale(d.x))
       .attr('cy', d => yScale(d.y))
       .attr('r', 6)
-      .attr('fill', '#3b82f6')
-      .attr('stroke', '#1d4ed8')
-      .attr('stroke-width', 1.5)
-      .attr('opacity', 0.9);
-
-    // R² annotation
-    g.append('text')
-      .attr('x', innerW - 5).attr('y', 15)
-      .attr('text-anchor', 'end').attr('fill', '#ef4444').attr('font-size', '13px').attr('font-weight', 'bold')
-      .text(`R\u00B2 = ${correlation.regression.r_squared.toFixed(4)}`);
-
-    // The equation is repeated in the stat cards below; on a narrow chart it
-    // would sit on top of the data, so only draw it when there is room.
-    if (innerW >= 420) g.append('text')
-      .attr('x', innerW - 5).attr('y', 32)
-      .attr('text-anchor', 'end').attr('fill', '#9a9aa4').attr('font-size', '11px')
-      .text(`n = ${correlation.n}  |  y = ${slope.toFixed(2)}x + ${intercept.toFixed(2)}`);
+      .attr('fill', CHART.head)
+      .attr('stroke', '#fff')
+      .attr('stroke-width', 2);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [correlation, u.system]);
 
@@ -188,71 +152,73 @@ export function CorrelationsPage() {
     <div className="space-y-6">
       <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, { label: 'Correlations' }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold text-ink">Correlation Analysis</h1>
+        <h1 className="text-2xl font-bold text-ink">Correlation Analysis</h1>
       </div>
 
       {/* Controls */}
       <div className="flex gap-4 items-end flex-wrap">
-        <div>
-          <label className="block text-xs text-ink-muted mb-1">Feature (X-axis)</label>
+        <label className="block w-56 max-sm:w-full">
+          <span className="field-label">Feature (X-axis)</span>
           <select
             value={feature}
             onChange={e => setFeature(e.target.value)}
-            className="bg-white text-ink-soft text-sm rounded px-3 py-2 border border-line-strong focus:border-brand focus:outline-none"
+            className="field"
           >
             {FEATURES.map(f => <option key={f.value} value={f.value}>{fieldLabel(f, f.value, u)}</option>)}
           </select>
-        </div>
-        <div>
-          <label className="block text-xs text-ink-muted mb-1">Target (Y-axis)</label>
+        </label>
+        <label className="block w-56 max-sm:w-full">
+          <span className="field-label">Target (Y-axis)</span>
           <select
             value={target}
             onChange={e => setTarget(e.target.value)}
-            className="bg-white text-ink-soft text-sm rounded px-3 py-2 border border-line-strong focus:border-brand focus:outline-none"
+            className="field"
           >
             {TARGETS.map(t => <option key={t.value} value={t.value}>{fieldLabel(t, t.value, u)}</option>)}
           </select>
-        </div>
-        <div>
-          <label className="block text-xs text-ink-muted mb-1">Filter by Model</label>
+        </label>
+        <label className="block w-56 max-sm:w-full">
+          <span className="field-label">Filter by Model</span>
           <select
             value={modelId}
             onChange={e => setModelId(e.target.value)}
-            className="bg-white text-ink-soft text-sm rounded px-3 py-2 border border-line-strong focus:border-brand focus:outline-none"
+            className="field"
           >
             <option value="">All Models</option>
             {modelSummaries.map(m => <option key={m.id} value={m.id}>{m.modelCode}</option>)}
           </select>
-        </div>
+        </label>
         {loading && <span className="text-xs text-ink-muted">Loading...</span>}
       </div>
 
-      {/* Chart */}
-      <div ref={containerRef} className="border border-line rounded-lg bg-white p-2">
-        <svg ref={svgRef} />
-      </div>
-
-      {/* Regression stats */}
-      {correlation && correlation.n >= 2 && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <StatCard label="R²" value={correlation.regression.r_squared.toFixed(4)} />
-          <StatCard label="Slope" value={correlation.regression.slope.toFixed(4)} />
-          <StatCard label="Intercept" value={correlation.regression.intercept.toFixed(4)} />
-          <StatCard label="Data Points" value={String(correlation.n)} />
+      <div className="card p-4 sm:p-5">
+        {correlation && correlation.n >= 2 && (
+          <div className="mb-5 flex flex-wrap items-baseline gap-x-8 gap-y-2">
+            <Stat label="R²" value={correlation.regression.r_squared.toFixed(4)} />
+            <Stat label="Slope" value={correlation.regression.slope.toFixed(4)} />
+            <Stat label="Intercept" value={correlation.regression.intercept.toFixed(4)} />
+            <Stat label="Data Points" value={String(correlation.n)} />
+            <span className="flex items-center gap-1.5 text-xs text-ink-soft sm:ml-auto">
+              <svg width="24" height="6" aria-hidden="true"><line x1="0" x2="24" y1="3" y2="3" stroke={CHART.system} strokeWidth="2" strokeDasharray="7,4" /></svg>
+              Best straight line, y = {correlation.regression.slope.toFixed(2)}x + {correlation.regression.intercept.toFixed(2)}
+            </span>
+          </div>
+        )}
+        <div ref={containerRef}>
+          <svg ref={svgRef} role="img" aria-label="Test results plotted as the target against the feature, with the best straight line" />
         </div>
-      )}
+      </div>
 
       {/* Data table */}
       {correlation && correlation.points.length > 0 && (
-        <div className="p-4 border border-line rounded-lg bg-white">
-          <h3 className="text-sm font-medium text-ink-soft mb-3">Data Points</h3>
-          <div className="overflow-x-auto">
+        <Fold title="Data Points" note="The values behind the chart">
+          <div>
             <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
               <thead>
                 <tr className="text-xs text-ink-muted border-b border-line">
-                  <th className="text-left py-2 pr-4">#</th>
-                  <th className="text-left py-2 pr-4">{fieldLabel(FEATURES.find(f => f.value === feature), feature, u)}</th>
-                  <th className="text-left py-2">{fieldLabel(TARGETS.find(t => t.value === target), target, u)}</th>
+                  <th className="text-left font-normal py-2 pr-4">#</th>
+                  <th className="text-left font-normal py-2 pr-4">{fieldLabel(FEATURES.find(f => f.value === feature), feature, u)}</th>
+                  <th className="text-left font-normal py-2">{fieldLabel(TARGETS.find(t => t.value === target), target, u)}</th>
                 </tr>
               </thead>
               <tbody>
@@ -266,17 +232,17 @@ export function CorrelationsPage() {
               </tbody>
             </table></div>
           </div>
-        </div>
+        </Fold>
       )}
     </div>
   );
 }
 
-function StatCard({ label, value }: { label: string; value: string }) {
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="p-3 border border-line rounded-lg bg-white text-center">
-      <div className="text-lg tabular-nums text-ink">{value}</div>
-      <div className="text-xs text-ink-muted mt-1">{label}</div>
+    <div>
+      <div className="text-xs text-ink-muted">{label}</div>
+      <div className="text-lg font-semibold tabular-nums text-ink">{value}</div>
     </div>
   );
 }

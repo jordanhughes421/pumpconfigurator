@@ -21,17 +21,17 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div role="alert" className="max-w-xl mx-auto mt-10 p-5 border border-line rounded-lg bg-white">
-        <h2 className="text-lg font-semibold text-ink">This screen ran into a problem</h2>
-        <p className="text-sm text-ink-muted mt-2">
+      <div role="alert" className="max-w-xl mx-auto mt-10 card p-5 sm:p-6">
+        <h2 className="text-xl font-bold text-ink">This screen ran into a problem</h2>
+        <p className="mt-2 text-sm text-ink-soft">
           Your saved work is safe. The problem has been reported so it can be fixed. Try again, or go to another screen from the menu above.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" onClick={() => this.setState({ error: null })} className="px-3 py-1.5 bg-brand text-white text-sm rounded hover:bg-brand-dark">Try again</button>
-          <button type="button" onClick={() => window.location.reload()} className="px-3 py-1.5 bg-tone text-ink-soft text-sm rounded hover:bg-tone-strong">Reload the page</button>
-          <a href="/" className="px-3 py-1.5 bg-tone text-ink-soft text-sm rounded hover:bg-tone-strong">Go to projects</a>
+          <button type="button" onClick={() => this.setState({ error: null })} className="btn btn-primary">Try again</button>
+          <button type="button" onClick={() => window.location.reload()} className="btn">Reload the page</button>
+          <a href="/" className="btn">Go to projects</a>
         </div>
-        <details className="mt-4 text-xs text-ink-muted">
+        <details className="mt-5 text-sm text-ink-muted">
           <summary className="cursor-pointer hover:text-ink-soft">What went wrong</summary>
           <p className="mt-1 tabular-nums break-words">{this.state.error.message || 'Unknown error'}</p>
         </details>

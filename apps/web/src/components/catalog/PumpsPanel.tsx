@@ -15,7 +15,8 @@ import { useUnits } from '../../lib/units';
 import { UnitInput } from '../UnitInput';
 import { humanize, count } from '../../lib/labels';
 import { MoreMenu } from '../MoreMenu';
-import { Input, Select } from './fields';
+import { useSalesView } from '../../stores/viewModeStore';
+import { Check, FormPanel, Input, ListBar, ROW_ACTION, ROW_DELETE, Select } from './fields';
 
 const CURVE_NAMES: Record<string, string> = { HQ: 'Head', EQ: 'Efficiency', PQ: 'Power', NPSHR: 'NPSH required' };
 
@@ -64,26 +65,13 @@ export function PumpsPanel() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-ink-muted">{q ? `${count(shownFamilies.length, 'pump family', 'pump families')} of ${families.length}` : count(families.length, 'pump family', 'pump families')}</p>
-          <input
-            type="search"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search family, type, model, size..."
-            aria-label="Search pumps"
-            className="px-3 py-1.5 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand w-full sm:w-64"
-          />
-        </div>
-        <Link to="/catalog?tab=import" state={{ importKind: 'pumps' }} className="ml-auto px-3 py-1.5 bg-tone text-ink-soft text-sm rounded hover:text-ink"
-          title="Load families, models and sizes from a spreadsheet.">
+      <ListBar note={q ? `${count(shownFamilies.length, 'pump family', 'pump families')} of ${families.length}` : count(families.length, 'pump family', 'pump families')}
+        search={search} onSearch={setSearch} label="Search pumps" placeholder="Search family, type, model, size...">
+        <Link to="/catalog?tab=import" state={{ importKind: 'pumps' }} className="btn" title="Load families, models and sizes from a spreadsheet.">
           Import from Excel
         </Link>
-        <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-brand text-white text-sm rounded hover:bg-brand-dark">
-          New family
-        </button>
-      </div>
+        <button onClick={() => setShowCreate(true)} className="btn btn-primary">New family</button>
+      </ListBar>
 
       {showCreate && (
         <FamilyForm
@@ -110,79 +98,90 @@ export function PumpsPanel() {
           <p>A family groups the models of one pump type. Each model has sizes, and each size carries the curves that selection and the data sheet use.</p>
         </EmptyState>
       ) : (
-        <div className="space-y-3">
+        <>
           {q && shownFamilies.length === 0 && (
-            <p className="text-sm text-ink-muted">
+            <p className="text-sm text-ink-soft">
               No family, model or size matches "{search.trim()}".{' '}
-              <button type="button" onClick={() => setSearch('')} className="text-brand hover:text-brand-dark">Clear search</button>
+              <button type="button" onClick={() => setSearch('')} className="link">Clear search</button>
             </p>
           )}
-          {shownFamilies.map(({ f, models }, i) => (
-            <div key={f.id} style={{ '--i': i } as CSSProperties} className="anim-rise border border-line rounded-lg bg-white">
-              <div className="flex flex-wrap items-center justify-between gap-2 p-4">
-                <button onClick={() => setExpandedFamily(expandedFamily === f.id ? null : f.id)} className="text-left flex-1">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-medium text-ink">{f.name}</span>
-                    <PumpTypeBadge code={f.hiTypeCode} />
-                    <span className="text-xs text-ink-muted">{humanize(f.flowRegime)} · {humanize(f.orientation).toLowerCase()} · {humanize(f.staging).toLowerCase()}</span>
-                    <span className="text-xs text-ink-muted">{count(f.models?.length || 0, 'model')}</span>
-                  </div>
-                </button>
-                <MoreMenu
-                  label={`More for ${f.name}`}
-                  items={[
-                    { label: 'Edit family', onClick: () => setEditingFamily(f) },
-                    { label: 'Delete family', danger: true, onClick: async () => { if (await confirmDialog(`Delete family "${f.name}" and all its models?`)) await deleteFamily(f.id); } },
-                  ]}
-                />
-              </div>
-
-              {(expandedFamily === f.id || (q && models.length > 0)) && (
-                <div className="border-t border-line p-2 sm:p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs text-ink-muted font-medium">Models</span>
-                    <button onClick={() => setShowCreateModel(f.id)} className="px-2 py-1 text-xs bg-brand text-white rounded hover:bg-brand-dark">Add model</button>
-                  </div>
-
-                  {showCreateModel === f.id && (
-                    <ModelForm
-                      familyId={f.id}
-                      onSave={async (data) => { await createModel(data); setShowCreateModel(null); }}
-                      onCancel={() => setShowCreateModel(null)}
-                    />
-                  )}
-
-                  {editingModel && editingModel.familyId === f.id && (
-                    <ModelForm
-                      familyId={f.id}
-                      initial={editingModel}
-                      onSave={async (data) => { await updateModel(editingModel.id, data); setEditingModel(null); }}
-                      onCancel={() => setEditingModel(null)}
-                    />
-                  )}
-
-                  {models.length === 0 ? (
-                    <p className="text-xs text-ink-muted">No models yet.</p>
-                  ) : (
-                    <div className="grid gap-2">
-                      {models.map(m => (
-                        <ModelCard
-                          key={m.id}
-                          model={m}
-                          onEdit={() => setEditingModel(m)}
-                          onDelete={async () => { if (await confirmDialog(`Delete model "${m.modelCode}"?`)) await deleteModel(m.id); }}
-                        />
-                      ))}
+          {shownFamilies.length > 0 && (
+            <div className="card divide-y divide-line">
+              {shownFamilies.map(({ f, models }, i) => {
+                const open = expandedFamily === f.id || (!!q && models.length > 0);
+                return (
+                  <div key={f.id} style={{ '--i': i } as CSSProperties} className="anim-rise">
+                    <div className="flex items-center gap-2 pr-3 hover:bg-ground">
+                      <button onClick={() => setExpandedFamily(expandedFamily === f.id ? null : f.id)} aria-expanded={open}
+                        className="grid min-w-0 flex-1 grid-cols-[1rem_minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-0.5 py-3 pl-4 text-left text-sm md:grid-cols-[1rem_minmax(0,1.4fr)_9rem_minmax(0,1fr)_6rem]">
+                        <Chevron open={open} />
+                        <span className="font-medium text-ink">{f.name}</span>
+                        <PumpTypeBadge code={f.hiTypeCode} />
+                        <span className="text-ink-soft max-md:col-start-2">{humanize(f.flowRegime)}, {humanize(f.orientation).toLowerCase()}, {humanize(f.staging).toLowerCase()}</span>
+                        <span className="text-ink-soft md:text-right">{count(f.models?.length || 0, 'model')}</span>
+                      </button>
+                      <MoreMenu
+                        label={`More for ${f.name}`}
+                        buttonClassName={DOTS}
+                        items={[
+                          { label: 'Edit family', onClick: () => setEditingFamily(f) },
+                          { label: 'Delete family', danger: true, onClick: async () => { if (await confirmDialog(`Delete family "${f.name}" and all its models?`)) await deleteFamily(f.id); } },
+                        ]}
+                      />
                     </div>
-                  )}
-                </div>
-              )}
+
+                    {open && (
+                      <div className="border-t border-line pb-4 pl-4 sm:pl-10">
+                        {models.length === 0 && <p className="py-3 pr-4 text-sm text-ink-muted">No models yet.</p>}
+                        <div className="divide-y divide-line">
+                          {models.map(m => (
+                            <ModelRow
+                              key={m.id}
+                              model={m}
+                              onEdit={() => setEditingModel(m)}
+                              onDelete={async () => { if (await confirmDialog(`Delete model "${m.modelCode}"?`)) await deleteModel(m.id); }}
+                            />
+                          ))}
+                        </div>
+
+                        <div className="pr-3 pt-3 sm:pr-4">
+                          {editingModel && editingModel.familyId === f.id && (
+                            <ModelForm
+                              key={editingModel.id}
+                              familyId={f.id}
+                              initial={editingModel}
+                              onSave={async (data) => { await updateModel(editingModel.id, data); setEditingModel(null); }}
+                              onCancel={() => setEditingModel(null)}
+                            />
+                          )}
+                          {showCreateModel === f.id ? (
+                            <ModelForm
+                              familyId={f.id}
+                              onSave={async (data) => { await createModel(data); setShowCreateModel(null); }}
+                              onCancel={() => setShowCreateModel(null)}
+                            />
+                          ) : (
+                            <button onClick={() => setShowCreateModel(f.id)} className="btn">Add model</button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
     </div>
   );
+}
+
+const DOTS = 'rounded px-2.5 py-2 text-sm text-ink-soft hover:bg-tone hover:text-ink';
+
+/** Points down when the row is open. */
+function Chevron({ open }: { open: boolean }) {
+  return <span aria-hidden="true" className={`inline-block text-center text-ink-muted transition-transform ${open ? 'rotate-90' : ''}`}>{'\u203A'}</span>;
 }
 
 function FamilyForm({ initial, onSave, onCancel }: { initial?: PumpFamily; onSave: (d: any) => Promise<void>; onCancel: () => void }) {
@@ -214,22 +213,21 @@ function FamilyForm({ initial, onSave, onCancel }: { initial?: PumpFamily; onSav
   };
 
   return (
-    <div data-guard className="mb-4 p-4 border border-line-strong rounded-lg bg-white space-y-3">
-      <h4 className="text-sm font-medium text-ink-soft">{initial ? 'Edit' : 'New'} Pump Family</h4>
+    <FormPanel title={initial ? 'Edit pump family' : 'New pump family'}>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Input label="Name" value={name} onChange={setName} autoFocus />
         <label className="block">
-          <span className="text-xs text-ink-muted mb-1 block">Pump type</span>
+          <span className="field-label">Pump type</span>
           <select
             value={hiTypeCode}
             onChange={e => setHiTypeCode(e.target.value)}
-            className="w-full px-3 py-1.5 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand"
+            className="field"
           >
             <option value="">Choose a type</option>
             {typeOptions.map(t => <option key={t.code} value={t.code}>{t.label}</option>)}
           </select>
-          <span className="text-xs text-ink-muted mt-1 block">
-            Need a type the HI list does not have? <Link to="/catalog?tab=pump-types" className="text-brand hover:text-brand-dark">Make a custom type</Link>
+          <span className="mt-1 block text-xs text-ink-muted">
+            Need a type the HI list does not have? <Link to="/catalog?tab=pump-types" className="link">Make a custom type</Link>
           </span>
         </label>
         <Select label="Flow regime" value={flowRegime} onChange={setFlowRegime} options={['centrifugal', 'mixed_flow', 'axial_flow']} />
@@ -239,12 +237,12 @@ function FamilyForm({ initial, onSave, onCancel }: { initial?: PumpFamily; onSav
       </div>
       {error && <p role="alert" className="text-sm text-bad">{error}</p>}
       <div className="flex gap-2">
-        <button onClick={handleSubmit} disabled={saving} className="px-3 py-1.5 bg-brand text-white text-sm rounded hover:bg-brand-dark disabled:opacity-50">
+        <button onClick={handleSubmit} disabled={saving} className="btn btn-primary">
           {saving ? 'Saving...' : 'Save'}
         </button>
-        <button onClick={onCancel} className="px-3 py-1.5 bg-tone text-ink-soft text-sm rounded hover:bg-tone-strong">Cancel</button>
+        <button onClick={onCancel} className="btn">Cancel</button>
       </div>
-    </div>
+    </FormPanel>
   );
 }
 
@@ -276,8 +274,7 @@ function ModelForm({ familyId, initial, onSave, onCancel }: { familyId: string; 
   };
 
   return (
-    <div data-guard className="p-3 border border-line-strong rounded bg-white/50 space-y-3">
-      <h5 className="text-xs font-medium text-ink-muted">{initial ? 'Edit' : 'New'} Model</h5>
+    <FormPanel title={initial ? 'Edit model' : 'New model'}>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Input label="Model code" value={modelCode} onChange={setModelCode} autoFocus />
         <Input label="Rated speed (RPM)" value={ratedSpeedRpm} onChange={setRatedSpeedRpm} type="number" />
@@ -288,20 +285,17 @@ function ModelForm({ familyId, initial, onSave, onCancel }: { familyId: string; 
         <UnitInput label="Discharge size" q="length" value={dischargeSizeMm} onChange={setDischargeSizeMm} />
       </div>
       <div className="flex gap-2">
-        <button onClick={handleSubmit} disabled={saving} className="px-3 py-1.5 bg-brand text-white text-sm rounded hover:bg-brand-dark disabled:opacity-50">
+        <button onClick={handleSubmit} disabled={saving} className="btn btn-primary">
           {saving ? 'Saving...' : 'Save'}
         </button>
-        <button onClick={onCancel} className="px-3 py-1.5 bg-tone text-ink-soft text-sm rounded hover:bg-tone-strong">Cancel</button>
+        <button onClick={onCancel} className="btn">Cancel</button>
       </div>
-    </div>
+    </FormPanel>
   );
 }
 
-// ============================================================================
-// MODEL CARD — Expandable model with sizes and curve data
-// ============================================================================
-
-function ModelCard({ model, onEdit, onDelete }: { model: PumpModel; onEdit: () => void; onDelete: () => void }) {
+/** One model of a family: its size range, the way to its setup, and its sizes with their curves underneath. */
+function ModelRow({ model, onEdit, onDelete }: { model: PumpModel; onEdit: () => void; onDelete: () => void }) {
   const u = useUnits();
   const linkedSize = useLinkedSize();
   const linkedModel = useLinkedModel();
@@ -310,20 +304,22 @@ function ModelCard({ model, onEdit, onDelete }: { model: PumpModel; onEdit: () =
   useEffect(() => { if (holdsLinked) setExpanded(true); }, [holdsLinked]);
 
   return (
-    <div className="bg-tone/50 rounded border border-line">
-      <div className="flex flex-wrap items-center justify-between gap-2 p-3">
-        <button onClick={() => setExpanded(!expanded)} className="text-left flex-1 flex flex-wrap items-center gap-4">
-          <span className="text-xs text-ink-muted">{expanded ? '\u25BC' : '\u25B6'}</span>
-          <span className="text-sm tabular-nums text-ink">{model.modelCode}</span>
-          <span className="text-xs text-ink-muted">{Number(model.ratedSpeedRpm)} RPM</span>
-          <span className="text-xs text-ink-muted">Impeller: {u.plain(model.minImpellerMm, 'length')}-{u.val(model.maxImpellerMm, 'length')}</span>
-          {model.frameSize && <span className="text-xs text-ink-muted">Frame: {model.frameSize}</span>}
-          <span className="text-xs text-ink-muted">{count(model.sizes?.length || 0, 'size')}</span>
+    <div>
+      <div className="flex flex-wrap items-center gap-x-3 pr-3">
+        <button onClick={() => setExpanded(!expanded)} aria-expanded={expanded}
+          className="grid min-w-0 flex-1 basis-60 grid-cols-[1rem_minmax(0,1fr)] items-baseline gap-x-2 py-2.5 text-left text-sm lg:grid-cols-[1rem_minmax(0,1.3fr)_minmax(0,1.6fr)_4rem]">
+          <Chevron open={expanded} />
+          <span className="font-medium text-ink">{model.modelCode}</span>
+          <span className="text-ink-soft max-lg:col-start-2">
+            {Number(model.ratedSpeedRpm)} rpm, impeller {u.plain(model.minImpellerMm, 'length')} to {u.val(model.maxImpellerMm, 'length')}{model.frameSize && `, frame ${model.frameSize}`}
+          </span>
+          <span className="text-ink-soft max-lg:col-start-2 lg:text-right">{count(model.sizes?.length || 0, 'size')}</span>
         </button>
-        <div className="flex gap-2">
-          <Link to={`/catalog/models/${model.id}`} className="px-2 py-1 text-xs text-brand hover:text-brand-dark bg-tone rounded whitespace-nowrap">Parts and materials</Link>
+        <div className="flex items-center gap-1 max-sm:pl-6">
+          <Link to={`/catalog/models/${model.id}`} className="link whitespace-nowrap py-2 text-sm sm:px-2">Parts and materials</Link>
           <MoreMenu
             label={`More for ${model.modelCode}`}
+            buttonClassName={DOTS}
             items={[
               { label: 'Edit model', onClick: onEdit },
               { label: 'Delete model', danger: true, onClick: onDelete },
@@ -331,11 +327,7 @@ function ModelCard({ model, onEdit, onDelete }: { model: PumpModel; onEdit: () =
           />
         </div>
       </div>
-      {expanded && (
-        <div className="border-t border-line p-1.5 sm:p-3">
-          <SizesSection sizes={model.sizes || []} />
-        </div>
-      )}
+      {expanded && <SizesSection sizes={model.sizes || []} />}
     </div>
   );
 }
@@ -352,34 +344,42 @@ function SizesSection({ sizes }: { sizes: PumpSize[] }) {
   }, [linkedHere]);
 
   if (sizes.length === 0) {
-    return <p className="text-xs text-ink-muted">No sizes defined.</p>;
+    return <p className="pb-3 pl-6 text-sm text-ink-muted">No sizes defined.</p>;
   }
 
+  const columns = 'lg:grid-cols-[1rem_minmax(0,1.6fr)_6rem_6rem_6rem_6rem_5rem]';
   return (
-    <div className="space-y-2">
-      <span className="text-xs text-ink-muted font-medium">Sizes and curves</span>
-      {sizes.map(s => (
-        <div key={s.id} id={`size-${s.id}`} className="scroll-mt-4 border border-line-strong rounded bg-white/50">
-          <button
-            onClick={() => setExpandedSize(expandedSize === s.id ? null : s.id)}
-            className="w-full text-left p-2 flex flex-wrap items-center gap-4"
-          >
-            <span className="text-xs text-ink-muted">{expandedSize === s.id ? '\u25BC' : '\u25B6'}</span>
-            <span className="text-sm tabular-nums text-ink-soft">{s.sizeDesignation}</span>
-            <span className="text-xs text-ink-muted">{u.val(s.impellerDiameterMm, 'length')}</span>
-            <span className="text-xs text-ink-muted">{s.speedRpm} RPM</span>
-            {s.ratedFlowM3h && <span className="text-xs text-ink-muted">{u.val(s.ratedFlowM3h, 'flow')}</span>}
-            {s.ratedHeadM && <span className="text-xs text-ink-muted">{u.val(s.ratedHeadM, 'head')}</span>}
-            {s.ratedEfficiency && <span className="text-xs text-ink-muted">{Number(s.ratedEfficiency)}%</span>}
-          </button>
-          {expandedSize === s.id && <CurveSection sizeId={s.id} speedRpm={s.speedRpm} impellerDiameterMm={Number(s.impellerDiameterMm)} />}
-        </div>
-      ))}
+    <div className="mb-4 mr-3 rounded bg-ground sm:ml-6 sm:mr-4">
+      <div aria-hidden="true" className={`hidden gap-x-3 px-3 pt-2 text-xs text-ink-muted lg:grid ${columns}`}>
+        <span /><span>Sizes and curves</span><span className="text-right">Impeller</span><span className="text-right">Speed</span>
+        <span className="text-right">Rated flow</span><span className="text-right">Head</span><span className="text-right">Efficiency</span>
+      </div>
+      <div className="divide-y divide-line">
+        {sizes.map(s => (
+          <div key={s.id} id={`size-${s.id}`} className="scroll-mt-4">
+            <button
+              onClick={() => setExpandedSize(expandedSize === s.id ? null : s.id)}
+              aria-expanded={expandedSize === s.id}
+              className={`flex w-full flex-wrap items-baseline gap-x-3 px-3 py-2.5 text-left text-sm tabular-nums lg:grid ${columns}`}
+            >
+              <Chevron open={expandedSize === s.id} />
+              <span className="font-medium text-ink max-lg:basis-[calc(100%-2rem)]">{s.sizeDesignation}</span>
+              <span className="text-ink-soft lg:text-right">{u.val(s.impellerDiameterMm, 'length')}</span>
+              <span className="text-ink-soft lg:text-right">{s.speedRpm} rpm</span>
+              <span className="text-ink-soft lg:text-right">{s.ratedFlowM3h ? u.val(s.ratedFlowM3h, 'flow') : ''}</span>
+              <span className="text-ink-soft lg:text-right">{s.ratedHeadM ? u.val(s.ratedHeadM, 'head') : ''}</span>
+              <span className="text-ink-soft lg:text-right">{s.ratedEfficiency ? `${Number(s.ratedEfficiency)}%` : ''}</span>
+            </button>
+            {expandedSize === s.id && <CurveSection sizeId={s.id} speedRpm={s.speedRpm} impellerDiameterMm={Number(s.impellerDiameterMm)} />}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
 function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string; speedRpm: number; impellerDiameterMm: number }) {
+  const simple = useSalesView();
   const u = useUnits();
   const { curveSets, curveSetsLoading, fetchCurveSets, createCurveSet, updateCurveSet, deleteCurveSet, updateCurveData, createCurveData, deleteCurveData } = useCatalogStore();
   const sets = curveSets[sizeId] || [];
@@ -393,10 +393,10 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
   useEffect(() => { fetchCurveSets(sizeId); }, [sizeId, fetchCurveSets]);
 
   return (
-    <div className="border-t border-line-strong p-1.5 sm:p-3 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-ink-muted font-medium">Curve sets ({sets.length})</span>
-        <button onClick={() => setShowCreate(true)} className="px-2 py-1 text-xs bg-brand text-white rounded hover:bg-brand-dark">Add curve set</button>
+    <div className="mx-1.5 mb-3 rounded bg-white p-3 sm:mx-3 sm:p-4">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-ink">Curve sets ({sets.length})</h3>
+        <button onClick={() => setShowCreate(true)} className="btn btn-sm">Add curve set</button>
       </div>
 
       {showCreate && (
@@ -407,50 +407,50 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
         />
       )}
 
-      {curveSetsLoading && sets.length === 0 && <p className="text-xs text-ink-muted">Loading curves...</p>}
+      {curveSetsLoading && sets.length === 0 && <p className="text-sm text-ink-muted">Loading curves...</p>}
 
+      <div className="divide-y divide-line">
       {sets.map(cs => (
-        <div key={cs.id} className="border border-line-strong rounded bg-tone/30">
-          <div className="flex flex-wrap items-center justify-between gap-2 p-2">
-            <button onClick={() => setExpandedSet(expandedSet === cs.id ? null : cs.id)} className="text-left flex-1 flex flex-wrap items-center gap-3">
-              <span className="text-xs text-ink-muted">{expandedSet === cs.id ? '\u25BC' : '\u25B6'}</span>
-              <span className="text-xs tabular-nums text-ink-soft">{cs.speedRpm} RPM @ {u.val(cs.impellerDiameterMm, 'length')}</span>
-              {cs.isReference && <span className="px-1 py-0.5 text-xs bg-brand-soft text-brand rounded">REF</span>}
-              <span className="text-xs text-ink-muted">{cs.source}</span>
-              <span className="text-xs text-ink-muted">{count(cs.curves.length, 'curve')}</span>
+        <div key={cs.id}>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
+            <button onClick={() => setExpandedSet(expandedSet === cs.id ? null : cs.id)} aria-expanded={expandedSet === cs.id}
+              className="flex min-w-0 flex-1 basis-60 items-baseline gap-x-2 py-1.5 text-left text-sm">
+              <Chevron open={expandedSet === cs.id} />
+              <span>
+                <span className="font-medium text-ink">{cs.speedRpm} rpm at {u.val(cs.impellerDiameterMm, 'length')}</span>{' '}
+                <span className="text-ink-soft">{cs.source}, {count(cs.curves.length, 'curve')}</span>
+                {cs.isReference && <span className="tag tag-brand ml-2">Reference</span>}
+              </span>
             </button>
             {cs.hydraulic && (
               <Link to={`/catalog/models/${cs.hydraulic.modelId}?tab=hydraulics`} title="These curves belong to this impeller and volute combination. Change it in Model setup."
-                className="px-1.5 py-0.5 text-xs bg-ok-soft text-ok rounded hover:text-ok">
+                className="link text-sm">
                 Combination {cs.hydraulic.code}
               </Link>
             )}
-            <div className="flex gap-2">
-              <button
-                onClick={async () => { await updateCurveSet(cs.id, { is_reference: !cs.isReference }); }}
-                className="px-2 py-0.5 text-xs text-ink-muted hover:text-ink-soft bg-tone rounded"
-              >
-                {cs.isReference ? 'Unset reference' : 'Set as reference'}
-              </button>
-              <button
-                onClick={async () => { if (await confirmDialog('Delete this curve set and all its curves?')) await deleteCurveSet(cs.id, sizeId); }}
-                className="px-2 py-0.5 text-xs text-bad hover:text-bad bg-tone rounded"
-              >Delete</button>
-            </div>
+            <MoreMenu
+              label={`More for the curves at ${cs.speedRpm} rpm`}
+              buttonClassName={DOTS}
+              items={[
+                { label: cs.isReference ? 'Unset reference' : 'Set as reference', onClick: async () => { await updateCurveSet(cs.id, { is_reference: !cs.isReference }); } },
+                { label: 'Delete', danger: true, onClick: async () => { if (await confirmDialog('Delete this curve set and all its curves?')) await deleteCurveSet(cs.id, sizeId); } },
+              ]}
+            />
           </div>
 
           {expandedSet === cs.id && (
-            <div className="border-t border-line-strong p-1.5 sm:p-3 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-ink-muted">Curves</span>
-                <div className="flex flex-wrap gap-1.5">
+            <div className="space-y-4 pb-4 sm:pl-5">
+              <CurveSetPreview curves={cs.curves} />
+
+              <div>
+                <div className="flex flex-wrap gap-2">
                   {cs.curves.length > 0 && (
-                    <button onClick={() => setGenerateFrom(cs.id)} className="px-2 py-1 text-xs text-ink-soft border border-line-strong rounded hover:border-ink-muted">Generate trim or speed</button>
+                    <button onClick={() => setGenerateFrom(cs.id)} className="btn btn-sm">Generate trim or speed</button>
                   )}
                   {cs.curves.length > 0 && (
-                    <button onClick={() => setTestAgainst(cs.id)} className="px-2 py-1 text-xs text-ink-soft border border-line-strong rounded hover:border-ink-muted">Check a factory test</button>
+                    <button onClick={() => setTestAgainst(cs.id)} className="btn btn-sm">Check a factory test</button>
                   )}
-                  <button onClick={() => setShowAddCurve(cs.id)} className="px-2 py-1 text-xs bg-brand text-white rounded hover:bg-brand-dark">Add curve</button>
+                  <button onClick={() => setShowAddCurve(cs.id)} className="btn btn-sm">Add curve</button>
                 </div>
               </div>
 
@@ -484,9 +484,9 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
               )}
 
               {cs.curves.length === 0 ? (
-                <p className="text-xs text-ink-muted">No curves. Add HQ, EQ, PQ, NPSHR curves.</p>
+                <p className="text-sm text-ink-muted">No curves. Add HQ, EQ, PQ, NPSHR curves.</p>
               ) : (
-                <div className="space-y-2">
+                <div className="divide-y divide-line border-y border-line">
                   {cs.curves.map(c => (
                     <div key={c.id}>
                       {editingCurve === c.id ? (
@@ -498,36 +498,27 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
                           onCancel={() => setEditingCurve(null)}
                         />
                       ) : (
-                        <div className="p-2 bg-tone/50 rounded border border-line-strong">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
-                              <span className="text-xs font-medium text-ink">{CURVE_NAMES[c.curveType] || c.curveType}</span>
-                              <span className="text-xs text-ink-muted">{c.representation}</span>
-                              {c.yUnit && <span className="text-xs text-ink-muted">y: {c.yUnit}</span>}
-                              {c.validQMin != null && c.validQMax != null && (
-                                <span className="text-xs text-ink-muted whitespace-nowrap">Q: {Number(c.validQMin)}{'\u2013'}{Number(c.validQMax)} {c.xUnit}</span>
-                              )}
+                        <div className="py-2 text-sm">
+                          <div className="flex items-baseline justify-between gap-3">
+                            <div className="min-w-0">
+                              <span className="font-medium text-ink">{CURVE_NAMES[c.curveType] || c.curveType}</span>{' '}
+                              <span className="text-ink-soft">
+                                {c.representation}{c.yUnit && ` in ${c.yUnit}`}
+                                {c.validQMin != null && c.validQMax != null && <>, {Number(c.validQMin)} to <span className="whitespace-nowrap">{Number(c.validQMax)} {c.xUnit}</span></>}
+                                {c.dataPoints && `, ${Array.isArray(c.dataPoints) ? count(c.dataPoints.length, 'data point') : 'data points (object)'}`}
+                              </span>
                             </div>
-                            <div className="flex gap-1 flex-shrink-0">
-                              <button onClick={() => setEditingCurve(c.id)} className="px-2 py-1 text-xs text-ink-muted hover:text-ink-soft bg-tone rounded">Edit</button>
+                            <div className="flex shrink-0 gap-4">
+                              <button onClick={() => setEditingCurve(c.id)} className={ROW_ACTION}>Edit</button>
                               <button
                                 onClick={async () => { if (await confirmDialog(`Delete ${c.curveType} curve?`)) await deleteCurveData(c.id, sizeId); }}
-                                className="px-2 py-1 text-xs text-bad hover:text-bad bg-tone rounded"
+                                className={ROW_DELETE}
                               >Delete</button>
                             </div>
                           </div>
-                          {c.coefficients && (
-                            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs tabular-nums text-ink-muted">
-                              {c.coefficients.map((v, i) => (
-                                <span key={i} className="whitespace-nowrap">
-                                  <span className="text-ink-muted">a{i}</span> {formatCoefficient(v)}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                          {c.dataPoints && (
-                            <div className="mt-1 text-xs tabular-nums text-ink-muted">
-                              {Array.isArray(c.dataPoints) ? `${c.dataPoints.length} data points` : 'data points (object)'}
+                          {!simple && c.coefficients && (
+                            <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs tabular-nums text-ink-muted">
+                              {c.coefficients.map((v, i) => <span key={i} className="whitespace-nowrap">a{i} {formatCoefficient(v)}</span>)}
                             </div>
                           )}
                         </div>
@@ -536,11 +527,11 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
                   ))}
                 </div>
               )}
-              <CurveSetPreview curves={cs.curves} />
             </div>
           )}
         </div>
       ))}
+      </div>
     </div>
   );
 }
@@ -570,27 +561,20 @@ function CurveSetForm({ defaults, onSave, onCancel }: {
   };
 
   return (
-    <div data-guard className="p-3 border border-line-strong rounded bg-white/50 space-y-2">
-      <h5 className="text-xs font-medium text-ink-muted">New curve set</h5>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+    <FormPanel title="New curve set">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Input label="Speed (RPM)" value={speedRpm} onChange={setSpeedRpm} type="number" autoFocus />
         <UnitInput label="Impeller diameter" q="length" value={diameterMm} onChange={setDiameterMm} />
         <Select label="Source" value={source} onChange={setSource} options={['catalog', 'test', 'cfd', 'field']} />
-        <div>
-          <label className="text-xs text-ink-muted mb-1 block">Reference</label>
-          <label className="flex items-center gap-2 text-xs text-ink-muted mt-1.5">
-            <input type="checkbox" checked={isReference} onChange={e => setIsReference(e.target.checked)} />
-            Reference set
-          </label>
-        </div>
+        <div className="self-end pb-1"><Check label="Reference set" checked={isReference} onChange={setIsReference} /></div>
       </div>
       <div className="flex gap-2">
-        <button onClick={handleSubmit} disabled={saving} className="px-3 py-1 bg-brand text-white text-xs rounded hover:bg-brand-dark disabled:opacity-50">
+        <button onClick={handleSubmit} disabled={saving} className="btn btn-primary">
           {saving ? 'Saving...' : 'Create'}
         </button>
-        <button onClick={onCancel} className="px-3 py-1 bg-tone text-ink-soft text-xs rounded hover:bg-tone-strong">Cancel</button>
+        <button onClick={onCancel} className="btn">Cancel</button>
       </div>
-    </div>
+    </FormPanel>
   );
 }
 

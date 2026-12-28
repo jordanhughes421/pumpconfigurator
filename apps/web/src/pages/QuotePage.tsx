@@ -3,7 +3,6 @@ import { Breadcrumbs } from '../components/Breadcrumbs';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { apiDelete, apiGet, apiPost, apiPut, apiPutEdit, isEditConflict } from '../lib/api';
 import { confirmDialog } from '../components/ConfirmDialog';
-import { humanize } from '../lib/labels';
 import { money } from '../lib/money';
 import { useUnits, type UnitFormat } from '../lib/units';
 import { SheetFooter } from '../components/SheetFooter';
@@ -12,7 +11,7 @@ import { Loading } from '../components/Loading';
 import { RollingMoney } from '../components/RollingMoney';
 import { Fold } from '../components/Fold';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
-import { SheetBrand } from '../components/SheetBrand';
+import { QuotedPump, SheetHead, SheetNotice, SheetRow, SheetSection, SheetSubtotal, SheetTotal, type SheetFact } from '../components/Sheet';
 import { useAuth } from '../lib/auth';
 
 // One quote: the pumps offered, prices and terms. The current state is edited here;
@@ -116,8 +115,8 @@ interface Comparison {
 
 export const QUOTE_STATUS_LABELS: Record<QuoteSummary['status'], string> = { draft: 'Draft', issued: 'Issued', won: 'Won', lost: 'Lost' };
 
-const field = 'bg-tone border border-line-strong rounded px-2 py-1 text-sm text-ink w-full disabled:opacity-60';
-const label = 'flex flex-col gap-0.5 text-xs text-ink-muted min-w-0';
+const field = 'field';
+const label = 'flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-soft';
 const day = (d: string | Date) => new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
 function changeValue(v: Change['before'], q: Change['quantity'], u: UnitFormat, currency: string): string {
@@ -133,22 +132,22 @@ export function ChangeList({ changes, currency }: { changes: Change[]; currency:
   if (changes.length === 0) return <p className="text-sm text-ink-muted">No differences.</p>;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs min-w-[480px]">
+      <table className="sheet-table min-w-[480px] text-sm">
         <thead>
-          <tr className="text-xs text-ink-muted border-b border-line">
-            <th scope="col" className="py-1 pr-3 font-semibold">Where</th>
-            <th scope="col" className="py-1 pr-3 font-semibold">What changed</th>
-            <th scope="col" className="py-1 pr-3 font-semibold">Before</th>
-            <th scope="col" className="py-1 font-semibold">After</th>
+          <tr>
+            <th scope="col">Where</th>
+            <th scope="col">What changed</th>
+            <th scope="col">Before</th>
+            <th scope="col">After</th>
           </tr>
         </thead>
         <tbody>
           {changes.map((c, i) => (
-            <tr key={i} className="border-b border-line align-top">
-              <td className="py-1 pr-3 text-ink-soft whitespace-nowrap">{c.where}</td>
-              <td className="py-1 pr-3 text-ink-soft">{c.what}</td>
-              <td className="py-1 pr-3 text-ink-muted">{changeValue(c.before, c.quantity, u, currency)}</td>
-              <td className="py-1 text-ink">{changeValue(c.after, c.quantity, u, currency)}</td>
+            <tr key={i}>
+              <td className="text-ink-soft whitespace-nowrap">{c.where}</td>
+              <td className="text-ink-soft">{c.what}</td>
+              <td className="text-ink-muted">{changeValue(c.before, c.quantity, u, currency)}</td>
+              <td className="font-semibold">{changeValue(c.after, c.quantity, u, currency)}</td>
             </tr>
           ))}
         </tbody>
@@ -266,6 +265,9 @@ export function QuotePage() {
   const locked = data.locked ?? null;
   const notReady = readiness && !readiness.ready ? readiness.pumps.filter(p => p.blocks.length > 0) : [];
   const canIssue = notReady.length === 0 && snap.lines.length > 0 && (!last || changed > 0) && q.status !== 'won' && q.status !== 'lost' && !disc?.blocked && !data.special_requests_waiting;
+  const toIssue = !viewingIssued && q.status !== 'won' && q.status !== 'lost' && (!last || changed > 0);
+  // One main button on the page: issue, then the order pack, then the customer's link
+  const linkButton = toIssue || (q.status === 'won' && !data.order_pack) ? 'btn' : 'btn btn-primary';
   const sheetDate = viewingIssued ? issued!.issued_at : new Date();
   const validUntil = new Date(new Date(sheetDate).getTime() + snap.quote.validity_days * 86400000);
   const revisionLabel = viewingIssued ? `Revision ${issued!.revision}` : last ? (changed > 0 ? `Draft of revision ${nextRevision}` : `Revision ${last.revision}`) : 'Draft';
@@ -321,41 +323,44 @@ export function QuotePage() {
 
   return (
     <div ref={order}>
-      <div className="print:hidden flex flex-wrap items-center gap-3 mb-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 print:hidden">
         <Breadcrumbs className="!mb-0" items={[{ label: 'Quotes', to: '/quotes' }, { label: `Quote ${q.number}` }]} />
-        <Link to={`/projects/${q.project_id}`} className="text-sm text-ink-muted hover:text-ink-soft">Project {snap.project.name}</Link>
-        {last && <label className="flex items-center gap-2 text-sm text-ink-soft">
+        <Link to={`/projects/${q.project_id}`} className="link text-sm">Project {snap.project.name}</Link>
+      </div>
+      {/* Left: what the sheet shows. Right: what to do with it, the next step last. */}
+      <div className="mx-auto mb-5 flex max-w-[820px] flex-wrap items-center gap-x-5 gap-y-3 print:hidden">
+        {last && <label className="flex min-w-0 max-w-full items-center gap-2 text-sm text-ink-soft">
           Showing
           <select
             value={rev ?? 'live'}
             onChange={e => setParams(e.target.value === 'live' ? {} : { rev: e.target.value })}
-            className="bg-white border border-line-strong rounded px-2 py-1 text-sm text-ink"
+            className="field w-auto min-w-0"
           >
-            <option value="live">{last ? (changed > 0 ? `Current, ${changed} change${changed === 1 ? '' : 's'} since revision ${last.revision}` : `Current, same as revision ${last.revision}`) : 'Current draft'}</option>
+            <option value="live">{changed > 0 ? `Current, ${changed} change${changed === 1 ? '' : 's'} since revision ${last.revision}` : `Current, same as revision ${last.revision}`}</option>
             {data.revisions.map(r => <option key={r.revision} value={r.revision}>Revision {r.revision}, issued {day(r.issued_at)}</option>)}
           </select>
         </label>}
-        <label className="sm:ml-auto flex items-center gap-2 text-sm text-ink-soft" title="Untick for a technical offer without prices">
-          <input type="checkbox" checked={withPrices} onChange={e => setWithPrices(e.target.checked)} className="rounded border-line-strong bg-white" />
+        <label className="flex items-center gap-2 py-2 text-sm text-ink-soft" title="Untick for a technical offer without prices">
+          <input type="checkbox" checked={withPrices} onChange={e => setWithPrices(e.target.checked)} className="h-4 w-4" />
           Show prices
         </label>
-        {/* Nothing to issue: the customer link below is the next step, so the button goes away */}
-        {!viewingIssued && q.status !== 'won' && q.status !== 'lost' && (!last || changed > 0) && (
-          <button type="button" onClick={() => issue()} disabled={busy || !canIssue}
-            title={canIssue ? undefined : notReady.length > 0 ? 'A pump on this quote fails its checks' : data.special_requests_waiting ? 'A special request is still in review' : disc?.blocked ? 'The discount needs an admin\'s approval first' : snap.lines.length === 0 ? 'Add a pump first' : last ? `Nothing has changed since revision ${last.revision}` : undefined}
-            className="px-4 py-2 text-sm font-medium rounded bg-brand text-white hover:bg-brand-dark disabled:opacity-40">
-            Issue revision {nextRevision}
-          </button>
-        )}
-        <button type="button" onClick={() => window.print()} className="px-4 py-2 text-sm font-medium rounded border border-line-strong text-ink-soft hover:bg-tone">
-          Print or save as PDF
-        </button>
+        <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
+          <button type="button" onClick={() => window.print()} className="btn">Print or save as PDF</button>
+          {/* Nothing to issue: the customer link below is the next step, so the button goes away */}
+          {toIssue && (
+            <button type="button" onClick={() => issue()} disabled={busy || !canIssue}
+              title={canIssue ? undefined : notReady.length > 0 ? 'A pump on this quote fails its checks' : data.special_requests_waiting ? 'A special request is still in review' : disc?.blocked ? 'The discount needs an admin\'s approval first' : snap.lines.length === 0 ? 'Add a pump first' : last ? `Nothing has changed since revision ${last.revision}` : undefined}
+              className="btn btn-primary">
+              Issue revision {nextRevision}
+            </button>
+          )}
+        </div>
       </div>
 
       {error && <p className="print:hidden text-sm text-bad mb-3 mx-auto max-w-[820px]" role="alert">{error}</p>}
       {!viewingIssued && data.special_requests_waiting && (
-        <p className="print:hidden mx-auto max-w-[820px] mb-3 text-sm text-warn border border-warn-line bg-warn-soft rounded-lg p-3" role="status">
-          {data.special_requests_waiting} <Link to="/special-requests" className="underline">Open special requests</Link>
+        <p className="print:hidden mx-auto max-w-[820px] mb-4 rounded-lg bg-warn-soft px-5 py-3 text-sm text-warn" role="status">
+          {data.special_requests_waiting} <Link to="/special-requests" className="link">Open special requests</Link>
         </p>
       )}
 
@@ -364,22 +369,22 @@ export function QuotePage() {
           blocked={!!disc?.blocked || !!data.special_requests_waiting} onIssue={issue} />
       )}
       {!viewingIssued && locked && (
-        <p className="print:hidden mx-auto max-w-[820px] mb-3 text-sm text-ink-soft border border-line-strong bg-white rounded-lg p-3" role="status">{locked}</p>
+        <p className="print:hidden mx-auto max-w-[820px] mb-4 text-sm text-ink-soft" role="status">{locked}</p>
       )}
 
       {viewingIssued ? (
-        <p className="print:hidden mx-auto max-w-[820px] mb-4 text-sm text-ink-muted border border-line rounded-lg bg-white p-3">
+        <p className="print:hidden mx-auto max-w-[820px] mb-4 text-sm text-ink-soft">
           This is revision {issued!.revision} exactly as issued on {day(issued!.issued_at)}. It cannot be changed.{' '}
-          <button onClick={() => setParams({})} className="underline text-ink-soft">Go to the current quote</button> to make changes and issue the next revision.
+          <button onClick={() => setParams({})} className="link">Go to the current quote</button> to make changes and issue the next revision.
         </p>
       ) : (
         <Fold
           title="Quote details"
-          className="mx-auto max-w-[820px] mb-4"
-          note={[q.customer_name || 'No customer yet', q.discount_pct > 0 && `${q.discount_pct} % discount`, `valid ${q.validity_days} days`, QUOTE_STATUS_LABELS[q.status]].filter(Boolean).join(' \u00B7 ')}
+          className="mx-auto mb-4 max-w-[820px]"
+          note={[q.customer_name || 'No customer yet', q.discount_pct > 0 && `${q.discount_pct} % discount`, `valid ${q.validity_days} days`, QUOTE_STATUS_LABELS[q.status]].filter(Boolean).join(', ')}
           open={!last || changed > 0 || !!disc?.blocked ? true : undefined}
         >
-          <div className="grid gap-x-4 gap-y-3 grid-cols-2 md:grid-cols-4">
+          <div className="grid grid-cols-2 items-end gap-4 md:grid-cols-4">
             <label className={`${label} col-span-2`}>Customer
               <input key={`c-${q.customer_name}`} defaultValue={q.customer_name ?? ''} maxLength={200} disabled={!!locked} onBlur={saveText('customer_name', q.customer_name)} className={field} />
             </label>
@@ -409,7 +414,7 @@ export function QuotePage() {
             </label>
           </div>
           {disc?.blocked && (
-            <p className="mt-3 rounded border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn" role="status">
+            <p className="mt-4 rounded bg-warn-soft px-3 py-2 text-sm text-warn" role="status">
               A discount of {q.discount_pct} % is over your limit of {disc.limit} %. An admin has to approve it before this quote can be issued
               {disc.approved_pct !== null ? ` (approved so far: ${disc.approved_pct} %)` : ''}. Lower the discount, or ask an admin to open this quote and approve it.
             </p>
@@ -420,10 +425,10 @@ export function QuotePage() {
             </p>
           )}
           {disc && isAdmin && disc.approvable && q.discount_pct > 0 && (
-            <div className="mt-3 flex flex-wrap items-center gap-3 rounded border border-line-strong px-3 py-2 text-sm text-ink-soft">
-              <span>This discount of {q.discount_pct} % is over the limit some roles have, so they cannot issue the quote until you approve it.</span>
+            <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-ink-soft">
+              <span className="min-w-0 flex-1 basis-64">This discount of {q.discount_pct} % is over the limit some roles have, so they cannot issue the quote until you approve it.</span>
               <button type="button" disabled={busy} onClick={() => run(() => apiPost<QuoteData>(`${base}/approve-discount`, {}))}
-                className="px-3 py-1.5 text-xs font-medium rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-40">
+                className="btn">
                 Approve {q.discount_pct} % discount
               </button>
             </div>
@@ -432,30 +437,30 @@ export function QuotePage() {
             <p className="mt-3 text-xs text-ink-muted">Discount approved up to {disc.approved_pct} % by {disc.approved_by}{disc.approved_at ? ` on ${day(disc.approved_at)}` : ''}.</p>
           )}
           {!locked && data.available.length > 0 && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-soft">
               Add a pump of this project:
               {data.available.map(a => (
                 <button key={a.configuration_id} disabled={busy}
                   onClick={() => run(() => apiPut<QuoteData>(`${base}/lines`, { configuration_id: a.configuration_id, quantity: 1 }))}
-                  className="px-2 py-1 rounded bg-tone text-ink-soft hover:text-ink disabled:opacity-50">
+                  className="btn">
                   {a.tag || `${a.model_code} ${a.size}`}
                 </button>
               ))}
             </div>
           )}
           {data.revisions.length === 0 && (
-            <button onClick={remove} className="mt-3 text-xs text-bad hover:text-bad underline">Delete this draft</button>
+            <button onClick={remove} className="mt-4 text-sm text-bad underline underline-offset-2">Delete this draft</button>
           )}
         </Fold>
       )}
 
       {/* What happens after issuing sits above the sheet: the order, then the customer's link */}
       {(q.status === 'won' || data.order_pack) && (
-        <section aria-label="Order" className="print:hidden mx-auto max-w-[820px] border border-line rounded-lg bg-white p-4 mb-4">
-          <h2 className="text-sm font-semibold text-ink mb-1">Order</h2>
+        <section aria-label="Order" className="card print:hidden mx-auto mb-4 max-w-[820px] p-5">
+          <h2 className="mb-1.5 text-base font-semibold">Order</h2>
           {data.order_pack ? (
             <p className="text-sm text-ink-soft">
-              Order pack <Link to={`/orders/${data.order_pack.id}`} className="font-medium text-brand hover:text-brand-dark underline">{data.order_pack.number}</Link> was made on {day(data.order_pack.created_at)}.
+              Order pack <Link to={`/orders/${data.order_pack.id}`} className="link font-semibold">{data.order_pack.number}</Link> was made on {day(data.order_pack.created_at)}.
               It holds the pumps as ordered, frozen for engineering: specification, materials, BOM with drawings, tests and the purchase order.
             </p>
           ) : (
@@ -466,7 +471,7 @@ export function QuotePage() {
               {canEdit && last && (
                 <>
                   {!data.acceptance?.po && (
-                    <input value={po} onChange={e => setPo(e.target.value)} maxLength={50} placeholder="Purchase order number" aria-label="Purchase order number" className={`${field} w-48`} />
+                    <input value={po} onChange={e => setPo(e.target.value)} maxLength={50} placeholder="Purchase order number" aria-label="Purchase order number" className={`${field} !w-56`} />
                   )}
                   <button type="button" disabled={busy}
                     onClick={async () => {
@@ -476,7 +481,7 @@ export function QuotePage() {
                         navigate(`/orders/${made.id}`);
                       } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
                     }}
-                    className="px-3 py-1.5 text-sm font-medium rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-40">
+                    className="btn btn-primary">
                     Make order pack
                   </button>
                 </>
@@ -486,10 +491,10 @@ export function QuotePage() {
         </section>
       )}
 
-      {last && <section aria-label="Customer link" className="print:hidden mx-auto max-w-[820px] border border-line rounded-lg bg-white p-4 mb-4">
-        <h2 className="text-sm font-semibold text-ink mb-1">Customer link</h2>
+      {last && <section aria-label="Customer link" className="card print:hidden mx-auto mb-4 max-w-[820px] p-5">
+        <h2 className="mb-1.5 text-base font-semibold">Customer link</h2>
         {data.acceptance && (
-          <div className="mb-3 rounded border border-ok-line bg-ok-soft px-3 py-2 text-sm text-ok" role="status">
+          <div className="mb-4 rounded bg-ok-soft px-3 py-2 text-sm text-ok" role="status">
             Accepted online by {data.acceptance.by}{data.acceptance.email ? ` (${data.acceptance.email})` : ''} on {day(data.acceptance.at)}
             {data.acceptance.revision !== null ? `, revision ${data.acceptance.revision}` : ''}
             {data.acceptance.po ? `, purchase order ${data.acceptance.po}` : ''}.
@@ -504,7 +509,7 @@ export function QuotePage() {
             </p>
             {canEdit && (
               <button type="button" disabled={busy} onClick={() => run(() => apiPut<QuoteData>(`${base}/share`, { show_prices: withPrices }))}
-                className="px-3 py-1.5 text-sm font-medium rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-40">
+                className={linkButton}>
                 Create customer link{withPrices ? '' : ' without prices'}
               </button>
             )}
@@ -512,13 +517,13 @@ export function QuotePage() {
         ) : (
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <input readOnly aria-label="Customer link address" value={linkUrl} onFocus={e => e.target.select()} className={`${field} flex-1 basis-64 tabular-nums text-xs`} />
-              <button type="button" onClick={copyLink} className="px-3 py-1.5 text-sm font-medium rounded bg-brand hover:bg-brand-dark text-white">
+              <input readOnly aria-label="Customer link address" value={linkUrl} onFocus={e => e.target.select()} className={`${field} !w-auto min-w-0 flex-1 basis-64`} />
+              <button type="button" onClick={copyLink} className={linkButton}>
                 {copied ? 'Copied' : 'Copy link'}
               </button>
-              <a href={`${linkUrl}?preview=1`} target="_blank" rel="noreferrer" className="px-3 py-1.5 text-sm rounded border border-line-strong text-ink-soft hover:bg-tone">See what they see</a>
+              <a href={`${linkUrl}?preview=1`} target="_blank" rel="noreferrer" className="btn">See what they see</a>
             </div>
-            <p className="mt-2 text-xs text-ink-muted">
+            <p className="mt-3 text-sm text-ink-soft">
               Shows revision {data.acceptance?.revision ?? last.revision}{data.customer_link.show_prices ? ' with prices' : ' without prices'}.{' '}
               {data.customer_link.views === 0
                 ? 'Not opened yet.'
@@ -526,14 +531,14 @@ export function QuotePage() {
               {changed > 0 && !data.acceptance ? ` Your ${changed} change${changed === 1 ? '' : 's'} since are not shown until you issue revision ${nextRevision}.` : ''}
             </p>
             {canEdit && (
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                <label className="flex items-center gap-2 text-ink-soft" title="Off gives the customer the technical offer: no prices, and nothing to accept">
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm">
+                <label className="flex items-center gap-2 py-1.5 text-ink-soft" title="Off gives the customer the technical offer: no prices, and nothing to accept">
                   <input type="checkbox" checked={data.customer_link.show_prices} disabled={busy}
                     onChange={e => run(() => apiPut<QuoteData>(`${base}/share`, { show_prices: e.target.checked }))}
-                    className="rounded border-line-strong bg-tone" />
+                    className="h-4 w-4" />
                   Customer sees prices and can accept
                 </label>
-                <button type="button" disabled={busy} className="text-bad hover:text-bad underline"
+                <button type="button" disabled={busy} className="py-1.5 text-bad underline underline-offset-2"
                   onClick={async () => {
                     if (await confirmDialog(`Turn off the customer link of ${q.number}? The address stops working at once. A new link gets a new address.`, 'Turn off')) {
                       run(async () => { await apiDelete(`${base}/share`); return apiGet<QuoteData>(base); });
@@ -547,106 +552,81 @@ export function QuotePage() {
         )}
       </section>}
 
-      <article className="datasheet relative mx-auto max-w-[820px] bg-white text-ink rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
-        {stamp && viewingIssued && <span aria-hidden="true" data-text={`Issued \u00B7 Rev ${issued!.revision}`} className="issue-stamp print:hidden" onAnimationEnd={() => setStamp(false)} />}
-        <SheetBrand />
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-ink pb-3">
-          <div className="min-w-0">
-            <p className="text-xs text-ink-muted">{withPrices ? 'Quotation' : 'Technical offer'}</p>
-            <h1 className="text-xl font-semibold">{snap.quote.number}</h1>
-            <p className="text-ink-muted">{revisionLabel}</p>
-          </div>
-          <dl className="text-right text-xs">
-            <Meta label="Customer" value={snap.quote.customer_name || '—'} />
-            {snap.quote.customer_ref && <Meta label="Your reference" value={snap.quote.customer_ref} />}
-            <Meta label="Project" value={snap.project.name} />
-            <Meta label="Date" value={day(sheetDate)} />
-            <Meta label="Valid until" value={day(validUntil)} />
-          </dl>
-        </header>
+      <article className="datasheet relative max-w-[820px]">
+        {stamp && viewingIssued && <span aria-hidden="true" data-text={`Issued, rev ${issued!.revision}`} className="issue-stamp print:hidden" onAnimationEnd={() => setStamp(false)} />}
+        <SheetHead
+          kind={withPrices ? 'Quotation' : 'Technical offer'}
+          title={snap.quote.number}
+          sub={revisionLabel}
+          facts={[
+            ['Customer', snap.quote.customer_name],
+            ...(snap.quote.customer_ref ? [['Your reference', snap.quote.customer_ref] as SheetFact] : []),
+            ['Project', snap.project.name],
+            ['Date', day(sheetDate)],
+            ['Valid until', day(validUntil)],
+          ]}
+        />
 
         {!viewingIssued && (
-          <p className="mt-3 border border-line-strong bg-ground text-ink-soft rounded px-3 py-2 text-xs">
+          <p className="mt-3 text-ink-soft">
             {last
               ? changed > 0 ? `Not issued. This differs from revision ${last.revision} and becomes revision ${nextRevision} when issued.` : `Same as revision ${last.revision}, issued ${day(last.issued_at)}.`
               : 'Draft. Not issued yet.'}
           </p>
         )}
         {withPrices && snap.price_book?.is_sample && (
-          <p className="mt-3 border border-warn-line bg-warn-soft text-warn rounded px-3 py-2 text-xs">
-            Sample prices. These figures are generated for demonstration and are not market prices.
-          </p>
+          <SheetNotice lead="Sample prices.">These figures are generated for demonstration and are not market prices.</SheetNotice>
         )}
         {withPrices && !snap.price_book && (
-          <p className="mt-3 border border-warn-line bg-warn-soft text-warn rounded px-3 py-2 text-xs">
-            No price book is active, so nothing is priced.
-            <span className="print:hidden"> Set one up under <Link to="/catalog?tab=prices" className="underline">Catalog, Prices</Link>.</span>
-          </p>
+          <SheetNotice lead="No price book is active, so nothing is priced.">
+            <span className="print:hidden">Set one up under <Link to="/catalog?tab=prices" className="link">Catalog, Prices</Link>.</span>
+          </SheetNotice>
         )}
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[560px]">
-            <thead>
-              <tr className="text-xs text-ink-muted border-b border-line-strong">
-                <th scope="col" className="py-1 pr-2 font-semibold w-8">#</th>
-                <th scope="col" className="py-1 pr-2 font-semibold">Pump</th>
-                <th scope="col" className="py-1 pr-2 font-semibold text-right w-16">Qty</th>
-                {withPrices && <th scope="col" className="py-1 pr-2 font-semibold text-right">Unit price</th>}
-                {withPrices && <th scope="col" className="py-1 font-semibold text-right">Amount</th>}
+        <div className="mt-5 overflow-x-auto print:mt-3">
+          <table role="table" className="sheet-table stack-table min-w-[560px]">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col" className="w-8">#</th>
+                <th role="columnheader" scope="col">Pump</th>
+                <th role="columnheader" scope="col" className="num w-16">Qty</th>
+                {withPrices && <th role="columnheader" scope="col" className="num">Unit price</th>}
+                {withPrices && <th role="columnheader" scope="col" className="num">Amount</th>}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {snap.lines.map((l, i) => {
                 const open = `/projects/${snap.project.id}/configure/${l.configuration_id}`;
                 return (
-                  <tr key={l.configuration_id} className="border-b border-line align-top break-inside-avoid">
-                    <td className="py-2 pr-2 text-ink-muted">{i + 1}</td>
-                    <td className="py-2 pr-2">
-                      <div className="font-semibold">
-                        {l.tag ? `${l.tag} · ` : ''}{l.model_code} <span className="font-normal text-ink-muted">{l.size} · {l.hi_type_code}</span>
-                      </div>
-                      {l.service && <div className="text-ink-muted">{l.service}</div>}
-                      <div className="text-ink-soft">
-                        {u.fmt(l.duty_flow_m3h, 'flow')} at {u.fmt(l.duty_head_m, 'head')}
-                        {l.impeller_trim_mm ? `, impeller ${u.fmt(l.impeller_trim_mm, 'length')}` : ''}
-                        {l.speed_rpm ? `, ${l.speed_rpm} rpm` : ''}
-                      </div>
-                      <div className="text-ink-soft">
-                        {[
-                          l.construction && `Construction ${l.construction}`,
-                          l.motor_power_kw != null && `Motor ${u.fmt(l.motor_power_kw, 'power', u.system === 'us' ? 0 : 1)}${l.motor ? `, ${l.motor}` : ''}`,
-                          l.drive && `Variable speed drive ${l.drive}`,
-                          l.seal_type && `Seal: ${humanize(l.seal_type)}`,
-                        ].filter(Boolean).join(' · ') || 'Motor and seal not chosen yet'}
-                      </div>
-                      {l.lead_time_weeks != null && (
-                        <div className="text-ink-soft">
-                          Lead time {weeks(l.lead_time_weeks)}
-                          {l.lead_time_item && <span className="print:hidden text-ink-muted">, set by {l.lead_time_item}</span>}
-                        </div>
-                      )}
-                      {viewingIssued && l.model_revision !== undefined && (
-                        <div className="text-ink-muted text-xs">
-                          Model data revision {l.model_revision}
-                          {l.model_id && <Link to={`/catalog/models/${l.model_id}?tab=history`} className="print:hidden underline ml-2">History</Link>}
-                        </div>
-                      )}
-                      {withPrices && !l.complete && <div className="text-warn">{l.unpriced > 0 ? `${l.unpriced} item${l.unpriced === 1 ? '' : 's'} not priced` : 'Not priced'}</div>}
-                      {!viewingIssued && (
-                        <div className="print:hidden mt-1 flex flex-wrap gap-x-3 text-xs text-brand">
-                          <Link to={open} className="underline">Open pump</Link>
-                          {!locked && <button disabled={busy} className="underline text-bad"
-                            onClick={async () => {
-                              if (await confirmDialog(`Take ${l.tag || l.model_code} off quote ${q.number}? The pump itself stays in the project.`, 'Take off')) {
-                                run(async () => { await apiDelete(`${base}/lines/${l.configuration_id}`); return apiGet<QuoteData>(base); });
-                              }
-                            }}>
-                            Remove
-                          </button>}
-                        </div>
-                      )}
+                  <tr key={l.configuration_id} role="row">
+                    <td role="cell" className="stack-lead !py-3 print:!py-1.5 text-ink-muted">{i + 1}</td>
+                    <td role="cell" className="!py-3 print:!py-1.5">
+                      <QuotedPump line={l} u={u}>
+                        {l.motor_power_kw == null && !l.seal_type && <div className="text-ink-soft">Motor and seal not chosen yet</div>}
+                        {l.lead_time_weeks != null && l.lead_time_item && <div className="mt-1 text-xs text-ink-muted print:hidden">Lead time set by {l.lead_time_item}</div>}
+                        {viewingIssued && l.model_revision !== undefined && (
+                          <div className="mt-1 text-xs text-ink-muted">
+                            Model data revision {l.model_revision}
+                            {l.model_id && <Link to={`/catalog/models/${l.model_id}?tab=history`} className="link ml-2 print:hidden">History</Link>}
+                          </div>
+                        )}
+                        {withPrices && !l.complete && <div className="mt-1 font-semibold text-warn">{l.unpriced > 0 ? `${l.unpriced} item${l.unpriced === 1 ? '' : 's'} not priced` : 'Not priced'}</div>}
+                        {!viewingIssued && (
+                          <div className="mt-2 flex flex-wrap gap-x-5 text-sm print:hidden">
+                            <Link to={open} className="link">Open pump</Link>
+                            {!locked && <button disabled={busy} className="text-bad underline underline-offset-2"
+                              onClick={async () => {
+                                if (await confirmDialog(`Take ${l.tag || l.model_code} off quote ${q.number}? The pump itself stays in the project.`, 'Take off')) {
+                                  run(async () => { await apiDelete(`${base}/lines/${l.configuration_id}`); return apiGet<QuoteData>(base); });
+                                }
+                              }}>
+                              Remove
+                            </button>}
+                          </div>
+                        )}
+                      </QuotedPump>
                     </td>
-                    <td className="py-2 pr-2 text-right tabular-nums">
+                    <td role="cell" data-label="Quantity" className="num sm:!py-3 print:!py-1.5">
                       {viewingIssued || locked ? l.quantity : (
                         <>
                           <input key={`q-${l.quantity}`} type="number" min={1} max={9999} step={1} defaultValue={l.quantity} aria-label={`Quantity of ${l.tag || l.model_code}`}
@@ -655,47 +635,45 @@ export function QuotePage() {
                               if (!Number.isInteger(n) || n < 1) { e.target.value = String(l.quantity); return; }
                               if (n !== l.quantity) run(() => apiPutEdit<QuoteData>(`${base}/lines`, { configuration_id: l.configuration_id, quantity: n }, { quantity: l.quantity }));
                             }}
-                            className="print:hidden w-14 border border-line-strong rounded px-1 py-0.5 text-right" />
+                            className="field !w-20 !px-2 !py-1 text-right print:hidden" />
                           <span className="hidden print:inline">{l.quantity}</span>
                         </>
                       )}
                     </td>
-                    {withPrices && <td className="py-2 pr-2 text-right tabular-nums">{l.unit_price > 0 ? money(l.unit_price, currency) : 'Not priced'}</td>}
-                    {withPrices && <td className="py-2 text-right tabular-nums">{l.unit_price > 0 ? money(l.extended, currency) : '—'}</td>}
+                    {withPrices && <td role="cell" data-label="Unit price" className="num sm:!py-3 print:!py-1.5">{l.unit_price > 0 ? money(l.unit_price, currency) : 'Not priced'}</td>}
+                    {withPrices && <td role="cell" data-label="Amount" className="num font-semibold sm:!py-3 print:!py-1.5">{l.unit_price > 0 ? money(l.extended, currency) : '—'}</td>}
                   </tr>
                 );
               })}
               {snap.lines.length === 0 && (
-                <tr><td colSpan={withPrices ? 5 : 3} className="py-4 text-ink-muted">No pumps on this quote yet.</td></tr>
+                <tr role="row"><td role="cell" colSpan={withPrices ? 5 : 3} className="text-ink-muted">No pumps on this quote yet.</td></tr>
               )}
             </tbody>
           </table>
         </div>
 
         {withPrices && snap.lines.length > 0 && (
-          <dl className="mt-3 ml-auto max-w-xs text-[13px] break-inside-avoid">
+          <dl className="ml-auto mt-4 max-w-sm print:mt-2 break-inside-avoid">
             {snap.totals.discount > 0 && (
               <>
-                <Total label="Subtotal" value={money(snap.totals.subtotal, currency)} />
-                <Total label={`Discount ${snap.totals.discount_pct} %`} value={`- ${money(snap.totals.discount, currency)}`} />
+                <SheetSubtotal label="Subtotal" value={money(snap.totals.subtotal, currency)} />
+                <SheetSubtotal label={`Discount ${snap.totals.discount_pct} %`} value={`- ${money(snap.totals.discount, currency)}`} />
               </>
             )}
-            <div className="flex justify-between gap-4 border-t-2 border-ink pt-1 mt-1 text-[15px] font-semibold">
-              <dt>{snap.totals.complete ? 'Total' : 'Total of priced items'}</dt>
+            <SheetTotal label={snap.totals.complete ? 'Total' : 'Total of priced items'}>
               <FlashValue key={rev ?? 'live'} value={snap.totals.total} currency={currency} />
-            </div>
-            {!snap.totals.complete && <p className="text-warn text-right mt-1">Incomplete: some items have no price yet.</p>}
+            </SheetTotal>
+            {!snap.totals.complete && <p className="mt-1 text-right font-semibold text-warn">Incomplete: some items have no price yet.</p>}
           </dl>
         )}
 
-        <section className="mt-5 break-inside-avoid">
-          <h2 className="text-xs font-semibold text-ink-muted border-b border-line-strong pb-1 mb-1">Terms</h2>
-          <Row label="Lead time" value={snap.quote.lead_time || (lead.weeks !== null ? `${weeks(lead.weeks)} after order` : 'To be confirmed')} />
-          <Row label="Validity" value={`${snap.quote.validity_days} days, until ${day(validUntil)}`} />
+        <SheetSection title="Terms">
+          <SheetRow label="Lead time" value={snap.quote.lead_time || (lead.weeks !== null ? `${weeks(lead.weeks)} after order` : 'To be confirmed')} />
+          <SheetRow label="Validity" value={`${snap.quote.validity_days} days, until ${day(validUntil)}`} />
           {snap.quote.notes && <p className="mt-2 whitespace-pre-wrap">{snap.quote.notes}</p>}
-        </section>
+        </SheetSection>
 
-        <SheetFooter document="Quotation">
+        <SheetFooter document={withPrices ? 'Quotation' : 'Technical offer'} reference={`${snap.quote.number}, ${revisionLabel.toLowerCase()}`}>
           Performance is calculated from catalog curves and is for reference until confirmed by a certified test.
           A data sheet for each pump is available on request.
         </SheetFooter>
@@ -704,40 +682,40 @@ export function QuotePage() {
       {data.margin && !viewingIssued && data.live.lines.length > 0 && (
         <Fold
           title="Cost and margin"
-          className="mx-auto max-w-[820px] mt-4"
+          className="mx-auto mt-5 max-w-[820px]"
           note={<>{data.margin.margin !== null ? `Margin ${money(data.margin.margin ?? 0, currency)}${data.margin.margin_pct !== null ? ` (${data.margin.margin_pct} %)` : ''}. ` : ''}Only admins see this.</>}
         >
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs text-ink-muted border-b border-line">
-                <th scope="col" className="py-1 pr-2 font-medium">Pump</th>
-                <th scope="col" className="py-1 pr-2 font-medium text-right">Qty</th>
-                <th scope="col" className="py-1 pr-2 font-medium text-right">Unit price</th>
-                <th scope="col" className="py-1 pr-2 font-medium text-right">Unit cost</th>
-                <th scope="col" className="py-1 font-medium text-right">Margin at list</th>
+          <table role="table" className="sheet-table stack-table text-sm">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Pump</th>
+                <th role="columnheader" scope="col" className="num">Qty</th>
+                <th role="columnheader" scope="col" className="num">Unit price</th>
+                <th role="columnheader" scope="col" className="num">Unit cost</th>
+                <th role="columnheader" scope="col" className="num">Margin at list</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {data.live.lines.map(l => {
                 const m = data.margin!.lines[l.configuration_id];
                 return (
-                  <tr key={l.configuration_id} className="border-b border-line text-ink-soft">
-                    <td className="py-1 pr-2">
-                      <Link to={`/projects/${data.live.project.id}/configure/${l.configuration_id}/bom`} className="underline hover:text-ink" title="Open the BOM and price build-up">
+                  <tr key={l.configuration_id} role="row">
+                    <td role="cell">
+                      <Link to={`/projects/${data.live.project.id}/configure/${l.configuration_id}/bom`} className="link" title="Open the BOM and price build-up">
                         {l.tag ? `${l.tag}, ` : ''}{l.model_code}
                       </Link>
                     </td>
-                    <td className="py-1 pr-2 text-right tabular-nums">{l.quantity}</td>
-                    <td className="py-1 pr-2 text-right tabular-nums">{l.unit_price > 0 ? money(l.unit_price, currency) : 'Not priced'}</td>
-                    <td className="py-1 pr-2 text-right tabular-nums">{m?.unit_cost != null ? money(m.unit_cost, currency) : <span className="text-warn">No cost</span>}</td>
-                    <td className="py-1 text-right tabular-nums">{m?.margin_pct != null ? `${m.margin_pct} %` : '—'}</td>
+                    <td role="cell" data-label="Qty" className="num">{l.quantity}</td>
+                    <td role="cell" data-label="Unit price" className="num">{l.unit_price > 0 ? money(l.unit_price, currency) : 'Not priced'}</td>
+                    <td role="cell" data-label="Unit cost" className="num">{m?.unit_cost != null ? money(m.unit_cost, currency) : <span className="text-warn">No cost</span>}</td>
+                    <td role="cell" data-label="Margin at list" className="num">{m?.margin_pct != null ? `${m.margin_pct} %` : '—'}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
           {data.margin.cost !== null ? (
-            <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-1 text-sm">
+            <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-2 text-base">
               <div><dt className="text-xs text-ink-muted">Net after discount</dt><dd className="tabular-nums text-ink">{money(data.margin.net, currency)}</dd></div>
               <div><dt className="text-xs text-ink-muted">Cost</dt><dd className="tabular-nums text-ink">{money(data.margin.cost, currency)}</dd></div>
               <div><dt className="text-xs text-ink-muted">Margin</dt><dd className={`tabular-nums font-semibold ${(data.margin.margin ?? 0) < 0 ? 'text-bad' : 'text-ink'}`}>
@@ -746,31 +724,35 @@ export function QuotePage() {
             </dl>
           ) : (
             <p className="mt-2 text-sm text-warn">
-              No quote margin yet: a pump has a priced item without a cost. Fill in the costs under <Link to="/catalog?tab=prices" className="underline">Catalog, Prices</Link>.
+              No quote margin yet: a pump has a priced item without a cost. Fill in the costs under <Link to="/catalog?tab=prices" className="link">Catalog, Prices</Link>.
             </p>
           )}
           {data.live.price_book?.is_sample && <p className="mt-2 text-xs text-warn">Sample prices and costs, generated by formula. Not real figures.</p>}
         </Fold>
       )}
 
-      {last && <section className="print:hidden mx-auto max-w-[820px] border border-line rounded-lg bg-white p-4 mt-4">
-        <h2 className="text-sm font-semibold text-ink mb-1">Revisions</h2>
-                  <ul className="divide-y divide-line">
+      {last && <Fold
+        title="Revisions"
+        className="mx-auto mt-5 max-w-[820px]"
+        note={`${data.revisions.length} issued, the latest is revision ${last.revision} of ${day(last.issued_at)}`}
+        open={compare || data.revisions.some(r => r.override_reason) ? true : undefined}
+      >
+        <ul className="divide-y divide-line">
           {data.revisions.map((r, i) => (
-            <li key={r.revision} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
-              <button onClick={() => setParams({ rev: String(r.revision) })} className="font-medium text-ink underline">Revision {r.revision}</button>
+            <li key={r.revision} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm">
+              <button onClick={() => setParams({ rev: String(r.revision) })} className="link font-semibold">Revision {r.revision}</button>
               <span className="text-ink-muted">{day(r.issued_at)}{r.issued_by ? ` by ${r.issued_by}` : ''}</span>
               <span className="text-ink-soft tabular-nums">{money(r.total, r.currency ?? currency)}</span>
               {r.margin_pct != null && <span className="text-ink-muted" title="Internal margin when issued, admins only">margin {r.margin_pct} %</span>}
               {r.override_reason && <span className="text-warn">Issued although a pump failed its checks: {r.override_reason}</span>}
               {r.note && <span className="text-ink-muted">{r.note}</span>}
-              <span className="ml-auto flex gap-3 text-xs">
+              <span className="flex flex-wrap gap-x-4 gap-y-1 sm:ml-auto">
                 {i > 0 && (
-                  <button onClick={() => setParams({ ...(rev !== null ? { rev } : {}), compare: `${data.revisions[i - 1].revision}..${r.revision}` })} className="text-ink-muted hover:text-ink-soft underline">
+                  <button onClick={() => setParams({ ...(rev !== null ? { rev } : {}), compare: `${data.revisions[i - 1].revision}..${r.revision}` })} className="link">
                     Compare with revision {data.revisions[i - 1].revision}
                   </button>
                 )}
-                <button onClick={() => setParams({ ...(rev !== null ? { rev } : {}), compare: `${r.revision}..live` })} className="text-ink-muted hover:text-ink-soft underline">
+                <button onClick={() => setParams({ ...(rev !== null ? { rev } : {}), compare: `${r.revision}..live` })} className="link">
                   Compare with current
                 </button>
               </span>
@@ -778,27 +760,18 @@ export function QuotePage() {
           ))}
         </ul>
         {compare && (
-          <div className="mt-3 border-t border-line pt-3" id="compare">
+          <div className="mt-4" id="compare">
             <div className="flex flex-wrap items-baseline gap-x-3 mb-2">
               <h3 className="text-sm font-semibold text-ink">
                 {comparison ? `${comparison.from.label} to ${comparison.to.label.toLowerCase()}` : 'Comparing...'}
               </h3>
               {comparison && <span className="text-xs text-ink-muted">{comparison.changes.length} difference{comparison.changes.length === 1 ? '' : 's'}</span>}
-              <button onClick={() => setParams(rev !== null ? { rev } : {})} className="ml-auto text-xs text-ink-muted hover:text-ink-soft">Close</button>
+              <button onClick={() => setParams(rev !== null ? { rev } : {})} className="link ml-auto text-sm">Close</button>
             </div>
             {comparison && <ChangeList changes={comparison.changes} currency={comparison.currency ?? currency} />}
           </div>
         )}
-      </section>}
-    </div>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-4 py-[3px] border-b border-line">
-      <span className="text-ink-muted">{label}</span>
-      <span className="text-right font-medium min-w-0 break-words">{value}</span>
+      </Fold>}
     </div>
   );
 }
@@ -809,24 +782,6 @@ function FlashValue({ value, currency }: { value: number; currency: string }) {
   return <dd ref={ref} className="tabular-nums rounded px-1 -mr-1"><RollingMoney value={value} currency={currency} /></dd>;
 }
 
-function Total({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-4 py-[2px]">
-      <dt className="text-ink-muted">{label}</dt>
-      <dd className="tabular-nums">{value}</dd>
-    </div>
-  );
-}
-
-function Meta({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-end gap-2">
-      <dt className="text-ink-muted">{label}</dt>
-      <dd className="font-medium break-words">{value}</dd>
-    </div>
-  );
-}
-
 /** The pumps that fail their checks, with the way to fix each. Engineering may issue anyway with a reason, which stays on the revision. */
 function NotReady({ pumps, projectId, canOverride, busy, blocked, onIssue }: {
   pumps: QuoteReadiness['pumps']; projectId: string; canOverride: boolean; busy: boolean; blocked: boolean; onIssue: (reason: string) => void;
@@ -834,25 +789,25 @@ function NotReady({ pumps, projectId, canOverride, busy, blocked, onIssue }: {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   return (
-    <section aria-label="Not ready to issue" className="print:hidden mx-auto max-w-[820px] mb-3 rounded-lg border border-bad-line bg-bad-soft p-3 text-sm text-bad">
-      <h2 className="font-semibold">Not ready to issue</h2>
+    <section aria-label="Not ready to issue" className="print:hidden mx-auto max-w-[820px] mb-4 rounded-lg bg-bad-soft p-5 text-sm">
+      <h2 className="text-base font-semibold text-bad">Not ready to issue</h2>
       <ul className="mt-1 space-y-1">
         {pumps.map(p => (
           <li key={p.configuration_id}>
-            <Link to={`/projects/${projectId}/configure/${p.configuration_id}?tab=compliance`} className="font-medium underline">{p.pump}</Link>: {p.blocks[0]}
+            <Link to={`/projects/${projectId}/configure/${p.configuration_id}?tab=compliance`} className="font-semibold underline">{p.pump}</Link>: {p.blocks[0]}
             {p.blocks.length > 1 && ` And ${p.blocks.length - 1} more.`}
           </li>
         ))}
       </ul>
       {!canOverride ? (
-        <p className="mt-2 text-xs text-bad">Open the pump to fix it, or ask engineering to issue the quote.</p>
+        <p className="mt-2">Open the pump to fix it, or ask engineering to issue the quote.</p>
       ) : !open ? (
-        <button type="button" onClick={() => setOpen(true)} className="mt-2 text-xs underline text-bad hover:text-bad">Issue it anyway, with a reason</button>
+        <button type="button" onClick={() => setOpen(true)} className="mt-3 text-bad underline underline-offset-2">Issue it anyway, with a reason</button>
       ) : (
         <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={e => { e.preventDefault(); onIssue(reason.trim()); }}>
           <input value={reason} onChange={e => setReason(e.target.value)} minLength={5} maxLength={500} required autoFocus
-            aria-label="Reason for issuing anyway" placeholder="Why this pump may be offered" className={`${field} flex-1 basis-64`} />
-          <button type="submit" disabled={busy || blocked || reason.trim().length < 5} className="px-3 py-1.5 text-sm rounded border border-bad-line text-bad hover:bg-bad-soft disabled:opacity-40">Issue anyway</button>
+            aria-label="Reason for issuing anyway" placeholder="Why this pump may be offered" className={`${field} !w-auto min-w-0 flex-1 basis-64`} />
+          <button type="submit" disabled={busy || blocked || reason.trim().length < 5} className="btn btn-danger">Issue anyway</button>
         </form>
       )}
     </section>

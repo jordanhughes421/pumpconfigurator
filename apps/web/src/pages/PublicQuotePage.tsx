@@ -4,7 +4,8 @@ import { burst } from '../lib/motion';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { apiGet, apiPost } from '../lib/api';
-import { humanize } from '../lib/labels';
+import { CompanyBlock } from '../components/SheetBrand';
+import { QuotedPump, SheetHead, SheetNotice, SheetRow, SheetSection, SheetSubtotal, SheetTotal, type SheetFact } from '../components/Sheet';
 import { money } from '../lib/money';
 import { useUnits, useUnitStore } from '../lib/units';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
@@ -56,8 +57,7 @@ interface PublicQuote {
 
 const day = (d: string | Date) => new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 const weeks = (n: number) => `${n} week${n === 1 ? '' : 's'}`;
-const input = 'border border-line-strong rounded px-2 py-1.5 text-sm text-ink bg-white w-full';
-const fieldLabel = 'flex flex-col gap-1 text-xs text-ink-muted min-w-0';
+const fieldLabel = 'flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-soft';
 
 export function PublicQuotePage() {
   const { token } = useParams<{ token: string }>();
@@ -87,12 +87,12 @@ export function PublicQuotePage() {
     burst(thanks.current, 40);
   }, [justAccepted]);
 
-  useDocumentTitle(data ? ['Quotation', data.quote.number, data.company.name].filter(Boolean).join(' · ') : 'Quotation');
+  useDocumentTitle(data ? ['Quotation', data.quote.number, data.company.name].filter(Boolean).join(', ') : 'Quotation');
 
   if (!data) {
     return (
       <Page>
-        <div className="mx-auto max-w-[820px] bg-white rounded-lg p-8 text-center">
+        <div className="mx-auto max-w-[820px] card p-8 text-center">
           {error ? (
             <>
               <h1 className="text-lg font-semibold text-ink">This quotation cannot be shown</h1>
@@ -133,30 +133,30 @@ export function PublicQuotePage() {
         <p className="text-sm text-ink-muted min-w-0">
           {data.company.name ? `${prices ? 'Quotation' : 'Technical offer'} from ${data.company.name}` : prices ? 'Quotation' : 'Technical offer'}
         </p>
-        <div role="group" aria-label="Display units" className="relative ml-auto flex shrink-0 rounded border border-line-strong bg-white overflow-hidden text-xs">
+        <div role="group" aria-label="Display units" className="relative ml-auto flex shrink-0 rounded border border-line-strong bg-white overflow-hidden text-sm">
           <SlidePill id="units" className="bg-tone" />
           {(['metric', 'us'] as const).map(s => (
             <button key={s} type="button" aria-pressed={system === s} onClick={() => setSystem(s)}
               title={s === 'metric' ? 'Metric: m³/h, m, kW, mm' : 'US customary: gpm, ft, hp, in'}
-              className={`relative px-2.5 py-1.5 ${system === s ? 'text-white' : 'text-ink-muted hover:text-ink'}`}>
+              className={`relative px-3.5 py-2 ${system === s ? 'font-semibold text-ink' : 'text-ink-muted hover:text-ink'}`}>
               {s === 'metric' ? 'SI' : 'US'}
             </button>
           ))}
         </div>
-        <button type="button" onClick={() => window.print()} className="px-4 py-2 bg-brand text-white text-sm font-medium rounded hover:bg-brand-dark">
+        <button type="button" onClick={() => window.print()} className={!preview && data.can_accept ? 'btn' : 'btn btn-primary'}>
           Download or print
         </button>
       </div>
 
       {preview && (
-        <p className="print:hidden mx-auto max-w-[820px] mb-4 rounded border border-brand-line bg-brand-soft px-3 py-2 text-sm text-brand">
+        <p className="print:hidden mx-auto max-w-[820px] mb-4 rounded bg-brand-soft px-4 py-3 text-sm text-brand">
           This is what your customer sees. Looking at it this way is not counted as a view.
         </p>
       )}
 
       {data.accepted && (
-        <p ref={thanks} className="mx-auto max-w-[820px] mb-4 rounded border border-ok-line bg-ok-soft px-3 py-2 text-sm text-ok" role="status">
-          <svg viewBox="0 0 20 20" className="mr-2 inline-block h-5 w-5 align-text-bottom" fill="none" stroke="#16a34a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <p ref={thanks} className="mx-auto max-w-[820px] mb-4 rounded bg-ok-soft px-4 py-3 text-base font-medium text-ok" role="status">
+          <svg viewBox="0 0 20 20" className="mr-2 inline-block h-5 w-5 align-text-bottom" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="10" cy="10" r="8.5" pathLength={1} className="anim-draw" />
             <path d="M6 10.5l3 3 5.5-6.5" pathLength={1} className="anim-draw" style={{ animationDelay: '.45s' }} />
           </svg>
@@ -166,78 +166,48 @@ export function PublicQuotePage() {
         </p>
       )}
 
-      <article className="datasheet mx-auto max-w-[820px] bg-white text-ink rounded-lg shadow-sm print:shadow-none print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
-        {(data.company.logo_data_url || data.company.name || data.company.contact_line) && (
-          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 print:flex-row print:items-center print:justify-between print:gap-4 pb-3 mb-3 border-b border-line">
-            {data.company.logo_data_url
-              ? <img src={data.company.logo_data_url} alt={data.company.name ? `${data.company.name} logo` : 'Company logo'} className="max-h-12 max-w-[220px] object-contain" />
-              : <span className="text-base font-semibold text-ink">{data.company.name}</span>}
-            <div className="min-w-0 sm:text-right print:text-right text-xs leading-snug text-ink-muted">
-              {data.company.logo_data_url && data.company.name && <div className="text-xs font-medium text-ink">{data.company.name}</div>}
-              {data.company.contact_line && <div className="break-words">{data.company.contact_line}</div>}
-            </div>
-          </div>
-        )}
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-ink pb-3">
-          <div className="min-w-0">
-            <p className="text-xs text-ink-muted">{prices ? 'Quotation' : 'Technical offer'}</p>
-            <h1 className="text-xl font-semibold">{q.number}</h1>
-            <p className="text-ink-muted">Revision {data.revision}</p>
-          </div>
-          <dl className="text-right text-xs">
-            <Meta label="Customer" value={q.customer_name || '—'} />
-            {q.customer_ref && <Meta label="Your reference" value={q.customer_ref} />}
-            <Meta label="Project" value={data.project_name} />
-            <Meta label="Date" value={day(data.issued_at)} />
-            <Meta label="Valid until" value={day(data.valid_until)} />
-          </dl>
-        </header>
+      <article className="datasheet max-w-[820px]">
+        <SheetHead
+          brand={<CompanyBlock logoDataUrl={data.company.logo_data_url} name={data.company.name} contactLine={data.company.contact_line} />}
+          kind={prices ? 'Quotation' : 'Technical offer'}
+          title={q.number}
+          sub={`Revision ${data.revision}`}
+          facts={[
+            ['Customer', q.customer_name],
+            ...(q.customer_ref ? [['Your reference', q.customer_ref] as SheetFact] : []),
+            ['Project', data.project_name],
+            ['Date', day(data.issued_at)],
+            ['Valid until', day(data.valid_until)],
+          ]}
+        />
 
         {prices && data.is_sample && (
-          <p className="mt-3 border border-warn-line bg-warn-soft text-warn rounded px-3 py-2 text-xs">
-            Sample prices. These figures are generated for demonstration and are not market prices.
-          </p>
+          <SheetNotice lead="Sample prices.">These figures are generated for demonstration and are not market prices.</SheetNotice>
         )}
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left min-w-[520px]">
-            <thead>
-              <tr className="text-xs text-ink-muted border-b border-line-strong">
-                <th scope="col" className="py-1 pr-2 font-semibold w-8">#</th>
-                <th scope="col" className="py-1 pr-2 font-semibold">Pump</th>
-                <th scope="col" className="py-1 pr-2 font-semibold text-right w-16">Qty</th>
-                {prices && <th scope="col" className="py-1 pr-2 font-semibold text-right">Unit price</th>}
-                {prices && <th scope="col" className="py-1 font-semibold text-right">Amount</th>}
+        <div className="mt-5 overflow-x-auto print:mt-3">
+          <table role="table" className="sheet-table stack-table min-w-[560px]">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col" className="w-8">#</th>
+                <th role="columnheader" scope="col">Pump</th>
+                <th role="columnheader" scope="col" className="num w-16">Qty</th>
+                {prices && <th role="columnheader" scope="col" className="num">Unit price</th>}
+                {prices && <th role="columnheader" scope="col" className="num">Amount</th>}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {data.lines.map((l, i) => (
-                <tr key={i} className="border-b border-line align-top break-inside-avoid">
-                  <td className="py-2 pr-2 text-ink-muted">{i + 1}</td>
-                  <td className="py-2 pr-2">
-                    <div className="font-semibold">
-                      {l.tag ? `${l.tag} · ` : ''}{l.model_code} <span className="font-normal text-ink-muted">{l.size} · {l.hi_type_code}</span>
-                    </div>
-                    {l.service && <div className="text-ink-muted">{l.service}</div>}
-                    <div className="text-ink-soft">
-                      {u.fmt(l.duty_flow_m3h, 'flow')} at {u.fmt(l.duty_head_m, 'head')}
-                      {l.impeller_trim_mm ? `, impeller ${u.fmt(l.impeller_trim_mm, 'length')}` : ''}
-                      {l.speed_rpm ? `, ${l.speed_rpm} rpm` : ''}
-                    </div>
-                    <div className="text-ink-soft">
-                      {[
-                        l.construction && `Construction ${l.construction}`,
-                        l.motor_power_kw != null && `Motor ${u.fmt(l.motor_power_kw, 'power', u.system === 'us' ? 0 : 1)}${l.motor ? `, ${l.motor}` : ''}`,
-                        l.drive && `Variable speed drive ${l.drive}`,
-                        l.seal_type && `Seal: ${humanize(l.seal_type)}`,
-                      ].filter(Boolean).join(' · ')}
-                    </div>
-                    {l.lead_time_weeks != null && <div className="text-ink-soft">Lead time {weeks(l.lead_time_weeks)}</div>}
-                    {prices && l.complete === false && <div className="text-warn">Price to be confirmed</div>}
+                <tr key={i} role="row">
+                  <td role="cell" className="stack-lead !py-3 print:!py-1.5 text-ink-muted">{i + 1}</td>
+                  <td role="cell" className="!py-3 print:!py-1.5">
+                    <QuotedPump line={l} u={u}>
+                      {prices && l.complete === false && <div className="mt-1 font-semibold text-warn">Price to be confirmed</div>}
+                    </QuotedPump>
                   </td>
-                  <td className="py-2 pr-2 text-right tabular-nums">{l.quantity}</td>
-                  {prices && <td className="py-2 pr-2 text-right tabular-nums">{(l.unit_price ?? 0) > 0 ? money(l.unit_price, currency) : 'Not priced'}</td>}
-                  {prices && <td className="py-2 text-right tabular-nums">{(l.unit_price ?? 0) > 0 ? money(l.extended, currency) : '—'}</td>}
+                  <td role="cell" data-label="Quantity" className="num sm:!py-3 print:!py-1.5">{l.quantity}</td>
+                  {prices && <td role="cell" data-label="Unit price" className="num sm:!py-3 print:!py-1.5">{(l.unit_price ?? 0) > 0 ? money(l.unit_price, currency) : 'Not priced'}</td>}
+                  {prices && <td role="cell" data-label="Amount" className="num font-semibold sm:!py-3 print:!py-1.5">{(l.unit_price ?? 0) > 0 ? money(l.extended, currency) : '—'}</td>}
                 </tr>
               ))}
             </tbody>
@@ -245,72 +215,70 @@ export function PublicQuotePage() {
         </div>
 
         {prices && data.totals && data.lines.length > 0 && (
-          <dl className="mt-3 ml-auto max-w-xs text-[13px] break-inside-avoid">
+          <dl className="ml-auto mt-4 max-w-sm print:mt-2 break-inside-avoid">
             {data.totals.discount > 0 && (
               <>
-                <Total label="Subtotal" value={money(data.totals.subtotal, currency)} />
-                <Total label={`Discount ${data.totals.discount_pct} %`} value={`- ${money(data.totals.discount, currency)}`} />
+                <SheetSubtotal label="Subtotal" value={money(data.totals.subtotal, currency)} />
+                <SheetSubtotal label={`Discount ${data.totals.discount_pct} %`} value={`- ${money(data.totals.discount, currency)}`} />
               </>
             )}
-            <div className="flex justify-between gap-4 border-t-2 border-ink pt-1 mt-1 text-[15px] font-semibold">
-              <dt>{data.totals.complete ? 'Total' : 'Total of priced items'}</dt>
+            <SheetTotal label={data.totals.complete ? 'Total' : 'Total of priced items'}>
               <dd className="tabular-nums">{money(data.totals.total, currency)}</dd>
-            </div>
-            {!data.totals.complete && <p className="text-warn text-right mt-1">Incomplete: some items have no price yet.</p>}
+            </SheetTotal>
+            {!data.totals.complete && <p className="mt-1 text-right font-semibold text-warn">Incomplete: some items have no price yet.</p>}
           </dl>
         )}
 
-        <section className="mt-5 break-inside-avoid">
-          <h2 className="text-xs font-semibold text-ink-muted border-b border-line-strong pb-1 mb-1">Terms</h2>
-          <Row label="Lead time" value={q.lead_time || (lead !== null ? `${weeks(lead)} after order` : 'To be confirmed')} />
-          <Row label="Validity" value={`${q.validity_days} days, until ${day(data.valid_until)}`} />
+        <SheetSection title="Terms">
+          <SheetRow label="Lead time" value={q.lead_time || (lead !== null ? `${weeks(lead)} after order` : 'To be confirmed')} />
+          <SheetRow label="Validity" value={`${q.validity_days} days, until ${day(data.valid_until)}`} />
           {q.notes && <p className="mt-2 whitespace-pre-wrap">{q.notes}</p>}
-        </section>
+        </SheetSection>
 
-        <footer className="mt-5 pt-2 border-t border-line-strong text-xs leading-snug text-ink-muted">
+        <footer className="mt-8 border-t border-line-strong pt-2 text-xs leading-snug text-ink-muted print:mt-4">
           <p>
             Performance is calculated from catalog curves and is for reference until confirmed by a certified test.
             A data sheet for each pump is available on request.
           </p>
-          <p className="mt-1.5 flex flex-wrap justify-between gap-x-4 text-ink-muted print:text-ink-muted">
-            <span className="min-w-0 break-words">{[data.company.name, prices ? 'Quotation' : 'Technical offer', `${q.number} revision ${data.revision}`].filter(Boolean).join(' · ')}</span>
+          <p className="mt-1.5 flex flex-wrap justify-between gap-x-4">
+            <span className="min-w-0 break-words">{[data.company.name, prices ? 'Quotation' : 'Technical offer', `${q.number} revision ${data.revision}`].filter(Boolean).join(', ')}</span>
             <span>{day(data.issued_at)}</span>
           </p>
         </footer>
       </article>
 
       {!preview && data.can_accept && (
-        <form onSubmit={accept} aria-label="Accept this quotation" className="print:hidden mx-auto max-w-[820px] mt-4 bg-white rounded-lg shadow-sm p-5 sm:p-6">
-          <h2 className="text-base font-semibold text-ink">Accept this quotation</h2>
-          <p className="mt-1 text-sm text-ink-muted">
+        <form onSubmit={accept} aria-label="Accept this quotation" className="print:hidden mx-auto max-w-[820px] card mt-6 p-5 sm:p-8">
+          <h2 className="text-lg font-bold">Accept this quotation</h2>
+          <p className="mt-1 text-sm text-ink-soft">
             Accepting orders the items above{data.totals ? ` for ${money(data.totals.total, currency)}` : ''} on the terms shown
             {q.customer_name ? `, on behalf of ${q.customer_name}` : ''}. {data.company.name ?? 'Your contact'} is told at once.
           </p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className={fieldLabel}>Your name
-              <input name="name" required maxLength={100} autoComplete="name" className={input} />
+              <input name="name" required maxLength={100} autoComplete="name" className="field" />
             </label>
             <label className={fieldLabel}>Email (optional)
-              <input name="email" type="email" maxLength={200} autoComplete="email" className={input} />
+              <input name="email" type="email" maxLength={200} autoComplete="email" className="field" />
             </label>
             <label className={fieldLabel}>Purchase order number (optional)
-              <input name="po_number" maxLength={50} className={input} />
+              <input name="po_number" maxLength={50} className="field" />
             </label>
             <label className={fieldLabel}>Note (optional)
-              <input name="note" maxLength={1000} className={input} />
+              <input name="note" maxLength={1000} className="field" />
             </label>
           </div>
           {formError && <p className="mt-3 text-sm text-bad" role="alert">{formError}</p>}
-          <button type="submit" disabled={busy} className="mt-4 px-5 py-2 bg-ok text-white text-sm font-medium rounded hover:bg-ok/90 disabled:opacity-50">
+          <button type="submit" disabled={busy} className="btn btn-primary mt-5 px-5 py-2.5">
             {busy ? 'Accepting...' : 'Accept quotation'}
           </button>
         </form>
       )}
       {!data.can_accept && !data.accepted && data.reason && (
-        <p className="print:hidden mx-auto max-w-[820px] mt-4 rounded border border-line-strong bg-white px-3 py-2 text-sm text-ink-soft" role="status">{data.reason}</p>
+        <p className="print:hidden mx-auto max-w-[820px] card mt-6 px-4 py-3 text-sm text-ink-soft" role="status">{data.reason}</p>
       )}
       {preview && data.can_accept && (
-        <p className="print:hidden mx-auto max-w-[820px] mt-4 rounded border border-line-strong bg-white px-3 py-2 text-sm text-ink-soft">
+        <p className="print:hidden mx-auto max-w-[820px] card mt-6 px-4 py-3 text-sm text-ink-soft">
           Your customer sees an "Accept this quotation" form here, asking for their name and an optional purchase order number.
         </p>
       )}
@@ -320,31 +288,4 @@ export function PublicQuotePage() {
 
 function Page({ children }: { children: React.ReactNode }) {
   return <main className="min-h-screen bg-ground print:bg-white px-3 sm:px-6 py-4 sm:py-8 print:p-0">{children}</main>;
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-4 py-[3px] border-b border-line">
-      <span className="text-ink-muted">{label}</span>
-      <span className="text-right font-medium min-w-0 break-words">{value}</span>
-    </div>
-  );
-}
-
-function Total({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-4 py-[2px]">
-      <dt className="text-ink-muted">{label}</dt>
-      <dd className="tabular-nums">{value}</dd>
-    </div>
-  );
-}
-
-function Meta({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-end gap-2">
-      <dt className="text-ink-muted">{label}</dt>
-      <dd className="font-medium break-words">{value}</dd>
-    </div>
-  );
 }

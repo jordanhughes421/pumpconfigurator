@@ -7,15 +7,12 @@ import {
 } from '@magnum-opus/shared';
 import { useUnits } from '../lib/units';
 import { drawIn } from '../lib/motion';
+import { CHART } from '../lib/palette';
+import { gridLines, labeller, styleAxis } from '../lib/chartStyle';
 
 type Pt = [number, number];
 
-// The printable sheet's palette, matching the light H-Q chart.
-const C = {
-  axis: '#a1a1aa', grid: '#e4e4e7', tick: '#52525b',
-  pump: '#2563eb', fewer: '#93c5fd', speed: '#64748b', system: '#f97316', design: '#dc2626', halo: '#ffffff',
-};
-const HEIGHT = 380;
+const HEIGHT = 420;
 
 interface Props {
   /** One pump at its trim and full speed */
@@ -43,7 +40,7 @@ export function SystemChart({ curves, system, dutyFlow, stagingPoints, speedPoin
     if (!svgRef.current || !containerRef.current) return;
     const width = chartWidth(containerRef.current);
     const narrow = width < 520;
-    const M = narrow ? { top: 14, right: 16, bottom: 44, left: 44 } : { top: 14, right: 24, bottom: 46, left: 60 };
+    const M = narrow ? { top: 30, right: 10, bottom: 44, left: 34 } : { top: 30, right: 20, bottom: 46, left: 44 };
     if (width < M.left + M.right + 40) return;
     const elapsed = performance.now() - (firstDrawn.current ??= performance.now());
     const innerW = width - M.left - M.right;
@@ -88,68 +85,64 @@ export function SystemChart({ curves, system, dutyFlow, stagingPoints, speedPoin
 
     // Grid and axes
     const ticks = narrow ? 5 : 8;
-    g.append('g').call(d3.axisLeft(y).ticks(6).tickSize(-innerW).tickFormat(() => ''))
-      .call(s => { s.select('.domain').remove(); s.selectAll('line').attr('stroke', C.grid); });
-    g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(ticks).tickSize(-innerH).tickFormat(() => ''))
-      .call(s => { s.select('.domain').remove(); s.selectAll('line').attr('stroke', C.grid); });
-    const styleAxis = (s: d3.Selection<SVGGElement, unknown, null, undefined>) => {
-      s.select('.domain').attr('stroke', C.axis);
-      s.selectAll('line').attr('stroke', C.axis);
-      s.selectAll('text').attr('fill', C.tick).attr('font-size', 11);
-    };
-    g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(ticks)).call(styleAxis);
-    g.append('g').call(d3.axisLeft(y).ticks(6)).call(styleAxis);
-    g.append('text').attr('x', innerW / 2).attr('y', innerH + 36).attr('text-anchor', 'middle').attr('fill', C.tick).attr('font-size', 11)
-      .text(`${multi && system.arrangement === 'parallel' ? 'Total flow' : 'Flow'} (${u.label('flow')})`);
-    g.append('text').attr('transform', 'rotate(-90)').attr('x', -innerH / 2).attr('y', narrow ? -32 : -44).attr('text-anchor', 'middle')
-      .attr('fill', C.tick).attr('font-size', 11).text(`Head (${u.label('head')})`);
+    gridLines(g, 'y', y, 6, innerW);
+    gridLines(g, 'x', x, ticks, innerH);
+    g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(ticks).tickSize(4).tickSizeOuter(0)).call(s => styleAxis(s));
+    g.append('g').call(d3.axisLeft(y).ticks(6).tickSize(0).tickPadding(8)).call(s => styleAxis(s, { color: CHART.head, line: false }));
+    const title = (text: string, tx: number, ty: number, anchor: 'start' | 'middle', color: string) => g.append('text').attr('x', tx).attr('y', ty)
+      .attr('text-anchor', anchor).attr('fill', color).attr('font-size', 13).attr('font-weight', 600).text(text);
+    title(`${multi && system.arrangement === 'parallel' ? 'Total flow' : 'Flow'} (${u.label('flow')})`, innerW / 2, innerH + 38, 'middle', CHART.ink);
+    title(`Head (${u.label('head')})`, -M.left, -14, 'start', CHART.head);
 
     const plot = g.append('g').attr('clip-path', 'url(#system-chart-clip)');
-    const label = (pt: Pt | undefined, text: string, color: string, anchor: 'start' | 'end' = 'end', dy = -6) => {
-      if (!pt) return;
-      g.append('text').attr('x', Math.min(X(pt[0]), innerW) + (anchor === 'end' ? -2 : 4)).attr('y', Math.max(Y(pt[1]) + dy, 10))
-        .attr('text-anchor', anchor).attr('font-size', 10).attr('fill', color)
-        .attr('paint-order', 'stroke').attr('stroke', C.halo).attr('stroke-width', 3).text(text);
-    };
+    const label = labeller(g.append('g'), { left: 0, right: innerW + M.right });
 
     // System curve, with the band of the static head variation
     if (system.staticRangeM > 0) {
       const band = d3.area<Pt>().x(d => X(d[0]))
         .y0(d => Y(Math.max(d[1] - system.staticRangeM, 0))).y1(d => Y(d[1] + system.staticRangeM));
-      plot.append('path').datum(sysPts).attr('d', band).attr('fill', C.system).attr('opacity', 0.12);
+      plot.append('path').datum(sysPts).attr('d', band).attr('fill', CHART.system).attr('opacity', 0.14);
     }
-    plot.append('path').datum(sysPts).attr('d', line).attr('fill', 'none').attr('stroke', C.system)
-      .attr('stroke-width', 1.75).attr('stroke-dasharray', '5,3');
+    plot.append('path').datum(sysPts).attr('d', line).attr('fill', 'none').attr('stroke', CHART.system)
+      .attr('stroke-width', 2).attr('stroke-dasharray', '8,4');
 
     // Reduced speed curves, all pumps running
     for (const s of slow) {
-      plot.append('path').datum(s.pts).attr('d', line).attr('fill', 'none').attr('stroke', C.speed).attr('stroke-width', 1).attr('opacity', 0.8);
-      label(s.pts[0], `${s.pct}%`, C.speed, 'start', -4);
+      plot.append('path').datum(s.pts).attr('d', line).attr('fill', 'none').attr('stroke', CHART.head).attr('stroke-width', 1.25).attr('stroke-dasharray', '2,3');
+      if (s.pts.length) label(`${s.pct}%`, [{ x: X(s.pts[0][0]) + 5, y: Y(s.pts[0][1]) - 5 }, { x: X(s.pts[0][0]) + 5, y: Y(s.pts[0][1]) + 14 }]);
     }
 
     // Combined curve for each number of pumps running
     for (const b of banks) {
       const full = b.running === system.pumps;
       const path = plot.append('path').datum(b.pts).attr('d', line).attr('fill', 'none')
-        .attr('stroke', full ? C.pump : C.fewer).attr('stroke-width', full ? 2.25 : 1.75);
+        .attr('stroke', CHART.head).attr('stroke-width', full ? 3.25 : 1.5);
       drawIn(path.node(), elapsed, (b.running - 1) * 120);
-      if (multi) label(b.pts[b.pts.length - 1], `${b.running} pump${b.running === 1 ? '' : 's'}`, full ? C.pump : '#3b82f6', 'end', 13);
-    }
-
-    // Where the pumps meet the system
-    for (const p of speedPoints) {
-      plot.append('circle').attr('cx', X(p.flow_m3h)).attr('cy', Y(p.head_m)).attr('r', 3.5)
-        .attr('fill', C.halo).attr('stroke', C.system).attr('stroke-width', 1.5);
-    }
-    for (const p of stagingPoints) {
-      plot.append('circle').attr('cx', X(p.flow_m3h)).attr('cy', Y(p.head_m)).attr('r', 5)
-        .attr('fill', C.system).attr('stroke', C.halo).attr('stroke-width', 1.5);
+      const end = b.pts[b.pts.length - 1];
+      if (multi && end) {
+        const ex = Math.min(X(end[0]), innerW);
+        label(`${b.running} pump${b.running === 1 ? '' : 's'}`, [
+          { x: ex, y: Y(end[1]) + 17, anchor: 'end' }, { x: ex, y: Y(end[1]) - 9, anchor: 'end' }, { x: ex, y: Y(end[1]) + 32, anchor: 'end' },
+        ], { color: CHART.head, bold: full });
+      }
     }
 
     // The design point the system was sized for
     const dx = X(designQ);
     const dy = Y(designH);
-    plot.append('path').attr('d', `M${dx - 6},${dy}H${dx + 6}M${dx},${dy - 6}V${dy + 6}`).attr('stroke', C.design).attr('stroke-width', 1.75);
+    const cross = `M${dx - 9},${dy}H${dx + 9}M${dx},${dy - 9}V${dy + 9}`;
+    plot.append('path').attr('d', cross).attr('stroke', '#fff').attr('stroke-width', 5);
+    plot.append('path').attr('d', cross).attr('stroke', CHART.duty).attr('stroke-width', 2.5);
+
+    // Where the pumps meet the system
+    for (const p of speedPoints) {
+      plot.append('circle').attr('cx', X(p.flow_m3h)).attr('cy', Y(p.head_m)).attr('r', 4)
+        .attr('fill', '#fff').attr('stroke', CHART.system).attr('stroke-width', 1.5);
+    }
+    for (const p of stagingPoints) {
+      plot.append('circle').attr('cx', X(p.flow_m3h)).attr('cy', Y(p.head_m)).attr('r', 6)
+        .attr('fill', CHART.system).attr('stroke', '#fff').attr('stroke-width', 2);
+    }
   }, [curves, system, dutyFlow, stagingPoints, speedPoints, u]);
 
   useEffect(() => { draw(); }, [draw]);
@@ -172,27 +165,27 @@ export function SystemChart({ curves, system, dutyFlow, stagingPoints, speedPoin
       <div ref={containerRef} className="w-full">
         <svg ref={svgRef} role="img" aria-label={summary} className="block print:w-full print:h-auto" />
       </div>
-      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
-        <Key color={C.pump} label={system.arrangement === 'single' ? 'Pump curve' : `All ${system.pumps} pumps running`} />
-        {system.arrangement !== 'single' && <Key color={C.fewer} label="Fewer pumps running" />}
-        {system.variableSpeed && <Key color={C.speed} label="Reduced speed" thin />}
-        <Key color={C.system} label={system.staticRangeM > 0 ? 'System curve, with the static head range' : 'System curve'} dashed />
+      <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-ink-soft">
+        <Key color={CHART.head} label={system.arrangement === 'single' ? 'Pump curve' : `All ${system.pumps} pumps running`} />
+        {system.arrangement !== 'single' && <Key color={CHART.head} label="Fewer pumps running" thin />}
+        {system.variableSpeed && <Key color={CHART.head} label="Reduced speed" thin dash="2,3" />}
+        <Key color={CHART.system} label={system.staticRangeM > 0 ? 'System curve, with the static head range' : 'System curve'} dash="8,4" />
         <li className="flex items-center gap-1.5">
-          <svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill={C.system} /></svg>Operating point
+          <svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill={CHART.system} /></svg>Operating point
         </li>
         <li className="flex items-center gap-1.5">
-          <svg width="12" height="12" aria-hidden="true"><path d="M1,6H11M6,1V11" stroke={C.design} strokeWidth="1.75" /></svg>Design point
+          <svg width="12" height="12" aria-hidden="true"><path d="M0,6H12M6,0V12" stroke={CHART.duty} strokeWidth="2.5" /></svg>Design point
         </li>
       </ul>
     </div>
   );
 }
 
-function Key({ color, label, dashed, thin }: { color: string; label: string; dashed?: boolean; thin?: boolean }) {
+function Key({ color, label, dash, thin }: { color: string; label: string; dash?: string; thin?: boolean }) {
   return (
     <li className="flex items-center gap-1.5">
-      <svg width="20" height="8" aria-hidden="true">
-        <line x1="0" y1="4" x2="20" y2="4" stroke={color} strokeWidth={thin ? 1 : 2} strokeDasharray={dashed ? '5,3' : undefined} />
+      <svg width="24" height="8" aria-hidden="true">
+        <line x1="0" y1="4" x2="24" y2="4" stroke={color} strokeWidth={thin ? 1.5 : dash ? 2 : 3} strokeDasharray={dash} />
       </svg>
       {label}
     </li>

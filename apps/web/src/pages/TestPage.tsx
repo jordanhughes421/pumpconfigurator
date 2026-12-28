@@ -15,8 +15,8 @@ import { useCurveStore } from '../stores/curveStore';
 import { useProjectStore } from '../stores/projectStore';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { PumpPageTabs } from '../components/PumpPageTabs';
-import { SheetBrand } from '../components/SheetBrand';
 import { SheetFooter } from '../components/SheetFooter';
+import { SheetHead, SheetSection } from '../components/Sheet';
 import { TestChart } from '../components/TestChart';
 import { useUnsavedChanges } from '../lib/unsavedChanges';
 
@@ -218,32 +218,32 @@ export function TestPage() {
 
   const v = result?.verdict ?? null;
   const g = guarantee;
-  const input = 'bg-tone border border-line-strong rounded px-2 py-1.5 text-sm text-ink w-full';
-  const label = 'flex flex-col gap-0.5 text-xs text-ink-muted min-w-0';
+  const input = 'field';
+  const label = 'flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-soft';
   const example = `Flow (${u.label('flow')})\tHead (${u.label('head')})\tPower (${u.label('power')})\tSpeed (rpm)`;
   const speedMoved = !!result && result.corrected.some(p => Math.abs(p.speed_ratio - 1) >= 0.0005);
 
   return (
     <div>
       <PumpPageTabs projectId={projectId!} configId={configId!} active="test">
-        <button type="button" onClick={() => window.print()} className="px-4 py-2 bg-brand text-white text-sm font-medium rounded hover:bg-brand-dark">
+        <button type="button" onClick={() => window.print()} className="btn">
           Print or save as PDF
         </button>
       </PumpPageTabs>
 
-      <section className="print:hidden mx-auto max-w-[820px] border border-line rounded-lg bg-white p-4 mb-4">
+      <section className="card print:hidden mx-auto mb-5 max-w-[820px] p-5">
         <div className="flex flex-wrap items-center gap-2 mb-1">
-          <h2 className="text-sm font-semibold text-ink mr-auto">Shop test of this pump</h2>
+          <h2 className="mr-auto text-base font-semibold">Shop test of this pump</h2>
           {tests && tests.length > 0 && (
-            <label className="flex items-center gap-2 text-xs text-ink-muted">
+            <label className="flex items-center gap-2 text-sm text-ink-soft">
               Test
               <select
                 value={selected?.id ?? 'new'} onChange={e => open(e.target.value === 'new' ? null : e.target.value)}
-                className="bg-white border border-line-strong rounded px-2 py-1.5 text-sm text-ink max-w-[16rem]"
+                className="field max-w-[16rem]"
               >
                 {tests.map(t => (
                   <option key={t.id} value={t.id}>
-                    {[t.serial_number || 'No serial number', longDate(t.test_date), t.pass == null ? 'no verdict' : t.pass ? 'pass' : 'fail'].filter(Boolean).join(' · ')}
+                    {[t.serial_number || 'No serial number', longDate(t.test_date), t.pass == null ? 'no verdict' : t.pass ? 'pass' : 'fail'].filter(Boolean).join(', ')}
                   </option>
                 ))}
                 <option value="new">New test...</option>
@@ -251,14 +251,14 @@ export function TestPage() {
             </label>
           )}
         </div>
-        <p className="text-xs text-ink-muted mb-3">
-          Enter the readings from the test stand. They are corrected to the rated speed, drawn over the published curve of this pump
-          as trimmed on the <Link to={base} className="text-brand hover:text-brand-dark">Hydraulic step</Link>, and judged at the duty point.
+        <p className="mb-4 text-sm text-ink-soft">
+          Enter the readings from the test stand. They are corrected to the rated speed and judged at the duty point, against the published
+          curve as trimmed on the <Link to={base} className="link">Hydraulic step</Link>.
         </p>
 
         {!draft ? <p className="text-sm text-ink-muted">{scaledCurves || curvesLoading ? 'Loading...' : 'This pump has no curves, so a test cannot be compared.'}</p> : (
           <>
-            <div className="grid gap-x-4 gap-y-3 grid-cols-2 md:grid-cols-4">
+            <div className="grid grid-cols-2 items-end gap-4 md:grid-cols-4">
               <label className={label}><span>Serial number</span>
                 <input value={draft.serial} maxLength={60} onChange={e => edit({ serial: e.target.value })} className={input} placeholder="If the pump has one" />
               </label>
@@ -286,7 +286,7 @@ export function TestPage() {
               </label>
             </div>
 
-            <label className={`${label} mt-3`}>
+            <label className={`${label} mt-4`}>
               <span>
                 Readings, one row each: paste from a spreadsheet or choose a CSV file. Flow in {u.label('flow')}, head in {u.label('head')},
                 power in {u.label('power')}; efficiency, speed and NPSH required are optional.
@@ -294,16 +294,16 @@ export function TestPage() {
               <textarea
                 aria-label="Test readings" value={draft.text} onChange={e => edit({ text: e.target.value })} rows={8} spellCheck={false}
                 placeholder={`${example}\n0\t...\t...\t1780`}
-                className={`${input} tabular-nums text-xs leading-relaxed whitespace-pre`}
+                className={`${input} tabular-nums leading-relaxed whitespace-pre`}
               />
             </label>
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm">
               <input ref={fileRef} type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" className="hidden" onChange={e => readFile(e.target.files?.[0])} />
-              <button type="button" onClick={() => fileRef.current?.click()} className="px-3 py-1.5 rounded border border-line-strong text-ink-soft hover:bg-tone">
+              <button type="button" onClick={() => fileRef.current?.click()} className="btn">
                 Choose a CSV file
               </button>
               {!draft.text.trim() && (
-                <button type="button" onClick={() => edit({ text: `${example}\n` })} className="text-brand hover:text-brand-dark">Start with the column headings</button>
+                <button type="button" onClick={() => edit({ text: `${example}\n` })} className="link">Start with the column headings</button>
               )}
               {parsed && draft.text.trim() !== '' && (
                 <span className={parsed.table.problem ? 'text-bad' : 'text-ink-muted'} role="status">
@@ -314,12 +314,12 @@ export function TestPage() {
                   )}
                 </span>
               )}
-              <span className="ml-auto flex items-center gap-3">
-                {selected && canEdit && <button type="button" onClick={remove} className="text-bad hover:text-bad">Delete this test</button>}
+              <span className="ml-auto flex flex-wrap items-center justify-end gap-4">
+                {selected && canEdit && <button type="button" onClick={remove} className="text-bad underline underline-offset-2">Delete this test</button>}
                 {dirty && selected && <span className="text-warn">Changes not saved</span>}
                 <button
                   type="button" onClick={save} disabled={!canSave || (!dirty && !!selected)}
-                  className="px-4 py-1.5 rounded bg-brand text-white text-sm font-medium hover:bg-brand-dark disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="btn btn-primary"
                 >
                   {saving ? 'Saving...' : selected ? 'Save changes' : 'Save test'}
                 </button>
@@ -327,7 +327,7 @@ export function TestPage() {
             </div>
             {!canEdit && <p className="mt-2 text-xs text-ink-muted">Your role can read tests but not save them.</p>}
             {stale && (
-              <p className="mt-3 text-xs text-warn border border-warn-line bg-warn-soft rounded px-3 py-2">
+              <p className="mt-4 rounded bg-warn-soft px-3 py-2 text-sm text-warn">
                 The pump has changed since this test was saved: it was judged at {u.fmt(draft.guarantee!.flow_m3h, 'flow', 0)} and{' '}
                 {u.fmt(draft.guarantee!.head_m, 'head')}, and the duty point is now {u.fmt(current!.flow_m3h, 'flow', 0)} at {u.fmt(current!.head_m, 'head')}.{' '}
                 <button type="button" onClick={() => edit({ guarantee: null })} className="underline hover:text-warn">Judge it against the pump as it is now</button>
@@ -337,25 +337,19 @@ export function TestPage() {
         )}
       </section>
 
-      <article className="datasheet mx-auto max-w-[820px] bg-white text-ink rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
-        <SheetBrand />
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-ink pb-3">
-          <div className="min-w-0">
-            <p className="text-xs text-ink-muted">Performance test report</p>
-            <h1 className="text-xl font-semibold break-words">{ps.model.modelCode}</h1>
-            <p className="text-ink-muted break-words">
-              {ps.model.family.name} {'·'} {ps.sizeDesignation}
-              {scaledCurves && <> {'·'} {u.fmt(scaledCurves.impeller_diameter_mm, 'length')} impeller</>}
-            </p>
-          </div>
-          <dl className="text-right text-xs">
-            <Meta label="Project" value={activeProject?.name || dash} />
-            <Meta label="Tag" value={config.tagNumber || dash} />
-            <Meta label="Serial number" value={draft?.serial.trim() || dash} />
-            <Meta label="Test date" value={longDate(draft?.date || null) || dash} />
-            <Meta label="Tested by" value={draft?.testedBy.trim() || dash} />
-          </dl>
-        </header>
+      <article className="datasheet max-w-[820px]">
+        <SheetHead
+          kind="Performance test report"
+          title={ps.model.modelCode}
+          sub={[ps.model.family.name, `size ${ps.sizeDesignation}`, scaledCurves && `${u.fmt(scaledCurves.impeller_diameter_mm, 'length')} impeller`].filter(Boolean).join(', ')}
+          facts={[
+            ['Project', activeProject?.name],
+            ['Tag', config.tagNumber],
+            ['Serial number', draft?.serial.trim()],
+            ['Test date', longDate(draft?.date || null)],
+            ['Tested by', draft?.testedBy.trim()],
+          ]}
+        />
 
         {!scaledCurves || !g ? (
           <p className="mt-4 text-ink-muted">{curvesLoading ? 'Calculating...' : 'This pump has no curves, so a test cannot be compared.'}</p>
@@ -368,9 +362,9 @@ export function TestPage() {
           <>
             <div
               data-testid="test-verdict"
-              className={`mt-4 rounded border px-4 py-3 ${result.pass == null ? 'border-line-strong bg-ground' : result.pass ? 'border-ok-line bg-ok-soft' : 'border-bad-line bg-bad-soft'}`}
+              className={`mt-4 rounded px-4 py-3 ${result.pass == null ? 'bg-tone' : result.pass ? 'bg-ok-soft' : 'bg-bad-soft'}`}
             >
-              <p className={`text-base font-semibold ${result.pass == null ? 'text-ink-soft' : result.pass ? 'text-ok' : 'text-bad'}`}>
+              <p className={`text-lg font-bold ${result.pass == null ? 'text-ink-soft' : result.pass ? 'text-ok' : 'text-bad'}`}>
                 {result.pass == null ? 'No verdict yet' : result.pass ? `Pass, grade ${result.grade.code}` : `Fail, grade ${result.grade.code}`}
               </p>
               <p className="text-ink-soft">
@@ -386,12 +380,12 @@ export function TestPage() {
             </div>
 
             {v && (
-              <Section title={`Guarantee point, grade ${result.grade.code} (${result.grade.note.toLowerCase()})`}>
+              <SheetSection title={`Guarantee point, grade ${result.grade.code} (${result.grade.note.toLowerCase()})`}>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left tabular-nums max-sm:whitespace-nowrap">
+                  <table className="sheet-table max-sm:whitespace-nowrap">
                     <thead>
-                      <tr className="text-xs text-ink-muted border-b border-line">
-                        <Th>Quantity</Th><Th right>Guaranteed</Th><Th right>Tested</Th><Th right>Deviation</Th><Th right>Allowed</Th><Th>Result</Th>
+                      <tr>
+                        <th scope="col">Quantity</th><th scope="col" className="num">Guaranteed</th><th scope="col" className="num">Tested</th><th scope="col" className="num">Deviation</th><th scope="col" className="num">Allowed</th><th scope="col">Result</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -435,25 +429,25 @@ export function TestPage() {
                   {v.hydraulicOk == null ? '.' : v.hydraulicOk ? ': it does.' : ': it does not.'}
                   {draft!.also !== 'none' && ` ${ALSO_LABEL[draft!.also]} is read where the test curve meets the line from zero through the guarantee point.`}
                 </p>
-              </Section>
+              </SheetSection>
             )}
 
-            <Section title="Test over the published curve">
-              <div className="pt-2">
+            <SheetSection title="Test over the published curve">
+              <div className="mx-auto pt-2 print:max-w-[540px]">
                 <TestChart curves={scaledCurves} guarantee={g} also={draft!.also} result={result} raw={parsed!.points} />
               </div>
-            </Section>
+            </SheetSection>
 
-            <Section title={speedMoved ? `Readings, as measured and at ${sig(rated)} rpm` : 'Readings'}>
+            <SheetSection title={speedMoved ? `Readings, as measured and at ${sig(rated)} rpm` : 'Readings'}>
               <div className="overflow-x-auto">
-                <table className="w-full text-left tabular-nums whitespace-nowrap">
+                <table className="sheet-table">
                   <thead>
-                    <tr className="text-xs text-ink-muted border-b border-line">
-                      <Th>No.</Th>
-                      {speedMoved && <><Th right>Speed</Th><Th right>Flow measured</Th><Th right>Head measured</Th></>}
-                      <Th right>Flow</Th><Th right>Head</Th><Th right>Power</Th><Th right>Efficiency</Th>
-                      {result.corrected.some(p => p.npshr_m != null) && <Th right>NPSH required</Th>}
-                      <Th right>Head against curve</Th>
+                    <tr>
+                      <th scope="col">No.</th>
+                      {speedMoved && <><th scope="col" className="num">Speed</th><th scope="col" className="num">Flow measured</th><th scope="col" className="num">Head measured</th></>}
+                      <th scope="col" className="num">Flow</th><th scope="col" className="num">Head</th><th scope="col" className="num">Power</th><th scope="col" className="num">Efficiency</th>
+                      {result.corrected.some(p => p.npshr_m != null) && <th scope="col" className="num">NPSH required</th>}
+                      <th scope="col" className="num">Head against curve</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -462,30 +456,30 @@ export function TestPage() {
                       const inRange = c.flow_m3h >= scaledCurves.HQ.valid_q_min && c.flow_m3h <= scaledCurves.HQ.valid_q_max;
                       const pub = inRange ? evaluateCurve(scaledCurves.HQ, c.flow_m3h) : null;
                       return (
-                        <tr key={i} className="border-b border-line">
-                          <td className="py-1 pr-3">{i + 1}</td>
-                          {speedMoved && <><Td>{raw.speed_rpm ? `${sig(raw.speed_rpm)} rpm` : dash}</Td><Td>{u.fmt(raw.flow_m3h, 'flow', 0)}</Td><Td>{u.fmt(raw.head_m, 'head')}</Td></>}
-                          <Td>{u.fmt(c.flow_m3h, 'flow', 0)}</Td>
-                          <Td>{u.fmt(c.head_m, 'head')}</Td>
-                          <Td>{c.power_kw != null ? u.fmt(c.power_kw, 'power', 2) : dash}</Td>
-                          <Td>{c.efficiency_pct != null && c.flow_m3h > 0 ? `${c.efficiency_pct.toFixed(1)} %` : dash}</Td>
-                          {result.corrected.some(p => p.npshr_m != null) && <Td>{c.npshr_m != null ? u.fmt(c.npshr_m, 'head') : dash}</Td>}
-                          <Td>{pub != null && pub > 0 ? pct(c.head_m / pub - 1) : dash}</Td>
+                        <tr key={i}>
+                          <td className="text-ink-muted">{i + 1}</td>
+                          {speedMoved && <><td className="num">{raw.speed_rpm ? `${sig(raw.speed_rpm)} rpm` : dash}</td><td className="num">{u.fmt(raw.flow_m3h, 'flow', 0)}</td><td className="num">{u.fmt(raw.head_m, 'head')}</td></>}
+                          <td className="num">{u.fmt(c.flow_m3h, 'flow', 0)}</td>
+                          <td className="num">{u.fmt(c.head_m, 'head')}</td>
+                          <td className="num">{c.power_kw != null ? u.fmt(c.power_kw, 'power', 2) : dash}</td>
+                          <td className="num">{c.efficiency_pct != null && c.flow_m3h > 0 ? `${c.efficiency_pct.toFixed(1)} %` : dash}</td>
+                          {result.corrected.some(p => p.npshr_m != null) && <td className="num">{c.npshr_m != null ? u.fmt(c.npshr_m, 'head') : dash}</td>}
+                          <td className="num">{pub != null && pub > 0 ? pct(c.head_m / pub - 1) : dash}</td>
                         </tr>
                       );
                     })}
                   </tbody>
                 </table>
               </div>
-            </Section>
+            </SheetSection>
 
             {draft!.notes.trim() && (
-              <Section title="Notes"><p className="py-1 whitespace-pre-wrap break-words">{draft!.notes.trim()}</p></Section>
+              <SheetSection title="Notes"><p className="py-1 whitespace-pre-wrap break-words">{draft!.notes.trim()}</p></SheetSection>
             )}
           </>
         )}
 
-        <SheetFooter document="Performance test report" reference={[ps.model.modelCode, config.tagNumber, draft?.serial.trim()].filter(Boolean).join(' · ')}>
+        <SheetFooter document="Performance test report" reference={[ps.model.modelCode, config.tagNumber, draft?.serial.trim()].filter(Boolean).join(', ')}>
           Readings are corrected to the rated speed by the affinity laws: flow with the speed, head and NPSH with its square, power with
           its cube. Power is the pump input power on cold water. Acceptance follows the grades and the method of ANSI/HI 14.6 (ISO 9906);
           this report is not the published form of the standard and does not replace a witnessed or certified test record.
@@ -499,41 +493,15 @@ function Check({ name, guaranteed, tested, dev, allowed, ok, missing }: {
   name: string; guaranteed: string | null; tested: string | null; dev: number | undefined; allowed: string; ok: boolean | undefined; missing?: string;
 }) {
   return (
-    <tr className="border-b border-line">
-      <td className="py-1 pr-3 font-medium">{name}</td>
-      <Td>{guaranteed ?? '—'}</Td>
-      <Td>{tested ?? '—'}</Td>
-      <Td>{dev != null ? pct(dev) : '—'}</Td>
-      <Td>{allowed}</Td>
-      <td className={`py-1 ${ok == null ? 'text-ink-muted whitespace-normal' : ok ? 'text-ok' : 'text-bad'}`}>
+    <tr>
+      <td className="font-semibold">{name}</td>
+      <td className="num">{guaranteed ?? '—'}</td>
+      <td className="num">{tested ?? '—'}</td>
+      <td className="num">{dev != null ? pct(dev) : '—'}</td>
+      <td className="num">{allowed}</td>
+      <td className={`${ok == null ? 'text-ink-muted whitespace-normal' : ok ? 'text-ok' : 'text-bad'}`}>
         {ok == null ? (guaranteed == null ? 'Not guaranteed' : missing ?? 'Outside the tested range') : ok ? 'Within' : 'Outside'}
       </td>
     </tr>
-  );
-}
-
-function Th({ children, right }: { children: React.ReactNode; right?: boolean }) {
-  return <th scope="col" className={`py-1 pr-3 font-medium ${right ? 'text-right' : ''}`}>{children}</th>;
-}
-function Td({ children }: { children: React.ReactNode }) {
-  return <td className="py-1 pr-3 text-right">{children}</td>;
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-4 break-inside-avoid">
-      <h2 className="text-xs font-semibold text-ink-muted border-b border-line-strong pb-1 mb-1">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function Meta({ label, value }: { label: string; value: string }) {
-  const empty = !value || value === '—';
-  return (
-    <div className={`flex justify-end gap-2 ${empty ? 'print:hidden' : ''}`}>
-      <dt className="text-ink-muted">{label}</dt>
-      <dd className={empty ? 'text-ink-muted italic' : 'font-medium break-words'}>{empty ? 'Not set' : value}</dd>
-    </div>
   );
 }

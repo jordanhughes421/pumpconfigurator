@@ -12,12 +12,12 @@ export function ScalingLineage({ kind, record }: {
   if (!from && versions.length === 0) return null;
   const name = (r: ScaledRelative) => (
     <>
-      <Link to={`/geometry/${kind}/${r.id}`} className="tabular-nums underline hover:text-ink">{r.patternNumber || 'No pattern number'}</Link>
+      <Link to={`/geometry/${kind}/${r.id}`} className="link">{r.patternNumber || 'No pattern number'}</Link>
       {r.model && <span className="text-ink-muted"> on {r.model.modelCode}</span>}
     </>
   );
   return (
-    <div className="p-3 border border-line rounded-lg bg-white text-sm text-ink-soft space-y-1">
+    <div className="space-y-1 border-l-[3px] border-line-strong pl-4 text-sm text-ink-soft">
       {from && (
         <p>
           Scaled {factorText(record.scaleFactor == null ? null : Number(record.scaleFactor))} from {name(from)}.

@@ -49,23 +49,23 @@ export function AddToQuote({ projectId, configId }: { projectId: string; configI
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
 
-  const item = 'w-full text-left px-3 py-2 text-sm hover:bg-tone disabled:opacity-50';
+  const item = 'w-full text-left px-4 py-2.5 text-sm hover:bg-tone disabled:opacity-50';
   return (
     <div ref={box} className="relative">
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-haspopup="menu"
-        className="px-3 py-2 text-sm font-medium rounded bg-brand text-white hover:bg-brand-dark">
+        className="btn btn-primary">
         Add to quote
       </button>
       {open && (
         <div role="menu" aria-label="Add this pump to a quote"
-          className="anim-pop absolute right-0 z-30 mt-1 w-72 max-w-[90vw] rounded-md border border-line-strong bg-white shadow-lg py-1">
-          {error && <p role="alert" className="px-3 py-2 text-xs text-bad">{error}</p>}
-          {!quotes && !error && <p className="px-3 py-2 text-xs text-ink-muted">Loading quotes...</p>}
+          className="anim-pop absolute right-0 z-30 mt-1 w-72 max-w-[90vw] rounded-lg border border-line bg-white shadow-xl py-1">
+          {error && <p role="alert" className="px-4 py-2 text-sm text-bad">{error}</p>}
+          {!quotes && !error && <p className="px-4 py-2 text-sm text-ink-muted">Loading quotes...</p>}
           {quotes?.map(q => {
             const on = q.configuration_ids?.includes(configId);
             return (
               <button key={q.id} type="button" role="menuitem" disabled={busy} onClick={() => addTo(q)} className={item}>
-                <span className="tabular-nums text-ink">{q.number}</span>
+                <span className="font-semibold tabular-nums text-ink">{q.number}</span>
                 <span className="text-ink-muted"> {q.customer_name || 'No customer yet'}</span>
                 <span className="block text-xs text-ink-muted">
                   {QUOTE_STATUS_LABELS[q.status]}, {q.lines ?? 0} pump{q.lines === 1 ? '' : 's'}{on ? ', this pump is on it' : ''}
@@ -73,7 +73,7 @@ export function AddToQuote({ projectId, configId }: { projectId: string; configI
               </button>
             );
           })}
-          <button type="button" role="menuitem" disabled={busy || (!quotes && !error)} onClick={startNew} className={`${item} text-brand ${quotes?.length ? 'border-t border-line' : ''}`}>
+          <button type="button" role="menuitem" disabled={busy || (!quotes && !error)} onClick={startNew} className={`${item} font-medium text-brand ${quotes?.length ? 'border-t border-line' : ''}`}>
             {busy ? 'Working...' : 'New quote with this pump'}
           </button>
         </div>

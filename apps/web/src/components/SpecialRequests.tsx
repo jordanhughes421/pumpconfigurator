@@ -28,14 +28,14 @@ export interface SpecialRequest {
 }
 
 const CATEGORIES = ['trim', 'material', 'test', 'documentation', 'paint', 'other'];
-const field = 'bg-tone border border-line-strong rounded px-2 py-1 text-sm text-ink w-full';
+const field = 'field';
 const day = (d: string) => new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 const amount = (v: number | null | undefined) => (v === null || v === undefined ? '--' : v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 const STATUS_STYLE: Record<SpecialRequest['status'], string> = {
-  pending: 'bg-warn-soft text-warn border-warn-line',
-  approved: 'bg-ok-soft text-ok border-ok-line',
-  rejected: 'bg-bad-soft text-bad border-bad-line',
+  pending: 'tag-warn',
+  approved: 'tag-ok',
+  rejected: 'tag-bad',
 };
 const STATUS_LABEL: Record<SpecialRequest['status'], string> = { pending: 'In review', approved: 'Approved', rejected: 'Rejected' };
 
@@ -70,23 +70,23 @@ function DecideForm({ request, onDone }: { request: SpecialRequest; onDone: (err
   };
   return (
     <div className="mt-2 grid gap-2 grid-cols-2 sm:grid-cols-[repeat(3,minmax(0,8rem))_minmax(0,1fr)] items-end" data-no-guard>
-      <label className="flex flex-col gap-0.5 text-xs text-ink-muted">Price adder
+      <label className="flex flex-col gap-1 text-xs font-medium text-ink-soft">Price adder
         <input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} className={field} aria-label="Price adder" placeholder="0" />
       </label>
       {seesCost && (
-        <label className="flex flex-col gap-0.5 text-xs text-ink-muted" title="Internal, admins only">Cost adder
+        <label className="flex flex-col gap-1 text-xs font-medium text-ink-soft" title="Internal, admins only">Cost adder
           <input inputMode="decimal" value={cost} onChange={e => setCost(e.target.value)} className={field} aria-label="Cost adder" />
         </label>
       )}
-      <label className="flex flex-col gap-0.5 text-xs text-ink-muted">Extra weeks
+      <label className="flex flex-col gap-1 text-xs font-medium text-ink-soft">Extra weeks
         <input inputMode="numeric" value={weeks} onChange={e => setWeeks(e.target.value)} className={field} aria-label="Lead time adder, weeks" placeholder="0" />
       </label>
-      <label className="flex flex-col gap-0.5 text-xs text-ink-muted col-span-2 sm:col-span-1">Note for sales
+      <label className="flex flex-col gap-1 text-xs font-medium text-ink-soft col-span-2 sm:col-span-1">Note for sales
         <input value={note} onChange={e => setNote(e.target.value)} maxLength={2000} className={field} aria-label="Note for sales" placeholder="Needed to reject" />
       </label>
       <div className="col-span-2 sm:col-span-4 flex gap-2">
-        <button type="button" disabled={busy} onClick={() => decide('approved')} className="px-3 py-1.5 text-sm font-medium rounded bg-ok hover:bg-ok/90 text-white disabled:opacity-40">Approve</button>
-        <button type="button" disabled={busy} onClick={() => decide('rejected')} className="px-3 py-1.5 text-sm rounded border border-bad-line text-bad hover:bg-bad-soft disabled:opacity-40">Reject</button>
+        <button type="button" disabled={busy} onClick={() => decide('approved')} className="btn btn-primary">Approve</button>
+        <button type="button" disabled={busy} onClick={() => decide('rejected')} className="btn btn-danger">Reject</button>
       </div>
     </div>
   );
@@ -100,13 +100,13 @@ export function RequestItem({ request, onChanged, showPump = false }: { request:
   const [error, setError] = useState<string | null>(null);
   const r = request;
   return (
-    <li className="py-2">
+    <li className="py-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className={`text-xs px-1.5 py-0.5 rounded border ${STATUS_STYLE[r.status]}`}>{STATUS_LABEL[r.status]}</span>
+        <span className={`tag ${STATUS_STYLE[r.status]}`}>{STATUS_LABEL[r.status]}</span>
         <span className="font-medium text-ink">{r.title}</span>
         <span className="text-xs text-ink-muted">{humanize(r.category)}</span>
         {showPump && r.pump && r.project_id && (
-          <Link to={`/projects/${r.project_id}/configure/${r.configuration_id}`} className="text-xs text-brand hover:text-brand-dark underline">{r.pump}</Link>
+          <Link to={`/projects/${r.project_id}/configure/${r.configuration_id}`} className="text-xs link">{r.pump}</Link>
         )}
         <span className="text-xs text-ink-muted">requested {day(r.requested_at)}{r.requested_by ? ` by ${r.requested_by}` : ''}</span>
       </div>
@@ -120,14 +120,14 @@ export function RequestItem({ request, onChanged, showPump = false }: { request:
           <span className="text-xs text-ink-muted"> {r.decided_at ? day(r.decided_at) : ''}{r.decided_by ? ` by ${r.decided_by}` : ''}</span>
         </p>
       )}
-      <div className="mt-1 flex flex-wrap gap-3 text-xs">
+      <div className="mt-1.5 flex flex-wrap gap-4 text-sm">
         {canDecide && (
-          <button type="button" onClick={() => setDeciding(d => !d)} className="text-brand hover:text-brand-dark underline">
+          <button type="button" onClick={() => setDeciding(d => !d)} className="link">
             {deciding ? 'Close' : r.status === 'pending' ? 'Approve or reject' : 'Change decision'}
           </button>
         )}
         {r.status === 'pending' && auth.can('projects') && (
-          <button type="button" className="text-bad hover:text-bad underline"
+          <button type="button" className="text-bad underline underline-offset-2"
             onClick={async () => {
               if (!(await confirmDialog(`Withdraw the request "${r.title}"?`, 'Withdraw'))) return;
               try { await apiDelete(`/api/special-requests/${r.id}`); onChanged(); } catch (e) { setError((e as Error).message); }
@@ -168,33 +168,33 @@ export function SpecialRequests({ configId, quiet = false }: { configId: string;
   if (quiet && !requests?.length) return null;
   const pending = requests?.filter(r => r.status === 'pending').length ?? 0;
   return (
-    <section aria-label="Special requests" className="mt-6 border border-line rounded-lg bg-white p-4">
+    <section aria-label="Special requests" className="mt-6 card p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
-        <h2 className="text-sm font-semibold text-ink">Special requests</h2>
-        <p className="text-xs text-ink-muted max-sm:order-last max-sm:basis-full sm:min-w-0 sm:flex-1">
+        <h2 className="text-base font-semibold text-ink">Special requests</h2>
+        <p className="text-sm text-ink-muted max-sm:order-last max-sm:basis-full sm:min-w-0 sm:flex-1">
           Need something beyond the standard options, such as a custom trim, material or test? Engineering reviews it and sets any extra price and lead time, which carry onto the quote.
           {pending > 0 && ' Quotes with this pump are on hold until the review is done.'}
         </p>
         {auth.can('projects') && !open && (
-          <button type="button" onClick={() => setOpen(true)} className="max-sm:ml-auto px-3 py-1.5 text-sm rounded border border-line-strong text-ink-soft hover:bg-tone">New request</button>
+          <button type="button" onClick={() => setOpen(true)} className="btn max-sm:ml-auto">New request</button>
         )}
       </div>
       {open && (
         <form onSubmit={ask} className="mt-3 grid gap-2 sm:grid-cols-[10rem_minmax(0,1fr)]">
-          <label className="flex flex-col gap-0.5 text-xs text-ink-muted">Kind
+          <label className="flex flex-col gap-1 text-xs font-medium text-ink-soft">Kind
             <select value={category} onChange={e => setCategory(e.target.value)} className={field}>
               {CATEGORIES.map(c => <option key={c} value={c}>{humanize(c)}</option>)}
             </select>
           </label>
-          <label className="flex flex-col gap-0.5 text-xs text-ink-muted">Request
+          <label className="flex flex-col gap-1 text-xs font-medium text-ink-soft">Request
             <input value={title} onChange={e => setTitle(e.target.value)} maxLength={200} required className={field} placeholder="e.g. Impeller trimmed to a special diameter" />
           </label>
-          <label className="flex flex-col gap-0.5 text-xs text-ink-muted sm:col-span-2">Details
+          <label className="flex flex-col gap-1 text-xs font-medium text-ink-soft sm:col-span-2">Details
             <textarea value={details} onChange={e => setDetails(e.target.value)} maxLength={4000} rows={2} className={field} placeholder="Why the customer needs it, sizes, standards" />
           </label>
           <div className="sm:col-span-2 flex gap-2">
-            <button type="submit" className="px-3 py-1.5 text-sm font-medium rounded bg-brand hover:bg-brand-dark text-white">Submit for review</button>
-            <button type="button" onClick={() => setOpen(false)} className="px-3 py-1.5 text-sm rounded text-ink-muted hover:text-ink-soft">Cancel</button>
+            <button type="submit" className="btn btn-primary">Submit for review</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn">Cancel</button>
           </div>
         </form>
       )}
@@ -225,16 +225,16 @@ export function SpecialRequestsPage() {
   return (
     <div className="max-w-4xl">
       <Breadcrumbs className="!mb-2" items={[{ label: 'Quotes', to: '/quotes' }, { label: 'Special requests' }]} />
-      <h1 className="text-xl font-semibold text-ink mb-3">Special requests</h1>
-      <section className="border border-line rounded-lg bg-white p-4">
-        <h2 className="text-sm font-semibold text-ink">In review ({data.pending.length})</h2>
+      <h1 className="mb-4 text-2xl font-bold text-ink">Special requests</h1>
+      <section className="card p-4 sm:p-5">
+        <h2 className="text-base font-semibold text-ink">In review ({data.pending.length})</h2>
         {data.pending.length === 0
-          ? <p className="mt-1 text-sm text-ink-muted">No requests to review. New ones are made on a pump's configurator.</p>
+          ? <p className="mt-1.5 text-sm text-ink-soft">No requests to review. New ones are made on a pump's configurator.</p>
           : <ul className="divide-y divide-line">{data.pending.map(r => <RequestItem key={r.id} request={r} onChanged={load} showPump />)}</ul>}
       </section>
       {data.decided.length > 0 && (
-        <section className="mt-4 border border-line rounded-lg bg-white p-4">
-          <h2 className="text-sm font-semibold text-ink">Recently decided</h2>
+        <section className="mt-4 card p-4 sm:p-5">
+          <h2 className="text-base font-semibold text-ink">Recently decided</h2>
           <ul className="divide-y divide-line">{data.decided.map(r => <RequestItem key={r.id} request={r} onChanged={load} showPump />)}</ul>
         </section>
       )}

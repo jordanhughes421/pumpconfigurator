@@ -1,6 +1,8 @@
 import { useRef, useEffect, useCallback, useMemo } from 'react';
 import * as d3 from 'd3';
 import { useUnits, type Quantity } from '../lib/units';
+import { CHART } from '../lib/palette';
+import { gridLines, styleAxis } from '../lib/chartStyle';
 import { evaluatePolynomial } from '@magnum-opus/shared';
 
 /** The fields of a stored curve this preview needs. */
@@ -18,14 +20,10 @@ type Pt = [number, number];
 /** A measured point drawn over a curve, in metric. */
 export interface PreviewMarker { q: number; v: number; kind?: 'off' | 'pin' }
 
-const COLORS: Record<string, string> = { HQ: '#3b82f6', EQ: '#4ade80', PQ: '#a78bfa', NPSHR: '#f472b6' };
+const COLORS: Record<string, string> = { HQ: CHART.head, EQ: CHART.efficiency, PQ: CHART.power, NPSHR: CHART.npsh };
 const LABELS: Record<string, string> = { HQ: 'Head', EQ: 'Efficiency', PQ: 'Power', NPSHR: 'NPSHr' };
 const UNITS: Record<string, string> = { HQ: 'm', EQ: '%', PQ: 'kW', NPSHR: 'm' };
 const QUANTITY: Record<string, Quantity> = { HQ: 'head', PQ: 'power', NPSHR: 'head' };
-
-const AXIS = '#3f3f46';
-const GRID = '#27272a';
-const TICK = '#a1a1aa';
 
 interface Series {
   type: string; color: string; unit: string; points: Pt[];
@@ -79,7 +77,7 @@ export function CurveSetPreview({ curves, markers, onMarkerDrag }: {
       }
       if (points.length > 1) {
         out.push({
-          type: c.curveType, color: COLORS[c.curveType] || '#a1a1aa', unit: quantity && standard ? u.label(quantity) : c.yUnit || UNITS[c.curveType] || '', ky,
+          type: c.curveType, color: COLORS[c.curveType] || CHART.other, unit: quantity && standard ? u.label(quantity) : c.yUnit || UNITS[c.curveType] || '', ky,
           points, coefficients: c.coefficients, qMin, qMax,
         });
       }
@@ -94,7 +92,7 @@ export function CurveSetPreview({ curves, markers, onMarkerDrag }: {
     if (!svgRef.current || !containerRef.current || series.length === 0) return;
     const width = containerRef.current.clientWidth;
     const narrow = width < 480;
-    const margin = narrow ? { top: 20, right: 34, bottom: 34, left: 36 } : { top: 22, right: 52, bottom: 36, left: 52 };
+    const margin = narrow ? { top: 26, right: 32, bottom: 42, left: 34 } : { top: 28, right: 38, bottom: 44, left: 44 };
     const innerW = width - margin.left - margin.right;
     if (innerW < 60) return;
 
@@ -109,7 +107,7 @@ export function CurveSetPreview({ curves, markers, onMarkerDrag }: {
     const panels: Panel[] = [];
     if (hq || eq) panels.push({ h: narrow ? 200 : 240, left: hq ?? eq, right: hq ? eq : undefined });
     for (const s of [pq, npsh, ...others]) if (s) panels.push({ h: narrow ? 90 : 110, left: s });
-    const gap = 22;
+    const gap = 36;
     const height = margin.top + panels.reduce((a, p) => a + p.h, 0) + gap * (panels.length - 1) + margin.bottom;
 
     const marks = (s: Series): Pt[] => (markers?.[s.type] ?? []).map(m => [m.q * kx, m.v * s.ky] as Pt);
@@ -124,11 +122,6 @@ export function CurveSetPreview({ curves, markers, onMarkerDrag }: {
     const uid = `csp-${Math.random().toString(36).slice(2, 8)}`;
     const defs = svg.append('defs');
 
-    const style = (sel: d3.Selection<SVGGElement, unknown, null, undefined>, color = TICK) => {
-      sel.selectAll('text').attr('fill', color).style('font-size', '10px');
-      sel.selectAll('line').attr('stroke', AXIS);
-      sel.select('.domain').attr('stroke', AXIS);
-    };
     const scaleFor = (s: Series, h: number) => {
       // Efficiency is always shown on 0-100 %; everything else from 0 to just above its peak.
       const hi = s.type === 'EQ' ? 100 : Math.max(d3.max(s.points, p => p[1]) ?? 1, d3.max(marks(s), m => m[1]) ?? 0) * 1.12;
@@ -149,52 +142,50 @@ export function CurveSetPreview({ curves, markers, onMarkerDrag }: {
       const yL = p.left ? scaleFor(p.left, p.h) : null;
       const yR = p.right ? scaleFor(p.right, p.h) : null;
       const gridScale = yL ?? yR!;
-      plot.append('g').selectAll('line').data(gridScale.ticks(yTicks)).join('line')
-        .attr('x1', 0).attr('x2', innerW).attr('y1', d => gridScale(d)).attr('y2', d => gridScale(d)).attr('stroke', GRID);
-      plot.append('g').selectAll('line').data(x.ticks(xTicks)).join('line')
-        .attr('x1', d => x(d)).attr('x2', d => x(d)).attr('y1', 0).attr('y2', p.h).attr('stroke', GRID);
+      gridLines(plot, 'y', gridScale, yTicks, innerW);
+      gridLines(plot, 'x', x, xTicks, p.h);
 
+      const bottom = d3.axisBottom(x).ticks(xTicks).tickSize(4).tickSizeOuter(0);
       g.append('g').attr('transform', `translate(0,${p.h})`)
-        .call(last ? d3.axisBottom(x).ticks(xTicks) : d3.axisBottom(x).ticks(xTicks).tickFormat(() => ''))
-        .call(s => style(s));
+        .call(last ? bottom : bottom.tickFormat(() => '')).call(s => styleAxis(s));
 
       const line = (y: d3.ScaleLinear<number, number>) =>
         d3.line<Pt>().x(d => x(d[0])).y(d => y(d[1])).curve(d3.curveMonotoneX);
 
       if (p.left && yL) {
-        g.append('g').call(d3.axisLeft(yL).ticks(yTicks)).call(s => style(s, p.left!.color));
+        g.append('g').call(d3.axisLeft(yL).ticks(yTicks).tickSize(0).tickPadding(8)).call(s => styleAxis(s, { color: p.left!.color, line: false }));
         // Unit caption above the axis instead of a rotated title, to save width.
-        g.append('text').attr('x', -margin.left + 2).attr('y', -9).attr('fill', p.left.color)
-          .style('font-size', '10px').text(`${LABELS[p.left.type] || p.left.type} (${p.left.unit})`);
+        g.append('text').attr('x', -margin.left).attr('y', -12).attr('fill', p.left.color)
+          .attr('font-size', 13).attr('font-weight', 600).text(`${LABELS[p.left.type] || p.left.type} (${p.left.unit})`);
       }
       if (p.right && yR) {
         g.append('g').attr('transform', `translate(${innerW},0)`)
-          .call(d3.axisRight(yR).ticks(yTicks)).call(s => style(s, p.right!.color));
-        g.append('text').attr('x', innerW + margin.right - 2).attr('y', -9).attr('text-anchor', 'end')
-          .attr('fill', p.right.color).style('font-size', '10px')
+          .call(d3.axisRight(yR).ticks(yTicks).tickSize(0).tickPadding(8)).call(s => styleAxis(s, { color: p.right!.color, line: false }));
+        g.append('text').attr('x', innerW + margin.right).attr('y', -12).attr('text-anchor', 'end')
+          .attr('fill', p.right.color).attr('font-size', 13).attr('font-weight', 600)
           .text(`${LABELS[p.right.type] || p.right.type} (${p.right.unit})`);
         plot.append('path').datum(p.right.points).attr('d', line(yR))
-          .attr('fill', 'none').attr('stroke', p.right.color).attr('stroke-width', 1.75).attr('stroke-dasharray', '6,3');
+          .attr('fill', 'none').attr('stroke', p.right.color).attr('stroke-width', 2).attr('stroke-dasharray', '7,4');
         drawn.push({ s: p.right, y: yR, top });
       }
       if (p.left && yL) {
         plot.append('path').datum(p.left.points).attr('d', line(yL))
-          .attr('fill', 'none').attr('stroke', p.left.color).attr('stroke-width', 2.25);
+          .attr('fill', 'none').attr('stroke', p.left.color).attr('stroke-width', p.left.type === 'HQ' ? 3 : 2.5);
         drawn.push({ s: p.left, y: yL, top });
       }
       top += p.h + gap;
     });
 
     const plotBottom = top - gap;
-    svg.append('text').attr('x', margin.left + innerW / 2).attr('y', plotBottom + 30)
-      .attr('text-anchor', 'middle').attr('fill', '#9a9aa4').style('font-size', '10px').text(`Flow (${flowUnit})`);
+    svg.append('text').attr('x', margin.left + innerW / 2).attr('y', plotBottom + 36)
+      .attr('text-anchor', 'middle').attr('fill', CHART.ink).attr('font-size', 13).attr('font-weight', 600).text(`Flow (${flowUnit})`);
 
     // Crosshair with a readout of every curve at the pointer's flow
     const hover = svg.append('g').style('display', 'none').style('pointer-events', 'none');
     const vline = hover.append('line').attr('y1', margin.top).attr('y2', plotBottom)
-      .attr('stroke', '#d4d4d8').attr('opacity', 0.5);
-    const dots = drawn.map(d => hover.append('circle').attr('r', 3.5).attr('fill', d.s.color)
-      .attr('stroke', '#09090b').attr('stroke-width', 1.5));
+      .attr('stroke', CHART.ink).attr('opacity', 0.55);
+    const dots = drawn.map(d => hover.append('circle').attr('r', 5).attr('fill', d.s.color)
+      .attr('stroke', '#fff').attr('stroke-width', 2));
     const tip = d3.select(tipRef.current);
     const hide = () => { hover.style('display', 'none'); tip.style('display', 'none'); };
 
@@ -219,7 +210,7 @@ export function CurveSetPreview({ curves, markers, onMarkerDrag }: {
             rows += `<div style="display:flex;justify-content:space-between;gap:14px"><span><span style="color:${d.s.color}">●</span> ${LABELS[d.s.type] || d.s.type}</span><span>${v.toFixed(v >= 100 ? 0 : 1)} ${d.s.unit}</span></div>`;
           }
         });
-        tip.style('display', 'block').html(`<div style="color:#f4f4f5;margin-bottom:2px">${q.toFixed(0)} ${flowUnit}</div>${rows}`);
+        tip.style('display', 'block').html(`<div style="font-weight:700;margin-bottom:4px">${q.toFixed(0)} ${flowUnit}</div>${rows}`);
         const tw = tipRef.current?.offsetWidth ?? 150;
         tip.style('left', `${cx + 12 + tw > width ? Math.max(cx - 12 - tw, 0) : cx + 12}px`).style('top', `${margin.top + 6}px`);
       });
@@ -235,10 +226,10 @@ export function CurveSetPreview({ curves, markers, onMarkerDrag }: {
         const dot = layer.append('g').attr('opacity', off ? 0.45 : 1);
         if (pin) {
           dot.append('rect').attr('x', cx - 4).attr('y', cy - 4).attr('width', 8).attr('height', 8)
-            .attr('transform', `rotate(45 ${cx} ${cy})`).attr('fill', '#f4f4f5').attr('stroke', '#09090b').attr('stroke-width', 1);
+            .attr('transform', `rotate(45 ${cx} ${cy})`).attr('fill', CHART.test).attr('stroke', '#fff').attr('stroke-width', 1.5);
         } else {
-          dot.append('circle').attr('cx', cx).attr('cy', cy).attr('r', 3.5)
-            .attr('fill', '#09090b').attr('stroke', '#f4f4f5').attr('stroke-width', 1.5)
+          dot.append('circle').attr('cx', cx).attr('cy', cy).attr('r', 4)
+            .attr('fill', '#fff').attr('stroke', CHART.test).attr('stroke-width', 2)
             .attr('stroke-dasharray', off ? '2,2' : null);
         }
         if (!canDrag) return;
@@ -287,19 +278,19 @@ export function CurveSetPreview({ curves, markers, onMarkerDrag }: {
   const summary = `Curve preview: ${series.map(s => `${LABELS[s.type] || s.type} in ${s.unit}`).join(', ')} against flow in ${flowUnit}.`;
 
   return (
-    <div className="border border-line-strong rounded bg-tone/20 mt-2 py-2">
+    <div className="mt-2">
       <div ref={containerRef} className="relative w-full">
         <svg ref={svgRef} className="block" role="img" aria-label={summary} />
         <div
           ref={tipRef}
-          className="absolute hidden pointer-events-none min-w-[140px] px-2 py-1.5 rounded border border-line-strong bg-white/95 text-xs tabular-nums text-ink-soft shadow-lg"
+          className="absolute hidden pointer-events-none min-w-[150px] rounded border border-line bg-white px-3 py-2 text-xs tabular-nums text-ink shadow-lg"
         />
       </div>
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-2 text-xs text-ink-muted">
+      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-soft">
         {series.map(s => (
           <span key={s.type} className="flex items-center gap-1.5 whitespace-nowrap">
-            <svg width="18" height="6" aria-hidden="true">
-              <line x1="0" x2="18" y1="3" y2="3" stroke={s.color} strokeWidth="2" strokeDasharray={s.type === 'EQ' ? '5,3' : undefined} />
+            <svg width="24" height="6" aria-hidden="true">
+              <line x1="0" x2="24" y1="3" y2="3" stroke={s.color} strokeWidth="2" strokeDasharray={s.type === 'EQ' ? '7,4' : undefined} />
             </svg>
             {LABELS[s.type] || s.type} ({s.unit})
           </span>
