@@ -76,6 +76,38 @@ describe('the flow simulation', () => {
     expect(r.swirl).toBeLessThan(r.mean.cuNoSlip);
   }, 30_000);
 
+  it('meets the water at the eye as the inlet triangle does', () => {
+    for (const twice of [false, true]) {
+      const g = flowGeometry(imp, vol, twice)!, q = 200;
+      const cm = q / 3600 / (2 * Math.PI * g.r1 * g.b1 * 1e-6);
+      expect(cm).toBeCloseTo(flowState({ ...imp, t1Mm: null }, vol, RPM, q, twice)!.inlet!.cm, 6);
+      // The vanes stand at their own angles, whatever the wrap
+      expect(flowGeometry({ ...imp, thetaWrapDeg: 200 }, vol, twice)!.vane).toEqual(g.vane);
+    }
+  });
+
+  it('gives the swirl of the velocity triangle away from best efficiency, and in a double volute', () => {
+    for (const [v, share] of [[vol, 0.7], [double, 1]] as const) {
+      const r = run(v, share);
+      expect(r.swirl / r.mean.cu).toBeGreaterThan(0.85);
+      expect(r.swirl / r.mean.cu).toBeLessThan(1.15);
+    }
+  }, 30_000);
+
+  it('does not flicker: the flow stays the same from one picture to the next', () => {
+    const g = flowGeometry(imp, vol)!, flow = bep(vol).qBepM3h / 3600;
+    const sim = new FlowSim(g, OMEGA, flow, { cells: 96 });
+    let last = 0, jump = 0;
+    for (let k = 0; k < 200; k++) {
+      sim.step(dt);
+      const out = sim.outflow() / flow;
+      if (k > 60) jump = Math.max(jump, Math.abs(out - last));
+      last = out;
+    }
+    // It jumped by 8 % when the source at the eye lagged behind the vanes sweeping over it
+    expect(jump).toBeLessThan(0.02);
+  }, 30_000);
+
   it('keeps the particles in the water, spread over all of it, in a double volute at low flow', () => {
     const { sim, g, out } = run(double, 0.3);
     expect(out).toBeCloseTo(1, 1);

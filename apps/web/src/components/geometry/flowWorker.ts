@@ -50,5 +50,12 @@ self.onmessage = ({ data }: MessageEvent<ToFlowWorker>) => {
   });
   const took = (performance.now() - before) / data.times;
   pace = pace ? pace * 0.95 + took * 0.05 : took;
-  if (cells === FINE && data.times === 1 && pace > TOO_SLOW) { cells = COARSE; begin(); }
+  if (cells === FINE && data.times === 1 && pace > TOO_SLOW) {
+    // Settle before the next picture, or the change would show as a flash
+    const angle = sim.angle;
+    cells = COARSE;
+    begin();
+    sim.angle = angle;
+    for (let k = 0; k < 60; k++) sim.step(data.dt, particles);
+  }
 };
