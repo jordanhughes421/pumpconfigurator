@@ -6,7 +6,7 @@ import { MoreMenu } from './MoreMenu';
 import { Breadcrumbs } from './Breadcrumbs';
 import { PumpSwitcher, useJob } from './PumpSwitcher';
 
-export type PumpPage = 'configure' | 'system' | 'datasheet' | 'bom' | 'life-cycle' | 'test';
+export type PumpPage = 'configure' | 'system' | 'datasheet' | 'bom' | 'life-cycle' | 'test' | 'versions';
 
 const PAGES: { key: PumpPage; label: string; short: string; path: string; more?: true }[] = [
   { key: 'configure', label: 'Configure', short: 'Configure', path: '' },
@@ -16,6 +16,7 @@ const PAGES: { key: PumpPage; label: string; short: string; path: string; more?:
   { key: 'system', label: 'System', short: 'System', path: '/system', more: true },
   { key: 'life-cycle', label: 'Life cycle cost', short: 'Life cycle', path: '/life-cycle', more: true },
   { key: 'test', label: 'Test results', short: 'Test', path: '/test', more: true },
+  { key: 'versions', label: 'Versions', short: 'Versions', path: '/versions', more: true },
 ];
 
 /**
@@ -68,7 +69,7 @@ export function PumpPageTabs({ projectId, configId, active, children }: {
       </nav>
       <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
         {children}
-        {active !== 'test' && <AddToQuote projectId={projectId} configId={configId} />}
+        {active !== 'test' && active !== 'versions' && <AddToQuote projectId={projectId} configId={configId} />}
       </div>
     </div>
     </>
