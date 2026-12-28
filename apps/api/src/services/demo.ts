@@ -36,7 +36,7 @@ export const DEMO_DUTIES: DemoDuty[] = [
 
 /** The best ranked pump that reaches the duty head without cavitating; the engine has already ordered them. */
 export function chooseCandidate<T extends Pick<PumpCandidate, 'at_duty'>>(candidates: T[]): T | null {
-  return candidates.find(c => !c.at_duty || (c.at_duty.meets_head && c.at_duty.npsh_margin_m >= 0)) ?? null;
+  return candidates.find(c => !c.at_duty || (c.at_duty.meets_head && (c.at_duty.npsh_margin_m ?? -1) >= 0)) ?? null;
 }
 
 /** The smallest motor of the pump's speed with at least 10 % over the power at duty; null when none fits. */

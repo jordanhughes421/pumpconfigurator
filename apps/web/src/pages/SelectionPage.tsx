@@ -7,18 +7,16 @@ import { useConfigurationStore } from '../stores/configurationStore';
 import type { CSSProperties, ReactNode } from 'react';
 import { ImpellerSpinner, SearchingPumps } from '../components/Impeller';
 import { useReorder } from '../lib/motion';
-import { peiText, LIQUID_KINDS, LIQUID_KIND_LABELS, glycolProperties, isGlycol, candidateFit, candidateNpshMargin, hasThinNpshMargin, rankCandidates, type LiquidKind, type PumpCandidate, type DutyPoint, type SiteConstraints } from '@magnum-opus/shared';
+import { peiText, LIQUID_KINDS, LIQUID_KIND_LABELS, glycolProperties, isGlycol, candidateFit, candidateNpshMargin, hasThinNpshMargin, rankCandidates, type LiquidKind, type PumpCandidate, type DutyPoint, type SiteConstraints, type CertificationCode } from '@magnum-opus/shared';
 import { usePumpTypes } from '../lib/pumpTypes';
 import { BADGE_TONE, doeBadge } from '../components/DoeSection';
 import { CurveThumb } from '../components/CurveThumb';
 import { useUnits } from '../lib/units';
 import type { Quantity, UnitFormat } from '../lib/units';
 import { EmptyState } from '../components/EmptyState';
-import { CompareChart, COMPARE_COLORS } from '../components/CompareChart';
+import { CompareBar, ComparePumps, MAX_COMPARE } from '../components/ComparePumps';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { useSalesView } from '../stores/viewModeStore';
-
-const MAX_COMPARE = 3;
 
 const TYPE_GROUPS: { name: string; codes: string[] }[] = [
   { name: 'Overhung', codes: ['OH1', 'OH2', 'OH3', 'OH4', 'OH5', 'OH6'] },
@@ -121,7 +119,7 @@ function SelectionForm() {
     const num = (k: keyof DutyPoint) => dutyPoint[k] as number | undefined;
     if (!(Number(num('flow_m3h')) > 0)) errors.flow_m3h = 'Enter a flow greater than 0';
     if (!(Number(num('head_m')) > 0)) errors.head_m = 'Enter a head greater than 0';
-    if (num('npsha_m') === undefined || Number(num('npsha_m')) < 0) errors.npsha_m = 'Enter NPSH available (0 or more)';
+    if (num('npsha_m') != null && Number(num('npsha_m')) < 0) errors.npsha_m = 'Enter 0 or more, or leave it empty';
     if (num('fluid_sg') !== undefined && !(Number(num('fluid_sg')) > 0)) errors.fluid_sg = 'Must be greater than 0';
     let speedProblem = '';
     if (constraints.vfd) {
@@ -162,7 +160,7 @@ function SelectionForm() {
         service: '',
         duty_flow_m3h: Number(searchedDuty.flow_m3h),
         duty_head_m: Number(searchedDuty.head_m),
-        npsha_m: Number(searchedDuty.npsha_m),
+        ...(searchedDuty.npsha_m != null ? { npsha_m: Number(searchedDuty.npsha_m) } : {}),
         fluid_sg: Number(searchedDuty.fluid_sg ?? 1.0),
         fluid_temp_c: Number(searchedDuty.fluid_temperature_c ?? 20),
         ...(Number(searchedDuty.fluid_viscosity_cst) > 0 ? { fluid_viscosity_cst: Number(searchedDuty.fluid_viscosity_cst) } : {}),
@@ -185,7 +183,7 @@ function SelectionForm() {
   const numField = (label: string, key: keyof DutyPoint, unitOrQuantity: string | { q: Quantity }, big = false) => {
     const q = typeof unitOrQuantity === 'string' ? null : unitOrQuantity.q;
     const unit = q ? u.label(q) : (unitOrQuantity as string);
-    const metric = dutyPoint[key] as number | undefined;
+    const metric = (dutyPoint[key] ?? undefined) as number | undefined;
     const shown = typed[key] ?? (metric === undefined ? '' : q ? String(Number(u.to(metric, q).toPrecision(4))) : String(metric));
     return (
     <div>
@@ -202,7 +200,9 @@ function SelectionForm() {
           onChange={e => {
             setTyped({ ...typed, [key]: e.target.value });
             const v = e.target.value === '' ? undefined : parseFloat(e.target.value);
-            setDutyPoint({ [key]: v === undefined || isNaN(v) ? undefined : q ? u.from(v, q) : v });
+            // An emptied NPSH is kept as null, so that it is not filled with the starting value on the next visit
+            const empty = key === 'npsha_m' ? null : undefined;
+            setDutyPoint({ [key]: v === undefined || isNaN(v) ? empty : q ? u.from(v, q) : v });
             if (fieldErrors[key]) setFieldErrors({ ...fieldErrors, [key]: undefined });
           }}
           aria-invalid={!!fieldErrors[key]}
@@ -259,7 +259,8 @@ function SelectionForm() {
   const viscousResults = candidates.filter(c => c.at_duty?.viscous);
   const outsideMethod = viscousResults.some(c => c.at_duty?.viscous?.status === 'outside');
 
-  const npsha = Number(searchedDuty?.npsha_m ?? 0);
+  // null = not given: it must never be read as 0 m
+  const npsha = searchedDuty?.npsha_m == null ? null : Number(searchedDuty.npsha_m);
   // Match rank: pumps that work first, then those with an issue, then those short of
   // NPSH. Sorting and filtering below only change what is shown, never this rank.
   const ranked = rankCandidates(candidates, npsha);
@@ -299,7 +300,7 @@ function SelectionForm() {
                   {u.fmt(Number(searchedDuty.flow_m3h), 'flow')} at {u.fmt(Number(searchedDuty.head_m), 'head')}
                 </div>
                 <div className="text-xs text-zinc-400 mt-0.5">
-                  NPSH available {u.fmt(Number(searchedDuty.npsha_m), 'head')} {'\u00B7'} {searchLimits(searchedConstraints)}
+                  {npsha === null ? 'NPSH available not given' : `NPSH available ${u.fmt(npsha, 'head')}`} {'\u00B7'} {searchLimits(searchedConstraints)}
                 </div>
               </div>
               <button
@@ -325,6 +326,7 @@ function SelectionForm() {
               </div>
               <div className="mt-3">
                 {numField('NPSH available', 'npsha_m', { q: 'head' })}
+                {dutyPoint.npsha_m == null && <p className="mt-1 text-[11px] text-zinc-500">Without it, cavitation cannot be checked.</p>}
               </div>
               <div className="mt-4">
                 <div className="flex items-baseline justify-between gap-2 mb-1.5">
@@ -589,12 +591,18 @@ function SelectionForm() {
                   {sortBy !== 'match' && <span className="text-zinc-500">The # column still shows the match rank.</span>}
                 </div>
               )}
-              {compared.length > 0 && (
-                <ComparePanel
+              {compared.length > 1 && (
+                <ComparePumps
                   candidates={compared}
                   npsha={npsha}
                   dutyFlow={Number(searchedDuty.flow_m3h)}
                   dutyHead={Number(searchedDuty.head_m)}
+                  job={{
+                    certifications: checkedCerts as CertificationCode[],
+                    api610Class: activeProject?.api610MaterialClass ?? null,
+                    temperatureC: searchedDuty.fluid_temperature_c ?? 20,
+                    vfd: !!searchedConstraints?.vfd,
+                  }}
                   onSelect={handleSelect}
                   onRemove={toggleCompare}
                   onClear={() => setCompare([])}
@@ -631,6 +639,7 @@ function SelectionForm() {
                   onToggleCompare={toggleCompare}
                 />
               )}
+              <CompareBar count={compared.length} onClear={() => setCompare([])} />
             </>
           )}
 
@@ -653,7 +662,7 @@ function SelectionForm() {
                 Every pump that can reach the flow and head is listed, best match first, with its efficiency, power,
                 NPSH margin and trimmed impeller at your duty point.
               </p>
-              <p>Tick up to three pumps to compare their curves side by side, then select one to configure it.</p>
+              <p>Tick up to three pumps to compare them side by side, then select one to configure it.</p>
             </EmptyState>
           )}
         </div>
@@ -677,7 +686,7 @@ function speedText(c: PumpCandidate): string {
 }
 
 /** Reasons a candidate is not a clean fit at the duty point. Empty means recommended. */
-function fitIssues(c: PumpCandidate, npsha: number, u?: UnitFormat): string[] {
+function fitIssues(c: PumpCandidate, npsha: number | null, u?: UnitFormat): string[] {
   const head = (v: number) => (u ? u.fmt(v, 'head') : `${v.toFixed(1)} m`);
   const issues: string[] = [];
   const pct = c.at_duty?.pct_of_bep ?? c.pct_of_bep;
@@ -688,7 +697,8 @@ function fitIssues(c: PumpCandidate, npsha: number, u?: UnitFormat): string[] {
     if (k.status === 'cannot') issues.push(`Cannot meet ${k.code}: ${k.reason}`);
   }
   const margin = candidateNpshMargin(c, npsha);
-  if (margin === null) issues.push('NPSH required is not on file, so cavitation cannot be checked');
+  if (npsha === null) issues.push('NPSH available was not given, so cavitation cannot be checked');
+  else if (margin === null) issues.push('NPSH required is not on file, so cavitation cannot be checked');
   else if (margin < 0) issues.push(`NPSH required exceeds NPSH available by ${head(Math.abs(margin))}`);
   else if (hasThinNpshMargin(c, npsha)) issues.push(`NPSH margin is only ${head(margin)}, less than 10% over what the pump needs`);
   return issues;
@@ -702,12 +712,12 @@ interface Row {
 type SortKey = 'match' | 'efficiency' | 'power' | 'npsh';
 
 /** Values to display: at-duty when the size has curves, catalog rated values otherwise. */
-function rowValues(c: PumpCandidate, npsha: number, u: UnitFormat): Row {
+function rowValues(c: PumpCandidate, npsha: number | null, u: UnitFormat): Row {
   const d = c.at_duty;
   if (d) {
     return {
       head: u.num(d.head_m, 'head'), eff: d.efficiency_pct.toFixed(1), power: u.num(d.power_kw, 'power'),
-      npshr: u.num(d.npshr_m, 'head'), margin: d.npsh_margin_m, trim: u.num(d.trim_mm, 'length'), pct: d.pct_of_bep.toFixed(0),
+      npshr: u.num(d.npshr_m, 'head'), margin: d.npsh_margin_m ?? NaN, trim: u.num(d.trim_mm, 'length'), pct: d.pct_of_bep.toFixed(0),
       region: d.operating_region, rated: false,
     };
   }
@@ -740,100 +750,8 @@ function CompareToggle({ c, compare, onToggle }: { c: PumpCandidate; compare: st
   );
 }
 
-function ComparePanel({ candidates, npsha, dutyFlow, dutyHead, onSelect, onRemove, onClear }: {
-  candidates: PumpCandidate[]; npsha: number; dutyFlow: number; dutyHead: number;
-  onSelect: (c: PumpCandidate) => void; onRemove: (id: string) => void; onClear: () => void;
-}) {
-  const u = useUnits();
-  const rows = candidates.map(c => rowValues(c, npsha, u));
-  // Highlight the best value in a row when there is something to compare.
-  const best = (vals: number[], higher: boolean) => {
-    if (vals.length < 2 || vals.some(v => isNaN(v))) return -1;
-    const target = higher ? Math.max(...vals) : Math.min(...vals);
-    return vals.filter(v => v === target).length === 1 ? vals.indexOf(target) : -1;
-  };
-  const lines: { label: string; cells: string[]; best: number }[] = [
-    { label: `Head (${u.label('head')})`, cells: rows.map(r => r.head), best: -1 },
-    { label: 'Efficiency (%)', cells: rows.map(r => r.eff), best: best(rows.map(r => Number(r.eff)), true) },
-    { label: `Power (${u.label('power')})`, cells: rows.map(r => r.power), best: best(rows.map(r => Number(r.power)), false) },
-    { label: `NPSH required (${u.label('head')})`, cells: rows.map(r => r.npshr), best: best(rows.map(r => Number(r.npshr)), false) },
-    { label: `NPSH margin (${u.label('head')})`, cells: rows.map(r => marginText(r.margin, u)), best: best(rows.map(r => r.margin), true) },
-    { label: '% of BEP flow', cells: rows.map(r => `${r.pct}%`), best: best(rows.map(r => Math.abs(100 - Number(r.pct))), false) },
-    { label: `Impeller (${u.label('length')})`, cells: rows.map(r => r.trim), best: -1 },
-    { label: 'Speed (rpm)', cells: candidates.map(c => String(c.speed_rpm)), best: -1 },
-    { label: 'Score', cells: candidates.map(c => c.score.toFixed(0)), best: best(candidates.map(c => c.score), true) },
-  ];
-  return (
-    <section className="p-3 sm:p-4 border border-zinc-700 rounded-lg bg-zinc-900">
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <h3 className="text-sm font-medium text-zinc-200">Comparison</h3>
-        <button type="button" onClick={onClear} className="text-xs text-zinc-400 hover:text-zinc-200">Clear</button>
-      </div>
-      <CompareChart candidates={candidates} dutyFlow={dutyFlow} dutyHead={dutyHead} />
-      <div className="overflow-x-auto mt-3">
-        <table className="w-full text-xs">
-          <thead>
-            <tr>
-              <th className="text-left font-normal text-zinc-500 pr-3 pb-2"></th>
-              {candidates.map((c, i) => (
-                <th key={c.pump_size_id} className="text-right align-bottom px-1 sm:px-2 pb-2 min-w-[4.5rem] sm:min-w-[7.5rem]">
-                  <span className="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style={{ background: COMPARE_COLORS[i % COMPARE_COLORS.length] }} />
-                  <span className="font-mono text-zinc-100 break-all">{c.model_code}</span>
-                  <div className="font-mono font-normal text-[10px] text-zinc-500 break-all">{c.size_designation}</div>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="border-t border-zinc-800">
-              <td className="py-1.5 pr-2 text-zinc-400 sm:whitespace-nowrap">Operating region</td>
-              {rows.map((r, i) => <td key={i} className="py-1.5 px-1 sm:px-2 text-right"><RegionBadge region={r.region} /></td>)}
-            </tr>
-            {candidates.some(c => doeBadge(c.doe)) && (
-              <tr className="border-t border-zinc-800">
-                <td className="py-1.5 pr-2 text-zinc-400 sm:whitespace-nowrap">DOE PEI</td>
-                {candidates.map(c => (
-                  <td key={c.pump_size_id} className="py-1.5 px-1 sm:px-2 text-right font-mono text-zinc-200">
-                    {c.doe ? (peiText(c.doe) ?? doeBadge(c.doe)?.text ?? '') : ''}
-                  </td>
-                ))}
-              </tr>
-            )}
-            {candidates.some(c => c.certification_fit) && (
-              <tr className="border-t border-zinc-800 align-top">
-                <td className="py-1.5 pr-2 text-zinc-400 sm:whitespace-nowrap">Certifications</td>
-                {candidates.map(c => <td key={c.pump_size_id} className="py-1.5 px-1 sm:px-2 text-right"><CertTag c={c} /></td>)}
-              </tr>
-            )}
-            {lines.map(l => (
-              <tr key={l.label} className="border-t border-zinc-800">
-                <td className="py-1.5 pr-2 text-zinc-400 sm:whitespace-nowrap">{l.label}</td>
-                {l.cells.map((v, i) => (
-                  <td key={i} className={`py-1.5 px-1 sm:px-2 text-right font-mono ${l.best === i ? 'text-green-400' : 'text-zinc-200'}`}>{v}</td>
-                ))}
-              </tr>
-            ))}
-            <tr className="border-t border-zinc-800">
-              <td></td>
-              {candidates.map(c => (
-                <td key={c.pump_size_id} className="pt-2 px-1 sm:px-2">
-                  <div className="flex flex-col-reverse items-end gap-1.5 sm:flex-row sm:justify-end sm:items-center sm:gap-2">
-                    <button type="button" onClick={() => onRemove(c.pump_size_id)} className="text-[11px] text-zinc-500 hover:text-zinc-300">Remove</button>
-                    <button type="button" onClick={() => onSelect(c)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500">Select</button>
-                  </div>
-                </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-2 text-[11px] text-zinc-500">Green marks the best value in a row.</p>
-    </section>
-  );
-}
-
 function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHead, onSelect, compare, onToggleCompare }: {
-  title: string; note?: string; candidates: PumpCandidate[]; rankOf: Map<string, number>; npsha: number;
+  title: string; note?: string; candidates: PumpCandidate[]; rankOf: Map<string, number>; npsha: number | null;
   dutyFlow: number; dutyHead: number;
   onSelect: (c: PumpCandidate) => void; compare: string[]; onToggleCompare: (id: string) => void;
 }) {

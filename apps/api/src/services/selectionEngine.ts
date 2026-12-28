@@ -47,7 +47,8 @@ export function scoreCandidate(
   const pctOfBep = atDuty ? atDuty.pct_of_bep : (duty.flow_m3h / rated.rated_flow_m3h) * 100;
   const operatingRegion = atDuty ? atDuty.operating_region : classifyOperatingRegion(pctOfBep);
   const efficiency = atDuty ? atDuty.efficiency_pct : rated.rated_efficiency_pct;
-  const npshMargin = atDuty ? atDuty.npsh_margin_m : duty.npsha_m - rated.rated_npshr_m;
+  // Without NPSH available there is nothing to add or take off
+  const npshMargin = atDuty ? atDuty.npsh_margin_m : duty.npsha_m == null ? null : duty.npsha_m - rated.rated_npshr_m;
 
   const breakdown: ScoreComponent[] = [{ label: 'Base score', points: 100 }];
   const add = (label: string, points: number) => breakdown.push({ label, points: Math.round(points * 100) / 100 });
@@ -63,7 +64,8 @@ export function scoreCandidate(
   if (headRatio >= 1.0 && headRatio <= 1.1) add('Rated head within 10% of duty head', 10);
   else if (headRatio > 1.1 && headRatio <= 1.2) add('Rated head within 20% of duty head', 5);
 
-  if (npshMargin < 0) add('Needs more NPSH than there is', -60);
+  if (npshMargin === null) { /* not given */ }
+  else if (npshMargin < 0) add('Needs more NPSH than there is', -60);
   else if (npshMargin < 1.0) add('NPSH margin under 1 m', -20);
   if (atDuty && !atDuty.meets_head) add('Cannot reach duty head at full impeller diameter', -30);
 
@@ -117,7 +119,7 @@ export function evaluateDutyOnCurves(
     efficiency_pct: perf.efficiency_pct,
     power_kw: r2(perf.power_kw * sg),
     npshr_m: perf.npshr_m,
-    npsh_margin_m: Math.round((duty.npsha_m - perf.npshr_m) * 100) / 100,
+    npsh_margin_m: duty.npsha_m == null ? null : Math.round((duty.npsha_m - perf.npshr_m) * 100) / 100,
     pct_of_bep: perf.pct_of_bep,
     bep_flow_m3h: bepFlow === null ? null : Math.round(bepFlow * 100) / 100,
     operating_region: perf.operating_region,
@@ -414,5 +416,5 @@ export async function findCandidates(
     { temperatureC: duty.fluid_temperature_c, api610Class: constraints.api610_material_class ?? null },
   );
   for (const c of found) c.certification_fit = fits.get(modelOf.get(c.pump_size_id)!) ?? null;
-  return rankCandidates(found, duty.npsha_m);
+  return rankCandidates(found, duty.npsha_m ?? null);
 }

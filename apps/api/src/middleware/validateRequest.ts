@@ -35,8 +35,8 @@ export function validateSearchRequest(req: Request, res: Response, next: NextFun
   if (typeof duty.head_m !== 'number' || duty.head_m <= 0) {
     errors.push({ field: 'duty.head_m', message: 'Must be a positive number' });
   }
-  if (typeof duty.npsha_m !== 'number' || duty.npsha_m < 0) {
-    errors.push({ field: 'duty.npsha_m', message: 'Must be a non-negative number' });
+  if (duty.npsha_m != null && (typeof duty.npsha_m !== 'number' || duty.npsha_m < 0)) {
+    errors.push({ field: 'duty.npsha_m', message: 'Must be a non-negative number, or left out when it is not known' });
   }
   if (duty.fluid_sg !== undefined && (typeof duty.fluid_sg !== 'number' || duty.fluid_sg <= 0)) {
     errors.push({ field: 'duty.fluid_sg', message: 'Must be a positive number' });

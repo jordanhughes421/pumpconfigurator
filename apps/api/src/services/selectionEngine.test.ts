@@ -77,6 +77,8 @@ describe('scoreCandidate', () => {
   it('penalises an NPSH margin under 1 m and a pump that cannot reach the head', () => {
     expect(points(scoreCandidate(duty(100, 35), RATED, atDuty({ npsh_margin_m: 0.99 })), /NPSH margin/)).toBe(-20);
     expect(points(scoreCandidate(duty(100, 35), RATED, atDuty({ npsh_margin_m: 1 })), /NPSH margin/)).toBeUndefined();
+    // NPSH available not given: no points either way
+    expect(points(scoreCandidate(duty(100, 35), RATED, atDuty({ npsh_margin_m: null })), /NPSH/)).toBeUndefined();
     expect(points(scoreCandidate(duty(100, 35), RATED, atDuty({ meets_head: false })), /Cannot reach duty head/)).toBe(-30);
   });
   it('falls back to rated values when the size has no curves', () => {

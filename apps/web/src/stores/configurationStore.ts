@@ -166,7 +166,7 @@ interface ConfigurationState {
     service?: string;
     duty_flow_m3h: number;
     duty_head_m: number;
-    npsha_m: number;
+    npsha_m?: number;
     fluid_sg?: number;
     fluid_temp_c?: number;
     fluid_viscosity_cst?: number;
