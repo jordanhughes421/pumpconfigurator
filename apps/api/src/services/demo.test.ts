@@ -26,6 +26,8 @@ describe('sample data of the tour', () => {
     const cavitates = { id: 'd', at_duty: { meets_head: true, npsh_margin_m: -1 } };
     const noCurves = { id: 'c', at_duty: null };
     expect(chooseCandidate([short, cavitates, good, noCurves] as never[])).toBe(good);
+    const red = { id: 'e', at_duty: { meets_head: true, npsh_margin_m: 0.2 }, guardrails: [{ key: 'npsh', level: 'red' }] };
+    expect(chooseCandidate([red, good] as never[])).toBe(good);
     expect(chooseCandidate([short, noCurves] as never[])).toBe(noCurves);
     expect(chooseCandidate([short] as never[])).toBeNull();
     expect(chooseCandidate([])).toBeNull();

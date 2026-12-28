@@ -1,7 +1,9 @@
 import type { CurveSet } from './types.js';
 import { evaluateCurveSet } from './curveEngine.js';
-import { AOR_LIMITS_PCT, findBepFlow } from './operatingPoint.js';
+import { findBepFlow } from './operatingPoint.js';
 import { runChecks } from './engineeringChecks.js';
+import { checkGuardrails, type Guardrail } from './operatingGuardrails.js';
+import { fillMessage, type MessageValue } from './messages.js';
 import { motorFit, requiredKw } from './motorSizing.js';
 
 /**
@@ -14,9 +16,6 @@ import { motorFit, requiredKw } from './motorSizing.js';
  */
 export type ReadinessArea = 'hydraulic' | 'materials' | 'motor' | 'certifications';
 export type ReadinessTier = 'hard_block' | 'cert_block' | 'warning' | 'advisory';
-
-/** A number in a message, with what it measures, so a screen can show it in its own units. */
-export interface MessageValue { value: number; quantity: 'flow' | 'head' | 'power' | 'length' | 'temp' | 'pressure' }
 
 export interface ReadinessMessage {
   tier: ReadinessTier;
@@ -40,19 +39,6 @@ export const HEAD_OVER_WARN = 0.1;
 export const SPEED_ABOVE_CATALOG = 0.05;
 export const LOWEST_SPEED_SHARE = 0.2;
 
-const METRIC: Record<MessageValue['quantity'], [string, number]> = {
-  flow: ['m³/h', 1], head: ['m', 1], power: ['kW', 1], length: ['mm', 0], temp: ['°C', 0], pressure: ['bar', 1],
-};
-
-/** Put the values into a message template; `format` decides the units. */
-export function fillMessage(template: string, values: Record<string, MessageValue> | undefined, format?: (v: MessageValue) => string): string {
-  const metric = (v: MessageValue) => `${v.value.toFixed(METRIC[v.quantity][1])} ${METRIC[v.quantity][0]}`;
-  return template.replace(/\{(\w+)\}/g, (whole, name: string) => {
-    const v = values?.[name];
-    return v ? (format ?? metric)(v) : whole;
-  });
-}
-
 export interface PumpReadinessInput {
   /** The pump's curves at its trim and speed, on the liquid; null when it has none */
   curves: CurveSet | null;
@@ -69,7 +55,7 @@ export interface PumpReadinessInput {
   /** Engineering approved a trim outside the range as a special request */
   trimApproved?: boolean;
   speedRpm: number;
-  size: { minFlowM3h: number | null; diameterMm: number; speedRpm: number };
+  size: { minFlowM3h: number | null; diameterMm: number; speedRpm: number; ratedFlowM3h?: number | null; ratedNpshrM?: number | null };
   model: { suctionSizeMm: number | null; maxTemperatureC: number | null; maxPressureBar: number | null; maxPowerKw: number | null };
   motor: { powerKw: number; serviceFactor: number; speedRpm: number; name: string } | null;
   hasDrive: boolean;
@@ -81,6 +67,10 @@ export function checkPump(p: PumpReadinessInput): ReadinessMessage[] {
   const out: ReadinessMessage[] = [];
   const add = (tier: ReadinessTier, area: ReadinessArea, code: string, template: string, values?: Record<string, MessageValue>, suggestion?: string) => {
     out.push({ tier, area, code, message: fillMessage(template, values), template, ...(values ? { values } : {}), ...(suggestion ? { suggestion } : {}) });
+  };
+  // Red stops a quote; amber, and what could not be checked, is a warning that goes on the quote's record.
+  const addGuardrail = (g: Guardrail) => {
+    if (g.level !== 'ok') add(g.level === 'red' ? 'hard_block' : 'warning', 'hydraulic', g.code, g.template, g.values, g.suggestion);
   };
   const flow = (value: number): MessageValue => ({ value, quantity: 'flow' });
   const head = (value: number): MessageValue => ({ value, quantity: 'head' });
@@ -95,13 +85,22 @@ export function checkPump(p: PumpReadinessInput): ReadinessMessage[] {
   }
 
   // --- The duty point on the curves ---
+  const npshaGiven = p.npshaM !== null && p.npshaM > 0 ? p.npshaM : null;
   let dutyKw: number | null = null;
   let endOfCurveKw: number | null = null;
   const at = p.curves && p.dutyFlowM3h > 0 ? evaluateCurveSet(p.curves, p.dutyFlowM3h) : null;
   if (!(p.dutyFlowM3h > 0) || !(p.dutyHeadM > 0)) {
     add('hard_block', 'hydraulic', 'NO_DUTY', 'This pump has no duty flow and head.');
   } else if (!p.curves) {
-    add('warning', 'hydraulic', 'NO_CURVES', 'This pump has no performance curves, so head, NPSH and motor size cannot be checked.');
+    add('warning', 'hydraulic', 'NO_CURVES', 'This pump has no performance curves, so head, distance from the ends of the curve and motor size cannot be checked.');
+    // The catalog's rated values can still tell a pump far from its best flow, or short of NPSH.
+    // The two ends of the curve are covered by the message above.
+    const speed = p.speedRpm / p.size.speedRpm;
+    const { ratedFlowM3h: q, ratedNpshrM: n } = p.size;
+    checkGuardrails({
+      curves: null, dutyFlowM3h: p.dutyFlowM3h, npshaM: npshaGiven,
+      rated: { flowM3h: q == null ? null : q * speed, npshrM: n == null ? null : n * speed * speed },
+    }).filter(g => g.key === 'region' || g.key === 'npsh').forEach(addGuardrail);
   } else if (!at || !Number.isFinite(at.head)) {
     add('hard_block', 'hydraulic', 'DUTY_OUTSIDE_CURVE', 'The duty flow of {duty} is outside the curve of this pump, which ends at {end}.',
       { duty: flow(p.dutyFlowM3h), end: flow(p.curves.HQ.valid_q_max) }, 'Choose a larger pump, or a larger trim or higher speed.');
@@ -115,30 +114,20 @@ export function checkPump(p: PumpReadinessInput): ReadinessMessage[] {
 
     const bep = findBepFlow(p.curves);
     const checks = runChecks({
-      curves: p.curves, hiTypeCode: p.hiTypeCode, dutyFlowM3h: p.dutyFlowM3h, npshaM: p.npshaM, bepFlowM3h: bep,
+      curves: p.curves, hiTypeCode: p.hiTypeCode, dutyFlowM3h: p.dutyFlowM3h, bepFlowM3h: bep,
       fluidSg: p.fluidSg, fluidTempC: p.fluidTempC,
       sizeMinFlowM3h: p.size.minFlowM3h, sizeDiameterMm: p.size.diameterMm, sizeSpeedRpm: p.size.speedRpm,
       suctionSizeMm: p.model.suctionSizeMm, maxTemperatureC: p.model.maxTemperatureC, maxPressureBar: p.model.maxPressureBar, maxPowerKw: p.model.maxPowerKw,
     });
 
-    if (checks.minFlow && checks.minFlow.status !== 'ok') {
+    const guardrails = checkGuardrails({ curves: p.curves, dutyFlowM3h: p.dutyFlowM3h, npshaM: npshaGiven, suggestedNpshRatio: checks.suctionEnergy?.suggestedRatio });
+    // Without a catalog minimum flow the operating region is the only limit, and it speaks for itself
+    if (checks.minFlow?.fromCatalog && checks.minFlow.status !== 'ok') {
       const v = { duty: flow(p.dutyFlowM3h), min: flow(checks.minFlow.minFlowM3h) };
-      if (checks.minFlow.status === 'bad' && checks.minFlow.fromCatalog) add('hard_block', 'hydraulic', 'BELOW_MINIMUM_FLOW', 'The duty flow of {duty} is below the minimum continuous flow of {min}.', v, 'Choose a smaller pump.');
-      else add('warning', 'hydraulic', 'NEAR_MINIMUM_FLOW', 'The duty flow of {duty} is close to or below the lowest recommended flow of {min}.', v);
+      if (checks.minFlow.status === 'bad') add('hard_block', 'hydraulic', 'BELOW_MINIMUM_FLOW', 'The duty flow of {duty} is below the minimum continuous flow of {min}.', v, 'Choose a smaller pump.');
+      else add('warning', 'hydraulic', 'NEAR_MINIMUM_FLOW', 'The duty flow of {duty} is close to the minimum continuous flow of {min}.', v);
     }
-    if (bep && (p.dutyFlowM3h / bep) * 100 > AOR_LIMITS_PCT.max) {
-      add('warning', 'hydraulic', 'ABOVE_OPERATING_REGION', `The duty flow is ${Math.round((p.dutyFlowM3h / bep) * 100)}% of the best efficiency flow, above the allowable ${AOR_LIMITS_PCT.max}%.`, undefined, 'Choose a larger pump.');
-    }
-
-    // --- NPSH ---
-    if (p.npshaM === null || !(p.npshaM > 0)) {
-      add('warning', 'hydraulic', 'NPSH_NOT_CHECKED', 'No NPSH available is entered, so cavitation cannot be checked.');
-    } else if (Number.isFinite(at.npshr)) {
-      const v = { available: head(p.npshaM), required: head(at.npshr) };
-      const wanted = checks.suctionEnergy?.suggestedRatio ?? 1.1;
-      if (p.npshaM < at.npshr) add('hard_block', 'hydraulic', 'NPSH_SHORT', 'The pump will cavitate: {available} of NPSH is available and it needs {required}.', v, 'Choose a pump that needs less NPSH, or raise the suction level.');
-      else if (at.npshr > 0 && p.npshaM / at.npshr < wanted) add('warning', 'hydraulic', 'NPSH_MARGIN_LOW', `The NPSH margin is small: {available} available and {required} required. A ratio of ${wanted.toFixed(1)} or more is usual for this pump.`, v);
-    }
+    guardrails.forEach(addGuardrail);
 
     if (checks.temperature.status === 'bad') add('hard_block', 'hydraulic', 'TEMPERATURE_OVER_LIMIT', 'The liquid at {value} is over the {limit} limit of this pump.', { value: { value: checks.temperature.value!, quantity: 'temp' }, limit: { value: checks.temperature.limit!, quantity: 'temp' } });
     else if (checks.temperature.status === 'warn') add('warning', 'hydraulic', 'TEMPERATURE_NEAR_LIMIT', 'The liquid at {value} is close to the {limit} limit of this pump.', { value: { value: checks.temperature.value!, quantity: 'temp' }, limit: { value: checks.temperature.limit!, quantity: 'temp' } });

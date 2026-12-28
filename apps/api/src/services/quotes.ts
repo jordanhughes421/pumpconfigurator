@@ -6,6 +6,7 @@
 //
 // The pure functions at the top hold the rules; the functions below load and save.
 
+import type { ReadinessMessage } from '@magnum-opus/shared';
 import { driveLabel } from './drives.js';
 import { currentCompanyId, prisma } from '../lib/prisma.js';
 import { ModelPartError } from './modelParts.js';
@@ -182,6 +183,8 @@ export interface SnapshotLine {
   model_id?: string;
   /** On an issued revision: the revision of the model's engineering data it was built on */
   model_revision?: number;
+  /** On an issued revision: the warnings the pump carried when it was issued. Internal; absent when it was not checked or issued before warnings were kept */
+  warnings?: ReadinessMessage[];
 }
 
 export interface QuoteSnapshot {
@@ -500,6 +503,8 @@ export async function getQuote(id: string, role: string | null = null) {
     live,
     line_ids: Object.fromEntries(quote.lines.map(l => [l.configurationId, l.id])),
     revisions: quote.revisions.map(r => ({
+      /** How many warnings the pumps carried when it was issued */
+      warnings: (r.snapshot as unknown as QuoteSnapshot).lines.reduce((n, l) => n + (l.warnings?.length ?? 0), 0),
       revision: r.revision,
       issued_at: r.issuedAt,
       issued_by: r.issuedBy,
@@ -602,7 +607,9 @@ export async function issueRevision(id: string, note: unknown, issuedBy: string 
   if (waiting) throw new ModelPartError(409, waiting);
   if (quote.status === 'won' || quote.status === 'lost') throw new ModelPartError(409, `A quote that is ${quote.status} cannot be issued again. Set it back to issued first.`);
   const reason = parseOverrideReason(opts.override);
-  const failing = opts.check === false ? [] : (await problemsOf(quote.lines.map(l => l.configurationId))).filter(p => p.blocks.length > 0);
+  const checked = opts.check === false ? [] : await problemsOf(quote.lines.map(l => l.configurationId));
+  // What is kept of a pump that fails its checks; its warnings go on its line of the revision
+  const failing = checked.filter(p => p.blocks.length > 0).map(({ warnings: _, ...p }) => p);
   if (failing.length > 0) {
     if (!reason) throw new ModelPartError(409, notReadyMessage(failing)!);
     if (!canDecide(role)) throw new ModelPartError(403, 'Only engineering or an admin can issue a pump that fails its checks');
@@ -614,6 +621,10 @@ export async function issueRevision(id: string, note: unknown, issuedBy: string 
     throw new ModelPartError(409, `Nothing has changed since revision ${last.revision}`);
   }
   const revision = last ? last.revision + 1 : 0;
+  for (const p of checked) {
+    const line = live.lines.find(l => l.configuration_id === p.configuration_id);
+    if (line) line.warnings = p.warnings;
+  }
   // Pin the model data each pump was built on, recording it first if it has unrecorded changes
   const pinned = new Map<string, number>();
   // The demo quote does not pin: a tour must not write to the history of real models

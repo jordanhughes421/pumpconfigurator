@@ -19,7 +19,7 @@ const curves = {
 const pump = (over: Partial<PumpReadinessInput> = {}): PumpReadinessInput => ({
   curves, hiTypeCode: 'OH1', dutyFlowM3h: 100, dutyHeadM: 50, npshaM: 8, fluidSg: 1, fluidTempC: 20,
   trimMm: 300, minTrimMm: 240, maxTrimMm: 330, speedRpm: 1750,
-  size: { minFlowM3h: 25, diameterMm: 300, speedRpm: 1750 },
+  size: { minFlowM3h: 25, diameterMm: 300, speedRpm: 1750, ratedFlowM3h: 100, ratedNpshrM: 3 },
   model: { suctionSizeMm: 100, maxTemperatureC: 120, maxPressureBar: 16, maxPowerKw: 55 },
   motor: { powerKw: 22, serviceFactor: 1.15, speedRpm: 1765, name: 'M-22' }, hasDrive: false, api610: false, ...over,
 });
@@ -31,8 +31,9 @@ describe('checkPump', () => {
   });
   it('blocks a pump that cavitates, and warns on a thin margin or no NPSH entered', () => {
     expect(codes({ npshaM: 0.5 }, 'hard_block')).toEqual(['NPSH_SHORT']);
-    expect(codes({ npshaM: 3.1 }, 'hard_block')).toEqual([]);
-    expect(codes({ npshaM: 3.1 })).toContain('NPSH_MARGIN_LOW');
+    expect(codes({ npshaM: 3.1 }, 'hard_block')).toEqual(['NPSH_MARGIN_TOO_LOW']);
+    expect(codes({ npshaM: 3.6 }, 'hard_block')).toEqual([]);
+    expect(codes({ npshaM: 3.6 })).toContain('NPSH_MARGIN_LOW');
     expect(codes({ npshaM: 0 })).toEqual(['NPSH_NOT_CHECKED']);
   });
   it('blocks a head well short of the duty and only warns inside 5 %', () => {
@@ -43,8 +44,8 @@ describe('checkPump', () => {
   });
   it('blocks a duty flow off the curve or under the minimum flow', () => {
     expect(codes({ dutyFlowM3h: 200 }, 'hard_block')).toEqual(['DUTY_OUTSIDE_CURVE']);
-    expect(codes({ dutyFlowM3h: 20, dutyHeadM: 60 }, 'hard_block')).toEqual(['BELOW_MINIMUM_FLOW']);
-    expect(codes({ dutyFlowM3h: 130, dutyHeadM: 41.6 })).toContain('ABOVE_OPERATING_REGION');
+    expect(codes({ dutyFlowM3h: 20, dutyHeadM: 60 }, 'hard_block')).toEqual(['BELOW_MINIMUM_FLOW', 'OUTSIDE_ALLOWABLE_REGION', 'NEAR_SHUTOFF']);
+    expect(codes({ dutyFlowM3h: 130, dutyHeadM: 41.6 })).toContain('OUTSIDE_ALLOWABLE_REGION');
   });
   it('blocks a motor that is too small, and warns when only the margin is missing', () => {
     expect(codes({ motor: { powerKw: 0.75, serviceFactor: 1.15, speedRpm: 1765, name: 'M' } })).toEqual(['MOTOR_TOO_SMALL']);

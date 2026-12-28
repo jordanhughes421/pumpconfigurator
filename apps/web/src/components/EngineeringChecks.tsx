@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { runChecks, type CurveSet, type EngineeringStatus } from '@magnum-opus/shared';
+import { checkGuardrails, fillMessage, ratioText, runChecks, type CurveSet, type EngineeringStatus, type Guardrail } from '@magnum-opus/shared';
 import type { ConfigurationData } from '../stores/configurationStore';
 import { useUnits } from '../lib/units';
 
@@ -8,11 +8,13 @@ const DOT: Record<EngineeringStatus, string> = {
 };
 const WORD: Record<EngineeringStatus, string> = { ok: 'OK', warn: 'Check', bad: 'Problem', info: 'Note', na: 'Not checked' };
 
+const LEVEL: Record<Guardrail['level'], EngineeringStatus> = { ok: 'ok', amber: 'warn', red: 'bad', not_checked: 'na' };
+
 interface Row { label: string; status: EngineeringStatus; value: string; detail: string }
 
 /**
- * Live engineering checks for the pump as configured: minimum flow, suction
- * energy and NPSH margin, shutoff rise, and the temperature, pressure and
+ * Live engineering checks for the pump as configured: operating region, distance from the
+ * ends of the curve, minimum flow, suction energy and NPSH margin, shutoff rise, and the temperature, pressure and
  * power ratings of the model. Recalculated on every trim or speed change.
  */
 export function EngineeringChecks({ config, curves, bepFlow, compact = false }: {
@@ -32,7 +34,6 @@ export function EngineeringChecks({ config, curves, bepFlow, compact = false }: 
     curves,
     hiTypeCode: model.family.hiTypeCode,
     dutyFlowM3h: Number(config.dutyFlowM3h),
-    npshaM: num(config.npshaM),
     bepFlowM3h: bepFlow,
     fluidSg: Number(config.fluidSg) || 1,
     fluidTempC: num((config as any).fluidTempC),
@@ -46,13 +47,26 @@ export function EngineeringChecks({ config, curves, bepFlow, compact = false }: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [curves, bepFlow, config]);
 
+  const guardrails = useMemo(() => checkGuardrails({
+    curves, dutyFlowM3h: Number(config.dutyFlowM3h), npshaM: Number(config.npshaM) > 0 ? Number(config.npshaM) : null,
+    suggestedNpshRatio: r.suctionEnergy?.suggestedRatio,
+  }), [curves, config, r]);
+
   const rows: Row[] = [];
-  if (r.minFlow) {
+  const guard = (key: Guardrail['key'], label: string, text: (v: number) => string) => {
+    const g = guardrails.find(x => x.key === key)!;
+    rows.push({ label, status: LEVEL[g.level], value: g.value === null ? '--' : text(g.value), detail: fillMessage(g.template, g.values, v => u.fmt(v.value, v.quantity)) });
+  };
+  guard('region', 'Operating region', v => `${v.toFixed(0)}% of BEP`);
+  // One row for the two ends of the curve: the one the duty is close to, else the far end
+  if (guardrails.some(g => g.key === 'shutoff' && g.level === 'red')) guard('shutoff', 'Near shutoff', v => `${v.toFixed(0)}% of curve`);
+  else guard('runout', 'Place on the curve', v => `${v.toFixed(0)}% of curve`);
+  if (r.minFlow?.fromCatalog) {
     rows.push({
       label: 'Minimum continuous flow', status: r.minFlow.status,
       value: u.fmt(r.minFlow.minFlowM3h, 'flow', 0),
       detail: `${r.minFlow.status === 'bad' ? 'The duty flow is below it.' : `Duty is ${r.minFlow.ratio.toFixed(1)} times the minimum.`} `
-        + (r.minFlow.fromCatalog ? 'From the catalog, moved with trim and speed.' : 'Taken as the low end of the allowable operating region.'),
+        + 'From the catalog, moved with trim and speed.',
     });
   }
   if (r.suctionEnergy) {
@@ -63,14 +77,8 @@ export function EngineeringChecks({ config, curves, bepFlow, compact = false }: 
       detail: `${se.energyE6.toFixed(0)} million; high starts at ${se.highFromE6} million for this pump type. `
         + `Suction specific speed ${Math.round(se.suctionSpecificSpeed / 10) * 10} (US). Eye taken as ${u.val(Math.round(se.eyeDiameterMm), 'length')}, estimated from the suction size.`,
     });
-    rows.push({
-      label: 'NPSH margin ratio', status: se.status,
-      value: se.marginRatio != null ? se.marginRatio.toFixed(2) : '--',
-      detail: se.marginRatio != null
-        ? `NPSH available over NPSH required at duty. ${se.suggestedRatio.toFixed(1)} or more is a common starting point for ${se.level} suction energy.`
-        : 'Enter the NPSH available to check the margin.',
-    });
   }
+  guard('npsh', 'NPSH margin ratio', ratioText);
   if (r.shutoff) {
     rows.push({
       label: 'Rise to shutoff', status: r.shutoff.status,

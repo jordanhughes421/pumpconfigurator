@@ -25,7 +25,6 @@ export interface CheckInput {
   curves: CurveSet;
   hiTypeCode: string;
   dutyFlowM3h: number;
-  npshaM: number | null;
   bepFlowM3h: number | null;
   fluidSg: number;
   fluidTempC: number | null;
@@ -41,12 +40,12 @@ export interface CheckInput {
 
 export interface MinFlowCheck { status: EngineeringStatus; minFlowM3h: number; fromCatalog: boolean; ratio: number }
 export interface SuctionEnergyCheck {
-  status: EngineeringStatus; level: 'low' | 'high' | 'very high';
+  level: 'low' | 'high' | 'very high';
   /** Suction energy and the start of "high", both in millions. */
   energyE6: number; highFromE6: number;
   suctionSpecificSpeed: number; eyeDiameterMm: number;
-  /** NPSHa / NPSHr at the duty flow, and the suggested minimum. */
-  marginRatio: number | null; suggestedRatio: number;
+  /** The NPSHa / NPSHr usual at this suction energy; checkGuardrails judges the pump's own ratio. */
+  suggestedRatio: number;
 }
 export interface RatingCheck { status: EngineeringStatus; value: number | null; limit: number | null }
 export interface ShutoffCheck { status: EngineeringStatus; shutoffHeadM: number; risePct: number; droops: boolean }
@@ -88,6 +87,26 @@ const rating = (value: number | null, limit: number | null, nearPct = 0.9): Rati
   status: value == null || limit == null ? 'na' : value > limit ? 'bad' : value > limit * nearPct ? 'warn' : 'ok',
 });
 
+/** Suction energy at the best efficiency point of the selected impeller; null when the catalog lacks what it needs. */
+export function suctionEnergyOf(input: Pick<CheckInput, 'curves' | 'hiTypeCode' | 'bepFlowM3h' | 'suctionSizeMm' | 'fluidSg'>): SuctionEnergyCheck | null {
+  const { curves, bepFlowM3h: bep, fluidSg: sg } = input;
+  if (!bep || !input.suctionSizeMm) return null;
+  const npshrBep = evaluateCurve(curves.NPSHR, bep);
+  if (!isFinite(npshrBep) || npshrBep <= 0) return null;
+  // A double suction impeller (BB1) takes half the flow in each eye.
+  const eyeFlow = isDoubleSuctionType(input.hiTypeCode) ? bep / 2 : bep;
+  const nss = (curves.speed_rpm * Math.sqrt(eyeFlow * M3H_TO_GPM)) / Math.pow(npshrBep * M_TO_FT, 0.75);
+  // With no eye diameter on record: 0.9 of the suction size for end suction, 0.75 for split case and radial inlet.
+  const eyeMm = input.suctionSizeMm * (input.hiTypeCode.startsWith('BB') ? 0.75 : 0.9);
+  const energyE6 = (eyeMm * MM_TO_IN * curves.speed_rpm * nss * sg) / 1e6;
+  const highFromE6 = highSuctionEnergyFrom(input.hiTypeCode);
+  const level = energyE6 >= highFromE6 * 1.5 ? 'very high' : energyE6 >= highFromE6 ? 'high' : 'low';
+  const suggestedRatio = level === 'very high' ? 2.0 : level === 'high' ? 1.3 : 1.1;
+  return {
+    level, energyE6, highFromE6, suctionSpecificSpeed: nss, eyeDiameterMm: eyeMm, suggestedRatio,
+  };
+}
+
 export function runChecks(input: CheckInput): CheckResults {
   const { curves, bepFlowM3h: bep, dutyFlowM3h: duty, fluidSg: sg } = input;
   const s = scan(curves);
@@ -102,28 +121,7 @@ export function runChecks(input: CheckInput): CheckResults {
     minFlow = { minFlowM3h: limit, fromCatalog: catalogMin != null, ratio, status: ratio < 1 ? 'bad' : ratio < 1.1 ? 'warn' : 'ok' };
   }
 
-  // Suction energy at the best efficiency point of the selected impeller.
-  let suctionEnergy: SuctionEnergyCheck | null = null;
-  if (bep && input.suctionSizeMm) {
-    const npshrBep = evaluateCurve(curves.NPSHR, bep);
-    if (isFinite(npshrBep) && npshrBep > 0) {
-      // A double suction impeller (BB1) takes half the flow in each eye.
-      const eyeFlow = isDoubleSuctionType(input.hiTypeCode) ? bep / 2 : bep;
-      const nss = (curves.speed_rpm * Math.sqrt(eyeFlow * M3H_TO_GPM)) / Math.pow(npshrBep * M_TO_FT, 0.75);
-      // With no eye diameter on record: 0.9 of the suction size for end suction, 0.75 for split case and radial inlet.
-      const eyeMm = input.suctionSizeMm * (input.hiTypeCode.startsWith('BB') ? 0.75 : 0.9);
-      const energyE6 = (eyeMm * MM_TO_IN * curves.speed_rpm * nss * sg) / 1e6;
-      const highFromE6 = highSuctionEnergyFrom(input.hiTypeCode);
-      const level = energyE6 >= highFromE6 * 1.5 ? 'very high' : energyE6 >= highFromE6 ? 'high' : 'low';
-      const suggestedRatio = level === 'very high' ? 2.0 : level === 'high' ? 1.3 : 1.1;
-      const npshrDuty = evaluateCurve(curves.NPSHR, duty);
-      const marginRatio = input.npshaM != null && input.npshaM > 0 && isFinite(npshrDuty) && npshrDuty > 0 ? input.npshaM / npshrDuty : null;
-      suctionEnergy = {
-        level, energyE6, highFromE6, suctionSpecificSpeed: nss, eyeDiameterMm: eyeMm, marginRatio, suggestedRatio,
-        status: marginRatio == null ? 'info' : marginRatio < 1 ? 'bad' : marginRatio < suggestedRatio ? 'warn' : 'ok',
-      };
-    }
-  }
+  const suctionEnergy = suctionEnergyOf(input);
 
   let shutoff: ShutoffCheck | null = null;
   const dutyHead = evaluateCurve(curves.HQ, duty);

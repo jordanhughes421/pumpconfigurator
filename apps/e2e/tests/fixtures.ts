@@ -29,8 +29,8 @@ export async function createProject(page: Page, name: string): Promise<string> {
   return page.url().split('/projects/')[1];
 }
 
-/** Search for the duty point and pick the top ranked pump. Lands on the configurator. */
-export async function addPump(page: Page, flow = '100', head = '50'): Promise<void> {
+/** Search for the duty point (by default one with pumps in their preferred region, so they can be quoted) and pick the top ranked pump. Lands on the configurator. */
+export async function addPump(page: Page, flow = '150', head = '50'): Promise<void> {
   await page.getByRole('button', { name: /^add (pump|the first pump)$/i }).first().click();
   await page.waitForURL(/\/select$/);
   await page.getByLabel(/^Flow/).fill(flow);

@@ -20,7 +20,7 @@ test('a special request is answered from the Engineering tab', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Sales requests', level: 1 })).toBeVisible();
   const item = page.getByRole('listitem').filter({ hasText: title });
   await expect(item.getByRole('link', { name: project })).toBeVisible();
-  await expect(item).toContainText('100.0 m³/h at 50.0 m');
+  await expect(item).toContainText('150.0 m³/h at 50.0 m');
   await item.getByRole('button', { name: 'Respond' }).click();
   await item.getByLabel('Price adder').fill('450');
   await item.getByLabel('Lead time adder, weeks').fill('2');

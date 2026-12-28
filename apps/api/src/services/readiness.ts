@@ -42,10 +42,13 @@ export function summarize(messages: ReadinessMessage[]): Readiness {
 
 export const blocksOf = (r: Pick<Readiness, 'messages'>) => r.messages.filter(m => m.tier === 'hard_block' || m.tier === 'cert_block');
 
-export interface PumpProblems { configuration_id: string; pump: string; blocks: string[] }
+export const warningsOf = (r: Pick<Readiness, 'messages'>) => r.messages.filter(m => m.tier === 'warning');
+
+/** `warnings` do not stop a quote; they are kept with each pump on the revision that is issued. */
+export interface PumpProblems { configuration_id: string; pump: string; blocks: string[]; warnings: ReadinessMessage[] }
 
 /** Why a quote cannot be issued, naming each pump, or null when every pump may be offered. */
-export function notReadyMessage(pumps: PumpProblems[]): string | null {
+export function notReadyMessage(pumps: Omit<PumpProblems, 'warnings'>[]): string | null {
   const bad = pumps.filter(p => p.blocks.length > 0);
   if (bad.length === 0) return null;
   const each = bad.map(p => `${p.pump}: ${p.blocks[0]}${p.blocks.length > 1 ? ` (and ${p.blocks.length - 1} more)` : ''}`);
@@ -112,7 +115,7 @@ export async function checkConfiguration(id: string): Promise<Readiness> {
     fluidSg: Number(c.fluidSg) || 1, fluidTempC: num(c.fluidTempC),
     trimMm: trim, minTrimMm: range.min_mm, maxTrimMm: range.max_mm, trimApproved: c.specialRequests.length > 0,
     speedRpm,
-    size: { minFlowM3h: num(c.pumpSize.minFlowM3h), diameterMm: Number(c.pumpSize.impellerDiameterMm), speedRpm: c.pumpSize.speedRpm },
+    size: { minFlowM3h: num(c.pumpSize.minFlowM3h), diameterMm: Number(c.pumpSize.impellerDiameterMm), speedRpm: c.pumpSize.speedRpm, ratedFlowM3h: num(c.pumpSize.ratedFlowM3h), ratedNpshrM: num(c.pumpSize.ratedNpshrM) },
     model: { suctionSizeMm: num(model.suctionSizeMm), maxTemperatureC: num(model.maxTemperatureC), maxPressureBar: num(model.maxPressureBar), maxPowerKw: num(model.maxPowerKw) },
     motor: c.motor && {
       powerKw: Number(c.motor.powerKw), serviceFactor: Number(c.motor.serviceFactor) || 1, speedRpm: c.motor.speedRpm, name: c.motor.modelNumber ?? `${Number(c.motor.powerKw)} kW`,
@@ -141,14 +144,14 @@ export async function checkConfiguration(id: string): Promise<Readiness> {
   return result;
 }
 
-/** What stops each of these pumps from being quoted. */
+/** What stops each of these pumps from being quoted, and what to review. */
 export async function problemsOf(ids: string[]): Promise<PumpProblems[]> {
   const out: PumpProblems[] = [];
   for (const id of ids) {
     const c = await prisma.pumpConfigurationRecord.findUnique({ where: { id }, include: { pumpSize: { include: { model: true } } } });
     if (!c) continue;
-    const blocks = blocksOf(await checkConfiguration(id));
-    out.push({ configuration_id: id, pump: c.tagNumber || `${c.pumpSize.model.modelCode} ${c.pumpSize.sizeDesignation}`, blocks: blocks.map(b => b.message) });
+    const result = await checkConfiguration(id);
+    out.push({ configuration_id: id, pump: c.tagNumber || `${c.pumpSize.model.modelCode} ${c.pumpSize.sizeDesignation}`, blocks: blocksOf(result).map(b => b.message), warnings: warningsOf(result) });
   }
   return out;
 }

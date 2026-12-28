@@ -23,4 +23,6 @@ export * from './viscosity.js';
 export * from './pumpTypes.js';
 export * from './motorSizing.js';
 export * from './engineeringChecks.js';
+export * from './messages.js';
+export * from './operatingGuardrails.js';
 export * from './pumpReadiness.js';

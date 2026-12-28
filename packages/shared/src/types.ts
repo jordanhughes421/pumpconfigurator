@@ -1,4 +1,5 @@
 import type { DoeRating } from './doe.js';
+import type { Guardrail } from './operatingGuardrails.js';
 import type { CertificationCode, CurveType, CurveRepresentation, FlowRegime, MaterialGroup } from './constants.js';
 
 export interface DutyPoint {
@@ -60,6 +61,8 @@ export interface PumpCandidate {
   score_breakdown?: ScoreComponent[];
   /** US DOE class, basic model and PEI as entered for this size or its model, with what is missing */
   doe?: DoeRating;
+  /** Operating region, distance from the ends of the curve and NPSH margin at the duty point: one entry per check. */
+  guardrails?: Guardrail[];
   /** Whether the pump can be built to the certifications of the search; null when none were asked for. */
   certification_fit?: CertificationFit | null;
 }

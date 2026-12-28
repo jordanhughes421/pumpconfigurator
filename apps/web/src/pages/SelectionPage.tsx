@@ -7,7 +7,7 @@ import { useConfigurationStore } from '../stores/configurationStore';
 import type { CSSProperties, ReactNode } from 'react';
 import { ImpellerSpinner, SearchingPumps } from '../components/Impeller';
 import { useReorder } from '../lib/motion';
-import { peiText, LIQUID_KINDS, LIQUID_KIND_LABELS, glycolProperties, isGlycol, candidateFit, candidateNpshMargin, hasThinNpshMargin, rankCandidates, type LiquidKind, type PumpCandidate, type DutyPoint, type SiteConstraints } from '@magnum-opus/shared';
+import { peiText, LIQUID_KINDS, LIQUID_KIND_LABELS, glycolProperties, isGlycol, candidateFit, candidateNpshMargin, fillMessage, ratioText, rankCandidates, type LiquidKind, type PumpCandidate, type DutyPoint, type SiteConstraints } from '@magnum-opus/shared';
 import { usePumpTypes } from '../lib/pumpTypes';
 import { BADGE_TONE, doeBadge } from '../components/DoeSection';
 import { CurveThumb } from '../components/CurveThumb';
@@ -606,7 +606,7 @@ function SelectionForm() {
               {marginal.length > 0 && (
                 <ResultGroup
                   title="Marginal fits"
-                  note="These give the flow and head but have an issue, shown under each pump."
+                  note="These give the flow and head but have an issue, shown under each pump. One marked red cannot be quoted unless engineering approves it."
                   candidates={marginal}
                   rankOf={rankOf}
                   npsha={npsha}
@@ -676,26 +676,24 @@ function speedText(c: PumpCandidate): string {
   return c.rated_speed_rpm && c.rated_speed_rpm !== c.speed_rpm ? `${c.speed_rpm} of ${c.rated_speed_rpm} rpm` : `${c.speed_rpm} rpm`;
 }
 
-/** Reasons a candidate is not a clean fit at the duty point. Empty means recommended. */
-function fitIssues(c: PumpCandidate, npsha: number, u?: UnitFormat): string[] {
-  const head = (v: number) => (u ? u.fmt(v, 'head') : `${v.toFixed(1)} m`);
-  const issues: string[] = [];
-  const pct = c.at_duty?.pct_of_bep ?? c.pct_of_bep;
-  const region = c.at_duty?.operating_region ?? c.operating_region;
-  if (region === 'outside') issues.push(`Duty flow is ${pct.toFixed(0)}% of BEP, outside the allowable 70\u2013120%`);
-  if (c.at_duty && !c.at_duty.meets_head) issues.push(`Reaches only ${head(c.at_duty.head_m)} at full impeller diameter`);
-  for (const k of c.certification_fit?.checks ?? []) {
-    if (k.status === 'cannot') issues.push(`Cannot meet ${k.code}: ${k.reason}`);
+interface Issue { level: 'red' | 'amber' | 'not_checked'; text: string }
+
+/** What to know about a candidate at the duty point, worst first. Red cannot be quoted without engineering. */
+function fitIssues(c: PumpCandidate, u: UnitFormat): Issue[] {
+  const issues: Issue[] = [];
+  for (const g of c.guardrails ?? []) {
+    if (g.level !== 'ok') issues.push({ level: g.level, text: fillMessage(g.template, g.values, v => u.fmt(v.value, v.quantity)) });
   }
-  const margin = candidateNpshMargin(c, npsha);
-  if (margin === null) issues.push('NPSH required is not on file, so cavitation cannot be checked');
-  else if (margin < 0) issues.push(`NPSH required exceeds NPSH available by ${head(Math.abs(margin))}`);
-  else if (hasThinNpshMargin(c, npsha)) issues.push(`NPSH margin is only ${head(margin)}, less than 10% over what the pump needs`);
-  return issues;
+  if (c.at_duty && !c.at_duty.meets_head) issues.push({ level: 'amber', text: `Reaches only ${u.fmt(c.at_duty.head_m, 'head')} at full impeller diameter` });
+  for (const k of c.certification_fit?.checks ?? []) {
+    if (k.status === 'cannot') issues.push({ level: 'amber', text: `Cannot meet ${k.code}: ${k.reason}` });
+  }
+  const order = { red: 0, amber: 1, not_checked: 2 };
+  return issues.sort((x, y) => order[x.level] - order[y.level]);
 }
 
 interface Row {
-  head: string; eff: string; power: string; npshr: string; margin: number; trim: string; pct: string;
+  head: string; eff: string; power: string; npshr: string; margin: number; ratio: number | null; trim: string; pct: string;
   region: string; rated: boolean;
 }
 
@@ -704,17 +702,19 @@ type SortKey = 'match' | 'efficiency' | 'power' | 'npsh';
 /** Values to display: at-duty when the size has curves, catalog rated values otherwise. */
 function rowValues(c: PumpCandidate, npsha: number, u: UnitFormat): Row {
   const d = c.at_duty;
+  const ratio = c.guardrails?.find(g => g.key === 'npsh')?.value ?? null;
+  const regionKnown = c.guardrails?.find(g => g.key === 'region')?.level !== 'not_checked';
   if (d) {
     return {
       head: u.num(d.head_m, 'head'), eff: d.efficiency_pct.toFixed(1), power: u.num(d.power_kw, 'power'),
-      npshr: u.num(d.npshr_m, 'head'), margin: d.npsh_margin_m, trim: u.num(d.trim_mm, 'length'), pct: d.pct_of_bep.toFixed(0),
-      region: d.operating_region, rated: false,
+      npshr: u.num(d.npshr_m, 'head'), margin: d.npsh_margin_m, ratio, trim: u.num(d.trim_mm, 'length'), pct: regionKnown ? d.pct_of_bep.toFixed(0) : '--',
+      region: regionKnown ? d.operating_region : 'unknown', rated: false,
     };
   }
   return {
     head: u.num(c.rated_head_m, 'head'), eff: c.rated_efficiency_pct.toFixed(1), power: u.num(c.rated_power_kw, 'power'),
-    npshr: c.npshr_at_bep_m > 0 ? u.num(c.npshr_at_bep_m, 'head') : '--', margin: candidateNpshMargin(c, npsha) ?? NaN, trim: u.num(c.impeller_diameter_mm, 'length'),
-    pct: c.pct_of_bep.toFixed(0), region: c.operating_region, rated: true,
+    npshr: c.npshr_at_bep_m > 0 ? u.num(c.npshr_at_bep_m, 'head') : '--', margin: candidateNpshMargin(c, npsha) ?? NaN, ratio, trim: u.num(c.impeller_diameter_mm, 'length'),
+    pct: regionKnown ? c.pct_of_bep.toFixed(0) : '--', region: regionKnown ? c.operating_region : 'unknown', rated: true,
   };
 }
 
@@ -850,7 +850,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
       <div className="md:hidden space-y-3 mt-2">
         {candidates.map((c, i) => {
           const v = rowValues(c, npsha, u);
-          const issues = fitIssues(c, npsha, u);
+          const issues = fitIssues(c, u);
           return (
             <div key={c.pump_size_id} data-flip={c.pump_size_id} style={{ '--i': i } as CSSProperties} className="anim-rise p-3 border border-zinc-800 rounded-lg bg-zinc-900">
               <div className="flex items-start justify-between gap-2">
@@ -871,7 +871,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
                 <Stat label="Efficiency" value={`${v.eff}%`} />
                 <Stat label="Power" value={`${v.power} ${u.label('power')}`} />
                 <Stat label="NPSHr" value={`${v.npshr} ${u.label('head')}`} />
-                <Stat label="NPSH margin" value={isNaN(v.margin) ? '--' : u.fmt(v.margin, 'head')} bad={v.margin < 0} />
+                <Stat label="NPSH margin" value={isNaN(v.margin) ? '--' : `${u.fmt(v.margin, 'head')}${v.ratio === null ? '' : ` (\u00D7${ratioText(v.ratio)})`}`} bad={v.margin < 0} />
                 <Stat label="% BEP" value={`${v.pct}%`} />
                 <Stat label="Trim" value={`${v.trim} ${u.label('length')}`} />
                 <Stat label="Speed" value={speedText(c)} />
@@ -920,7 +920,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
             <tbody>
               {candidates.map((c, i) => {
                 const v = rowValues(c, npsha, u);
-                const issues = fitIssues(c, npsha, u);
+                const issues = fitIssues(c, u);
                 const picked = compare.includes(c.pump_size_id);
                 const td = 'px-2 py-2.5 font-mono text-right text-zinc-300 whitespace-nowrap';
                 const bg = picked ? 'bg-blue-950/30' : '';
@@ -945,7 +945,9 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
                       <td className={`${td} !text-zinc-100`}>{v.eff}</td>
                       <td className={td}>{v.power}</td>
                       <td className={td}>{v.npshr}</td>
-                      <td className={`${td} ${v.margin < 0 ? '!text-red-400' : ''}`}>{marginText(v.margin, u)}</td>
+                      <td className={`${td} ${v.margin < 0 ? '!text-red-400' : ''}`}>{marginText(v.margin, u)}
+                        {v.ratio !== null && <div className="text-[11px] text-zinc-500" title="NPSH available over NPSH required">{'\u00D7'}{ratioText(v.ratio)}</div>}
+                      </td>
                       <td className={td}>
                         <span className="mr-1.5">{v.pct}</span><RegionBadge region={v.region} />
                       </td>
@@ -1008,12 +1010,18 @@ function Stat({ label, value, bad }: { label: string; value: string; bad?: boole
   );
 }
 
-function Issues({ issues }: { issues: string[] }) {
+const ISSUE_TONE: Record<Issue['level'], string> = { red: 'text-red-400', amber: 'text-amber-400', not_checked: 'text-zinc-400' };
+const ISSUE_WORD: Record<Issue['level'], string> = { red: 'Stops a quote: ', amber: 'Warning: ', not_checked: '' };
+
+function Issues({ issues }: { issues: Issue[] }) {
   if (issues.length === 0) return null;
   return (
     <ul className="mt-1.5 space-y-0.5">
-      {issues.map(msg => (
-        <li key={msg} className="text-[11px] text-amber-400 font-sans">{'\u26A0'} {msg}</li>
+      {issues.map(i => (
+        <li key={i.text} className={`text-[11px] font-sans ${ISSUE_TONE[i.level]}`}>
+          <span aria-hidden="true">{i.level === 'red' ? '\u2716' : i.level === 'amber' ? '\u26A0' : '?'} </span>
+          <span className="sr-only">{ISSUE_WORD[i.level]}</span>{i.text}
+        </li>
       ))}
     </ul>
   );
@@ -1043,15 +1051,17 @@ function RegionBadge({ region }: { region: string }) {
     POR: 'bg-green-900/50 text-green-400 border-green-800',
     AOR: 'bg-amber-900/50 text-amber-400 border-amber-800',
     outside: 'bg-red-900/50 text-red-400 border-red-800',
+    unknown: 'bg-zinc-800 text-zinc-300 border-zinc-600',
   };
   const meaning: Record<string, string> = {
     POR: 'Preferred operating region',
     AOR: 'Allowable operating region',
     outside: 'Outside the allowable operating region',
+    unknown: 'The best efficiency flow is not on file',
   };
   return (
     <span title={meaning[region] || meaning.outside} className={`px-1.5 py-0.5 text-[10px] font-sans rounded border ${colors[region] || colors.outside}`}>
-      {region}
+      {region === 'unknown' ? 'Not checked' : region}
     </span>
   );
 }
