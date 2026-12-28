@@ -97,7 +97,8 @@ export function GeometryEngineering({ focus, impeller, volute, modelId, nextSeq,
   const comparisons = useMemo(() => {
     const out: Array<{ test: GeometryTestResult; predicted: Prediction }> = [];
     for (const t of tests) {
-      if (!t.impellerGeometry || !t.voluteGeometry || !n(t.qBepM3h) || !n(t.hBepM)) continue;
+      // A test without its speed or diameter cannot correct a prediction
+      if (!t.impellerGeometry || !t.voluteGeometry || !n(t.qBepM3h) || !n(t.hBepM) || !t.speedRpm || !n(t.d2ActualMm)) continue;
       const r = predictPerformance(
         impellerDims(asRecord(t.impellerGeometry), n(t.d2ActualMm)), voluteDims(asRecord(t.voluteGeometry)), t.speedRpm, { doubleSuction },
       );
@@ -121,8 +122,8 @@ export function GeometryEngineering({ focus, impeller, volute, modelId, nextSeq,
 
   // The duty the checks are made at: a test at full diameter when there is one, else the prediction
   const fullD2 = n(imp?.d2MaxMm);
-  const fullTest = pairTests.find(t => fullD2 && Math.abs(Number(t.d2ActualMm) / fullD2 - 1) < 0.01 && n(t.qBepM3h) && n(t.hBepM));
-  const duty = fullTest
+  const fullTest = pairTests.find(t => t.speedRpm && fullD2 && Math.abs(Number(t.d2ActualMm) / fullD2 - 1) < 0.01 && n(t.qBepM3h) && n(t.hBepM));
+  const duty = fullTest?.speedRpm
     ? { speedRpm: fullTest.speedRpm, qBepM3h: Number(fullTest.qBepM3h), hBepM: Number(fullTest.hBepM), source: 'tested' as const }
     : prediction
       ? { speedRpm, qBepM3h: prediction.qBepM3h, hBepM: prediction.hBepM, source: 'predicted' as const }
