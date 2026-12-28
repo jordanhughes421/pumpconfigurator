@@ -1,12 +1,8 @@
-// What the water does inside a pump, for the moving picture on the geometry
-// pages: velocities at the impeller inlet, outlet and volute throat at any flow,
-// and the path a drop of water takes from the eye to the discharge.
+// Mean velocities inside a pump, for "Watch the flow" on the geometry pages: at the
+// impeller inlet and outlet and in the volute throat, at any flow, by the same
+// mean-line relations as hydraulicDesign.ts. Also the outline that flowSim.ts runs in.
 //
-// The velocities use the same mean-line relations as hydraulicDesign.ts. The
-// paths are schematic: water follows the vanes, then fills the casing evenly.
-// It does not show recirculation, wakes or secondary flow.
-//
-// Millimetres, metres per second, seconds and radians. Pure: no DOM.
+// Millimetres, metres per second and radians. Pure: no DOM.
 
 import { inletBlockage, outletAreaMm2, throatCount, wiesnerSlip, type ImpellerDims, type VoluteDims } from './hydraulicDesign.js';
 import { vaneCenterline, voluteOutline, type PolarPoint } from './geometrySketch.js';
@@ -94,8 +90,11 @@ export interface FlowGeometry {
   throats: number;
   /** Outer wall radius at the throat */
   rOuter: number;
-  /** Length of the discharge nozzle drawn above the throat */
+  /** Height of the discharge above the shaft */
   nozzle: number;
+  /** Passage width at the vane inlet, the impeller outlet and in the casing */
+  b1: number; b2: number; b3: number;
+  vaneThickness: number;
 }
 
 export function flowGeometry(i: ImpellerDims, v: VoluteDims): FlowGeometry | null {
@@ -111,83 +110,8 @@ export function flowGeometry(i: ImpellerDims, v: VoluteDims): FlowGeometry | nul
     vane: vaneCenterline(r1, r2, b1, i.beta2Deg ?? 22.5, i.thetaWrapDeg).map(p => ({ r: p.r, theta: -p.theta })),
     wall: outline.wall, splitter: outline.splitter,
     throatHeight: outline.throatHeight, throats: casing.throats,
-    rOuter: outline.rThroatOuter, nozzle: outline.rThroatOuter * 0.7,
+    rOuter: outline.rThroatOuter, nozzle: outline.rThroatOuter * 1.02,
+    b1: i.b1Mm && i.b1Mm > 0 ? i.b1Mm : i.b2Mm * 1.6, b2: i.b2Mm, b3: casing.b3,
+    vaneThickness: i.t2Mm ?? 0,
   };
-}
-
-/** Angle of the vane at a radius, relative to its inlet edge. */
-function vaneAngleAt(g: FlowGeometry, r: number): number {
-  const at = ((r - g.r1) / (g.r2 - g.r1)) * (g.vane.length - 1);
-  const k = Math.max(0, Math.min(g.vane.length - 2, Math.floor(at)));
-  return g.vane[k].theta + (g.vane[k + 1].theta - g.vane[k].theta) * Math.min(1, Math.max(0, at - k));
-}
-
-/** A drop of water on its way through the pump. x to the right, y up, mm from the shaft. */
-export interface Drop {
-  zone: 'impeller' | 'gap' | 'casing' | 'nozzle';
-  x: number; y: number;
-  r: number;
-  /** Angle in the casing's frame */
-  theta: number;
-  /** In the impeller: place between the vanes. In the casing: angle at which it left the impeller. */
-  phi: number;
-  /** Absolute speed, m/s */
-  speed: number;
-}
-
-/** A drop entering at the eye, `phi` radians round the impeller, which stands at `angle`. */
-export function newDrop(g: FlowGeometry, phi: number, angle: number): Drop {
-  const theta = phi + angle;
-  return { zone: 'impeller', r: g.r1, theta, phi, x: g.r1 * Math.cos(theta), y: g.r1 * Math.sin(theta), speed: 0 };
-}
-
-/**
- * Move a drop on by `dt` seconds of real pump time. `angle` is where the impeller
- * stands at the end of the step. Returns false once it has left the discharge.
- *
- * In the casing, water that left the impeller at φ lies at r3 + H(θ − φ)/2π (per
- * throat). That is what continuity gives when the passage grows evenly with the
- * angle, so the drops fill the volute wall to wall and never cross each other.
- */
-export function moveDrop(d: Drop, dt: number, angle: number, g: FlowGeometry, s: FlowState): boolean {
-  const mm = dt * 1000;
-  if (d.zone === 'impeller') {
-    const t = (d.r - g.r1) / (g.r2 - g.r1);
-    const cm = (s.inlet?.cm ?? s.outlet.cm) * (1 - t) + s.outlet.cm * t;
-    d.r += cm * mm;
-    const before = d.theta;
-    d.theta = d.phi + vaneAngleAt(g, Math.min(d.r, g.r2)) + angle;
-    if (dt > 0) d.speed = Math.min(Math.hypot(cm, ((d.theta - before) * d.r) / mm), s.outlet.u);
-    if (d.r >= g.r2) { d.zone = 'gap'; d.r = g.r2; }
-  } else if (d.zone === 'gap') {
-    const ratio = g.r2 / d.r;
-    d.theta += (Math.max(s.outlet.cu, 0) * ratio * mm) / d.r;
-    d.r += s.outlet.cm * ratio * mm;
-    d.speed = s.outlet.c * ratio;
-    if (d.r >= g.r3) {
-      d.zone = 'casing';
-      d.theta = ((d.theta % TURN) + TURN) % TURN;
-      d.phi = d.theta;
-      d.r = g.r3;
-    }
-  } else if (d.zone === 'casing') {
-    d.theta += (s.c3 * mm) / d.r;
-    d.speed = s.c3;
-    d.r = g.r3 + (g.throatHeight * g.throats * (Math.min(d.theta, TURN) - d.phi)) / TURN;
-    if (d.theta >= TURN) { d.zone = 'nozzle'; d.x = d.r; d.y = (d.theta - TURN) * d.r; return true; }
-  } else {
-    d.y += s.c3 * mm;
-    return d.y < g.nozzle;
-  }
-  d.x = d.r * Math.cos(d.theta);
-  d.y = d.r * Math.sin(d.theta);
-  return true;
-}
-
-/** Average time a drop spends in the pump, seconds of real pump time. */
-export function transitTime(g: FlowGeometry, s: FlowState): number {
-  const inImpeller = (g.r2 - g.r1) / (((s.inlet?.cm ?? s.outlet.cm) + s.outlet.cm) / 2);
-  const inGap = (g.r3 - g.r2) / s.outlet.cm;
-  const inCasing = (Math.PI * (g.r3 + g.throatHeight / 2)) / s.c3 + g.nozzle / s.c3;
-  return (inImpeller + inGap + inCasing) / 1000;
 }

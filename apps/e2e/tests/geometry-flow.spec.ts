@@ -28,6 +28,7 @@ test('watch the flow, change it and pause it', async ({ page, request }) => {
   await expect(lab.getByText('The throat is too large for this flow')).toBeVisible();
   await lab.getByRole('button', { name: 'Ride the impeller' }).click();
   await lab.getByRole('button', { name: 'Pause' }).click();
+  await page.waitForTimeout(500); // the picture being worked out still arrives
   const still = await frame();
   await page.waitForTimeout(300);
   expect(await frame()).toBe(still);
@@ -41,9 +42,12 @@ test('the flow picture is still but drawn when the device asks for reduced motio
   await expect(lab.getByRole('button', { name: 'Play' })).toBeVisible();
   const frame = () => lab.locator('canvas').evaluate((c: HTMLCanvasElement) => {
     const px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
-    return px.filter((v, k) => k % 4 === 3 && v > 0).length;
+    // Colored water, which only a finished picture has
+    let water = 0;
+    for (let k = 0; k < px.length; k += 4) if (px[k + 3] > 0 && px[k + 2] > px[k] + 60) water++;
+    return water;
   });
-  expect(await frame()).toBeGreaterThan(10_000);
+  await expect.poll(frame, { timeout: 20_000 }).toBeGreaterThan(10_000);
   const before = await lab.locator('canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
   await page.waitForTimeout(300);
   expect(await lab.locator('canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL())).toBe(before);
