@@ -58,7 +58,7 @@ export function PumpSwitcher({ job, configId, subPath }: { job: Job | null; conf
   const step = new URLSearchParams(search).get('tab');
   const hrefFor = (id: string) => `/projects/${job?.id}/configure/${id}${subPath}${step && subPath === '' ? `?tab=${encodeURIComponent(step)}` : ''}`;
 
-  if (!job || index < 0) return <span className="text-zinc-100">Pump</span>;
+  if (!job || index < 0) return <span className="text-ink">Pump</span>;
   if (pumps.length === 1) return <span className="truncate max-w-[16rem]">{pumps[0].label}</span>;
 
   const prev = index > 0 ? pumps[index - 1] : null;
@@ -67,8 +67,8 @@ export function PumpSwitcher({ job, configId, subPath }: { job: Job | null; conf
     if (hasUnsavedChanges() && !(await confirmDialog('You have changes that are not saved. Leave this page and lose them?', 'Leave'))) return;
     navigate(hrefFor(id));
   };
-  const arrow = 'inline-flex h-7 w-7 items-center justify-center rounded border border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100';
-  const off = 'inline-flex h-7 w-7 items-center justify-center rounded border border-zinc-800 text-zinc-700';
+  const arrow = 'inline-flex h-7 w-7 items-center justify-center rounded border border-line-strong text-ink-soft hover:bg-tone hover:text-ink';
+  const off = 'inline-flex h-7 w-7 items-center justify-center rounded border border-line text-ink-soft';
 
   return (
     <span className="inline-flex items-center gap-1" data-no-guard>
@@ -80,7 +80,7 @@ export function PumpSwitcher({ job, configId, subPath }: { job: Job | null; conf
         id="pump-switcher"
         value={configId}
         onChange={e => { void go(e.target.value); }}
-        className="max-w-[12rem] sm:max-w-[16rem] truncate rounded border border-zinc-700 bg-zinc-900 py-1 pl-2 pr-7 text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+        className="max-w-[12rem] sm:max-w-[16rem] truncate rounded border border-line-strong bg-white py-1 pl-2 pr-7 text-sm text-ink focus:outline-none focus:border-brand"
       >
         {pumps.map((p, i) => <option key={p.id} value={p.id}>{p.label}{` (${i + 1} of ${pumps.length})`}</option>)}
       </select>

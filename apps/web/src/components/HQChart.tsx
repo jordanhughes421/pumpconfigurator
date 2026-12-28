@@ -750,7 +750,7 @@ export function HQChart({
 
   return (
     <div ref={containerRef} className="w-full relative">
-      {!simple && <div className={`flex flex-wrap items-center gap-1.5 mb-2 pl-2 sm:pl-[60px] text-[11px] print:hidden ${light ? 'text-zinc-600' : 'text-zinc-400'}`}>
+      {!simple && <div className={`flex flex-wrap items-center gap-1.5 mb-2 pl-2 sm:pl-[60px] text-xs print:hidden ${light ? 'text-ink-muted' : 'text-ink-muted'}`}>
         <span className="mr-1">Show</span>
         {([['trim', 'Trim range'], ['iso', 'Iso-efficiency'], ['power', 'Power lines']] as [keyof Layers, string][]).map(([key, label]) => (
           <button
@@ -760,8 +760,8 @@ export function HQChart({
             onClick={() => toggleLayer(key)}
             className={`px-2.5 py-1 rounded-full border transition-colors ${
               layers[key]
-                ? light ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-blue-500/60 bg-blue-500/15 text-blue-200'
-                : light ? 'border-zinc-300 text-zinc-500 hover:border-zinc-400' : 'border-zinc-700 text-zinc-400 hover:border-zinc-500'
+                ? light ? 'border-brand bg-brand-soft text-brand' : 'border-brand-line bg-brand-soft text-brand'
+                : light ? 'border-line-strong text-ink-muted hover:border-ink-muted' : 'border-line-strong text-ink-muted hover:border-ink-muted'
             }`}
           >
             {label}
@@ -771,9 +771,9 @@ export function HQChart({
       <svg ref={svgRef} className="block print:w-full print:h-auto" role="img" aria-label={summary} />
       <div
         ref={tipRef}
-        className="absolute hidden pointer-events-none min-w-[170px] px-2.5 py-2 rounded border border-zinc-700 bg-zinc-900/95 text-[11px] font-mono text-zinc-300 shadow-lg"
+        className="absolute hidden pointer-events-none min-w-[170px] px-2.5 py-2 rounded border border-line-strong bg-white/95 text-xs tabular-nums text-ink-soft shadow-lg"
       />
-      <div className={`flex flex-wrap gap-x-4 gap-y-1 mt-2 pl-2 sm:pl-[60px] text-[11px] ${light ? 'text-zinc-600' : 'text-zinc-400'}`}>
+      <div className={`flex flex-wrap gap-x-4 gap-y-1 mt-2 pl-2 sm:pl-[60px] text-xs ${light ? 'text-ink-muted' : 'text-ink-muted'}`}>
         <LegendItem color={C.head} label={waterCurveSet ? 'Head on the liquid (selected trim)' : 'Head (selected trim)'} />
         {waterCurveSet && <LegendItem color={C.head} label="Head on water" dotted />}
         {!isoShown && <LegendItem color={C.eff} label="Efficiency" dashed />}
@@ -782,10 +782,10 @@ export function HQChart({
         {layers.power && <LegendItem color={C.power} label="Constant power (motor sizes)" dotted />}
         {!light && !simple && (
           <span className="flex items-center gap-3 print:hidden order-last w-full sm:w-auto sm:ml-auto">
-            <button type="button" onClick={downloadPng} className="underline decoration-dotted underline-offset-2 hover:text-zinc-200">
+            <button type="button" onClick={downloadPng} className="underline decoration-dotted underline-offset-2 hover:text-ink-soft">
               Save chart (PNG)
             </button>
-            <button type="button" onClick={downloadCsv} className="underline decoration-dotted underline-offset-2 hover:text-zinc-200">
+            <button type="button" onClick={downloadCsv} className="underline decoration-dotted underline-offset-2 hover:text-ink-soft">
               Curve data (CSV)
             </button>
           </span>
@@ -794,13 +794,13 @@ export function HQChart({
         {showSystem && <LegendItem color={C.system} label="System curve / operating point" dashed />}
         {bepFlow !== null && (
           <span className="flex items-center gap-1.5">
-            <span className="inline-block w-3 h-3 rounded-sm bg-green-600/30 border border-green-700/50" />
+            <span className="inline-block w-3 h-3 rounded-sm bg-ok-soft border border-ok-line" />
             Preferred {POR_LIMITS_PCT.min}–{POR_LIMITS_PCT.max}% BEP
           </span>
         )}
         {bepFlow !== null && (
           <span className="flex items-center gap-1.5">
-            <span className="inline-block w-3 h-3 rounded-sm bg-yellow-600/20 border border-yellow-700/40" />
+            <span className="inline-block w-3 h-3 rounded-sm bg-warn-soft border border-warn-line" />
             Allowable {AOR_LIMITS_PCT.min}–{AOR_LIMITS_PCT.max}% BEP
           </span>
         )}

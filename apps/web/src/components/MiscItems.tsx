@@ -20,13 +20,13 @@ export interface MiscItem {
   notes: string | null;
 }
 
-const field = 'bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-200 w-full';
+const field = 'bg-tone border border-line-strong rounded px-2 py-1 text-xs text-ink-soft w-full';
 const gridCols = (withCost: boolean) => (withCost
   ? 'grid-cols-2 md:grid-cols-[2fr_1.2fr_1.2fr_4.5rem_4.5rem_6rem_6rem_auto]'
   : 'grid-cols-2 md:grid-cols-[2fr_1.2fr_1.2fr_4.5rem_4.5rem_6rem_auto]');
-const label = 'flex flex-col gap-0.5 text-[11px] text-zinc-500 min-w-0';
-const smallButton = 'px-2 py-1 text-xs bg-zinc-800 rounded text-zinc-300 hover:text-white disabled:opacity-40';
-const primaryButton = 'px-3 py-1.5 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40';
+const label = 'flex flex-col gap-0.5 text-xs text-ink-muted min-w-0';
+const smallButton = 'px-2 py-1 text-xs bg-tone rounded text-ink-soft hover:text-ink disabled:opacity-40';
+const primaryButton = 'px-3 py-1.5 text-xs font-medium rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-40';
 
 export function AddMiscItemForm({ busy, add, submitText = 'Add item' }: {
   busy: boolean;
@@ -40,7 +40,7 @@ export function AddMiscItemForm({ busy, add, submitText = 'Add item' }: {
   const ok = f.description.trim() !== '' && Number(f.quantity) > 0 && f.unit.trim() !== '';
   return (
     <form
-      className={`grid gap-3 items-end ${gridCols(seesCost)} border border-dashed border-zinc-700 rounded p-3`}
+      className={`grid gap-3 items-end ${gridCols(seesCost)} border border-dashed border-line-strong rounded p-3`}
       onSubmit={async e => {
         e.preventDefault();
         if (await add({ ...f, quantity: Number(f.quantity), unit_price: f.unit_price === '' ? null : Number(f.unit_price), unit_cost: seesCost && f.unit_cost !== '' ? Number(f.unit_cost) : undefined })) setF(empty);
@@ -52,7 +52,7 @@ export function AddMiscItemForm({ busy, add, submitText = 'Add item' }: {
       </label>
       <label className={label}>
         Part number
-        <input value={f.part_number} onChange={set('part_number')} maxLength={100} className={`${field} font-mono`} />
+        <input value={f.part_number} onChange={set('part_number')} maxLength={100} className={`${field} tabular-nums`} />
       </label>
       <label className={label}>
         Material
@@ -108,7 +108,7 @@ export function MiscItemsSection({ modelId }: { modelId: string }) {
     }
   }, []);
 
-  if (!items) return <p className="text-sm text-zinc-500">{error ? `Could not load: ${error}` : 'Loading miscellaneous items...'}</p>;
+  if (!items) return <p className="text-sm text-ink-muted">{error ? `Could not load: ${error}` : 'Loading miscellaneous items...'}</p>;
 
   // Save a field when the user leaves it, only if it changed
   const saveOnBlur = (item: MiscItem, key: 'description' | 'part_number' | 'material' | 'quantity' | 'unit' | 'unit_price' | 'unit_cost') =>
@@ -122,24 +122,24 @@ export function MiscItemsSection({ modelId }: { modelId: string }) {
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-zinc-500 max-w-3xl">
+      <p className="text-xs text-ink-muted max-w-3xl">
         Hardware, gaskets, O-rings, plugs and other items that go on every pump of this model but are not one of its parts.
         They appear under "Miscellaneous" on the bill of materials. A single pump can leave one off or add its own.
         The unit price goes into the pump's price build-up and is not printed on the bill of materials.
         {seesCost && ' The unit cost is internal: only admins see it, and it gives the margin.'}
       </p>
-      {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
+      {error && <p className="text-sm text-bad" role="alert">{error}</p>}
 
       <ul className="space-y-2">
         {items.map(i => (
-          <li key={i.id} className={`grid gap-x-3 gap-y-2 items-end ${gridCols(seesCost)} border border-zinc-800 rounded bg-zinc-900 p-3`}>
+          <li key={i.id} className={`grid gap-x-3 gap-y-2 items-end ${gridCols(seesCost)} border border-line rounded bg-white p-3`}>
             <label className={`${label} col-span-2 md:col-span-1`}>
               Description
               <input key={`d-${i.description}`} defaultValue={i.description} maxLength={200} disabled={busy} onBlur={saveOnBlur(i, 'description')} className={field} />
             </label>
             <label className={label}>
               Part number
-              <input key={`p-${i.part_number}`} defaultValue={i.part_number ?? ''} maxLength={100} disabled={busy} onBlur={saveOnBlur(i, 'part_number')} className={`${field} font-mono`} />
+              <input key={`p-${i.part_number}`} defaultValue={i.part_number ?? ''} maxLength={100} disabled={busy} onBlur={saveOnBlur(i, 'part_number')} className={`${field} tabular-nums`} />
             </label>
             <label className={label}>
               Material
@@ -173,7 +173,7 @@ export function MiscItemsSection({ modelId }: { modelId: string }) {
             </button>
           </li>
         ))}
-        {items.length === 0 && <li className="text-xs text-zinc-500">No miscellaneous items yet.</li>}
+        {items.length === 0 && <li className="text-xs text-ink-muted">No miscellaneous items yet.</li>}
       </ul>
 
       <AddMiscItemForm busy={busy} add={body => run(() => apiPost(base, body))} />

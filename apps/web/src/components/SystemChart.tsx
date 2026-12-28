@@ -172,7 +172,7 @@ export function SystemChart({ curves, system, dutyFlow, stagingPoints, speedPoin
       <div ref={containerRef} className="w-full">
         <svg ref={svgRef} role="img" aria-label={summary} className="block print:w-full print:h-auto" />
       </div>
-      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-zinc-600">
+      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
         <Key color={C.pump} label={system.arrangement === 'single' ? 'Pump curve' : `All ${system.pumps} pumps running`} />
         {system.arrangement !== 'single' && <Key color={C.fewer} label="Fewer pumps running" />}
         {system.variableSpeed && <Key color={C.speed} label="Reduced speed" thin />}

@@ -17,7 +17,7 @@ function loadPrefs(): Prefs {
   try { return { ...fallback, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch { return fallback; }
 }
 const chip = (on: boolean) => `px-2.5 py-1 rounded-full border text-xs transition-colors ${
-  on ? 'border-blue-500/60 bg-blue-500/15 text-blue-200' : 'border-zinc-700 text-zinc-400 hover:border-zinc-500'}`;
+  on ? 'border-brand-line bg-brand-soft text-brand' : 'border-line-strong text-ink-muted hover:border-ink-muted'}`;
 
 interface Motor {
   id: string;
@@ -146,51 +146,51 @@ export function MotorTab({ config, certs }: Props) {
   return (
     <div>
       {!showList && selected && (
-        <div className="anim-rise mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-800 bg-blue-950/30 p-4">
+        <div className="anim-rise mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand-line bg-brand-soft p-4">
           <div className="min-w-0">
-            <p className="font-medium text-zinc-100">{power(Number(selected.powerKw))} motor, {selected.speedRpm} rpm</p>
-            <p className="mt-0.5 text-xs text-zinc-400 break-words">{selected.manufacturer} {selected.modelNumber} {'\u00B7'} {selected.enclosure} {'\u00B7'} frame {selected.frame} {'\u00B7'} {selected.efficiencyClass}</p>
+            <p className="font-medium text-ink">{power(Number(selected.powerKw))} motor, {selected.speedRpm} rpm</p>
+            <p className="mt-0.5 text-xs text-ink-muted break-words">{selected.manufacturer} {selected.modelNumber} {'\u00B7'} {selected.enclosure} {'\u00B7'} frame {selected.frame} {'\u00B7'} {selected.efficiencyClass}</p>
           </div>
-          <button type="button" onClick={() => setBrowse(true)} className="px-3 py-1.5 text-sm rounded border border-zinc-600 text-zinc-200 hover:bg-zinc-800">Change motor</button>
+          <button type="button" onClick={() => setBrowse(true)} className="px-3 py-1.5 text-sm rounded border border-line-strong text-ink-soft hover:bg-tone">Change motor</button>
         </div>
       )}
-      <div className="mb-3 p-3 sm:p-4 border border-zinc-800 rounded-lg bg-zinc-900 space-y-3">
+      <div className="mb-3 p-3 sm:p-4 border border-line rounded-lg bg-white space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <div>
-              <dt className="text-[11px] text-zinc-500">Power at duty</dt>
-              <dd className="font-mono text-zinc-100">{dutyPowerKw !== null ? u.fmt(dutyPowerKw, 'power') : '--'}</dd>
+              <dt className="text-xs text-ink-muted">Power at duty</dt>
+              <dd className="tabular-nums text-ink">{dutyPowerKw !== null ? u.fmt(dutyPowerKw, 'power') : '--'}</dd>
             </div>
             <div>
-              <dt className="text-[11px] text-zinc-500">Highest on the curve</dt>
-              <dd className="font-mono text-zinc-100">{endOfCurveKw !== null ? u.fmt(endOfCurveKw, 'power') : '--'}</dd>
+              <dt className="text-xs text-ink-muted">Highest on the curve</dt>
+              <dd className="tabular-nums text-ink">{endOfCurveKw !== null ? u.fmt(endOfCurveKw, 'power') : '--'}</dd>
             </div>
             <div>
-              <dt className="text-[11px] text-zinc-500">Pump speed</dt>
-              <dd className="font-mono text-zinc-100">{pumpSpeed} rpm</dd>
+              <dt className="text-xs text-ink-muted">Pump speed</dt>
+              <dd className="tabular-nums text-ink">{pumpSpeed} rpm</dd>
             </div>
             {Number(config.fluidSg) !== 1 && (
               <div>
-                <dt className="text-[11px] text-zinc-500">Specific gravity</dt>
-                <dd className="font-mono text-zinc-100">{Number(config.fluidSg)}</dd>
+                <dt className="text-xs text-ink-muted">Specific gravity</dt>
+                <dd className="tabular-nums text-ink">{Number(config.fluidSg)}</dd>
               </div>
             )}
             {viscous && (
               <div>
-                <dt className="text-[11px] text-zinc-500">Viscosity correction</dt>
-                <dd className="font-mono text-zinc-100" title={viscous.note}>Efficiency {'\u00D7'} {viscous.cEta.toFixed(3)}</dd>
+                <dt className="text-xs text-ink-muted">Viscosity correction</dt>
+                <dd className="tabular-nums text-ink" title={viscous.note}>Efficiency {'\u00D7'} {viscous.cEta.toFixed(3)}</dd>
               </div>
             )}
           </dl>
           {recommended && recommended.id !== selectedId && (
-            <button onClick={() => handleSelect(recommended.id)} className="px-3 py-1.5 rounded bg-blue-600 text-white text-xs font-medium hover:bg-blue-500">
+            <button onClick={() => handleSelect(recommended.id)} className="px-3 py-1.5 rounded bg-brand text-white text-xs font-medium hover:bg-brand-dark">
               Use recommended: {power(Number(recommended.powerKw))} {recommended.enclosure}
             </button>
           )}
         </div>
 
         {showList && <SizingOptions simple={simple}>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-zinc-400">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink-muted">
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Size the motor for">
             <span className="mr-0.5">Size for</span>
             {(Object.keys(SIZING_LABELS) as SizingBasis[]).map(b => (
@@ -209,16 +209,16 @@ export function MotorTab({ config, certs }: Props) {
             </div>
           )}
           <label className="flex items-center gap-1.5 cursor-pointer">
-            <input type="checkbox" checked={prefs.vfdOnly} onChange={e => setPrefs({ vfdOnly: e.target.checked })} className="rounded border-zinc-600 bg-zinc-800" />
+            <input type="checkbox" checked={prefs.vfdOnly} onChange={e => setPrefs({ vfdOnly: e.target.checked })} className="rounded border-line-strong bg-white" />
             For a VFD (inverter duty only)
           </label>
           <label className="flex items-center gap-1.5 cursor-pointer">
-            <input type="checkbox" checked={prefs.useServiceFactor} onChange={e => setPrefs({ useServiceFactor: e.target.checked })} className="rounded border-zinc-600 bg-zinc-800" />
+            <input type="checkbox" checked={prefs.useServiceFactor} onChange={e => setPrefs({ useServiceFactor: e.target.checked })} className="rounded border-line-strong bg-white" />
             Count the service factor
           </label>
         </div>
 
-        <p className="text-xs leading-relaxed text-zinc-500">
+        <p className="text-xs leading-relaxed text-ink-muted">
           {basis === 'duty' && 'A motor fits when its rating covers the duty power plus 10%.'}
           {basis === 'endOfCurve' && 'A motor fits when its rating covers the highest power anywhere on the selected impeller curve, so it cannot be overloaded at any flow.'}
           {basis === 'api610' && `A motor fits when its rating covers the duty power times the API 610 margin: 125% up to ${u.fmt(22, 'power', 0)}, 115% up to ${u.fmt(55, 'power', 0)}, 110% above.`}
@@ -227,12 +227,12 @@ export function MotorTab({ config, certs }: Props) {
           {' '}The speed must be within 3% of the pump speed.
         </p>
         </SizingOptions>}
-        {!canSize && <p className="text-xs text-amber-400">Power is not available for this pump, so motors are listed without a size check.</p>}
+        {!canSize && <p className="text-xs text-warn">Power is not available for this pump, so motors are listed without a size check.</p>}
         {canSize && recommendedId === null && shown.length > 0 && (
-          <p className="text-xs text-amber-400">No motor in this list meets both the power and the speed. Try another enclosure or sizing rule.</p>
+          <p className="text-xs text-warn">No motor in this list meets both the power and the speed. Try another enclosure or sizing rule.</p>
         )}
         {selected && canSize && !fit(selected).ok && (
-          <p className="text-xs text-amber-400">
+          <p className="text-xs text-warn">
             The selected motor ({selected.modelNumber}) does not meet this sizing rule
             {fit(selected).powerOk === false ? `: it is rated ${power(Number(selected.powerKw))}` : ''}
             {!fit(selected).speedOk ? `${fit(selected).powerOk === false ? ' and' : ':'} its speed is ${selected.speedRpm} rpm` : ''}.
@@ -240,22 +240,22 @@ export function MotorTab({ config, certs }: Props) {
         )}
       </div>
       {showList && <>
-      <div className="border border-zinc-800 rounded-lg overflow-hidden">
+      <div className="border border-line rounded-lg overflow-hidden">
         <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
           <thead>
-            <tr className="bg-zinc-900 border-b border-zinc-800">
-              <th className="text-left px-3 py-2 text-zinc-400 font-medium">Model</th>
-              <th className="text-right px-3 py-2 text-zinc-400 font-medium">Power</th>
-              <th className="text-right px-3 py-2 text-zinc-400 font-medium">Load at duty</th>
-              <th className="text-right px-3 py-2 text-zinc-400 font-medium">Speed</th>
-              <th className="text-left px-3 py-2 text-zinc-400 font-medium">Enclosure</th>
-              {!simple && <th className="text-left px-3 py-2 text-zinc-400 font-medium">Frame</th>}
-              {!simple && <th className="text-left px-3 py-2 text-zinc-400 font-medium">Class</th>}
-              <th className="text-right px-3 py-2 text-zinc-400 font-medium">Eff %</th>
-              {!simple && <th className="text-right px-3 py-2 text-zinc-400 font-medium">SF</th>}
-              {!simple && <th className="text-center px-3 py-2 text-zinc-400 font-medium">VFD</th>}
-              {!simple && <th className="text-center px-3 py-2 text-zinc-400 font-medium">Domestic</th>}
-              <th className="px-3 py-2 sticky right-0 bg-zinc-900"></th>
+            <tr className="bg-white border-b border-line">
+              <th className="text-left px-3 py-2 text-ink-muted font-medium">Model</th>
+              <th className="text-right px-3 py-2 text-ink-muted font-medium">Power</th>
+              <th className="text-right px-3 py-2 text-ink-muted font-medium">Load at duty</th>
+              <th className="text-right px-3 py-2 text-ink-muted font-medium">Speed</th>
+              <th className="text-left px-3 py-2 text-ink-muted font-medium">Enclosure</th>
+              {!simple && <th className="text-left px-3 py-2 text-ink-muted font-medium">Frame</th>}
+              {!simple && <th className="text-left px-3 py-2 text-ink-muted font-medium">Class</th>}
+              <th className="text-right px-3 py-2 text-ink-muted font-medium">Eff %</th>
+              {!simple && <th className="text-right px-3 py-2 text-ink-muted font-medium">SF</th>}
+              {!simple && <th className="text-center px-3 py-2 text-ink-muted font-medium">VFD</th>}
+              {!simple && <th className="text-center px-3 py-2 text-ink-muted font-medium">Domestic</th>}
+              <th className="px-3 py-2 sticky right-0 bg-white"></th>
             </tr>
           </thead>
           <tbody>
@@ -265,47 +265,47 @@ export function MotorTab({ config, certs }: Props) {
               return (
                 <tr
                   key={m.id}
-                  className={`border-b border-zinc-800 transition-colors ${
-                    isSelected ? 'bg-blue-900/20' : 'hover:bg-zinc-800/50'
+                  className={`border-b border-line transition-colors ${
+                    isSelected ? 'bg-brand-soft' : 'hover:bg-tone/50'
                   }`}
                 >
-                  <td className="px-3 py-2 font-mono text-xs text-zinc-100">
+                  <td className="px-3 py-2 tabular-nums text-xs text-ink">
                     {m.modelNumber}
-                    <div className="md:hidden mt-0.5 text-[11px] text-zinc-400">
+                    <div className="md:hidden mt-0.5 text-xs text-ink-muted">
                       {u.system === 'us' ? u.fmt(Number(m.powerKw), 'power', 0) : `${Number(m.powerKw)} kW`} {'\u00B7'} {m.speedRpm} rpm {'\u00B7'} {m.enclosure}
                     </div>
-                    <div className="mt-0.5 font-sans text-[11px] whitespace-normal max-md:max-w-[15rem]">
+                    <div className="mt-0.5 font-sans text-xs whitespace-normal max-md:max-w-[15rem]">
                       {m.id === recommendedId ? (
-                        <span className="text-green-400">Recommended: smallest motor that fits{f.nonOverloading ? ', non-overloading' : ''}</span>
+                        <span className="text-ok">Recommended: smallest motor that fits{f.nonOverloading ? ', non-overloading' : ''}</span>
                       ) : f.ok ? (
-                        <span className="text-zinc-500">Fits{f.nonOverloading === false ? ', but can overload toward the end of the curve' : ''}</span>
+                        <span className="text-ink-muted">Fits{f.nonOverloading === false ? ', but can overload toward the end of the curve' : ''}</span>
                       ) : (
-                        <span className="text-amber-400">
+                        <span className="text-warn">
                           {[f.powerOk === false ? 'undersized for this sizing rule' : null, !f.speedOk ? `speed differs from the pump (${pumpSpeed} rpm)` : null]
                             .filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) || '\u00A0'}
                         </span>
                       )}
                     </div>
                   </td>
-                  <td className="px-3 py-2 font-mono text-right text-zinc-300">{u.system === 'us' ? u.fmt(Number(m.powerKw), 'power', 0) : `${Number(m.powerKw)} kW`}</td>
-                  <td className={`px-3 py-2 font-mono text-right ${f.load !== null && f.load > 1 ? 'text-amber-400' : 'text-zinc-400'}`}>
+                  <td className="px-3 py-2 tabular-nums text-right text-ink-soft">{u.system === 'us' ? u.fmt(Number(m.powerKw), 'power', 0) : `${Number(m.powerKw)} kW`}</td>
+                  <td className={`px-3 py-2 tabular-nums text-right ${f.load !== null && f.load > 1 ? 'text-warn' : 'text-ink-muted'}`}>
                     {f.load !== null ? `${Math.round(f.load * 100)}%` : ''}
                   </td>
-                  <td className="px-3 py-2 font-mono text-right text-zinc-300">{m.speedRpm}</td>
-                  <td className="px-3 py-2 text-zinc-300">{m.enclosure}</td>
-                  {!simple && <td className="px-3 py-2 font-mono text-zinc-400">{m.frame}</td>}
-                  {!simple && <td className="px-3 py-2 text-zinc-400">{m.efficiencyClass}</td>}
-                  <td className="px-3 py-2 font-mono text-right text-zinc-300">{Number(m.fullLoadEfficiency).toFixed(1)}</td>
-                  {!simple && <td className="px-3 py-2 font-mono text-right text-zinc-400">{Number(m.serviceFactor).toFixed(2)}</td>}
+                  <td className="px-3 py-2 tabular-nums text-right text-ink-soft">{m.speedRpm}</td>
+                  <td className="px-3 py-2 text-ink-soft">{m.enclosure}</td>
+                  {!simple && <td className="px-3 py-2 tabular-nums text-ink-muted">{m.frame}</td>}
+                  {!simple && <td className="px-3 py-2 text-ink-muted">{m.efficiencyClass}</td>}
+                  <td className="px-3 py-2 tabular-nums text-right text-ink-soft">{Number(m.fullLoadEfficiency).toFixed(1)}</td>
+                  {!simple && <td className="px-3 py-2 tabular-nums text-right text-ink-muted">{Number(m.serviceFactor).toFixed(2)}</td>}
                   {!simple && <td className="px-3 py-2 text-center">{m.isInverterDuty ? '\u2713' : ''}</td>}
                   {!simple && <td className="px-3 py-2 text-center">{m.domesticManufactured ? '\u2713' : ''}</td>}
-                  <td className="px-3 py-2 sticky right-0 bg-zinc-950 max-lg:shadow-[-8px_0_8px_-6px_rgba(0,0,0,0.6)]">
+                  <td className="px-3 py-2 sticky right-0 bg-white max-lg:shadow-[-8px_0_8px_-6px_rgba(22,33,28,0.2)]">
                     <button
                       onClick={() => handleSelect(m.id)}
                       className={`px-2 py-1 text-xs rounded ${
                         isSelected
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700'
+                          ? 'bg-brand text-white'
+                          : 'bg-tone text-ink-soft border border-line-strong hover:bg-tone-strong'
                       }`}
                     >
                       {isSelected ? 'Selected' : 'Select'}
@@ -318,20 +318,20 @@ export function MotorTab({ config, certs }: Props) {
         </table></div>
       </div>
       {sorted.length > listed.length && (
-        <button type="button" onClick={() => setShowAll(true)} className="mt-2 text-xs text-blue-400 hover:text-blue-300">
+        <button type="button" onClick={() => setShowAll(true)} className="mt-2 text-xs text-brand hover:text-brand-dark">
           Show all {sorted.length} motors
         </button>
       )}
       {showAll && canSize && fitting.length > 0 && sorted.length > SHORT && (
-        <button type="button" onClick={() => setShowAll(false)} className="mt-2 text-xs text-blue-400 hover:text-blue-300">
+        <button type="button" onClick={() => setShowAll(false)} className="mt-2 text-xs text-brand hover:text-brand-dark">
           Show only the motors that fit
         </button>
       )}
       {motors.length > 0 && shown.length === 0 && (
-        <p className="text-zinc-500 text-sm mt-4">No motors match the enclosure and VFD choices above.</p>
+        <p className="text-ink-muted text-sm mt-4">No motors match the enclosure and VFD choices above.</p>
       )}
       {motors.length === 0 && (
-        <p className="text-zinc-500 text-sm mt-4">No motors match the current filters.</p>
+        <p className="text-ink-muted text-sm mt-4">No motors match the current filters.</p>
       )}
       </>}
       <DriveChoice config={config} motor={selected ?? (config.motor as Motor | null)} />
@@ -344,7 +344,7 @@ function SizingOptions({ simple, children }: { simple: boolean; children: React.
   if (!simple) return <>{children}</>;
   return (
     <details className="text-xs">
-      <summary className="cursor-pointer select-none text-blue-400 hover:text-blue-300">Sizing rule and filters</summary>
+      <summary className="cursor-pointer select-none text-brand hover:text-brand-dark">Sizing rule and filters</summary>
       <div className="mt-3 space-y-3">{children}</div>
     </details>
   );

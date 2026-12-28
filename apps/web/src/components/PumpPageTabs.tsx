@@ -44,15 +44,15 @@ export function PumpPageTabs({ projectId, configId, active, children }: {
     {/* The printable sheets carry their own main heading */}
     {active === 'configure' && <h1 className="sr-only">Configure {job?.pumps.find(p => p.id === configId)?.label ?? 'pump'}</h1>}
     <div className="print:hidden flex flex-wrap items-center gap-x-3 gap-y-2 mb-4">
-      <nav aria-label="Pages for this pump" className="relative inline-flex flex-wrap max-w-full rounded-md border border-zinc-700 bg-zinc-900 p-0.5 text-sm">
-        <SlidePill id="pump-pages" className="rounded bg-zinc-700" />
+      <nav aria-label="Pages for this pump" className="relative inline-flex flex-wrap max-w-full rounded-md border border-line-strong bg-white p-0.5 text-sm">
+        <SlidePill id="pump-pages" className="rounded bg-tone-strong" />
         {PAGES.filter(p => !p.more || p.key === active).map(p => (
           <Link
             key={p.key}
             to={`${base}${p.path}`}
             aria-current={p.key === active ? 'page' : undefined}
             className={`relative whitespace-nowrap rounded px-2.5 sm:px-3 py-1.5 font-medium transition-colors ${
-              p.key === active ? 'text-zinc-50' : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800'
+              p.key === active ? 'text-ink' : 'text-ink-muted hover:text-ink hover:bg-tone'
             }`}
           >
             <span className="sm:hidden">{p.short}</span>
@@ -62,7 +62,7 @@ export function PumpPageTabs({ projectId, configId, active, children }: {
         <MoreMenu
           label="More pages for this pump"
           button={<>More <span aria-hidden="true">▾</span></>}
-          buttonClassName="whitespace-nowrap rounded px-2.5 sm:px-3 py-1.5 font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
+          buttonClassName="whitespace-nowrap rounded px-2.5 sm:px-3 py-1.5 font-medium text-ink-muted hover:text-ink hover:bg-tone"
           items={PAGES.filter(p => p.more && p.key !== active).map(p => ({ label: p.label, to: `${base}${p.path}` }))}
         />
       </nav>

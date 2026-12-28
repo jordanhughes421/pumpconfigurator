@@ -87,7 +87,7 @@ const SPARE_LABELS: Record<string, string> = {
   capital: 'Capital',
 };
 
-const selectClass = 'bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-200';
+const selectClass = 'bg-tone border border-line-strong rounded px-2 py-1 text-xs text-ink-soft';
 
 export function ModelSetupPage() {
   const { modelId } = useParams<{ modelId: string }>();
@@ -134,7 +134,7 @@ export function ModelSetupPage() {
     return (
       <div>
         <ModelTrail />
-        <p className="text-sm text-red-400 mt-4">Could not load this model: {error}</p>
+        <p className="text-sm text-bad mt-4">Could not load this model: {error}</p>
       </div>
     );
   }
@@ -155,25 +155,25 @@ export function ModelSetupPage() {
     <div>
       <ModelTrail modelId={modelId} code={list.model.model_code} view={VIEWS.find(([key]) => key === view)![1]} />
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-1">
-        <h1 className="text-xl font-semibold text-zinc-100 font-mono">{list.model.model_code}</h1>
-        <span className="text-sm text-zinc-400">Model setup</span>
-        <span className="text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">{list.model.hi_type_code}</span>
+        <h1 className="text-xl font-semibold text-ink tabular-nums">{list.model.model_code}</h1>
+        <span className="text-sm text-ink-muted">Model setup</span>
+        <span className="text-xs px-2 py-0.5 rounded bg-tone text-ink-muted">{list.model.hi_type_code}</span>
         {/* The other places this model's data lives. */}
         <nav aria-label="More for this model" className="sm:ml-auto flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          <Link to="/catalog?tab=pumps" state={{ model: modelId }} className="text-blue-400 hover:text-blue-300">Sizes and curves</Link>
-          <Link to={`/geometry/models/${modelId}`} className="text-blue-400 hover:text-blue-300">Geometry</Link>
-          <Link to={`/geometry/models/${modelId}/scale`} className="text-blue-400 hover:text-blue-300">Scale to a new size</Link>
-          <Link to="/catalog?tab=prices" className="text-blue-400 hover:text-blue-300">Prices</Link>
+          <Link to="/catalog?tab=pumps" state={{ model: modelId }} className="text-brand hover:text-brand-dark">Sizes and curves</Link>
+          <Link to={`/geometry/models/${modelId}`} className="text-brand hover:text-brand-dark">Geometry</Link>
+          <Link to={`/geometry/models/${modelId}/scale`} className="text-brand hover:text-brand-dark">Scale to a new size</Link>
+          <Link to="/catalog?tab=prices" className="text-brand hover:text-brand-dark">Prices</Link>
         </nav>
       </div>
-      <nav aria-label="Model setup sections" className="flex overflow-x-auto border-b border-zinc-800 mb-4">
+      <nav aria-label="Model setup sections" className="flex overflow-x-auto border-b border-line mb-4">
         {VIEWS.map(([key, text]) => (
           <Link
             key={key}
             to={{ search: searchFor(key) }}
             aria-current={view === key ? 'page' : undefined}
             className={`px-3 sm:px-4 py-2 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
-              view === key ? 'border-blue-500 text-blue-400' : 'border-transparent text-zinc-500 hover:text-zinc-300'
+              view === key ? 'border-brand text-brand' : 'border-transparent text-ink-muted hover:text-ink-soft'
             }`}
           >
             {text}
@@ -190,29 +190,29 @@ export function ModelSetupPage() {
       {view === 'constructions' && modelId && <ConstructionsSection modelId={modelId} onGoToParts={() => navigate({ search: searchFor('parts') })} />}
 
       {view === 'parts' && (
-        <p className="text-sm text-zinc-500 mb-4 max-w-3xl">
+        <p className="text-sm text-ink-muted mb-4 max-w-3xl">
           The parts this model uses, and the materials allowed for each one. A part offers the
           materials of its pump type until you give it a list of its own.{' '}
           Quantities, spare classes and your own part numbers can also be loaded from Excel:{' '}
-          <Link to="/catalog?tab=import" state={{ importKind: 'parts_list' }} className="text-blue-400 hover:text-blue-300">import parts lists</Link>
+          <Link to="/catalog?tab=import" state={{ importKind: 'parts_list' }} className="text-brand hover:text-brand-dark">import parts lists</Link>
           {' or '}
-          <Link to="/catalog?tab=import" state={{ importKind: 'part_numbers' }} className="text-blue-400 hover:text-blue-300">import part numbers</Link>.
+          <Link to="/catalog?tab=import" state={{ importKind: 'part_numbers' }} className="text-brand hover:text-brand-dark">import part numbers</Link>.
         </p>
       )}
 
-      {view === 'parts' && error && <p className="text-sm text-red-400 mb-3" role="alert">{error}</p>}
+      {view === 'parts' && error && <p className="text-sm text-bad mb-3" role="alert">{error}</p>}
 
       {view !== 'parts' ? null : !list.built ? (
-        <div className="border border-zinc-800 rounded bg-zinc-900 p-4 sm:p-6 max-w-2xl">
-          <p className="text-sm text-zinc-300 mb-1">This model has no parts list yet.</p>
-          <p className="text-sm text-zinc-500 mb-4">
+        <div className="border border-line rounded bg-white p-4 sm:p-6 max-w-2xl">
+          <p className="text-sm text-ink-soft mb-1">This model has no parts list yet.</p>
+          <p className="text-sm text-ink-muted mb-4">
             Building it adds the {list.missing_part_types.length} part types of pump type {list.model.hi_type_code}.
             You can then switch off parts the model does not use and set quantities and materials.
           </p>
           <button
             onClick={build}
             disabled={busy}
-            className="px-4 py-2 text-sm font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50"
+            className="px-4 py-2 text-sm font-medium rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-50"
           >
             {busy ? 'Building...' : 'Build parts list'}
           </button>
@@ -220,20 +220,20 @@ export function ModelSetupPage() {
       ) : (
         <>
           {list.missing_part_types.length > 0 && (
-            <div className="border border-amber-900/60 bg-amber-950/30 rounded p-3 mb-4 flex flex-wrap items-center gap-3">
-              <p className="text-sm text-amber-200 flex-1 min-w-[14rem]">
+            <div className="border border-warn-line bg-warn-soft rounded p-3 mb-4 flex flex-wrap items-center gap-3">
+              <p className="text-sm text-warn flex-1 min-w-[14rem]">
                 {list.missing_part_types.length} part type{list.missing_part_types.length === 1 ? ' has' : 's have'} been
                 added to pump type {list.model.hi_type_code} since this list was built:{' '}
                 {list.missing_part_types.map(m => m.display_name).join(', ')}.
               </p>
-              <button onClick={build} disabled={busy} className="px-3 py-1.5 text-xs rounded bg-amber-700 hover:bg-amber-600 text-white disabled:opacity-50">
+              <button onClick={build} disabled={busy} className="px-3 py-1.5 text-xs rounded bg-warn hover:bg-warn/90 text-white disabled:opacity-50">
                 Add to this model
               </button>
             </div>
           )}
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-ink-muted">
               {count(list.parts.length, 'part')}. {customized === 0
                 ? 'All use the materials of the pump type.'
                 : `${customized} ${customized === 1 ? 'has its' : 'have their'} own material list.`}{' '}
@@ -245,36 +245,36 @@ export function ModelSetupPage() {
               <button
                 onClick={() => generateNumbers()}
                 disabled={busy}
-                className="px-3 py-1.5 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50"
+                className="px-3 py-1.5 text-xs font-medium rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-50"
               >
                 Generate {unnumbered} part number{unnumbered === 1 ? '' : 's'}
               </button>
             )}
-            <Link to="/catalog?tab=part-numbers" className="text-xs text-zinc-500 hover:text-zinc-300 underline">
+            <Link to="/catalog?tab=part-numbers" className="text-xs text-ink-muted hover:text-ink-soft underline">
               Numbering pattern is set under Catalog, Part numbers
             </Link>
           </div>
 
           {clash && (
-            <div className="border border-amber-900/60 bg-amber-950/30 rounded p-3 mb-4" role="alert">
-              <p className="text-sm text-amber-200 mb-1">{clash.message}</p>
-              <p className="text-xs text-zinc-400 mb-2">
+            <div className="border border-warn-line bg-warn-soft rounded p-3 mb-4" role="alert">
+              <p className="text-sm text-warn mb-1">{clash.message}</p>
+              <p className="text-xs text-ink-muted mb-2">
                 The numbering pattern gives these parts the same number as parts of another model:{' '}
                 {clash.clashes.slice(0, 4).map(c => `${c.part} (${c.number})`).join('; ')}
                 {clash.clashes.length > 4 ? `; and ${clash.clashes.length - 4} more` : ''}.
               </p>
               <div className="flex flex-wrap gap-2">
                 {clash.clashes.some(c => c.can_share) && (
-                  <button onClick={() => generateNumbers('share')} disabled={busy} className="px-3 py-1.5 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50">
+                  <button onClick={() => generateNumbers('share')} disabled={busy} className="px-3 py-1.5 text-xs font-medium rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-50">
                     They are the same parts: share them
                   </button>
                 )}
-                <button onClick={() => generateNumbers('suffix')} disabled={busy} className="px-3 py-1.5 text-xs font-medium rounded bg-zinc-700 hover:bg-zinc-600 text-white disabled:opacity-50">
+                <button onClick={() => generateNumbers('suffix')} disabled={busy} className="px-3 py-1.5 text-xs font-medium rounded bg-tone-strong hover:bg-line-strong text-white disabled:opacity-50">
                   They are different parts: add a suffix
                 </button>
-                <button onClick={() => setClash(null)} className="px-3 py-1.5 text-xs rounded text-zinc-400 hover:text-zinc-200">Cancel</button>
+                <button onClick={() => setClash(null)} className="px-3 py-1.5 text-xs rounded text-ink-muted hover:text-ink-soft">Cancel</button>
               </div>
-              <p className="text-xs text-zinc-500 mt-2">
+              <p className="text-xs text-ink-muted mt-2">
                 Either choice can be changed per part afterwards under Part numbers: share one part, stop sharing it, or type its own number.
               </p>
             </div>
@@ -354,17 +354,17 @@ function PartRow({
   const defaultMaterial = part.materials.find(m => m.is_default);
 
   return (
-    <div className={`border border-zinc-800 rounded bg-zinc-900 ${notUsed ? 'opacity-60' : ''}`}>
+    <div className={`border border-line rounded bg-white ${notUsed ? 'opacity-60' : ''}`}>
       <div className="p-3 grid gap-x-4 gap-y-2 items-center grid-cols-2 md:grid-cols-[minmax(0,1.6fr)_auto_auto_auto_minmax(0,1.4fr)]">
         <div className="col-span-2 md:col-span-1 min-w-0">
-          <div className="text-sm text-zinc-100 truncate">{part.display_name}</div>
-          <div className="text-xs text-zinc-500">
+          <div className="text-sm text-ink truncate">{part.display_name}</div>
+          <div className="text-xs text-ink-muted">
             {[part.is_wetted ? 'Wetted' : null, part.is_per_stage ? 'Per stage' : null, part.is_required ? null : 'Optional in pump type']
               .filter(Boolean).join(' · ') || ' '}
           </div>
         </div>
 
-        <label className="flex flex-col gap-0.5 text-[11px] text-zinc-500">
+        <label className="flex flex-col gap-0.5 text-xs text-ink-muted">
           Use
           <select
             value={part.usage}
@@ -376,7 +376,7 @@ function PartRow({
           </select>
         </label>
 
-        <label className="flex flex-col gap-0.5 text-[11px] text-zinc-500">
+        <label className="flex flex-col gap-0.5 text-xs text-ink-muted">
           {part.is_per_stage ? 'Qty per stage' : 'Qty per pump'}
           <input
             type="number"
@@ -394,7 +394,7 @@ function PartRow({
           />
         </label>
 
-        <label className="col-span-2 md:col-span-1 flex flex-col gap-0.5 text-[11px] text-zinc-500">
+        <label className="col-span-2 md:col-span-1 flex flex-col gap-0.5 text-xs text-ink-muted">
           Spare part
           <select
             value={part.spare_class ?? ''}
@@ -408,11 +408,11 @@ function PartRow({
 
         <div className="col-span-2 md:col-span-1 flex items-center justify-between gap-3 min-w-0">
           <div className="min-w-0">
-            <div className="text-xs text-zinc-300 truncate">
+            <div className="text-xs text-ink-soft truncate">
               {part.materials.length} material{part.materials.length === 1 ? '' : 's'}
               {defaultMaterial ? `, default ${defaultMaterial.material_code}` : ''}
             </div>
-            <div className={`text-[11px] ${part.materials_source === 'model' ? 'text-blue-400' : 'text-zinc-500'}`}>
+            <div className={`text-xs ${part.materials_source === 'model' ? 'text-brand' : 'text-ink-muted'}`}>
               {part.materials_source === 'model' ? 'Own list for this model' : 'From pump type'}
             </div>
           </div>
@@ -421,7 +421,7 @@ function PartRow({
               onClick={onToggle}
               disabled={notUsed}
               aria-expanded={open}
-              className="px-2 py-1 text-xs text-zinc-300 hover:text-white bg-zinc-800 rounded disabled:opacity-50"
+              className="px-2 py-1 text-xs text-ink-soft hover:text-ink bg-tone rounded disabled:opacity-50"
             >
               {open ? 'Close' : 'Edit materials'}
             </button>
@@ -429,7 +429,7 @@ function PartRow({
               onClick={onToggleNumbers}
               disabled={notUsed}
               aria-expanded={numbersOpen}
-              className="px-2 py-1 text-xs text-zinc-300 hover:text-white bg-zinc-800 rounded disabled:opacity-50"
+              className="px-2 py-1 text-xs text-ink-soft hover:text-ink bg-tone rounded disabled:opacity-50"
             >
               {numbersOpen ? 'Close' : 'Part numbers'}
             </button>
@@ -476,7 +476,7 @@ function PartNumbers({
   modelId: string;
   onList: (list: PartsList) => void;
 }) {
-  const field = 'bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-200 font-mono w-full';
+  const field = 'bg-tone border border-line-strong rounded px-2 py-1 text-xs text-ink-soft tabular-nums w-full';
   // Which material row has its sharing panel open
   const [sharing, setSharing] = useState<string | null>(null);
   // Which material row has its drawings open
@@ -489,13 +489,13 @@ function PartNumbers({
     };
 
   return (
-    <div className="border-t border-zinc-800 p-3 bg-zinc-950/40">
-      <p className="text-xs text-zinc-400 mb-3">
+    <div className="border-t border-line p-3 bg-ground/40">
+      <p className="text-xs text-ink-muted mb-3">
         One part number per material. Type your own number to use it in place of the generated one, and a
         pattern number for cast parts such as casings, volutes, impellers and diffusers. A part that several
         models use can be shared, so it has one number, pattern number, revision and price everywhere.
       </p>
-      {part.materials.length === 0 && <p className="text-xs text-zinc-500">This part has no allowed materials.</p>}
+      {part.materials.length === 0 && <p className="text-xs text-ink-muted">This part has no allowed materials.</p>}
       <ul className="space-y-3">
         {part.materials.map(m => {
           const usedElsewhere = !!m.shared_from || (m.used_by_models ?? 0) > 0;
@@ -503,27 +503,27 @@ function PartNumbers({
             <li key={m.material_id}>
               <div className="grid gap-x-3 gap-y-1 items-end grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_5rem]">
                 <div className="col-span-2 lg:col-span-1 text-xs min-w-0">
-                  <span className="font-mono text-zinc-200">{m.material_code}</span>{' '}
-                  <span className="text-zinc-500">{m.common_name}</span>
+                  <span className="tabular-nums text-ink-soft">{m.material_code}</span>{' '}
+                  <span className="text-ink-muted">{m.common_name}</span>
                 </div>
                 {m.part_id ? (
                   <>
-                    <div className="col-span-2 lg:col-span-1 text-[11px] text-zinc-500 min-w-0">
+                    <div className="col-span-2 lg:col-span-1 text-xs text-ink-muted min-w-0">
                       Generated
-                      <div className={`font-mono text-xs truncate ${m.external_number ? 'text-zinc-500 line-through' : 'text-zinc-100'}`}>{m.generated_number}</div>
+                      <div className={`tabular-nums text-xs truncate ${m.external_number ? 'text-ink-muted line-through' : 'text-ink'}`}>{m.generated_number}</div>
                     </div>
-                    <label className="text-[11px] text-zinc-500">
+                    <label className="text-xs text-ink-muted">
                       Your part number
                       <input key={`e-${m.external_number}`} defaultValue={m.external_number ?? ''} maxLength={100} disabled={busy}
                         onBlur={onBlur(m.part_id, 'external_number', m.external_number)} className={field} />
                     </label>
-                    <label className="text-[11px] text-zinc-500">
+                    <label className="text-xs text-ink-muted">
                       Pattern number
                       <input key={`p-${m.pattern_number}`} defaultValue={m.pattern_number ?? ''} maxLength={50} disabled={busy}
                         placeholder="e.g. D-5727"
                         onBlur={onBlur(m.part_id, 'pattern_number', m.pattern_number)} className={field} />
                     </label>
-                    <label className="col-span-2 lg:col-span-1 text-[11px] text-zinc-500">
+                    <label className="col-span-2 lg:col-span-1 text-xs text-ink-muted">
                       Revision
                       <input key={`r-${m.revision}`} defaultValue={m.revision ?? 'A'} maxLength={10} disabled={busy}
                         onBlur={e => {
@@ -535,41 +535,41 @@ function PartNumbers({
                     </label>
                   </>
                 ) : (
-                  <div className="col-span-2 lg:col-span-4 text-xs text-zinc-500">No part number yet. Use "Generate part numbers" above.</div>
+                  <div className="col-span-2 lg:col-span-4 text-xs text-ink-muted">No part number yet. Use "Generate part numbers" above.</div>
                 )}
               </div>
               {m.part_id && (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[11px]">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs">
                   {m.shared_from && (
-                    <span className="px-1.5 py-0.5 rounded bg-blue-950/60 text-blue-300">
+                    <span className="px-1.5 py-0.5 rounded bg-brand-soft text-brand">
                       Shared part of{' '}
-                      <Link to={`/catalog/models/${m.shared_from.model_id}`} className="font-mono underline">{m.shared_from.model_code}</Link>
+                      <Link to={`/catalog/models/${m.shared_from.model_id}`} className="tabular-nums underline">{m.shared_from.model_code}</Link>
                     </span>
                   )}
                   {!m.shared_from && (m.used_by_models ?? 0) > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-blue-950/60 text-blue-300">
+                    <span className="px-1.5 py-0.5 rounded bg-brand-soft text-brand">
                       Also used by {m.used_by_models} other model{m.used_by_models === 1 ? '' : 's'}
                     </span>
                   )}
-                  {usedElsewhere && <span className="text-zinc-500">A change here shows on every model that uses the part.</span>}
+                  {usedElsewhere && <span className="text-ink-muted">A change here shows on every model that uses the part.</span>}
                   <button
                     onClick={() => { setDrawings(drawings === m.material_id ? null : m.material_id); setSharing(null); }}
                     aria-expanded={drawings === m.material_id}
-                    className="text-zinc-400 hover:text-zinc-200 underline"
+                    className="text-ink-muted hover:text-ink-soft underline"
                   >
                     {drawings === m.material_id ? 'Close drawings' : 'Drawings and CAD'}
                   </button>
                   <button
                     onClick={() => { setSharing(sharing === m.material_id ? null : m.material_id); setDrawings(null); }}
                     aria-expanded={sharing === m.material_id}
-                    className="text-zinc-400 hover:text-zinc-200 underline"
+                    className="text-ink-muted hover:text-ink-soft underline"
                   >
                     {sharing === m.material_id ? 'Close' : usedElsewhere ? 'Where used and sharing' : 'Share with another model'}
                   </button>
                 </div>
               )}
               {m.part_id && drawings === m.material_id && (
-                <div className="mt-2 border border-zinc-800 rounded bg-zinc-900 p-3">
+                <div className="mt-2 border border-line rounded bg-white p-3">
                   <DocumentLinks
                     ownerKind="part"
                     ownerId={m.part_id}
@@ -646,19 +646,19 @@ function SharePanel({
 
   const others = used?.used_by.filter(u => u.model_id !== modelId) ?? [];
   return (
-    <div className="mt-2 border border-zinc-800 rounded bg-zinc-900 p-3 text-xs space-y-3">
+    <div className="mt-2 border border-line rounded bg-white p-3 text-xs space-y-3">
       <div>
-        <div className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1">Where used</div>
-        {!used ? <p className="text-zinc-500">Loading...</p> : others.length === 0 ? (
-          <p className="text-zinc-500">Only this model uses part {m.part_number}.</p>
+        <div className="text-xs text-ink-muted mb-1">Where used</div>
+        {!used ? <p className="text-ink-muted">Loading...</p> : others.length === 0 ? (
+          <p className="text-ink-muted">Only this model uses part {m.part_number}.</p>
         ) : (
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
             {used.used_by.map(u => (
-              <li key={u.part_id} className="text-zinc-300">
+              <li key={u.part_id} className="text-ink-soft">
                 {u.model_id === modelId
-                  ? <span className="font-mono">{u.model_code}</span>
-                  : <Link to={`/catalog/models/${u.model_id}`} className="font-mono underline hover:text-white">{u.model_code}</Link>}
-                <span className="text-zinc-500">{u.model_id === modelId ? ' (this model)' : ''}{u.owner ? ' (owns the part)' : ''}</span>
+                  ? <span className="tabular-nums">{u.model_code}</span>
+                  : <Link to={`/catalog/models/${u.model_id}`} className="tabular-nums underline hover:text-ink">{u.model_code}</Link>}
+                <span className="text-ink-muted">{u.model_id === modelId ? ' (this model)' : ''}{u.owner ? ' (owns the part)' : ''}</span>
               </li>
             ))}
           </ul>
@@ -666,19 +666,19 @@ function SharePanel({
       </div>
       {used && (used.documents?.length ?? 0) > 0 && (
         <div>
-          <div className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1">Drawings and documents</div>
+          <div className="text-xs text-ink-muted mb-1">Drawings and documents</div>
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
-            {used.documents!.map(d => <li key={d.id}><DocumentRef doc={d} className="font-mono text-zinc-200" /></li>)}
+            {used.documents!.map(d => <li key={d.id}><DocumentRef doc={d} className="tabular-nums text-ink-soft" /></li>)}
           </ul>
         </div>
       )}
       {m.shared_from ? (
-        <button onClick={stop} disabled={working} className="px-3 py-1.5 rounded bg-zinc-800 text-zinc-200 hover:text-white disabled:opacity-50">
+        <button onClick={stop} disabled={working} className="px-3 py-1.5 rounded bg-tone text-ink-soft hover:text-ink disabled:opacity-50">
           Stop sharing
         </button>
       ) : (
         <div>
-          <label className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1" htmlFor={`share-${partId}`}>
+          <label className="block text-xs text-ink-muted mb-1" htmlFor={`share-${partId}`}>
             Use an existing part of another model
           </label>
           <input
@@ -686,20 +686,20 @@ function SharePanel({
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder="Search by part number or pattern number"
-            className="bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-200 w-full max-w-sm"
+            className="bg-white border border-line-strong rounded px-2 py-1 text-xs text-ink-soft w-full max-w-sm"
           />
           {found && found.length === 0 && (
-            <p className="text-zinc-500 mt-1">No part in {m.material_code} on another model matches. A shared part must be the same material.</p>
+            <p className="text-ink-muted mt-1">No part in {m.material_code} on another model matches. A shared part must be the same material.</p>
           )}
           {found && found.length > 0 && (
-            <ul className="mt-2 divide-y divide-zinc-800 border border-zinc-800 rounded">
+            <ul className="mt-2 divide-y divide-line border border-line rounded">
               {found.map(f => (
                 <li key={f.part_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1.5">
-                  <span className="font-mono text-zinc-100">{f.part_number}</span>
-                  {f.pattern_number && <span className="text-zinc-500">pattern <span className="font-mono">{f.pattern_number}</span></span>}
-                  <span className="text-zinc-400">{f.part_type}, <span className="font-mono">{f.model_code}</span>, rev {f.revision}</span>
-                  {f.used_by_models > 1 && <span className="text-zinc-500">used by {f.used_by_models} models</span>}
-                  <button onClick={() => use(f)} disabled={working} className="ml-auto px-2 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50">
+                  <span className="tabular-nums text-ink">{f.part_number}</span>
+                  {f.pattern_number && <span className="text-ink-muted">pattern <span className="tabular-nums">{f.pattern_number}</span></span>}
+                  <span className="text-ink-muted">{f.part_type}, <span className="tabular-nums">{f.model_code}</span>, rev {f.revision}</span>
+                  {f.used_by_models > 1 && <span className="text-ink-muted">used by {f.used_by_models} models</span>}
+                  <button onClick={() => use(f)} disabled={working} className="ml-auto px-2 py-1 rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-50">
                     Use this part
                   </button>
                 </li>
@@ -771,42 +771,42 @@ function MaterialEditor({
     onSave(allowed.map(([id, c]) => ({ material_id: id, is_default: c.isDefault, is_standard: c.isStandard })));
 
   return (
-    <div className="border-t border-zinc-800 p-3 bg-zinc-950/40">
+    <div className="border-t border-line p-3 bg-ground/40">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <p className="text-xs text-zinc-400">
+        <p className="text-xs text-ink-muted">
           Tick the materials this model offers for {part.display_name.toLowerCase()}. Certification and lubrication
           rules still apply on top when a pump is configured.
         </p>
-        <label className="flex items-center gap-2 text-xs text-zinc-400 whitespace-nowrap">
+        <label className="flex items-center gap-2 text-xs text-ink-muted whitespace-nowrap">
           <input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} />
           Show every material in the catalog
         </label>
       </div>
 
-      {groups.length === 0 && <p className="text-xs text-zinc-500 mb-3">No materials are defined for this part type yet. Tick "Show every material" to pick from the catalog.</p>}
+      {groups.length === 0 && <p className="text-xs text-ink-muted mb-3">No materials are defined for this part type yet. Tick "Show every material" to pick from the catalog.</p>}
 
       <div className="grid gap-x-6 gap-y-4 md:grid-cols-2 xl:grid-cols-3 mb-4">
         {groups.map(([group, materials]) => (
           <fieldset key={group} className="min-w-0">
-            <legend className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1">{humanize(group)}</legend>
+            <legend className="text-xs text-ink-muted mb-1">{humanize(group)}</legend>
             <ul className="space-y-1">
               {materials.map(m => {
                 const c = get(m.id);
                 return (
                   <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                    <label className="flex items-center gap-2 flex-1 min-w-[10rem] text-zinc-200">
+                    <label className="flex items-center gap-2 flex-1 min-w-[10rem] text-ink-soft">
                       <input type="checkbox" checked={c.allowed} onChange={() => toggleAllowed(m.id)} />
-                      <span className="font-mono">{m.materialCode}</span>
-                      <span className="text-zinc-500 truncate">{m.commonName}</span>
-                      {!typeIds.has(m.id) && <span className="text-[10px] text-amber-400 whitespace-nowrap">not in pump type list</span>}
+                      <span className="tabular-nums">{m.materialCode}</span>
+                      <span className="text-ink-muted truncate">{m.commonName}</span>
+                      {!typeIds.has(m.id) && <span className="text-xs text-warn whitespace-nowrap">not in pump type list</span>}
                     </label>
                     {c.allowed && (
                       <>
-                        <label className="flex items-center gap-1 text-zinc-400">
+                        <label className="flex items-center gap-1 text-ink-muted">
                           <input type="radio" name={`default-${part.id}`} checked={c.isDefault} onChange={() => makeDefault(m.id)} />
                           Default
                         </label>
-                        <label className="flex items-center gap-1 text-zinc-400" title="Non-standard materials are flagged for engineering review">
+                        <label className="flex items-center gap-1 text-ink-muted" title="Non-standard materials are flagged for engineering review">
                           <input type="checkbox" checked={c.isStandard} onChange={e => set(m.id, { isStandard: e.target.checked })} />
                           Standard
                         </label>
@@ -821,18 +821,18 @@ function MaterialEditor({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button onClick={save} disabled={busy} className="px-3 py-1.5 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50">
+        <button onClick={save} disabled={busy} className="px-3 py-1.5 text-xs font-medium rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-50">
           Save list for this model
         </button>
-        <button onClick={onCancel} disabled={busy} className="px-3 py-1.5 text-xs rounded bg-zinc-800 text-zinc-300 hover:text-white">
+        <button onClick={onCancel} disabled={busy} className="px-3 py-1.5 text-xs rounded bg-tone text-ink-soft hover:text-ink">
           Cancel
         </button>
         {part.materials_source === 'model' && (
-          <button onClick={onReset} disabled={busy} className="px-3 py-1.5 text-xs rounded bg-zinc-800 text-zinc-300 hover:text-white">
+          <button onClick={onReset} disabled={busy} className="px-3 py-1.5 text-xs rounded bg-tone text-ink-soft hover:text-ink">
             Reset to pump type list
           </button>
         )}
-        <span className="text-xs text-zinc-500 ml-auto">
+        <span className="text-xs text-ink-muted ml-auto">
           {allowed.length} allowed{allowed.length === 0 ? '. This part will offer no materials.' : hasDefault ? '' : ', no default chosen'}
         </span>
       </div>

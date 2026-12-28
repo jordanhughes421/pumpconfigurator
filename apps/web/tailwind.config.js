@@ -1,20 +1,24 @@
+import { PALETTE } from './src/lib/palette';
+
+const sans = ['"Overpass Variable"', 'system-ui', '-apple-system', 'sans-serif'];
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
+    // Only the app's own colors exist: a stray "zinc-800" or "blue-600" gives no color at all
+    colors: { transparent: 'transparent', current: 'currentColor', white: '#fff', black: '#000', ...PALETTE },
+    fontFamily: { sans },
     extend: {
-      // The greys used for small text. Each has one value on dark screens and one on
-      // white sheets (index.css), so both keep a contrast of at least 4.5:1.
-      textColor: {
-        zinc: {
-          400: 'rgb(var(--ink-400) / <alpha-value>)',
-          500: 'rgb(var(--ink-500) / <alpha-value>)',
-          600: 'rgb(var(--ink-600) / <alpha-value>)',
-        },
+      fontSize: {
+        xs: ['0.8125rem', '1.125rem'],
+        sm: ['0.9375rem', '1.375rem'],
+        base: ['1.0625rem', '1.5rem'],
+        lg: ['1.1875rem', '1.625rem'],
+        xl: ['1.5rem', '1.875rem'],
+        '2xl': ['1.875rem', '2.25rem'],
       },
-      fontFamily: {
-        mono: ['"JetBrains Mono"', '"Fira Code"', 'ui-monospace', 'monospace'],
-      },
+      borderRadius: { DEFAULT: '5px', md: '6px', lg: '8px' },
     },
   },
   plugins: [],

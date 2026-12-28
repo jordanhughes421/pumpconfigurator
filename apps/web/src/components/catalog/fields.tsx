@@ -3,14 +3,14 @@ export function Input({ label, value, onChange, type = 'text', placeholder, auto
 }) {
   return (
     <label className="block">
-      <span className="text-xs text-zinc-400 mb-1 block">{label}</span>
+      <span className="text-xs text-ink-muted mb-1 block">{label}</span>
       <input
         type={type}
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
         autoFocus={autoFocus}
-        className="w-full px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+        className="w-full px-3 py-1.5 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand"
       />
     </label>
   );
@@ -21,11 +21,11 @@ export function Select({ label, value, onChange, options, labels }: {
 }) {
   return (
     <label className="block">
-      <span className="text-xs text-zinc-400 mb-1 block">{label}</span>
+      <span className="text-xs text-ink-muted mb-1 block">{label}</span>
       <select
         value={value}
         onChange={e => onChange(e.target.value)}
-        className="w-full px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+        className="w-full px-3 py-1.5 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand"
       >
         {options.map((opt, i) => (
           <option key={opt} value={opt}>{labels ? labels[i] : opt}</option>

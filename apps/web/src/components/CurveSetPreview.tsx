@@ -287,15 +287,15 @@ export function CurveSetPreview({ curves, markers, onMarkerDrag }: {
   const summary = `Curve preview: ${series.map(s => `${LABELS[s.type] || s.type} in ${s.unit}`).join(', ')} against flow in ${flowUnit}.`;
 
   return (
-    <div className="border border-zinc-700/30 rounded bg-zinc-800/20 mt-2 py-2">
+    <div className="border border-line-strong rounded bg-tone/20 mt-2 py-2">
       <div ref={containerRef} className="relative w-full">
         <svg ref={svgRef} className="block" role="img" aria-label={summary} />
         <div
           ref={tipRef}
-          className="absolute hidden pointer-events-none min-w-[140px] px-2 py-1.5 rounded border border-zinc-700 bg-zinc-900/95 text-[11px] font-mono text-zinc-300 shadow-lg"
+          className="absolute hidden pointer-events-none min-w-[140px] px-2 py-1.5 rounded border border-line-strong bg-white/95 text-xs tabular-nums text-ink-soft shadow-lg"
         />
       </div>
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-2 text-[11px] text-zinc-400">
+      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-2 text-xs text-ink-muted">
         {series.map(s => (
           <span key={s.type} className="flex items-center gap-1.5 whitespace-nowrap">
             <svg width="18" height="6" aria-hidden="true">

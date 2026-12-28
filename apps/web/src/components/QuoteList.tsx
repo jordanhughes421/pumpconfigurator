@@ -12,10 +12,10 @@ import { usePersistentState } from '../lib/usePersistentState';
 // The quotes of one project (with a "New quote" button), or every quote.
 
 const STATUS_COLORS: Record<QuoteSummary['status'], string> = {
-  draft: 'bg-zinc-800 text-zinc-300 border-zinc-700',
-  issued: 'bg-blue-950/60 text-blue-300 border-blue-900',
-  won: 'bg-green-900/50 text-green-400 border-green-800',
-  lost: 'bg-zinc-900 text-zinc-500 border-zinc-800',
+  draft: 'bg-tone text-ink-soft border-line-strong',
+  issued: 'bg-brand-soft text-brand border-brand-line',
+  won: 'bg-ok-soft text-ok border-ok-line',
+  lost: 'bg-white text-ink-muted border-line',
 };
 
 type QuoteSort = 'updated' | 'number' | 'customer' | 'status';
@@ -73,13 +73,13 @@ export function QuoteList({ projectId, canCreate }: { projectId?: string; canCre
   return (
     <section>
       <div className="flex flex-wrap items-center gap-3 mt-8 mb-3">
-        <h3 className="text-sm font-medium text-zinc-400">
+        <h3 className="text-sm font-medium text-ink-muted">
           Quotes{quotes && shown ? ` (${shown.length === quotes.length ? quotes.length : `${shown.length} of ${quotes.length}`})` : ''}
         </h3>
         {projectId && (
           <button onClick={create} disabled={busy || !canCreate}
             title={canCreate ? 'A draft quote with every pump of this project' : 'Add a pump to the project first'}
-            className="px-3 py-1.5 text-xs font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800 disabled:opacity-40">
+            className="px-3 py-1.5 text-xs font-medium rounded border border-line-strong text-ink-soft hover:bg-tone disabled:opacity-40">
             {busy ? 'Creating...' : 'New quote'}
           </button>
         )}
@@ -91,17 +91,17 @@ export function QuoteList({ projectId, canCreate }: { projectId?: string; canCre
               placeholder={projectId ? 'Find number, customer...' : 'Find number, customer, project...'}
               value={query}
               onChange={e => setQuery(e.target.value)}
-              className="w-48 px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-zinc-100 focus:outline-none focus:border-blue-500"
+              className="w-48 px-2 py-1.5 bg-white border border-line-strong rounded text-ink focus:outline-none focus:border-brand"
             />
             <select aria-label="Quote status" value={status} onChange={e => setStatus(e.target.value as typeof status)}
-              className="px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-zinc-200">
+              className="px-2 py-1.5 bg-white border border-line-strong rounded text-ink-soft">
               <option value="">Any status</option>
               {(Object.keys(QUOTE_STATUS_LABELS) as QuoteSummary['status'][]).map(k => <option key={k} value={k}>{QUOTE_STATUS_LABELS[k]}</option>)}
             </select>
-            <label className="flex items-center gap-1 text-zinc-500">
+            <label className="flex items-center gap-1 text-ink-muted">
               Sort
               <select aria-label="Sort quotes" value={sort} onChange={e => setSort(e.target.value as QuoteSort)}
-                className="px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-zinc-200">
+                className="px-2 py-1.5 bg-white border border-line-strong rounded text-ink-soft">
                 {QUOTE_SORTS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
               </select>
             </label>
@@ -110,7 +110,7 @@ export function QuoteList({ projectId, canCreate }: { projectId?: string; canCre
       </div>
       {!quotes ? <Loading>Loading quotes...</Loading> : quotes.length === 0 ? (
         projectId ? (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-ink-muted">
             No quotes yet. A quote gathers the pumps of this project with prices and terms, and keeps each issued revision.
           </p>
         ) : (
@@ -121,20 +121,20 @@ export function QuoteList({ projectId, canCreate }: { projectId?: string; canCre
         )
       ) : (
         shown!.length === 0 ? (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-ink-muted">
             No quote matches.{' '}
-            <button type="button" onClick={() => { setQuery(''); setStatus(''); }} className="text-blue-400 hover:text-blue-300">Show all quotes</button>
+            <button type="button" onClick={() => { setQuery(''); setStatus(''); }} className="text-brand hover:text-brand-dark">Show all quotes</button>
           </p>
         ) :
-        <ul ref={list} className="border border-zinc-800 rounded-lg bg-zinc-900 divide-y divide-zinc-800">
+        <ul ref={list} className="border border-line rounded-lg bg-white divide-y divide-line">
           {shown!.map((q, i) => (
             <li key={q.id} data-flip={q.id} style={{ '--i': i } as CSSProperties} className="anim-rise">
-              <Link to={`/quotes/${q.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-zinc-800/50">
-                <span className="font-mono text-zinc-100">{q.number}</span>
+              <Link to={`/quotes/${q.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-tone/50">
+                <span className="tabular-nums text-ink">{q.number}</span>
                 <span className={`px-2 py-0.5 text-xs rounded border ${STATUS_COLORS[q.status]}`}>{QUOTE_STATUS_LABELS[q.status]}</span>
-                <span className="text-sm text-zinc-300">{q.customer_name || 'No customer yet'}</span>
-                {!projectId && q.project_name && <span className="text-sm text-zinc-500">{q.project_name}</span>}
-                <span className="text-xs text-zinc-500 ml-auto">
+                <span className="text-sm text-ink-soft">{q.customer_name || 'No customer yet'}</span>
+                {!projectId && q.project_name && <span className="text-sm text-ink-muted">{q.project_name}</span>}
+                <span className="text-xs text-ink-muted ml-auto">
                   {q.lines ?? 0} pump{q.lines === 1 ? '' : 's'}
                   {q.revision !== null ? `, revision ${q.revision} issued ${new Date(q.issued_at!).toLocaleDateString()}` : ', not issued'}
                 </span>
@@ -152,10 +152,10 @@ export function QuoteListPage() {
   return (
     <div>
       <div className="flex flex-wrap items-baseline gap-x-4">
-        <h1 className="text-xl font-semibold text-zinc-100">Quotes</h1>
+        <h1 className="text-xl font-semibold text-ink">Quotes</h1>
         <SpecialRequestsLink />
       </div>
-      <p className="text-sm text-zinc-500 mt-1">Every quote, newest first. A new quote is started from its project.</p>
+      <p className="text-sm text-ink-muted mt-1">Every quote, newest first. A new quote is started from its project.</p>
       <QuoteList />
     </div>
   );

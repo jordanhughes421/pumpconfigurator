@@ -4,7 +4,7 @@ import type { ConfigurationData } from '../stores/configurationStore';
 import { useUnits } from '../lib/units';
 
 const DOT: Record<EngineeringStatus, string> = {
-  ok: 'bg-green-500', warn: 'bg-amber-400', bad: 'bg-red-500', info: 'bg-zinc-500', na: 'bg-zinc-700',
+  ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad', info: 'bg-line-strong', na: 'bg-tone-strong',
 };
 const WORD: Record<EngineeringStatus, string> = { ok: 'OK', warn: 'Check', bad: 'Problem', info: 'Note', na: 'Not checked' };
 
@@ -109,32 +109,32 @@ export function EngineeringChecks({ config, curves, bepFlow, compact = false }: 
   const shown = compact && !open ? rows.filter(x => x.status === 'bad' || x.status === 'warn') : rows;
 
   return (
-    <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
+    <div className="p-4 border border-line rounded-lg bg-white">
       <div className="flex items-baseline justify-between gap-2 mb-2">
-        <h4 className="text-xs text-zinc-400 font-medium">Engineering checks</h4>
-        <span className={`text-xs ${counts.bad > 0 ? 'text-red-400' : counts.warn > 0 ? 'text-amber-400' : 'text-green-400'}`}>{headline}</span>
+        <h4 className="text-xs text-ink-muted font-medium">Engineering checks</h4>
+        <span className={`text-xs ${counts.bad > 0 ? 'text-bad' : counts.warn > 0 ? 'text-warn' : 'text-ok'}`}>{headline}</span>
       </div>
-      <ul className="divide-y divide-zinc-800">
+      <ul className="divide-y divide-line">
         {shown.map(row => (
           <li key={row.label} className="py-2 first:pt-1 last:pb-0">
             <div className="flex items-center gap-2">
               <span className={`shrink-0 w-2 h-2 rounded-full ${DOT[row.status]}`} aria-hidden="true" />
               <span className="sr-only">{WORD[row.status]}:</span>
-              <span className={`text-sm ${row.status === 'na' ? 'text-zinc-500' : 'text-zinc-200'}`}>{row.label}</span>
-              <span className={`ml-auto font-mono text-sm ${row.status === 'bad' ? 'text-red-400' : row.status === 'warn' ? 'text-amber-400' : row.status === 'na' ? 'text-zinc-600' : 'text-zinc-100'}`}>
+              <span className={`text-sm ${row.status === 'na' ? 'text-ink-muted' : 'text-ink-soft'}`}>{row.label}</span>
+              <span className={`ml-auto tabular-nums text-sm ${row.status === 'bad' ? 'text-bad' : row.status === 'warn' ? 'text-warn' : row.status === 'na' ? 'text-ink-muted' : 'text-ink'}`}>
                 {row.value}
               </span>
             </div>
-            <p className="mt-0.5 pl-4 text-[11px] leading-relaxed text-zinc-500">{row.detail}</p>
+            <p className="mt-0.5 pl-4 text-xs leading-relaxed text-ink-muted">{row.detail}</p>
           </li>
         ))}
       </ul>
       {compact && shown.length === 0 && (
-        <p className="text-xs text-zinc-500">Flow, suction, pressure, temperature and power are within the limits of this pump.</p>
+        <p className="text-xs text-ink-muted">Flow, suction, pressure, temperature and power are within the limits of this pump.</p>
       )}
       {compact && (
         <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
-          className="mt-2 text-xs text-blue-400 hover:text-blue-300">
+          className="mt-2 text-xs text-brand hover:text-brand-dark">
           {open ? 'Show less' : `Show all ${rows.length} checks`}
         </button>
       )}

@@ -523,30 +523,30 @@ export function MaterialsTab({ config, certs }: Props) {
     <div>
       {/* Simple view: pick a construction as cards; the details fold away */}
       {sales && (
-        <section aria-labelledby="construction-cards" className="mb-4 p-3 border border-zinc-800 rounded-lg bg-zinc-900">
-          <h3 id="construction-cards" className="text-xs font-medium text-zinc-400 uppercase tracking-wide">Construction</h3>
+        <section aria-labelledby="construction-cards" className="mb-4 p-3 border border-line rounded-lg bg-white">
+          <h3 id="construction-cards" className="text-xs font-medium text-ink-muted">Construction</h3>
           {constructions.length > 0 ? (
             <>
-              <p className="text-xs text-zinc-500 mt-1 mb-2">One choice sets the material of every part. Only materials the project certifications allow are used.</p>
+              <p className="text-xs text-ink-muted mt-1 mb-2">One choice sets the material of every part. Only materials the project certifications allow are used.</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {constructions.map(c => {
                   const current = config.constructionId === c.id;
                   return (
                     <button key={c.id} type="button" aria-pressed={current} onClick={() => applyConstruction(c.id)}
-                      className={`text-left px-3 py-2 rounded border ${current ? 'border-blue-500 bg-blue-950/40' : 'border-zinc-700 bg-zinc-800/60 hover:border-zinc-500'}`}>
-                      <span className="block text-sm text-zinc-100">{c.name}</span>
-                      <span className="block text-xs text-zinc-500"><span className="font-mono">{c.code}</span>{c.is_default ? ' · standard' : ''}</span>
-                      {current && <span className="block text-xs mt-0.5 text-green-400">{applied?.modified ? 'Chosen, some parts changed since' : 'Chosen'}</span>}
+                      className={`text-left px-3 py-2 rounded border ${current ? 'border-brand bg-brand-soft' : 'border-line-strong bg-tone/60 hover:border-ink-muted'}`}>
+                      <span className="block text-sm text-ink">{c.name}</span>
+                      <span className="block text-xs text-ink-muted"><span className="tabular-nums">{c.code}</span>{c.is_default ? ' · standard' : ''}</span>
+                      {current && <span className="block text-xs mt-0.5 text-ok">{applied?.modified ? 'Chosen, some parts changed since' : 'Chosen'}</span>}
                     </button>
                   );
                 })}
               </div>
             </>
           ) : (
-            <p className="text-xs text-zinc-500 mt-1">This model has no named constructions, so each part has its standard material.</p>
+            <p className="text-xs text-ink-muted mt-1">This model has no named constructions, so each part has its standard material.</p>
           )}
-          {constructionNote && <p className="text-xs text-zinc-400 mt-2" role="status">{constructionNote}</p>}
-          <button type="button" aria-expanded={customize} onClick={() => setCustomize(v => !v)} className="mt-3 text-xs text-blue-400 hover:text-blue-300">
+          {constructionNote && <p className="text-xs text-ink-muted mt-2" role="status">{constructionNote}</p>}
+          <button type="button" aria-expanded={customize} onClick={() => setCustomize(v => !v)} className="mt-3 text-xs text-brand hover:text-brand-dark">
             {customize ? 'Hide part-by-part materials, coupling and lubrication' : 'Customize part by part, coupling and lubrication'}
           </button>
         </section>
@@ -554,8 +554,8 @@ export function MaterialsTab({ config, certs }: Props) {
 
       {/* Seal & Coupling Configuration */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-        <div className="p-3 border border-zinc-800 rounded-lg bg-zinc-900 space-y-3">
-          <h3 className="text-xs font-medium text-zinc-400 uppercase tracking-wide">Seal</h3>
+        <div className="p-3 border border-line rounded-lg bg-white space-y-3">
+          <h3 className="text-xs font-medium text-ink-muted">Seal</h3>
           <SmallSelect
             label="Type"
             value={sealType}
@@ -564,7 +564,7 @@ export function MaterialsTab({ config, certs }: Props) {
             placeholder="-- Select seal type --"
           />
           {requiresAPI610 && isPacked && (
-            <p className="text-[10px] text-amber-400">API 610 generally requires mechanical seals, not packing.</p>
+            <p className="text-xs text-warn">API 610 generally requires mechanical seals, not packing.</p>
           )}
           {isMechanical && (
             <>
@@ -575,7 +575,7 @@ export function MaterialsTab({ config, certs }: Props) {
                 options={SEAL_PLAN_OPTIONS.map(p => ({ value: p.value, label: p.label }))}
               />
               {isDual && sealPlan !== '' && !['52', '53A', '53B', '53C', '54', '72'].includes(sealPlan) && (
-                <p className="text-[10px] text-amber-400">Dual/tandem seals typically require Plan 52, 53, or 54.</p>
+                <p className="text-xs text-warn">Dual/tandem seals typically require Plan 52, 53, or 54.</p>
               )}
               <SmallSelect
                 label="Face material"
@@ -595,8 +595,8 @@ export function MaterialsTab({ config, certs }: Props) {
           )}
         </div>
 
-        {showDetail && <div className="p-3 border border-zinc-800 rounded-lg bg-zinc-900 space-y-3">
-          <h3 className="text-xs font-medium text-zinc-400 uppercase tracking-wide">Coupling</h3>
+        {showDetail && <div className="p-3 border border-line rounded-lg bg-white space-y-3">
+          <h3 className="text-xs font-medium text-ink-muted">Coupling</h3>
           <SmallSelect
             label="Type"
             value={couplingType}
@@ -610,8 +610,8 @@ export function MaterialsTab({ config, certs }: Props) {
       {showDetail && <>
 
       {/* Lubrication Configuration */}
-      <div className="p-3 border border-zinc-800 rounded-lg bg-zinc-900 space-y-3 mb-4">
-        <h3 className="text-xs font-medium text-zinc-400 uppercase tracking-wide">Lubrication</h3>
+      <div className="p-3 border border-line rounded-lg bg-white space-y-3 mb-4">
+        <h3 className="text-xs font-medium text-ink-muted">Lubrication</h3>
         {isVS ? (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {VS_BEARING_GROUPS.map(group => (
@@ -638,7 +638,7 @@ export function MaterialsTab({ config, certs }: Props) {
           />
         )}
         {lubeWarnings.map((w, i) => (
-          <p key={i} className="text-[10px] text-amber-400">{w}</p>
+          <p key={i} className="text-xs text-warn">{w}</p>
         ))}
       </div>
 
@@ -647,42 +647,42 @@ export function MaterialsTab({ config, certs }: Props) {
         const visible = getVisibleComponents(components).filter(c => getSealComponentDisplay(c).visible);
         const chosen = visible.filter(c => selections[c.componentKey]).length;
         return (
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 mb-2 text-xs text-zinc-400">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 mb-2 text-xs text-ink-muted">
             <span>
-              <span className={chosen === visible.length ? 'text-green-400' : 'text-amber-400'}>{chosen} of {visible.length}</span>{' '}
+              <span className={chosen === visible.length ? 'text-ok' : 'text-warn'}>{chosen} of {visible.length}</span>{' '}
               components have a material
             </span>
-            <span className="text-zinc-500">{'\u25CF'} to {'\u25CF\u25CF\u25CF\u25CF'} shows relative cost. Lists only show materials allowed by the project certifications.</span>
+            <span className="text-ink-muted">{'\u25CF'} to {'\u25CF\u25CF\u25CF\u25CF'} shows relative cost. Lists only show materials allowed by the project certifications.</span>
           </div>
         );
       })()}
 
       {/* Construction: a named material set of this model (the Simple view shows cards instead) */}
       {!sales && constructions.length > 0 && (
-        <div className="mb-3 p-3 border border-zinc-800 rounded-lg bg-zinc-900">
+        <div className="mb-3 p-3 border border-line rounded-lg bg-white">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <label htmlFor="construction-choice" className="text-xs font-medium text-zinc-400 uppercase tracking-wide">Construction</label>
+            <label htmlFor="construction-choice" className="text-xs font-medium text-ink-muted">Construction</label>
             <select
               id="construction-choice"
               value=""
               onChange={e => applyConstruction(e.target.value)}
-              className="px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 max-w-full"
+              className="px-2 py-1 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand max-w-full"
             >
               <option value="">Apply a construction...</option>
               {constructions.map(c => (
                 <option key={c.id} value={c.id}>{c.code} · {c.name}{c.is_default ? ' (default)' : ''}</option>
               ))}
             </select>
-            <span className="text-xs text-zinc-400">
+            <span className="text-xs text-ink-muted">
               {applied
-                ? <>Current: <span className="text-zinc-200">{applied.label}</span>{applied.modified && <span className="text-amber-400"> (changed since)</span>}</>
+                ? <>Current: <span className="text-ink-soft">{applied.label}</span>{applied.modified && <span className="text-warn"> (changed since)</span>}</>
                 : 'None applied yet.'}
             </span>
-            <Link to={`/catalog/models/${modelId}?tab=constructions`} className="sm:ml-auto text-xs text-blue-400 hover:text-blue-300">
+            <Link to={`/catalog/models/${modelId}?tab=constructions`} className="sm:ml-auto text-xs text-brand hover:text-brand-dark">
               Manage constructions
             </Link>
           </div>
-          {constructionNote && <p className="text-xs text-zinc-400 mt-2" role="status">{constructionNote}</p>}
+          {constructionNote && <p className="text-xs text-ink-muted mt-2" role="status">{constructionNote}</p>}
         </div>
       )}
 
@@ -691,14 +691,14 @@ export function MaterialsTab({ config, certs }: Props) {
         <button
           onClick={setAllCheapest}
           title="Pick the lowest-cost allowed material for every component"
-          className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded border border-zinc-700 hover:bg-zinc-700"
+          className="px-3 py-1.5 bg-tone text-ink-soft text-sm rounded border border-line-strong hover:bg-tone-strong"
         >
           Set cheapest compliant
         </button>
         <button
           onClick={resetToDefaults}
           title="Return every component to its standard material"
-          className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded border border-zinc-700 hover:bg-zinc-700"
+          className="px-3 py-1.5 bg-tone text-ink-soft text-sm rounded border border-line-strong hover:bg-tone-strong"
         >
           Reset to defaults
         </button>
@@ -731,14 +731,14 @@ export function MaterialsTab({ config, certs }: Props) {
             <div
               key={comp.componentKey}
               className={`flex flex-wrap items-center gap-3 px-4 py-2 rounded ${
-                isInvalid ? 'bg-red-900/20 border border-red-800' : 'bg-zinc-900 border border-zinc-800'
+                isInvalid ? 'bg-bad-soft border border-bad-line' : 'bg-white border border-line'
               }`}
             >
               <div className="w-full sm:w-48 sm:flex-shrink-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-sm text-zinc-100">
+                  <span className="text-sm text-ink">
                     {display.displayName}
-                    {!isRequired && <span className="text-zinc-600 text-xs ml-1">(optional)</span>}
+                    {!isRequired && <span className="text-ink-muted text-xs ml-1">(optional)</span>}
                   </span>
                   {selectedPN?.drawings && selectedPN.drawings.length > 0 && (
                     <DrawingsPopover drawings={selectedPN.drawings} />
@@ -759,7 +759,7 @@ export function MaterialsTab({ config, certs }: Props) {
                     aria-label={`${display.displayName} part number`}
                     value={pnSelections[comp.componentKey] || ''}
                     onChange={e => handlePartNumberSelect(comp.componentKey, e.target.value)}
-                    className="w-36 px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500 font-mono"
+                    className="w-36 px-2 py-1.5 bg-white border border-line-strong rounded text-xs text-ink focus:outline-none focus:border-brand tabular-nums"
                   >
                     <option value="">-- P/N --</option>
                     {applicablePNs.map(pn => (
@@ -771,7 +771,7 @@ export function MaterialsTab({ config, certs }: Props) {
                   {selectedPN?.certifications && selectedPN.certifications.length > 0 && (
                     <span className="flex gap-0.5">
                       {selectedPN.certifications.map((c: string) => (
-                        <span key={c} className="text-[9px] px-1 py-0 bg-green-900/40 text-green-400 border border-green-800 rounded">{c}</span>
+                        <span key={c} className="text-xs px-1 py-0 bg-ok-soft text-ok border border-ok-line rounded">{c}</span>
                       ))}
                     </span>
                   )}
@@ -782,7 +782,7 @@ export function MaterialsTab({ config, certs }: Props) {
                 aria-label={`${display.displayName} material`}
                 value={selected && opts.some(m => m.id === selected) ? selected : ''}
                 onChange={e => handleSelect(comp.componentKey, e.target.value)}
-                className="basis-full sm:basis-0 flex-1 min-w-0 px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+                className="basis-full sm:basis-0 flex-1 min-w-0 px-3 py-1.5 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand"
               >
                 <option value="">-- Select material --</option>
                 {opts.map(m => (
@@ -795,18 +795,18 @@ export function MaterialsTab({ config, certs }: Props) {
 
               <div className="sm:w-32 flex-shrink-0 flex items-center gap-1">
                 {opts.find(m => m.id === selected)?.requires_coating && (
-                  <span className="text-[10px] text-amber-400">coating req.</span>
+                  <span className="text-xs text-warn">coating req.</span>
                 )}
                 {opts.find(m => m.id === selected)?.baba_status === 'no_domestic_source' && (
-                  <span className="text-[10px] text-amber-400" title="No known US source: counts as non-domestic cost in the BABA 55% test">BABA</span>
+                  <span className="text-xs text-warn" title="No known US source: counts as non-domestic cost in the BABA 55% test">BABA</span>
                 )}
                 {opts.find(m => m.id === selected)?.lead_advisory && (
-                  <span className="text-[10px] text-amber-400" title="Above 0.25% lead: must be offset in the NSF 372 wetted-area-weighted average">Pb</span>
+                  <span className="text-xs text-warn" title="Above 0.25% lead: must be offset in the NSF 372 wetted-area-weighted average">Pb</span>
                 )}
               </div>
 
               {isInvalid && (
-                <span className="text-xs text-red-400">Material no longer compliant</span>
+                <span className="text-xs text-bad">Material no longer compliant</span>
               )}
 
               {/* Expandable properties */}
@@ -818,19 +818,19 @@ export function MaterialsTab({ config, certs }: Props) {
                       if (!s.delete(comp.componentKey)) s.add(comp.componentKey);
                       return s;
                     })}
-                    className="text-[10px] text-zinc-500 hover:text-zinc-300 flex items-center gap-1"
+                    className="text-xs text-ink-muted hover:text-ink-soft flex items-center gap-1"
                   >
                     <span className={`inline-block transition-transform ${expandedProps.has(comp.componentKey) ? 'rotate-90' : ''}`}>&#9654;</span>
                     Properties ({comp.propertyDefs.length})
                   </button>
                   {expandedProps.has(comp.componentKey) && (
-                    <div className="flex flex-wrap gap-2 mt-1 pt-1 border-t border-zinc-800/50">
+                    <div className="flex flex-wrap gap-2 mt-1 pt-1 border-t border-line">
                       {comp.propertyDefs.map(pd => {
                         const pvKey = `${comp.componentKey}:${pd.id}`;
                         const val = propValues[pvKey] ?? '';
                         return (
                           <div key={pd.id} className="flex items-center gap-1">
-                            <label className="text-[10px] text-zinc-500 whitespace-nowrap">
+                            <label className="text-xs text-ink-muted whitespace-nowrap">
                               {pd.displayName}{pd.unit ? ` (${propQuantity(pd) ? u.label(propQuantity(pd)!) : pd.unit})` : ''}
                             </label>
                             {pd.dataType === 'select' && pd.selectOptions ? (
@@ -838,7 +838,7 @@ export function MaterialsTab({ config, certs }: Props) {
                                 value={val}
                                 onChange={e => { handlePropertyChange(comp.componentKey, pd, e.target.value); }}
                                 onBlur={() => handlePropertyBlur(comp.componentKey, pd)}
-                                className="w-20 px-1 py-0.5 bg-zinc-800 border border-zinc-700 rounded text-[10px] text-zinc-100 focus:outline-none focus:border-blue-500"
+                                className="w-20 px-1 py-0.5 bg-white border border-line-strong rounded text-xs text-ink focus:outline-none focus:border-brand"
                               >
                                 <option value="">—</option>
                                 {pd.selectOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
@@ -858,7 +858,7 @@ export function MaterialsTab({ config, certs }: Props) {
                                 onChange={e => handlePropertyChange(comp.componentKey, pd, e.target.value)}
                                 onBlur={() => handlePropertyBlur(comp.componentKey, pd)}
                                 step={pd.dataType === 'number' ? 'any' : undefined}
-                                className="w-20 px-1 py-0.5 bg-zinc-800 border border-zinc-700 rounded text-[10px] text-zinc-100 focus:outline-none focus:border-blue-500"
+                                className="w-20 px-1 py-0.5 bg-white border border-line-strong rounded text-xs text-ink focus:outline-none focus:border-brand"
                               />
                             )}
                           </div>
@@ -885,7 +885,7 @@ function DrawingsPopover({ drawings }: { drawings: ComponentDrawing[] }) {
     <span className="relative inline-block">
       <button
         onClick={e => { e.stopPropagation(); setOpen(!open); }}
-        className="text-blue-400 hover:text-blue-300"
+        className="text-brand hover:text-brand-dark"
         title={`${drawings.length} drawing${drawings.length > 1 ? 's' : ''}`}
       >
         <svg className="w-3.5 h-3.5 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -893,18 +893,18 @@ function DrawingsPopover({ drawings }: { drawings: ComponentDrawing[] }) {
         </svg>
       </button>
       {open && (
-        <div className="absolute z-50 left-0 top-5 w-64 bg-zinc-900 border border-zinc-700 rounded shadow-lg p-2 space-y-1">
+        <div className="absolute z-50 left-0 top-5 w-64 bg-white border border-line-strong rounded shadow-lg p-2 space-y-1">
           {drawings.map(d => (
             <a
               key={d.id}
               href={safeHref(d.drawingUrl)}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-2 px-2 py-1 text-xs hover:bg-zinc-800 rounded"
+              className="flex items-center gap-2 px-2 py-1 text-xs hover:bg-tone rounded"
             >
-              <span className="text-zinc-300 font-mono">{d.drawingNumber}</span>
-              {d.title && <span className="text-zinc-500 truncate">{d.title}</span>}
-              <span className="text-blue-400 ml-auto">Open</span>
+              <span className="text-ink-soft tabular-nums">{d.drawingNumber}</span>
+              {d.title && <span className="text-ink-muted truncate">{d.title}</span>}
+              <span className="text-brand ml-auto">Open</span>
             </a>
           ))}
         </div>
@@ -922,11 +922,11 @@ function SmallSelect({ label, value, onChange, options, placeholder }: {
 }) {
   return (
     <label className="block">
-      <span className="block text-[10px] text-zinc-500 mb-0.5">{label}</span>
+      <span className="block text-xs text-ink-muted mb-0.5">{label}</span>
       <select
         value={value}
         onChange={e => onChange(e.target.value)}
-        className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500"
+        className="w-full px-2 py-1.5 bg-white border border-line-strong rounded text-xs text-ink focus:outline-none focus:border-brand"
       >
         {placeholder && <option value="">{placeholder}</option>}
         {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -953,14 +953,14 @@ function PropertyUnitInput({ q, label, value, onChange, onBlur }: {
       value={text}
       onChange={e => setText(e.target.value)}
       onBlur={onBlur}
-      className="w-20 px-1 py-0.5 bg-zinc-800 border border-zinc-700 rounded text-[10px] text-zinc-100 focus:outline-none focus:border-blue-500"
+      className="w-20 px-1 py-0.5 bg-white border border-line-strong rounded text-xs text-ink focus:outline-none focus:border-brand"
     />
   );
 }
 
 function Badge({ text, color }: { text: string; color: string }) {
   const cls = color === 'blue'
-    ? 'bg-blue-900/40 text-blue-400 border-blue-800'
-    : 'bg-amber-900/40 text-amber-400 border-amber-800';
-  return <span className={`px-1 py-0 text-[9px] rounded border ${cls}`}>{text}</span>;
+    ? 'bg-brand-soft text-brand border-brand-line'
+    : 'bg-warn-soft text-warn border-warn-line';
+  return <span className={`px-1 py-0 text-xs rounded border ${cls}`}>{text}</span>;
 }

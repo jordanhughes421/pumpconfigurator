@@ -36,8 +36,8 @@ export function ProjectSummaryPage() {
   const pumps = [...(activeProject.configurations || [])].reverse();
   const open = pumps.filter(p => p.validationStatus !== 'valid' && p.validationStatus !== 'warning').length;
   const today = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-  const th = 'text-left font-semibold px-2 py-1.5 border-b-2 border-zinc-900 align-bottom';
-  const td = 'px-2 py-1.5 border-b border-zinc-200 align-top';
+  const th = 'text-left font-semibold px-2 py-1.5 border-b-2 border-ink align-bottom';
+  const td = 'px-2 py-1.5 border-b border-line align-top';
 
   return (
     <div>
@@ -50,44 +50,44 @@ export function ProjectSummaryPage() {
         <button
           type="button"
           onClick={() => window.print()}
-          className="ml-auto px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500"
+          className="ml-auto px-4 py-2 bg-brand text-white text-sm font-medium rounded hover:bg-brand-dark"
         >
           Print or save as PDF
         </button>
       </div>
 
-      <article className="mx-auto max-w-[1000px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
+      <article className="mx-auto max-w-[1000px] bg-white text-ink rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
         <SheetBrand />
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-zinc-900 pb-3">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-ink pb-3">
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-wider text-zinc-500">Pump schedule</p>
+            <p className="text-xs text-ink-muted">Pump schedule</p>
             <h1 className="text-xl font-semibold break-words">{activeProject.name}</h1>
-            {activeProject.description && <p className="text-zinc-600 break-words">{activeProject.description}</p>}
+            {activeProject.description && <p className="text-ink-muted break-words">{activeProject.description}</p>}
           </div>
-          <dl className="text-right text-[12px]">
-            <div className="flex justify-end gap-2"><dt className="text-zinc-500">Date</dt><dd className="font-medium">{today}</dd></div>
-            <div className="flex justify-end gap-2"><dt className="text-zinc-500">Pumps</dt><dd className="font-medium">{pumps.length}</dd></div>
+          <dl className="text-right text-xs">
+            <div className="flex justify-end gap-2"><dt className="text-ink-muted">Date</dt><dd className="font-medium">{today}</dd></div>
+            <div className="flex justify-end gap-2"><dt className="text-ink-muted">Pumps</dt><dd className="font-medium">{pumps.length}</dd></div>
             <div className="flex justify-end gap-2">
-              <dt className="text-zinc-500">Certifications</dt>
+              <dt className="text-ink-muted">Certifications</dt>
               <dd className="font-medium">{activeProject.certifications.length > 0 ? activeProject.certifications.join(', ') : 'None'}</dd>
             </div>
           </dl>
         </header>
 
         {pumps.length === 0 ? (
-          <p className="py-6 text-zinc-500">This project has no pumps yet.</p>
+          <p className="py-6 text-ink-muted">This project has no pumps yet.</p>
         ) : (
           <>
             {/* Phones: stacked items */}
-            <div className="sm:hidden print:hidden divide-y divide-zinc-200">
+            <div className="sm:hidden print:hidden divide-y divide-line">
               {pumps.map((p, i) => (
                 <div key={p.id} className="py-3">
                   <div className="flex justify-between gap-3">
                     <span className="font-semibold break-words">{i + 1}. {p.tagNumber || p.pumpSize.model.modelCode}</span>
-                    <span className="shrink-0 text-zinc-600">{STATUS_LABELS[p.validationStatus] || p.validationStatus}</span>
+                    <span className="shrink-0 text-ink-muted">{STATUS_LABELS[p.validationStatus] || p.validationStatus}</span>
                   </div>
-                  {p.service && <div className="text-zinc-600">{p.service}</div>}
-                  <div className="text-zinc-600 break-words">{p.pumpSize.model.modelCode} {'·'} {p.pumpSize.sizeDesignation} {'·'} {p.pumpSize.model.family.hiTypeCode}</div>
+                  {p.service && <div className="text-ink-muted">{p.service}</div>}
+                  <div className="text-ink-muted break-words">{p.pumpSize.model.modelCode} {'·'} {p.pumpSize.sizeDesignation} {'·'} {p.pumpSize.model.family.hiTypeCode}</div>
                   <div className="mt-1">
                     {u.fmt(Number(p.dutyFlowM3h), 'flow')} at {u.fmt(Number(p.dutyHeadM), 'head')}
                     {p.impellerTrimMm ? ` · impeller ${u.fmt(Number(p.impellerTrimMm), 'length')}` : ''}
@@ -105,10 +105,10 @@ export function ProjectSummaryPage() {
                   <th className={th}>Item</th>
                   <th className={th}>Tag / service</th>
                   <th className={th}>Pump</th>
-                  <th className={`${th} text-right`}>Flow<br /><span className="font-normal text-zinc-500">{u.label('flow')}</span></th>
-                  <th className={`${th} text-right`}>Head<br /><span className="font-normal text-zinc-500">{u.label('head')}</span></th>
-                  <th className={`${th} text-right`}>Impeller<br /><span className="font-normal text-zinc-500">{u.label('length')}</span></th>
-                  <th className={`${th} text-right`}>Speed<br /><span className="font-normal text-zinc-500">rpm</span></th>
+                  <th className={`${th} text-right`}>Flow<br /><span className="font-normal text-ink-muted">{u.label('flow')}</span></th>
+                  <th className={`${th} text-right`}>Head<br /><span className="font-normal text-ink-muted">{u.label('head')}</span></th>
+                  <th className={`${th} text-right`}>Impeller<br /><span className="font-normal text-ink-muted">{u.label('length')}</span></th>
+                  <th className={`${th} text-right`}>Speed<br /><span className="font-normal text-ink-muted">rpm</span></th>
                   <th className={th}>Motor</th>
                   <th className={th}>Status</th>
                 </tr>
@@ -119,11 +119,11 @@ export function ProjectSummaryPage() {
                     <td className={td}>{i + 1}</td>
                     <td className={td}>
                       <div className="font-medium">{p.tagNumber || '—'}</div>
-                      {p.service && <div className="text-zinc-600">{p.service}</div>}
+                      {p.service && <div className="text-ink-muted">{p.service}</div>}
                     </td>
                     <td className={td}>
                       <div className="font-medium">{p.pumpSize.model.modelCode}</div>
-                      <div className="text-zinc-600">{p.pumpSize.sizeDesignation} {'·'} {p.pumpSize.model.family.hiTypeCode}</div>
+                      <div className="text-ink-muted">{p.pumpSize.sizeDesignation} {'·'} {p.pumpSize.model.family.hiTypeCode}</div>
                     </td>
                     <td className={`${td} text-right`}>{u.num(Number(p.dutyFlowM3h), 'flow')}</td>
                     <td className={`${td} text-right`}>{u.num(Number(p.dutyHeadM), 'head')}</td>
@@ -133,9 +133,9 @@ export function ProjectSummaryPage() {
                       {p.motor ? (
                         <>
                           <div>{p.motor.modelNumber || '—'}</div>
-                          <div className="text-zinc-600">{u.fmt(Number(p.motor.powerKw), 'power', u.system === 'us' ? 0 : 1)}</div>
+                          <div className="text-ink-muted">{u.fmt(Number(p.motor.powerKw), 'power', u.system === 'us' ? 0 : 1)}</div>
                         </>
-                      ) : <span className="text-zinc-500">Not selected</span>}
+                      ) : <span className="text-ink-muted">Not selected</span>}
                     </td>
                     <td className={td}>{STATUS_LABELS[p.validationStatus] || p.validationStatus}</td>
                   </tr>

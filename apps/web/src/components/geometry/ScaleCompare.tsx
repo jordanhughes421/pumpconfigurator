@@ -23,10 +23,10 @@ export function ScaleCompare({ from, to }: {
           <circle r={d.from * k} fill="none" stroke="#a1a1aa" strokeDasharray="3 3" />
         </g>
       </svg>
-      <figcaption className="mx-auto grid max-w-md grid-cols-2 text-center text-xs text-zinc-400">
+      <figcaption className="mx-auto grid max-w-md grid-cols-2 text-center text-xs text-ink-muted">
         {[from, to].map((p, i) => (
           <span key={i}>
-            <span className="block font-mono text-zinc-200">{p.code}</span>
+            <span className="block tabular-nums text-ink-soft">{p.code}</span>
             {u.val(p.d2Mm, 'length')}, {p.speedRpm} rpm
           </span>
         ))}

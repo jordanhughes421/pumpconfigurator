@@ -16,25 +16,25 @@ export function ViscosityCard({ viscous, water, liquid, sg, viscosityCst }: {
   const u = useUnits();
   const outside = viscous.status === 'outside';
   const row = (label: string, w: string, l: string) => (
-    <tr className="border-t border-zinc-800">
-      <td className="py-1 text-zinc-400">{label}</td>
-      <td className="py-1 text-right font-mono text-zinc-400">{w}</td>
-      <td className="py-1 text-right font-mono text-zinc-100">{l}</td>
+    <tr className="border-t border-line">
+      <td className="py-1 text-ink-muted">{label}</td>
+      <td className="py-1 text-right tabular-nums text-ink-muted">{w}</td>
+      <td className="py-1 text-right tabular-nums text-ink">{l}</td>
     </tr>
   );
   return (
-    <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900" data-testid="viscosity-card">
-      <h4 className="text-xs text-zinc-400 font-medium mb-1">
-        Viscosity correction <span className="text-zinc-600 font-normal">(ANSI/HI 9.6.7)</span>
+    <div className="p-4 border border-line rounded-lg bg-white" data-testid="viscosity-card">
+      <h4 className="text-xs text-ink-muted font-medium mb-1">
+        Viscosity correction <span className="text-ink-muted font-normal">(ANSI/HI 9.6.7)</span>
       </h4>
-      <p className="text-xs text-zinc-500 mb-2">
+      <p className="text-xs text-ink-muted mb-2">
         {u.fmt(viscosityCst, 'viscosity')}, SG {sg}. B = {viscous.b.toFixed(2)}: flow {'×'} {viscous.cQ.toFixed(3)},
         head at BEP {'×'} {viscous.cH.toFixed(3)}, efficiency {'×'} {viscous.cEta.toFixed(3)}.
       </p>
       {(water || liquid) && (
         <table className="w-full text-xs">
           <thead>
-            <tr className="text-zinc-500">
+            <tr className="text-ink-muted">
               <th className="text-left font-normal pb-1">At duty</th>
               <th className="text-right font-normal pb-1">Water</th>
               <th className="text-right font-normal pb-1">Liquid</th>
@@ -48,10 +48,10 @@ export function ViscosityCard({ viscous, water, liquid, sg, viscosityCst }: {
           </tbody>
         </table>
       )}
-      <p className="mt-2 text-[11px] text-zinc-500">
+      <p className="mt-2 text-xs text-ink-muted">
         Water power is at SG 1; the liquid's includes its specific gravity. NPSH required is the water value.
       </p>
-      {outside && <p className="mt-1 text-xs text-amber-400" role="alert">{viscous.note}</p>}
+      {outside && <p className="mt-1 text-xs text-warn" role="alert">{viscous.note}</p>}
     </div>
   );
 }

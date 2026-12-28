@@ -42,29 +42,29 @@ export function ModelGeometryPage() {
     <div className="space-y-6">
       <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, { label: modelCode }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold text-zinc-100">{modelCode}</h1>
+        <h1 className="text-xl font-semibold text-ink">{modelCode}</h1>
         <div className="ml-auto flex flex-wrap gap-2">
           <Link to={`/catalog/models/${modelId}`}
-            className="text-xs px-3 py-1.5 border border-zinc-700 text-zinc-300 rounded hover:bg-zinc-800">Model setup</Link>
+            className="text-xs px-3 py-1.5 border border-line-strong text-ink-soft rounded hover:bg-tone">Model setup</Link>
           <Link to={`/geometry/models/${modelId}/scale`}
-            className="text-xs px-3 py-1.5 border border-zinc-700 text-zinc-300 rounded hover:bg-zinc-800">Scale to a new size</Link>
+            className="text-xs px-3 py-1.5 border border-line-strong text-ink-soft rounded hover:bg-tone">Scale to a new size</Link>
         </div>
       </div>
 
       {justScaled && info?.scaled_from && (
-        <div role="status" className="p-3 border border-emerald-900/60 bg-emerald-950/30 rounded-lg text-sm text-emerald-200">
+        <div role="status" className="p-3 border border-ok-line bg-ok-soft rounded-lg text-sm text-ok">
           {modelCode} was created with its sizes, curves and castings. Next, build its parts list and part numbers in{' '}
-          <Link to={`/catalog/models/${modelId}`} className="underline hover:text-white">Model setup</Link>.
+          <Link to={`/catalog/models/${modelId}`} className="underline hover:text-ink">Model setup</Link>.
         </div>
       )}
 
       {info && (info.scaled_from || info.scaled_versions.length > 0) && (
-        <div className="p-3 border border-zinc-800 rounded-lg bg-zinc-900 text-sm text-zinc-300 space-y-1">
+        <div className="p-3 border border-line rounded-lg bg-white text-sm text-ink-soft space-y-1">
           {info.scaled_from && (
             <p>
               Scaled from{' '}
-              <Link to={`/geometry/models/${info.scaled_from.id}`} className="font-mono underline hover:text-white">{info.scaled_from.model_code}</Link>
-              {scalingText(info.scale_factor, info.scale_speed_ratio) && <span className="text-zinc-500"> ({scalingText(info.scale_factor, info.scale_speed_ratio)})</span>}
+              <Link to={`/geometry/models/${info.scaled_from.id}`} className="tabular-nums underline hover:text-ink">{info.scaled_from.model_code}</Link>
+              {scalingText(info.scale_factor, info.scale_speed_ratio) && <span className="text-ink-muted"> ({scalingText(info.scale_factor, info.scale_speed_ratio)})</span>}
               . Curves are predicted by similarity until replaced by test curves.
             </p>
           )}
@@ -74,8 +74,8 @@ export function ModelGeometryPage() {
               {info.scaled_versions.map((v, i) => (
                 <span key={v.id}>
                   {i > 0 && ', '}
-                  <Link to={`/geometry/models/${v.id}`} className="font-mono underline hover:text-white">{v.model_code}</Link>
-                  {scalingText(v.scale_factor, v.scale_speed_ratio) && <span className="text-zinc-500"> ({scalingText(v.scale_factor, v.scale_speed_ratio)})</span>}
+                  <Link to={`/geometry/models/${v.id}`} className="tabular-nums underline hover:text-ink">{v.model_code}</Link>
+                  {scalingText(v.scale_factor, v.scale_speed_ratio) && <span className="text-ink-muted"> ({scalingText(v.scale_factor, v.scale_speed_ratio)})</span>}
                 </span>
               ))}
             </p>
@@ -84,15 +84,15 @@ export function ModelGeometryPage() {
       )}
 
       {loading && impellers.length === 0 && volutes.length === 0 && (
-        <p className="text-zinc-400 text-sm">Loading...</p>
+        <p className="text-ink-muted text-sm">Loading...</p>
       )}
 
       {/* Impellers */}
       <section>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h3 className="text-sm font-medium text-zinc-300">Impeller Geometries ({impellers.length})</h3>
+          <h3 className="text-sm font-medium text-ink-soft">Impeller Geometries ({impellers.length})</h3>
           <button onClick={() => setShowImpForm(!showImpForm)}
-            className="text-xs px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500">
+            className="text-xs px-3 py-1.5 bg-brand text-white rounded hover:bg-brand-dark">
             {showImpForm ? 'Cancel' : '+ Add Impeller'}
           </button>
         </div>
@@ -107,31 +107,31 @@ export function ModelGeometryPage() {
 
         <div className="grid gap-3">
           {impellers.map(imp => (
-            <div key={imp.id} className="p-4 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-600 transition-colors">
+            <div key={imp.id} className="p-4 border border-line rounded-lg bg-white hover:border-ink-muted transition-colors">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Link to={`/geometry/impellers/${imp.id}`} className="flex-1">
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-mono text-zinc-100">{imp.patternNumber}</span>
-                    <span className="text-xs px-1.5 py-0.5 bg-zinc-800 text-zinc-400 rounded">Rev {imp.revision}</span>
+                    <span className="tabular-nums text-ink">{imp.patternNumber}</span>
+                    <span className="text-xs px-1.5 py-0.5 bg-tone text-ink-muted rounded">Rev {imp.revision}</span>
                   </div>
-                  <div className="flex gap-4 text-sm text-zinc-400 mt-1">
+                  <div className="flex gap-4 text-sm text-ink-muted mt-1">
                     <span>D2={u.val(imp.d2MaxMm, 'length')}</span>
                     {imp.z && <span>Z={imp.z}</span>}
                     {imp.beta2Deg && <span>&beta;2={imp.beta2Deg}&deg;</span>}
-                    <span className="text-zinc-600">{imp.testResults.length} tests</span>
-                    <span className="text-zinc-600">{imp.modifications.length} mods</span>
+                    <span className="text-ink-muted">{imp.testResults.length} tests</span>
+                    <span className="text-ink-muted">{imp.modifications.length} mods</span>
                   </div>
                 </Link>
                 <button onClick={async () => {
                   if (await confirmDialog(`Delete impeller ${imp.patternNumber}? This will also delete associated modifications and test results.`)) {
                     await deleteImpeller(imp.id);
                   }
-                }} className="text-xs text-red-400 hover:text-red-300 px-2 py-1 ml-3">Delete</button>
+                }} className="text-xs text-bad hover:text-bad px-2 py-1 ml-3">Delete</button>
               </div>
             </div>
           ))}
           {impellers.length === 0 && !loading && !showImpForm && (
-            <p className="text-zinc-500 text-sm">No impeller geometries recorded.</p>
+            <p className="text-ink-muted text-sm">No impeller geometries recorded.</p>
           )}
         </div>
       </section>
@@ -139,9 +139,9 @@ export function ModelGeometryPage() {
       {/* Volutes */}
       <section>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h3 className="text-sm font-medium text-zinc-300">Volute Geometries ({volutes.length})</h3>
+          <h3 className="text-sm font-medium text-ink-soft">Volute Geometries ({volutes.length})</h3>
           <button onClick={() => setShowVolForm(!showVolForm)}
-            className="text-xs px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500">
+            className="text-xs px-3 py-1.5 bg-brand text-white rounded hover:bg-brand-dark">
             {showVolForm ? 'Cancel' : '+ Add Volute'}
           </button>
         </div>
@@ -156,30 +156,30 @@ export function ModelGeometryPage() {
 
         <div className="grid gap-3">
           {volutes.map(vol => (
-            <div key={vol.id} className="p-4 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-600 transition-colors">
+            <div key={vol.id} className="p-4 border border-line rounded-lg bg-white hover:border-ink-muted transition-colors">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Link to={`/geometry/volutes/${vol.id}`} className="flex-1">
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-mono text-zinc-100">{vol.patternNumber}</span>
-                    {vol.voluteType && <span className="text-xs px-1.5 py-0.5 bg-zinc-800 text-zinc-400 rounded">{vol.voluteType}</span>}
+                    <span className="tabular-nums text-ink">{vol.patternNumber}</span>
+                    {vol.voluteType && <span className="text-xs px-1.5 py-0.5 bg-tone text-ink-muted rounded">{vol.voluteType}</span>}
                   </div>
-                  <div className="flex gap-4 text-sm text-zinc-400 mt-1">
+                  <div className="flex gap-4 text-sm text-ink-muted mt-1">
                     {vol.a3Mm2 && <span>A3={u.val(vol.a3Mm2, 'area')}</span>}
                     {vol.deltaCwMm && <span>&delta;cw={u.val(vol.deltaCwMm, 'length')}</span>}
-                    <span className="text-zinc-600">{vol.testResults.length} tests</span>
-                    <span className="text-zinc-600">{vol.modifications.length} mods</span>
+                    <span className="text-ink-muted">{vol.testResults.length} tests</span>
+                    <span className="text-ink-muted">{vol.modifications.length} mods</span>
                   </div>
                 </Link>
                 <button onClick={async () => {
                   if (await confirmDialog(`Delete volute ${vol.patternNumber}? This will also delete associated modifications and test results.`)) {
                     await deleteVolute(vol.id);
                   }
-                }} className="text-xs text-red-400 hover:text-red-300 px-2 py-1 ml-3">Delete</button>
+                }} className="text-xs text-bad hover:text-bad px-2 py-1 ml-3">Delete</button>
               </div>
             </div>
           ))}
           {volutes.length === 0 && !loading && !showVolForm && (
-            <p className="text-zinc-500 text-sm">No volute geometries recorded.</p>
+            <p className="text-ink-muted text-sm">No volute geometries recorded.</p>
           )}
         </div>
       </section>
@@ -193,9 +193,9 @@ function Chk({ label, name, checked, onChange }: {
   label: string; name: string; checked: boolean; onChange: (n: string, v: boolean) => void;
 }) {
   return (
-    <label className="flex items-center gap-2 text-xs text-zinc-400">
+    <label className="flex items-center gap-2 text-xs text-ink-muted">
       <input type="checkbox" checked={checked} onChange={e => onChange(name, e.target.checked)}
-        className="rounded border-zinc-600 bg-zinc-800" />
+        className="rounded border-line-strong bg-white" />
       {label}
     </label>
   );
@@ -243,8 +243,8 @@ function ImpellerForm({ modelId, onCreate }: { modelId: string; onCreate: (data:
   };
 
   return (
-    <form onSubmit={submit} className="p-4 border border-zinc-700 rounded-lg bg-zinc-950 mb-4 space-y-3">
-      <h4 className="text-xs font-medium text-zinc-300">New Impeller Geometry</h4>
+    <form onSubmit={submit} className="p-4 border border-line-strong rounded-lg bg-ground mb-4 space-y-3">
+      <h4 className="text-xs font-medium text-ink-soft">New Impeller Geometry</h4>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Pattern Number *" name="patternNumber" value={f.patternNumber} onChange={set} required />
         <Inp label="Revision" name="revision" value={f.revision} onChange={set} />
@@ -266,7 +266,7 @@ function ImpellerForm({ modelId, onCreate }: { modelId: string; onCreate: (data:
       <div className="flex flex-wrap items-center gap-4">
         <Chk label="Has back vanes" name="hasBackVanes" checked={f.hasBackVanes} onChange={(n, v) => set(n, v)} />
         <button type="submit" disabled={saving}
-          className="ml-auto text-xs px-4 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50">
+          className="ml-auto text-xs px-4 py-1.5 bg-brand text-white rounded hover:bg-brand-dark disabled:opacity-50">
           {saving ? 'Saving...' : 'Create Impeller'}
         </button>
       </div>
@@ -307,8 +307,8 @@ function VoluteForm({ modelId, onCreate }: { modelId: string; onCreate: (data: a
   };
 
   return (
-    <form onSubmit={submit} className="p-4 border border-zinc-700 rounded-lg bg-zinc-950 mb-4 space-y-3">
-      <h4 className="text-xs font-medium text-zinc-300">New Volute Geometry</h4>
+    <form onSubmit={submit} className="p-4 border border-line-strong rounded-lg bg-ground mb-4 space-y-3">
+      <h4 className="text-xs font-medium text-ink-soft">New Volute Geometry</h4>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Pattern Number *" name="patternNumber" value={f.patternNumber} onChange={set} required />
         <Inp label="Volute type" name="voluteType" value={f.voluteType} onChange={set} />
@@ -323,7 +323,7 @@ function VoluteForm({ modelId, onCreate }: { modelId: string; onCreate: (data: a
         <Chk label="Has splitter" name="hasSplitter" checked={f.hasSplitter} onChange={(n, v) => set(n, v)} />
         <Chk label="Has diffuser vanes" name="hasDiffuserVanes" checked={f.hasDiffuserVanes} onChange={(n, v) => set(n, v)} />
         <button type="submit" disabled={saving}
-          className="ml-auto text-xs px-4 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50">
+          className="ml-auto text-xs px-4 py-1.5 bg-brand text-white rounded hover:bg-brand-dark disabled:opacity-50">
           {saving ? 'Saving...' : 'Create Volute'}
         </button>
       </div>

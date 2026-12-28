@@ -66,21 +66,21 @@ export function PumpsPanel() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-zinc-400">{q ? `${count(shownFamilies.length, 'pump family', 'pump families')} of ${families.length}` : count(families.length, 'pump family', 'pump families')}</p>
+          <p className="text-sm text-ink-muted">{q ? `${count(shownFamilies.length, 'pump family', 'pump families')} of ${families.length}` : count(families.length, 'pump family', 'pump families')}</p>
           <input
             type="search"
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search family, type, model, size..."
             aria-label="Search pumps"
-            className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 w-full sm:w-64"
+            className="px-3 py-1.5 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand w-full sm:w-64"
           />
         </div>
-        <Link to="/catalog?tab=import" state={{ importKind: 'pumps' }} className="ml-auto px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:text-white"
+        <Link to="/catalog?tab=import" state={{ importKind: 'pumps' }} className="ml-auto px-3 py-1.5 bg-tone text-ink-soft text-sm rounded hover:text-ink"
           title="Load families, models and sizes from a spreadsheet.">
           Import from Excel
         </Link>
-        <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">
+        <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-brand text-white text-sm rounded hover:bg-brand-dark">
           New family
         </button>
       </div>
@@ -112,20 +112,20 @@ export function PumpsPanel() {
       ) : (
         <div className="space-y-3">
           {q && shownFamilies.length === 0 && (
-            <p className="text-sm text-zinc-500">
+            <p className="text-sm text-ink-muted">
               No family, model or size matches "{search.trim()}".{' '}
-              <button type="button" onClick={() => setSearch('')} className="text-blue-400 hover:text-blue-300">Clear search</button>
+              <button type="button" onClick={() => setSearch('')} className="text-brand hover:text-brand-dark">Clear search</button>
             </p>
           )}
           {shownFamilies.map(({ f, models }, i) => (
-            <div key={f.id} style={{ '--i': i } as CSSProperties} className="anim-rise border border-zinc-800 rounded-lg bg-zinc-900">
+            <div key={f.id} style={{ '--i': i } as CSSProperties} className="anim-rise border border-line rounded-lg bg-white">
               <div className="flex flex-wrap items-center justify-between gap-2 p-4">
                 <button onClick={() => setExpandedFamily(expandedFamily === f.id ? null : f.id)} className="text-left flex-1">
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-medium text-zinc-100">{f.name}</span>
+                    <span className="font-medium text-ink">{f.name}</span>
                     <PumpTypeBadge code={f.hiTypeCode} />
-                    <span className="text-xs text-zinc-500">{humanize(f.flowRegime)} · {humanize(f.orientation).toLowerCase()} · {humanize(f.staging).toLowerCase()}</span>
-                    <span className="text-xs text-zinc-600">{count(f.models?.length || 0, 'model')}</span>
+                    <span className="text-xs text-ink-muted">{humanize(f.flowRegime)} · {humanize(f.orientation).toLowerCase()} · {humanize(f.staging).toLowerCase()}</span>
+                    <span className="text-xs text-ink-muted">{count(f.models?.length || 0, 'model')}</span>
                   </div>
                 </button>
                 <MoreMenu
@@ -138,10 +138,10 @@ export function PumpsPanel() {
               </div>
 
               {(expandedFamily === f.id || (q && models.length > 0)) && (
-                <div className="border-t border-zinc-800 p-2 sm:p-4 space-y-3">
+                <div className="border-t border-line p-2 sm:p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs text-zinc-400 font-medium uppercase tracking-wider">Models</span>
-                    <button onClick={() => setShowCreateModel(f.id)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500">Add model</button>
+                    <span className="text-xs text-ink-muted font-medium">Models</span>
+                    <button onClick={() => setShowCreateModel(f.id)} className="px-2 py-1 text-xs bg-brand text-white rounded hover:bg-brand-dark">Add model</button>
                   </div>
 
                   {showCreateModel === f.id && (
@@ -162,7 +162,7 @@ export function PumpsPanel() {
                   )}
 
                   {models.length === 0 ? (
-                    <p className="text-xs text-zinc-600">No models yet.</p>
+                    <p className="text-xs text-ink-muted">No models yet.</p>
                   ) : (
                     <div className="grid gap-2">
                       {models.map(m => (
@@ -214,22 +214,22 @@ function FamilyForm({ initial, onSave, onCancel }: { initial?: PumpFamily; onSav
   };
 
   return (
-    <div data-guard className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 space-y-3">
-      <h4 className="text-sm font-medium text-zinc-300">{initial ? 'Edit' : 'New'} Pump Family</h4>
+    <div data-guard className="mb-4 p-4 border border-line-strong rounded-lg bg-white space-y-3">
+      <h4 className="text-sm font-medium text-ink-soft">{initial ? 'Edit' : 'New'} Pump Family</h4>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Input label="Name" value={name} onChange={setName} autoFocus />
         <label className="block">
-          <span className="text-xs text-zinc-400 mb-1 block">Pump type</span>
+          <span className="text-xs text-ink-muted mb-1 block">Pump type</span>
           <select
             value={hiTypeCode}
             onChange={e => setHiTypeCode(e.target.value)}
-            className="w-full px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+            className="w-full px-3 py-1.5 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand"
           >
             <option value="">Choose a type</option>
             {typeOptions.map(t => <option key={t.code} value={t.code}>{t.label}</option>)}
           </select>
-          <span className="text-[11px] text-zinc-500 mt-1 block">
-            Need a type the HI list does not have? <Link to="/catalog?tab=pump-types" className="text-blue-400 hover:text-blue-300">Make a custom type</Link>
+          <span className="text-xs text-ink-muted mt-1 block">
+            Need a type the HI list does not have? <Link to="/catalog?tab=pump-types" className="text-brand hover:text-brand-dark">Make a custom type</Link>
           </span>
         </label>
         <Select label="Flow regime" value={flowRegime} onChange={setFlowRegime} options={['centrifugal', 'mixed_flow', 'axial_flow']} />
@@ -237,12 +237,12 @@ function FamilyForm({ initial, onSave, onCancel }: { initial?: PumpFamily; onSav
         <Select label="Staging" value={staging} onChange={setStaging} options={['single', 'multi_stage', 'double_suction']} />
         <Input label="Description" value={description} onChange={setDescription} />
       </div>
-      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-sm text-bad">{error}</p>}
       <div className="flex gap-2">
-        <button onClick={handleSubmit} disabled={saving} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 disabled:opacity-50">
+        <button onClick={handleSubmit} disabled={saving} className="px-3 py-1.5 bg-brand text-white text-sm rounded hover:bg-brand-dark disabled:opacity-50">
           {saving ? 'Saving...' : 'Save'}
         </button>
-        <button onClick={onCancel} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:bg-zinc-700">Cancel</button>
+        <button onClick={onCancel} className="px-3 py-1.5 bg-tone text-ink-soft text-sm rounded hover:bg-tone-strong">Cancel</button>
       </div>
     </div>
   );
@@ -276,8 +276,8 @@ function ModelForm({ familyId, initial, onSave, onCancel }: { familyId: string; 
   };
 
   return (
-    <div data-guard className="p-3 border border-zinc-700 rounded bg-zinc-900/50 space-y-3">
-      <h5 className="text-xs font-medium text-zinc-400">{initial ? 'Edit' : 'New'} Model</h5>
+    <div data-guard className="p-3 border border-line-strong rounded bg-white/50 space-y-3">
+      <h5 className="text-xs font-medium text-ink-muted">{initial ? 'Edit' : 'New'} Model</h5>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Input label="Model code" value={modelCode} onChange={setModelCode} autoFocus />
         <Input label="Rated speed (RPM)" value={ratedSpeedRpm} onChange={setRatedSpeedRpm} type="number" />
@@ -288,10 +288,10 @@ function ModelForm({ familyId, initial, onSave, onCancel }: { familyId: string; 
         <UnitInput label="Discharge size" q="length" value={dischargeSizeMm} onChange={setDischargeSizeMm} />
       </div>
       <div className="flex gap-2">
-        <button onClick={handleSubmit} disabled={saving} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 disabled:opacity-50">
+        <button onClick={handleSubmit} disabled={saving} className="px-3 py-1.5 bg-brand text-white text-sm rounded hover:bg-brand-dark disabled:opacity-50">
           {saving ? 'Saving...' : 'Save'}
         </button>
-        <button onClick={onCancel} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:bg-zinc-700">Cancel</button>
+        <button onClick={onCancel} className="px-3 py-1.5 bg-tone text-ink-soft text-sm rounded hover:bg-tone-strong">Cancel</button>
       </div>
     </div>
   );
@@ -310,18 +310,18 @@ function ModelCard({ model, onEdit, onDelete }: { model: PumpModel; onEdit: () =
   useEffect(() => { if (holdsLinked) setExpanded(true); }, [holdsLinked]);
 
   return (
-    <div className="bg-zinc-800/50 rounded border border-zinc-800">
+    <div className="bg-tone/50 rounded border border-line">
       <div className="flex flex-wrap items-center justify-between gap-2 p-3">
         <button onClick={() => setExpanded(!expanded)} className="text-left flex-1 flex flex-wrap items-center gap-4">
-          <span className="text-xs text-zinc-600">{expanded ? '\u25BC' : '\u25B6'}</span>
-          <span className="text-sm font-mono text-zinc-100">{model.modelCode}</span>
-          <span className="text-xs text-zinc-500">{Number(model.ratedSpeedRpm)} RPM</span>
-          <span className="text-xs text-zinc-500">Impeller: {u.plain(model.minImpellerMm, 'length')}-{u.val(model.maxImpellerMm, 'length')}</span>
-          {model.frameSize && <span className="text-xs text-zinc-600">Frame: {model.frameSize}</span>}
-          <span className="text-xs text-zinc-600">{count(model.sizes?.length || 0, 'size')}</span>
+          <span className="text-xs text-ink-muted">{expanded ? '\u25BC' : '\u25B6'}</span>
+          <span className="text-sm tabular-nums text-ink">{model.modelCode}</span>
+          <span className="text-xs text-ink-muted">{Number(model.ratedSpeedRpm)} RPM</span>
+          <span className="text-xs text-ink-muted">Impeller: {u.plain(model.minImpellerMm, 'length')}-{u.val(model.maxImpellerMm, 'length')}</span>
+          {model.frameSize && <span className="text-xs text-ink-muted">Frame: {model.frameSize}</span>}
+          <span className="text-xs text-ink-muted">{count(model.sizes?.length || 0, 'size')}</span>
         </button>
         <div className="flex gap-2">
-          <Link to={`/catalog/models/${model.id}`} className="px-2 py-1 text-xs text-blue-400 hover:text-blue-300 bg-zinc-800 rounded whitespace-nowrap">Parts and materials</Link>
+          <Link to={`/catalog/models/${model.id}`} className="px-2 py-1 text-xs text-brand hover:text-brand-dark bg-tone rounded whitespace-nowrap">Parts and materials</Link>
           <MoreMenu
             label={`More for ${model.modelCode}`}
             items={[
@@ -332,7 +332,7 @@ function ModelCard({ model, onEdit, onDelete }: { model: PumpModel; onEdit: () =
         </div>
       </div>
       {expanded && (
-        <div className="border-t border-zinc-800 p-1.5 sm:p-3">
+        <div className="border-t border-line p-1.5 sm:p-3">
           <SizesSection sizes={model.sizes || []} />
         </div>
       )}
@@ -352,25 +352,25 @@ function SizesSection({ sizes }: { sizes: PumpSize[] }) {
   }, [linkedHere]);
 
   if (sizes.length === 0) {
-    return <p className="text-xs text-zinc-600">No sizes defined.</p>;
+    return <p className="text-xs text-ink-muted">No sizes defined.</p>;
   }
 
   return (
     <div className="space-y-2">
-      <span className="text-xs text-zinc-400 font-medium uppercase tracking-wider">Sizes and curves</span>
+      <span className="text-xs text-ink-muted font-medium">Sizes and curves</span>
       {sizes.map(s => (
-        <div key={s.id} id={`size-${s.id}`} className="scroll-mt-4 border border-zinc-700/50 rounded bg-zinc-900/50">
+        <div key={s.id} id={`size-${s.id}`} className="scroll-mt-4 border border-line-strong rounded bg-white/50">
           <button
             onClick={() => setExpandedSize(expandedSize === s.id ? null : s.id)}
             className="w-full text-left p-2 flex flex-wrap items-center gap-4"
           >
-            <span className="text-xs text-zinc-600">{expandedSize === s.id ? '\u25BC' : '\u25B6'}</span>
-            <span className="text-sm font-mono text-zinc-200">{s.sizeDesignation}</span>
-            <span className="text-xs text-zinc-500">{u.val(s.impellerDiameterMm, 'length')}</span>
-            <span className="text-xs text-zinc-500">{s.speedRpm} RPM</span>
-            {s.ratedFlowM3h && <span className="text-xs text-zinc-500">{u.val(s.ratedFlowM3h, 'flow')}</span>}
-            {s.ratedHeadM && <span className="text-xs text-zinc-500">{u.val(s.ratedHeadM, 'head')}</span>}
-            {s.ratedEfficiency && <span className="text-xs text-zinc-500">{Number(s.ratedEfficiency)}%</span>}
+            <span className="text-xs text-ink-muted">{expandedSize === s.id ? '\u25BC' : '\u25B6'}</span>
+            <span className="text-sm tabular-nums text-ink-soft">{s.sizeDesignation}</span>
+            <span className="text-xs text-ink-muted">{u.val(s.impellerDiameterMm, 'length')}</span>
+            <span className="text-xs text-ink-muted">{s.speedRpm} RPM</span>
+            {s.ratedFlowM3h && <span className="text-xs text-ink-muted">{u.val(s.ratedFlowM3h, 'flow')}</span>}
+            {s.ratedHeadM && <span className="text-xs text-ink-muted">{u.val(s.ratedHeadM, 'head')}</span>}
+            {s.ratedEfficiency && <span className="text-xs text-ink-muted">{Number(s.ratedEfficiency)}%</span>}
           </button>
           {expandedSize === s.id && <CurveSection sizeId={s.id} speedRpm={s.speedRpm} impellerDiameterMm={Number(s.impellerDiameterMm)} />}
         </div>
@@ -393,10 +393,10 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
   useEffect(() => { fetchCurveSets(sizeId); }, [sizeId, fetchCurveSets]);
 
   return (
-    <div className="border-t border-zinc-700/50 p-1.5 sm:p-3 space-y-3">
+    <div className="border-t border-line-strong p-1.5 sm:p-3 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-zinc-400 font-medium">Curve sets ({sets.length})</span>
-        <button onClick={() => setShowCreate(true)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500">Add curve set</button>
+        <span className="text-xs text-ink-muted font-medium">Curve sets ({sets.length})</span>
+        <button onClick={() => setShowCreate(true)} className="px-2 py-1 text-xs bg-brand text-white rounded hover:bg-brand-dark">Add curve set</button>
       </div>
 
       {showCreate && (
@@ -407,50 +407,50 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
         />
       )}
 
-      {curveSetsLoading && sets.length === 0 && <p className="text-xs text-zinc-600">Loading curves...</p>}
+      {curveSetsLoading && sets.length === 0 && <p className="text-xs text-ink-muted">Loading curves...</p>}
 
       {sets.map(cs => (
-        <div key={cs.id} className="border border-zinc-700/30 rounded bg-zinc-800/30">
+        <div key={cs.id} className="border border-line-strong rounded bg-tone/30">
           <div className="flex flex-wrap items-center justify-between gap-2 p-2">
             <button onClick={() => setExpandedSet(expandedSet === cs.id ? null : cs.id)} className="text-left flex-1 flex flex-wrap items-center gap-3">
-              <span className="text-xs text-zinc-600">{expandedSet === cs.id ? '\u25BC' : '\u25B6'}</span>
-              <span className="text-xs font-mono text-zinc-200">{cs.speedRpm} RPM @ {u.val(cs.impellerDiameterMm, 'length')}</span>
-              {cs.isReference && <span className="px-1 py-0.5 text-[10px] bg-blue-900/50 text-blue-400 rounded">REF</span>}
-              <span className="text-xs text-zinc-600">{cs.source}</span>
-              <span className="text-xs text-zinc-600">{count(cs.curves.length, 'curve')}</span>
+              <span className="text-xs text-ink-muted">{expandedSet === cs.id ? '\u25BC' : '\u25B6'}</span>
+              <span className="text-xs tabular-nums text-ink-soft">{cs.speedRpm} RPM @ {u.val(cs.impellerDiameterMm, 'length')}</span>
+              {cs.isReference && <span className="px-1 py-0.5 text-xs bg-brand-soft text-brand rounded">REF</span>}
+              <span className="text-xs text-ink-muted">{cs.source}</span>
+              <span className="text-xs text-ink-muted">{count(cs.curves.length, 'curve')}</span>
             </button>
             {cs.hydraulic && (
               <Link to={`/catalog/models/${cs.hydraulic.modelId}?tab=hydraulics`} title="These curves belong to this impeller and volute combination. Change it in Model setup."
-                className="px-1.5 py-0.5 text-[10px] bg-emerald-950 text-emerald-300 rounded hover:text-emerald-200">
+                className="px-1.5 py-0.5 text-xs bg-ok-soft text-ok rounded hover:text-ok">
                 Combination {cs.hydraulic.code}
               </Link>
             )}
             <div className="flex gap-2">
               <button
                 onClick={async () => { await updateCurveSet(cs.id, { is_reference: !cs.isReference }); }}
-                className="px-2 py-0.5 text-[10px] text-zinc-400 hover:text-zinc-200 bg-zinc-800 rounded"
+                className="px-2 py-0.5 text-xs text-ink-muted hover:text-ink-soft bg-tone rounded"
               >
                 {cs.isReference ? 'Unset reference' : 'Set as reference'}
               </button>
               <button
                 onClick={async () => { if (await confirmDialog('Delete this curve set and all its curves?')) await deleteCurveSet(cs.id, sizeId); }}
-                className="px-2 py-0.5 text-[10px] text-red-400 hover:text-red-300 bg-zinc-800 rounded"
+                className="px-2 py-0.5 text-xs text-bad hover:text-bad bg-tone rounded"
               >Delete</button>
             </div>
           </div>
 
           {expandedSet === cs.id && (
-            <div className="border-t border-zinc-700/30 p-1.5 sm:p-3 space-y-2">
+            <div className="border-t border-line-strong p-1.5 sm:p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-zinc-500">Curves</span>
+                <span className="text-xs text-ink-muted">Curves</span>
                 <div className="flex flex-wrap gap-1.5">
                   {cs.curves.length > 0 && (
-                    <button onClick={() => setGenerateFrom(cs.id)} className="px-2 py-1 text-[11px] text-zinc-300 border border-zinc-700 rounded hover:border-zinc-500">Generate trim or speed</button>
+                    <button onClick={() => setGenerateFrom(cs.id)} className="px-2 py-1 text-xs text-ink-soft border border-line-strong rounded hover:border-ink-muted">Generate trim or speed</button>
                   )}
                   {cs.curves.length > 0 && (
-                    <button onClick={() => setTestAgainst(cs.id)} className="px-2 py-1 text-[11px] text-zinc-300 border border-zinc-700 rounded hover:border-zinc-500">Check a factory test</button>
+                    <button onClick={() => setTestAgainst(cs.id)} className="px-2 py-1 text-xs text-ink-soft border border-line-strong rounded hover:border-ink-muted">Check a factory test</button>
                   )}
-                  <button onClick={() => setShowAddCurve(cs.id)} className="px-2 py-1 text-[11px] bg-blue-600 text-white rounded hover:bg-blue-500">Add curve</button>
+                  <button onClick={() => setShowAddCurve(cs.id)} className="px-2 py-1 text-xs bg-brand text-white rounded hover:bg-brand-dark">Add curve</button>
                 </div>
               </div>
 
@@ -484,7 +484,7 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
               )}
 
               {cs.curves.length === 0 ? (
-                <p className="text-xs text-zinc-600">No curves. Add HQ, EQ, PQ, NPSHR curves.</p>
+                <p className="text-xs text-ink-muted">No curves. Add HQ, EQ, PQ, NPSHR curves.</p>
               ) : (
                 <div className="space-y-2">
                   {cs.curves.map(c => (
@@ -498,35 +498,35 @@ function CurveSection({ sizeId, speedRpm, impellerDiameterMm }: { sizeId: string
                           onCancel={() => setEditingCurve(null)}
                         />
                       ) : (
-                        <div className="p-2 bg-zinc-800/50 rounded border border-zinc-700/30">
+                        <div className="p-2 bg-tone/50 rounded border border-line-strong">
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
-                              <span className="text-xs font-medium text-zinc-100">{CURVE_NAMES[c.curveType] || c.curveType}</span>
-                              <span className="text-xs text-zinc-500">{c.representation}</span>
-                              {c.yUnit && <span className="text-xs text-zinc-600">y: {c.yUnit}</span>}
+                              <span className="text-xs font-medium text-ink">{CURVE_NAMES[c.curveType] || c.curveType}</span>
+                              <span className="text-xs text-ink-muted">{c.representation}</span>
+                              {c.yUnit && <span className="text-xs text-ink-muted">y: {c.yUnit}</span>}
                               {c.validQMin != null && c.validQMax != null && (
-                                <span className="text-xs text-zinc-600 whitespace-nowrap">Q: {Number(c.validQMin)}{'\u2013'}{Number(c.validQMax)} {c.xUnit}</span>
+                                <span className="text-xs text-ink-muted whitespace-nowrap">Q: {Number(c.validQMin)}{'\u2013'}{Number(c.validQMax)} {c.xUnit}</span>
                               )}
                             </div>
                             <div className="flex gap-1 flex-shrink-0">
-                              <button onClick={() => setEditingCurve(c.id)} className="px-2 py-1 text-[11px] text-zinc-400 hover:text-zinc-200 bg-zinc-800 rounded">Edit</button>
+                              <button onClick={() => setEditingCurve(c.id)} className="px-2 py-1 text-xs text-ink-muted hover:text-ink-soft bg-tone rounded">Edit</button>
                               <button
                                 onClick={async () => { if (await confirmDialog(`Delete ${c.curveType} curve?`)) await deleteCurveData(c.id, sizeId); }}
-                                className="px-2 py-1 text-[11px] text-red-400 hover:text-red-300 bg-zinc-800 rounded"
+                                className="px-2 py-1 text-xs text-bad hover:text-bad bg-tone rounded"
                               >Delete</button>
                             </div>
                           </div>
                           {c.coefficients && (
-                            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] font-mono text-zinc-400">
+                            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs tabular-nums text-ink-muted">
                               {c.coefficients.map((v, i) => (
                                 <span key={i} className="whitespace-nowrap">
-                                  <span className="text-zinc-600">a{i}</span> {formatCoefficient(v)}
+                                  <span className="text-ink-muted">a{i}</span> {formatCoefficient(v)}
                                 </span>
                               ))}
                             </div>
                           )}
                           {c.dataPoints && (
-                            <div className="mt-1 text-xs font-mono text-zinc-400">
+                            <div className="mt-1 text-xs tabular-nums text-ink-muted">
                               {Array.isArray(c.dataPoints) ? `${c.dataPoints.length} data points` : 'data points (object)'}
                             </div>
                           )}
@@ -570,25 +570,25 @@ function CurveSetForm({ defaults, onSave, onCancel }: {
   };
 
   return (
-    <div data-guard className="p-3 border border-zinc-700 rounded bg-zinc-900/50 space-y-2">
-      <h5 className="text-xs font-medium text-zinc-400">New curve set</h5>
+    <div data-guard className="p-3 border border-line-strong rounded bg-white/50 space-y-2">
+      <h5 className="text-xs font-medium text-ink-muted">New curve set</h5>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         <Input label="Speed (RPM)" value={speedRpm} onChange={setSpeedRpm} type="number" autoFocus />
         <UnitInput label="Impeller diameter" q="length" value={diameterMm} onChange={setDiameterMm} />
         <Select label="Source" value={source} onChange={setSource} options={['catalog', 'test', 'cfd', 'field']} />
         <div>
-          <label className="text-xs text-zinc-400 mb-1 block">Reference</label>
-          <label className="flex items-center gap-2 text-xs text-zinc-400 mt-1.5">
+          <label className="text-xs text-ink-muted mb-1 block">Reference</label>
+          <label className="flex items-center gap-2 text-xs text-ink-muted mt-1.5">
             <input type="checkbox" checked={isReference} onChange={e => setIsReference(e.target.checked)} />
             Reference set
           </label>
         </div>
       </div>
       <div className="flex gap-2">
-        <button onClick={handleSubmit} disabled={saving} className="px-3 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-500 disabled:opacity-50">
+        <button onClick={handleSubmit} disabled={saving} className="px-3 py-1 bg-brand text-white text-xs rounded hover:bg-brand-dark disabled:opacity-50">
           {saving ? 'Saving...' : 'Create'}
         </button>
-        <button onClick={onCancel} className="px-3 py-1 bg-zinc-800 text-zinc-300 text-xs rounded hover:bg-zinc-700">Cancel</button>
+        <button onClick={onCancel} className="px-3 py-1 bg-tone text-ink-soft text-xs rounded hover:bg-tone-strong">Cancel</button>
       </div>
     </div>
   );

@@ -102,45 +102,45 @@ export function CurveGenerate({ source, onCreate, onCancel }: {
   const pct = (r: number) => `${(r * 100).toFixed(r * 100 % 1 === 0 ? 0 : 1)}%`;
   const row = (label: string, before: string, after: string) => (
     <div className="min-w-0">
-      <dt className="text-[11px] text-zinc-500">{label}</dt>
-      <dd className="text-xs tabular-nums text-zinc-200">
-        <span className="text-zinc-500">{before} {'→'} </span>{after}
+      <dt className="text-xs text-ink-muted">{label}</dt>
+      <dd className="text-xs tabular-nums text-ink-soft">
+        <span className="text-ink-muted">{before} {'→'} </span>{after}
       </dd>
     </div>
   );
 
   return (
-    <div className="p-3 sm:p-4 border border-zinc-700 rounded-lg bg-zinc-900/60 space-y-3">
+    <div className="p-3 sm:p-4 border border-line-strong rounded-lg bg-white/60 space-y-3">
       <div>
-        <h5 className="text-sm font-medium text-zinc-100">Generate a trim or speed</h5>
-        <p className="text-xs text-zinc-500 mt-0.5">
+        <h5 className="text-sm font-medium text-ink">Generate a trim or speed</h5>
+        <p className="text-xs text-ink-muted mt-0.5">
           From {source.speedRpm} rpm at {u.val(source.impellerDiameterMm, 'length')}, scaled with the affinity laws. Saved as a new curve set; the original is not changed.
         </p>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-[10rem_10rem_1fr] gap-3 items-end">
         <UnitInput label="Impeller diameter" q="length" value={diameter} onChange={setDiameter} />
         <label className="block">
-          <span className="text-xs text-zinc-400 mb-1 block">Speed (rpm)</span>
+          <span className="text-xs text-ink-muted mb-1 block">Speed (rpm)</span>
           <input
             type="number" inputMode="numeric" step="1" value={speed} onChange={e => setSpeed(e.target.value)}
-            className="w-full px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+            className="w-full px-3 py-1.5 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand"
           />
         </label>
         {valid && (
-          <p className="col-span-2 sm:col-span-1 text-xs text-zinc-400 sm:pb-2">
+          <p className="col-span-2 sm:col-span-1 text-xs text-ink-muted sm:pb-2">
             {Math.abs(trim - 1) > 1e-6 ? `Trim ${pct(trim)} of the source diameter` : 'Same diameter'}
             {Math.abs(speedRatio - 1) > 1e-6 ? `, speed ${pct(speedRatio)}` : ''}.
           </p>
         )}
       </div>
       {valid && trim < 0.8 && (
-        <p className="text-xs text-amber-400">Below 80% trim the affinity laws lose accuracy. Treat this curve as an estimate and confirm it with test data.</p>
+        <p className="text-xs text-warn">Below 80% trim the affinity laws lose accuracy. Treat this curve as an estimate and confirm it with test data.</p>
       )}
       {valid && trim > 1.0001 && (
-        <p className="text-xs text-amber-400">This is larger than the source impeller. Check that the casing accepts it.</p>
+        <p className="text-xs text-warn">This is larger than the source impeller. Check that the casing accepts it.</p>
       )}
       {skipped > 0 && (
-        <p className="text-xs text-zinc-500">{skipped} curve{skipped === 1 ? ' is' : 's are'} not a polynomial and will not be copied.</p>
+        <p className="text-xs text-ink-muted">{skipped} curve{skipped === 1 ? ' is' : 's are'} not a polynomial and will not be copied.</p>
       )}
       {generated.length > 0 && (
         <>
@@ -156,11 +156,11 @@ export function CurveGenerate({ source, onCreate, onCancel }: {
         </>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <button onClick={save} disabled={!changed || generated.length === 0 || saving} className="px-4 py-1.5 bg-blue-600 text-white text-xs font-medium rounded hover:bg-blue-500 disabled:opacity-50">
+        <button onClick={save} disabled={!changed || generated.length === 0 || saving} className="px-4 py-1.5 bg-brand text-white text-xs font-medium rounded hover:bg-brand-dark disabled:opacity-50">
           {saving ? 'Saving...' : 'Save as new curve set'}
         </button>
-        <button onClick={onCancel} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-xs rounded hover:bg-zinc-700">Cancel</button>
-        {!changed && <span className="text-xs text-zinc-500">Change the diameter or the speed to generate a new set.</span>}
+        <button onClick={onCancel} className="px-3 py-1.5 bg-tone text-ink-soft text-xs rounded hover:bg-tone-strong">Cancel</button>
+        {!changed && <span className="text-xs text-ink-muted">Change the diameter or the speed to generate a new set.</span>}
       </div>
     </div>
   );

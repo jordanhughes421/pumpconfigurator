@@ -96,27 +96,27 @@ export function LifeCyclePage() {
   };
 
   const bars = result ? [
-    { label: partial ? 'Purchase price, priced items only' : 'Purchase price', value: result.purchase, color: 'bg-zinc-700' },
-    { label: 'Installation', value: result.install, color: 'bg-zinc-400' },
-    { label: `Energy, ${inputs.years} years`, value: result.energy, color: 'bg-blue-600' },
-    { label: `Maintenance, ${inputs.years} years`, value: result.maintenance, color: 'bg-amber-500' },
+    { label: partial ? 'Purchase price, priced items only' : 'Purchase price', value: result.purchase, color: 'bg-tone-strong' },
+    { label: 'Installation', value: result.install, color: 'bg-line-strong' },
+    { label: `Energy, ${inputs.years} years`, value: result.energy, color: 'bg-brand' },
+    { label: `Maintenance, ${inputs.years} years`, value: result.maintenance, color: 'bg-warn' },
   ] : [];
   const largest = Math.max(1, ...bars.map(b => b.value ?? 0));
 
   return (
     <div>
       <PumpPageTabs projectId={projectId!} configId={configId!} active="life-cycle">
-        <button type="button" onClick={() => window.print()} className="px-4 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800">
+        <button type="button" onClick={() => window.print()} className="px-4 py-2 text-sm font-medium rounded border border-line-strong text-ink-soft hover:bg-tone">
           Print or save as PDF
         </button>
       </PumpPageTabs>
 
-      <section className="print:hidden mx-auto max-w-[820px] border border-zinc-800 rounded-lg bg-zinc-900 p-4 mb-4">
-        <h2 className="text-sm font-semibold text-zinc-100 mb-1">Assumptions</h2>
-        <p className="text-xs text-zinc-500 mb-3">Saved with this pump as you leave each field. They print in the sheet below.</p>
+      <section className="print:hidden mx-auto max-w-[820px] border border-line rounded-lg bg-white p-4 mb-4">
+        <h2 className="text-sm font-semibold text-ink mb-1">Assumptions</h2>
+        <p className="text-xs text-ink-muted mb-3">Saved with this pump as you leave each field. They print in the sheet below.</p>
         <div className="grid gap-x-4 gap-y-3 grid-cols-2 md:grid-cols-4">
           {FIELDS.map(f => (
-            <label key={f.key} className="flex flex-col gap-0.5 text-[11px] text-zinc-400 min-w-0">
+            <label key={f.key} className="flex flex-col gap-0.5 text-xs text-ink-muted min-w-0">
               <span>
                 {f.label}
                 {f.key === 'energyPrice' ? ` (${currency} per ${u.label('energy')})` : f.money ? ` (${currency})` : f.suffix ? ` (${f.suffix})` : ''}
@@ -126,28 +126,28 @@ export function LifeCyclePage() {
                 type="number" step={f.step} inputMode="decimal"
                 defaultValue={inputs[f.key]}
                 onBlur={e => save(f.key, e.target.value, e.target)}
-                className="bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-sm text-zinc-100 w-full"
+                className="bg-white border border-line-strong rounded px-2 py-1 text-sm text-ink w-full"
               />
-              <span className="text-zinc-600">{f.help}</span>
+              <span className="text-ink-muted">{f.help}</span>
             </label>
           ))}
         </div>
         {config.lccInputs && (
-          <button onClick={() => updateConfiguration(config.id, { lcc_inputs: null })} className="mt-3 text-xs text-zinc-500 hover:text-zinc-300 underline">
+          <button onClick={() => updateConfiguration(config.id, { lcc_inputs: null })} className="mt-3 text-xs text-ink-muted hover:text-ink-soft underline">
             Back to the standard assumptions
           </button>
         )}
       </section>
 
-      <article className="datasheet mx-auto max-w-[820px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
+      <article className="datasheet mx-auto max-w-[820px] bg-white text-ink rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
         <SheetBrand />
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-zinc-900 pb-3">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-ink pb-3">
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-wider text-zinc-500">Life cycle cost</p>
+            <p className="text-xs text-ink-muted">Life cycle cost</p>
             <h1 className="text-xl font-semibold break-words">{ps.model.modelCode}</h1>
-            <p className="text-zinc-600 break-words">{ps.model.family.name} {'·'} {ps.sizeDesignation} {'·'} {ps.model.family.hiTypeCode}</p>
+            <p className="text-ink-muted break-words">{ps.model.family.name} {'·'} {ps.sizeDesignation} {'·'} {ps.model.family.hiTypeCode}</p>
           </div>
-          <dl className="text-right text-[12px]">
+          <dl className="text-right text-xs">
             <Meta label="Project" value={activeProject?.name || dash} />
             <Meta label="Tag" value={config.tagNumber || dash} />
             <Meta label="Service" value={config.service || dash} />
@@ -156,13 +156,13 @@ export function LifeCyclePage() {
         </header>
 
         {price?.book?.is_sample && (
-          <p className="mt-3 border border-amber-400 bg-amber-50 text-amber-900 rounded px-3 py-2 text-[12px]">
+          <p className="mt-3 border border-warn-line bg-warn-soft text-warn rounded px-3 py-2 text-xs">
             Sample prices. The purchase price is generated for demonstration and is not a market price.
           </p>
         )}
 
         {!result ? (
-          <p className="mt-4 text-zinc-600">
+          <p className="mt-4 text-ink-muted">
             {curvesLoading ? 'Calculating...' : 'The duty flow is off this pump\'s curve, so the power at the duty point is not known. Check the hydraulic selection.'}
           </p>
         ) : (
@@ -198,24 +198,24 @@ export function LifeCyclePage() {
               <ul className="py-2 space-y-2">
                 {bars.map(b => (
                   <li key={b.label} className="grid grid-cols-[minmax(0,11rem)_1fr_auto] items-center gap-3">
-                    <span className="text-zinc-600">{b.label}</span>
-                    <span className="h-3 bg-zinc-100 rounded-sm overflow-hidden" aria-hidden="true">
+                    <span className="text-ink-muted">{b.label}</span>
+                    <span className="h-3 bg-ground rounded-sm overflow-hidden" aria-hidden="true">
                       <span className={`anim-grow block h-full ${b.color} print:[print-color-adjust:exact]`} style={{ width: `${((b.value ?? 0) / largest) * 100}%` }} />
                     </span>
                     <span className="font-medium text-right tabular-nums">{b.value === null ? 'Not priced' : cash(b.value)}</span>
                   </li>
                 ))}
               </ul>
-              <div className="flex justify-between gap-4 border-t-2 border-zinc-900 pt-2 text-[15px] font-semibold">
+              <div className="flex justify-between gap-4 border-t-2 border-ink pt-2 text-[15px] font-semibold">
                 <span>{result.purchase === null ? 'Life cycle cost without the purchase price' : partial ? 'Life cycle cost, incomplete' : 'Life cycle cost'}</span>
                 <span className="tabular-nums">{cash(result.total)}</span>
               </div>
-              <p className="mt-2 text-zinc-600">
+              <p className="mt-2 text-ink-muted">
                 Energy is {result.energySharePct.toFixed(0)} % of {result.purchase === null ? 'the costs shown' : 'the life cycle cost'}.
                 {result.purchase !== null && result.purchase > 0 && ` The energy cost is ${(result.energy / result.purchase).toFixed(1)} times the purchase price.`}
               </p>
               {(result.purchase === null || partial) && (
-                <p className="mt-1 text-zinc-600">
+                <p className="mt-1 text-ink-muted">
                   {!price?.book
                     ? 'There is no active price book, so the purchase price is left out.'
                     : partial
@@ -241,7 +241,7 @@ export function LifeCyclePage() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-4 break-inside-avoid">
-      <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-300 pb-1 mb-1">{title}</h2>
+      <h2 className="text-xs font-semibold text-ink-muted border-b border-line-strong pb-1 mb-1">{title}</h2>
       {children}
     </section>
   );
@@ -249,8 +249,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-4 py-[3px] border-b border-zinc-100">
-      <span className="text-zinc-600">{label}</span>
+    <div className="flex justify-between gap-4 py-[3px] border-b border-line">
+      <span className="text-ink-muted">{label}</span>
       <span className="text-right font-medium min-w-0 break-words">{value}</span>
     </div>
   );
@@ -260,8 +260,8 @@ function Meta({ label, value }: { label: string; value: string }) {
   const empty = !value || value === '—';
   return (
     <div className={`flex justify-end gap-2 ${empty ? 'print:hidden' : ''}`}>
-      <dt className="text-zinc-500">{label}</dt>
-      <dd className={empty ? 'text-zinc-400 italic' : 'font-medium break-words'}>{empty ? 'Not set' : value}</dd>
+      <dt className="text-ink-muted">{label}</dt>
+      <dd className={empty ? 'text-ink-muted italic' : 'font-medium break-words'}>{empty ? 'Not set' : value}</dd>
     </div>
   );
 }

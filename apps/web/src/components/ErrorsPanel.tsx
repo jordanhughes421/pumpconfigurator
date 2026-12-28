@@ -12,8 +12,8 @@ interface Problem {
 interface ProblemList { open: number; resolved: number; errors: Problem[] }
 interface AlertSettings { webhook: string | null; webhook_set: boolean; webhook_from_environment: boolean }
 
-const field = 'w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500';
-const quiet = 'px-2.5 py-1 bg-zinc-800 text-zinc-300 text-xs rounded hover:bg-zinc-700 disabled:opacity-50';
+const field = 'w-full px-3 py-2 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand';
+const quiet = 'px-2.5 py-1 bg-tone text-ink-soft text-xs rounded hover:bg-tone-strong disabled:opacity-50';
 const when = (d: string) => new Date(d).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const message = (err: unknown) => (err instanceof Error && err.message ? err.message : 'That did not work. Try again.');
 
@@ -64,14 +64,14 @@ function AlertAddress() {
 
   return (
     <div className="mt-5">
-      <h4 className="text-xs font-medium text-zinc-300">Alerts</h4>
-      <p className="text-xs text-zinc-500 mt-0.5">
+      <h4 className="text-xs font-medium text-ink-soft">Alerts</h4>
+      <p className="text-xs text-ink-muted mt-0.5">
         A message is sent the first time a problem happens and when a resolved one comes back, at most once an hour per problem.
         Paste an incoming webhook address from Slack, Microsoft Teams or Discord.
       </p>
       {settings?.webhook_set && (
-        <p className="text-xs text-zinc-400 mt-2 flex flex-wrap items-center gap-2">
-          <span>Alerts go to <span className="font-mono text-zinc-300">{settings.webhook}</span>{settings.webhook_from_environment ? ' (set on the server)' : ''}</span>
+        <p className="text-xs text-ink-muted mt-2 flex flex-wrap items-center gap-2">
+          <span>Alerts go to <span className="tabular-nums text-ink-soft">{settings.webhook}</span>{settings.webhook_from_environment ? ' (set on the server)' : ''}</span>
           <button type="button" disabled={busy} className={quiet}
             onClick={() => run(async () => { await apiPost('/api/errors/settings/test', {}); return 'Test alert sent. Check the channel.'; })}>
             Send a test alert
@@ -80,13 +80,13 @@ function AlertAddress() {
         </p>
       )}
       <form onSubmit={save} className="mt-2 flex flex-wrap gap-2 items-end">
-        <label className="block text-xs text-zinc-400 flex-1 min-w-[16rem]">{settings?.webhook_set ? 'New alert address' : 'Alert address'}
+        <label className="block text-xs text-ink-muted flex-1 min-w-[16rem]">{settings?.webhook_set ? 'New alert address' : 'Alert address'}
           <input required type="url" maxLength={500} placeholder="https://hooks.slack.com/services/..." autoComplete="off"
             value={url} onChange={e => setUrl(e.target.value)} className={`${field} mt-1`} />
         </label>
-        <button type="submit" disabled={busy || !url.trim()} className="px-3 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 disabled:opacity-50">Save address</button>
+        <button type="submit" disabled={busy || !url.trim()} className="px-3 py-2 bg-brand text-white text-sm rounded hover:bg-brand-dark disabled:opacity-50">Save address</button>
       </form>
-      {note && <p className={`text-xs mt-2 ${note.ok ? 'text-emerald-400' : 'text-amber-400'}`} role={note.ok ? 'status' : 'alert'}>{note.text}</p>}
+      {note && <p className={`text-xs mt-2 ${note.ok ? 'text-ok' : 'text-warn'}`} role={note.ok ? 'status' : 'alert'}>{note.text}</p>}
     </div>
   );
 }
@@ -116,10 +116,10 @@ function List() {
   return (
     <>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Problems to show" className="flex rounded border border-zinc-700 overflow-hidden text-xs">
+        <div role="group" aria-label="Problems to show" className="flex rounded border border-line-strong overflow-hidden text-xs">
           {(['open', 'resolved'] as const).map(v => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
-              className={`px-2.5 py-1 ${view === v ? 'bg-zinc-700 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}>
+              className={`px-2.5 py-1 ${view === v ? 'bg-tone-strong text-ink' : 'text-ink-muted hover:text-ink-soft'}`}>
               {v === 'open' ? 'Open' : 'Resolved'}{data ? ` (${v === 'open' ? data.open : data.resolved})` : ''}
             </button>
           ))}
@@ -127,21 +127,21 @@ function List() {
         <button type="button" onClick={load} className={quiet}>Refresh</button>
         {view === 'open' && !!data?.open && data.open > 1 && <button type="button" onClick={resolveAll} className={quiet}>Mark all resolved</button>}
       </div>
-      {error && <p className="text-xs text-amber-400 mt-2" role="alert">{error}</p>}
-      {data === null && !error && <p className="text-xs text-zinc-500 mt-3">Loading...</p>}
+      {error && <p className="text-xs text-warn mt-2" role="alert">{error}</p>}
+      {data === null && !error && <p className="text-xs text-ink-muted mt-3">Loading...</p>}
       {data && data.errors.length === 0 && (
-        <p className="text-xs text-zinc-500 mt-3">
+        <p className="text-xs text-ink-muted mt-3">
           {view === 'open' ? 'No open problems. Errors in the app or on the server show up here as they happen.' : 'Nothing has been marked resolved yet.'}
         </p>
       )}
       {data && data.errors.length > 0 && (
-        <ul aria-label={view === 'open' ? 'Open problems' : 'Resolved problems'} className="mt-3 divide-y divide-zinc-800 rounded-lg border border-zinc-800">
+        <ul aria-label={view === 'open' ? 'Open problems' : 'Resolved problems'} className="mt-3 divide-y divide-line rounded-lg border border-line">
           {data.errors.map(p => (
             <li key={p.id} className="p-3">
               <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm text-zinc-200 break-words">{p.message.length > 300 ? `${p.message.slice(0, 300)}...` : p.message}</p>
-                  <p className="text-xs text-zinc-500 mt-0.5">
+                  <p className="text-sm text-ink-soft break-words">{p.message.length > 300 ? `${p.message.slice(0, 300)}...` : p.message}</p>
+                  <p className="text-xs text-ink-muted mt-0.5">
                     {p.source === 'api' ? 'Server' : 'Web app'}{p.location ? ` · ${p.location}` : ''} · {p.count === 1 ? 'once' : `${p.count} times`} · last {when(p.last_seen_at)}
                     {p.count > 1 ? ` · first ${when(p.first_seen_at)}` : ''}
                   </p>
@@ -150,14 +150,14 @@ function List() {
                   {p.resolved_at ? 'Reopen' : 'Mark resolved'}
                 </button>
               </div>
-              <details className="mt-1.5 text-xs text-zinc-500">
-                <summary className="cursor-pointer hover:text-zinc-300">Details</summary>
+              <details className="mt-1.5 text-xs text-ink-muted">
+                <summary className="cursor-pointer hover:text-ink-soft">Details</summary>
                 <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-                  {p.user_name && <><dt>Last seen by</dt><dd className="text-zinc-400">{p.user_name}</dd></>}
-                  {p.release && <><dt>Version</dt><dd className="font-mono text-zinc-400">{p.release.slice(0, 7)}</dd></>}
-                  {p.user_agent && <><dt>Browser</dt><dd className="text-zinc-400 break-words">{p.user_agent}</dd></>}
+                  {p.user_name && <><dt>Last seen by</dt><dd className="text-ink-muted">{p.user_name}</dd></>}
+                  {p.release && <><dt>Version</dt><dd className="tabular-nums text-ink-muted">{p.release.slice(0, 7)}</dd></>}
+                  {p.user_agent && <><dt>Browser</dt><dd className="text-ink-muted break-words">{p.user_agent}</dd></>}
                 </dl>
-                {p.stack && <pre className="mt-1.5 p-2 rounded bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-400 overflow-x-auto max-h-64">{p.stack}</pre>}
+                {p.stack && <pre className="mt-1.5 p-2 rounded bg-ground border border-line text-xs text-ink-muted overflow-x-auto max-h-64">{p.stack}</pre>}
               </details>
             </li>
           ))}
@@ -174,9 +174,9 @@ export function ErrorsPanel() {
   const focus = (location.state as { section?: string } | null)?.section === 'problems' || location.hash === '#problems';
   if (!sees) return null;
   return (
-    <section id="problems" ref={el => { if (el && focus) el.scrollIntoView({ block: 'start' }); }} className="mt-8 border-t border-zinc-800 pt-6">
-      <h3 className="text-sm font-medium text-zinc-200">Problems on the live site</h3>
-      <p className="text-xs text-zinc-500 mt-0.5">
+    <section id="problems" ref={el => { if (el && focus) el.scrollIntoView({ block: 'start' }); }} className="mt-8 border-t border-line pt-6">
+      <h3 className="text-sm font-medium text-ink-soft">Problems on the live site</h3>
+      <p className="text-xs text-ink-muted mt-0.5">
         Errors in the web app and on the server are recorded here. The same error in the same place is one line with a count.
         Mark a problem resolved once it is fixed; if it happens again it comes back.
       </p>

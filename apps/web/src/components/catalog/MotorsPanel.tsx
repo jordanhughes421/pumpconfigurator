@@ -40,19 +40,19 @@ export function MotorsPanel() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-zinc-400">{count(filtered.length, 'motor')}</p>
+          <p className="text-sm text-ink-muted">{count(filtered.length, 'motor')}</p>
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search motors..."
-            className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 w-full sm:w-64"
+            className="px-3 py-1.5 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand w-full sm:w-64"
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link to="/catalog?tab=import" state={{ importKind: 'motors' }} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:text-white">
+          <Link to="/catalog?tab=import" state={{ importKind: 'motors' }} className="px-3 py-1.5 bg-tone text-ink-soft text-sm rounded hover:text-ink">
             Import from Excel
           </Link>
-          <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">
+          <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-brand text-white text-sm rounded hover:bg-brand-dark">
             New motor
           </button>
         </div>
@@ -79,32 +79,32 @@ export function MotorsPanel() {
                 onCancel={() => setEditingId(null)}
               />
             ) : (
-              <div key={m.id} className="border border-zinc-800 rounded-lg bg-zinc-900 p-3">
+              <div key={m.id} className="border border-line rounded-lg bg-white p-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="font-mono text-sm text-zinc-100 break-all">{m.modelNumber || '-'}</div>
-                    <div className="text-xs text-zinc-500">{m.manufacturer || '-'}</div>
+                    <div className="tabular-nums text-sm text-ink break-all">{m.modelNumber || '-'}</div>
+                    <div className="text-xs text-ink-muted">{m.manufacturer || '-'}</div>
                   </div>
-                  <div className="shrink-0 text-right text-sm text-zinc-200">
+                  <div className="shrink-0 text-right text-sm text-ink-soft">
                     {motorPower(m, u)}
-                    {m.powerHp ? <div className="text-xs text-zinc-500">{Number(m.powerHp)} HP</div> : null}
+                    {m.powerHp ? <div className="text-xs text-ink-muted">{Number(m.powerHp)} HP</div> : null}
                   </div>
                 </div>
-                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
+                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
                   <span>{m.speedRpm} RPM</span>
                   {m.voltage && <span>{m.voltage}</span>}
-                  {m.frame && <span><span className="text-zinc-600">Frame</span> {m.frame}</span>}
+                  {m.frame && <span><span className="text-ink-muted">Frame</span> {m.frame}</span>}
                   {m.enclosure && <span>{m.enclosure}</span>}
                 </div>
                 <div className="mt-2.5 flex items-center gap-2">
                   <div className="flex gap-1 mr-auto">
-                    {m.ulListed && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">UL</span>}
-                    {m.fmApproved && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">FM</span>}
-                    {m.isInverterDuty && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">VFD</span>}
-                    {m.domesticManufactured && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">DOM</span>}
+                    {m.ulListed && <span className="px-1 py-0.5 text-xs bg-tone text-ink-muted rounded">UL</span>}
+                    {m.fmApproved && <span className="px-1 py-0.5 text-xs bg-tone text-ink-muted rounded">FM</span>}
+                    {m.isInverterDuty && <span className="px-1 py-0.5 text-xs bg-tone text-ink-muted rounded">VFD</span>}
+                    {m.domesticManufactured && <span className="px-1 py-0.5 text-xs bg-tone text-ink-muted rounded">DOM</span>}
                   </div>
-                  <button onClick={() => setEditingId(m.id)} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-zinc-300">Edit</button>
-                  <button onClick={async () => { if (await confirmDialog('Delete this motor?')) await deleteMotor(m.id); }} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-red-400">Delete</button>
+                  <button onClick={() => setEditingId(m.id)} className="px-2.5 py-1.5 text-xs bg-tone rounded text-ink-soft">Edit</button>
+                  <button onClick={async () => { if (await confirmDialog('Delete this motor?')) await deleteMotor(m.id); }} className="px-2.5 py-1.5 text-xs bg-tone rounded text-bad">Delete</button>
                 </div>
               </div>
             )
@@ -113,7 +113,7 @@ export function MotorsPanel() {
         <div className="hidden md:block overflow-x-auto">
           <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
             <thead>
-              <tr className="text-left text-xs text-zinc-500 border-b border-zinc-800">
+              <tr className="text-left text-xs text-ink-muted border-b border-line">
                 <th className="pb-2 pr-4">Manufacturer</th>
                 <th className="pb-2 pr-4">Model</th>
                 <th className="pb-2 pr-4">Power</th>
@@ -142,28 +142,28 @@ export function MotorsPanel() {
                     </td>
                   </tr>
                 ) : (
-                  <tr key={m.id} className="border-b border-zinc-800/50 hover:bg-zinc-800/30">
-                    <td className="py-2 pr-4 text-zinc-300">{m.manufacturer || '-'}</td>
-                    <td className="py-2 pr-4 font-mono text-zinc-100">{m.modelNumber || '-'}</td>
-                    <td className="py-2 pr-4 text-zinc-300">{motorPower(m, u)}</td>
-                    <td className="py-2 pr-4 text-zinc-400">{m.speedRpm} RPM</td>
-                    <td className="py-2 pr-4 text-zinc-400">{m.voltage}</td>
-                    <td className="py-2 pr-4 text-zinc-400">{m.frame}</td>
-                    <td className="py-2 pr-4 text-zinc-400">{m.enclosure}</td>
-                    <td className="py-2 pr-4 text-zinc-400">{[m.efficiencyClass, m.fullLoadEfficiency != null ? `${Number(m.fullLoadEfficiency)}%` : null].filter(Boolean).join(', ') || '-'}</td>
-                    <td className="py-2 pr-4 text-zinc-400">{m.fullLoadAmps != null ? `${Number(m.fullLoadAmps)} A` : '-'}</td>
+                  <tr key={m.id} className="border-b border-line hover:bg-tone/30">
+                    <td className="py-2 pr-4 text-ink-soft">{m.manufacturer || '-'}</td>
+                    <td className="py-2 pr-4 tabular-nums text-ink">{m.modelNumber || '-'}</td>
+                    <td className="py-2 pr-4 text-ink-soft">{motorPower(m, u)}</td>
+                    <td className="py-2 pr-4 text-ink-muted">{m.speedRpm} RPM</td>
+                    <td className="py-2 pr-4 text-ink-muted">{m.voltage}</td>
+                    <td className="py-2 pr-4 text-ink-muted">{m.frame}</td>
+                    <td className="py-2 pr-4 text-ink-muted">{m.enclosure}</td>
+                    <td className="py-2 pr-4 text-ink-muted">{[m.efficiencyClass, m.fullLoadEfficiency != null ? `${Number(m.fullLoadEfficiency)}%` : null].filter(Boolean).join(', ') || '-'}</td>
+                    <td className="py-2 pr-4 text-ink-muted">{m.fullLoadAmps != null ? `${Number(m.fullLoadAmps)} A` : '-'}</td>
                     <td className="py-2 pr-4">
                       <div className="flex gap-1">
-                        {m.ulListed && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">UL</span>}
-                        {m.fmApproved && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">FM</span>}
-                        {m.isInverterDuty && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">VFD</span>}
-                        {m.domesticManufactured && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">DOM</span>}
+                        {m.ulListed && <span className="px-1 py-0.5 text-xs bg-tone text-ink-muted rounded">UL</span>}
+                        {m.fmApproved && <span className="px-1 py-0.5 text-xs bg-tone text-ink-muted rounded">FM</span>}
+                        {m.isInverterDuty && <span className="px-1 py-0.5 text-xs bg-tone text-ink-muted rounded">VFD</span>}
+                        {m.domesticManufactured && <span className="px-1 py-0.5 text-xs bg-tone text-ink-muted rounded">DOM</span>}
                       </div>
                     </td>
                     <td className="py-2 text-right">
                       <div className="flex gap-2 justify-end">
-                        <button onClick={() => setEditingId(m.id)} className="px-2 py-1 text-xs text-zinc-400 hover:text-zinc-200 bg-zinc-800 rounded">Edit</button>
-                        <button onClick={async () => { if (await confirmDialog('Delete this motor?')) await deleteMotor(m.id); }} className="px-2 py-1 text-xs text-red-400 hover:text-red-300 bg-zinc-800 rounded">Delete</button>
+                        <button onClick={() => setEditingId(m.id)} className="px-2 py-1 text-xs text-ink-muted hover:text-ink-soft bg-tone rounded">Edit</button>
+                        <button onClick={async () => { if (await confirmDialog('Delete this motor?')) await deleteMotor(m.id); }} className="px-2 py-1 text-xs text-bad hover:text-bad bg-tone rounded">Delete</button>
                       </div>
                     </td>
                   </tr>
@@ -229,8 +229,8 @@ function MotorForm({ initial, onSave, onCancel }: { initial?: CatalogMotor; onSa
   };
 
   return (
-    <div data-guard className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 space-y-3">
-      <h4 className="text-sm font-medium text-zinc-300">{initial ? 'Edit' : 'New'} Motor</h4>
+    <div data-guard className="mb-4 p-4 border border-line-strong rounded-lg bg-white space-y-3">
+      <h4 className="text-sm font-medium text-ink-soft">{initial ? 'Edit' : 'New'} Motor</h4>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Input label="Manufacturer" value={manufacturer} onChange={setManufacturer} autoFocus />
         <Input label="Model number" value={modelNumber} onChange={setModelNumber} />
@@ -249,28 +249,28 @@ function MotorForm({ initial, onSave, onCancel }: { initial?: CatalogMotor; onSa
         <Input label="Hazardous class" value={hazardousClass} onChange={setHazardousClass} placeholder="e.g. Class I Div 1" />
       </div>
       <div className="flex flex-wrap items-center gap-4">
-        <label className="flex items-center gap-2 text-xs text-zinc-400">
-          <input type="checkbox" checked={isInverterDuty} onChange={e => setIsInverterDuty(e.target.checked)} className="rounded bg-zinc-800 border-zinc-700" />
+        <label className="flex items-center gap-2 text-xs text-ink-muted">
+          <input type="checkbox" checked={isInverterDuty} onChange={e => setIsInverterDuty(e.target.checked)} className="rounded bg-white border-line-strong" />
           Inverter duty (VFD)
         </label>
-        <label className="flex items-center gap-2 text-xs text-zinc-400">
-          <input type="checkbox" checked={ulListed} onChange={e => setUlListed(e.target.checked)} className="rounded bg-zinc-800 border-zinc-700" />
+        <label className="flex items-center gap-2 text-xs text-ink-muted">
+          <input type="checkbox" checked={ulListed} onChange={e => setUlListed(e.target.checked)} className="rounded bg-white border-line-strong" />
           UL Listed
         </label>
-        <label className="flex items-center gap-2 text-xs text-zinc-400">
-          <input type="checkbox" checked={fmApproved} onChange={e => setFmApproved(e.target.checked)} className="rounded bg-zinc-800 border-zinc-700" />
+        <label className="flex items-center gap-2 text-xs text-ink-muted">
+          <input type="checkbox" checked={fmApproved} onChange={e => setFmApproved(e.target.checked)} className="rounded bg-white border-line-strong" />
           FM Approved
         </label>
-        <label className="flex items-center gap-2 text-xs text-zinc-400">
-          <input type="checkbox" checked={domesticManufactured} onChange={e => setDomesticManufactured(e.target.checked)} className="rounded bg-zinc-800 border-zinc-700" />
+        <label className="flex items-center gap-2 text-xs text-ink-muted">
+          <input type="checkbox" checked={domesticManufactured} onChange={e => setDomesticManufactured(e.target.checked)} className="rounded bg-white border-line-strong" />
           Domestic manufactured
         </label>
       </div>
       <div className="flex gap-2">
-        <button onClick={handleSubmit} disabled={saving} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 disabled:opacity-50">
+        <button onClick={handleSubmit} disabled={saving} className="px-3 py-1.5 bg-brand text-white text-sm rounded hover:bg-brand-dark disabled:opacity-50">
           {saving ? 'Saving...' : 'Save'}
         </button>
-        <button onClick={onCancel} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:bg-zinc-700">Cancel</button>
+        <button onClick={onCancel} className="px-3 py-1.5 bg-tone text-ink-soft text-sm rounded hover:bg-tone-strong">Cancel</button>
       </div>
     </div>
   );

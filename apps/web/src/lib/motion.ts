@@ -52,7 +52,7 @@ export function useFlash<T extends HTMLElement>(value: unknown): RefObject<T> {
   useEffect(() => {
     if (last.current === value) return;
     last.current = value;
-    if (!reducedMotion()) ref.current?.animate([{ backgroundColor: 'rgba(59,130,246,.35)' }, { backgroundColor: 'transparent' }], { duration: 900, easing: 'ease-out' });
+    if (!reducedMotion()) ref.current?.animate([{ backgroundColor: 'rgb(243,195,44,.5)' }, { backgroundColor: 'transparent' }], { duration: 900, easing: 'ease-out' });
   }, [value]);
   return ref;
 }

@@ -188,47 +188,47 @@ export function CorrelationsPage() {
     <div className="space-y-6">
       <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, { label: 'Correlations' }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold text-zinc-100">Correlation Analysis</h1>
+        <h1 className="text-xl font-semibold text-ink">Correlation Analysis</h1>
       </div>
 
       {/* Controls */}
       <div className="flex gap-4 items-end flex-wrap">
         <div>
-          <label className="block text-xs text-zinc-400 mb-1">Feature (X-axis)</label>
+          <label className="block text-xs text-ink-muted mb-1">Feature (X-axis)</label>
           <select
             value={feature}
             onChange={e => setFeature(e.target.value)}
-            className="bg-zinc-800 text-zinc-200 text-sm rounded px-3 py-2 border border-zinc-700 focus:border-blue-500 focus:outline-none"
+            className="bg-white text-ink-soft text-sm rounded px-3 py-2 border border-line-strong focus:border-brand focus:outline-none"
           >
             {FEATURES.map(f => <option key={f.value} value={f.value}>{fieldLabel(f, f.value, u)}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-xs text-zinc-400 mb-1">Target (Y-axis)</label>
+          <label className="block text-xs text-ink-muted mb-1">Target (Y-axis)</label>
           <select
             value={target}
             onChange={e => setTarget(e.target.value)}
-            className="bg-zinc-800 text-zinc-200 text-sm rounded px-3 py-2 border border-zinc-700 focus:border-blue-500 focus:outline-none"
+            className="bg-white text-ink-soft text-sm rounded px-3 py-2 border border-line-strong focus:border-brand focus:outline-none"
           >
             {TARGETS.map(t => <option key={t.value} value={t.value}>{fieldLabel(t, t.value, u)}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-xs text-zinc-400 mb-1">Filter by Model</label>
+          <label className="block text-xs text-ink-muted mb-1">Filter by Model</label>
           <select
             value={modelId}
             onChange={e => setModelId(e.target.value)}
-            className="bg-zinc-800 text-zinc-200 text-sm rounded px-3 py-2 border border-zinc-700 focus:border-blue-500 focus:outline-none"
+            className="bg-white text-ink-soft text-sm rounded px-3 py-2 border border-line-strong focus:border-brand focus:outline-none"
           >
             <option value="">All Models</option>
             {modelSummaries.map(m => <option key={m.id} value={m.id}>{m.modelCode}</option>)}
           </select>
         </div>
-        {loading && <span className="text-xs text-zinc-500">Loading...</span>}
+        {loading && <span className="text-xs text-ink-muted">Loading...</span>}
       </div>
 
       {/* Chart */}
-      <div ref={containerRef} className="border border-zinc-800 rounded-lg bg-zinc-900 p-2">
+      <div ref={containerRef} className="border border-line rounded-lg bg-white p-2">
         <svg ref={svgRef} />
       </div>
 
@@ -244,12 +244,12 @@ export function CorrelationsPage() {
 
       {/* Data table */}
       {correlation && correlation.points.length > 0 && (
-        <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-          <h3 className="text-sm font-medium text-zinc-300 mb-3">Data Points</h3>
+        <div className="p-4 border border-line rounded-lg bg-white">
+          <h3 className="text-sm font-medium text-ink-soft mb-3">Data Points</h3>
           <div className="overflow-x-auto">
             <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
               <thead>
-                <tr className="text-xs text-zinc-400 border-b border-zinc-800">
+                <tr className="text-xs text-ink-muted border-b border-line">
                   <th className="text-left py-2 pr-4">#</th>
                   <th className="text-left py-2 pr-4">{fieldLabel(FEATURES.find(f => f.value === feature), feature, u)}</th>
                   <th className="text-left py-2">{fieldLabel(TARGETS.find(t => t.value === target), target, u)}</th>
@@ -257,8 +257,8 @@ export function CorrelationsPage() {
               </thead>
               <tbody>
                 {correlation.points.map((p, i) => (
-                  <tr key={p.id} className="border-b border-zinc-800/50 text-zinc-300 font-mono">
-                    <td className="py-1.5 pr-4 text-zinc-500">{i + 1}</td>
+                  <tr key={p.id} className="border-b border-line text-ink-soft tabular-nums">
+                    <td className="py-1.5 pr-4 text-ink-muted">{i + 1}</td>
                     <td className="py-1.5 pr-4">{Number(Number(p.x).toPrecision(5))}</td>
                     <td className="py-1.5">{Number(Number(p.y).toPrecision(5))}</td>
                   </tr>
@@ -274,9 +274,9 @@ export function CorrelationsPage() {
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="p-3 border border-zinc-800 rounded-lg bg-zinc-900 text-center">
-      <div className="text-lg font-mono text-zinc-100">{value}</div>
-      <div className="text-xs text-zinc-400 mt-1">{label}</div>
+    <div className="p-3 border border-line rounded-lg bg-white text-center">
+      <div className="text-lg tabular-nums text-ink">{value}</div>
+      <div className="text-xs text-ink-muted mt-1">{label}</div>
     </div>
   );
 }

@@ -134,7 +134,7 @@ export function CompareChart({ candidates, dutyFlow, dutyHead }: {
         role="img"
         aria-label={`Head and efficiency curves for ${candidates.map(c => c.model_code).join(', ')} with the duty point marked.`}
       />
-      <p className="mt-1 text-[11px] text-zinc-500">
+      <p className="mt-1 text-xs text-ink-muted">
         Solid lines are head, dashed lines are efficiency, each at the impeller trim proposed for the duty. The red cross is the duty point.
         {missing.length > 0 && ` No curve on file for ${missing.map(c => c.model_code).join(', ')}.`}
       </p>

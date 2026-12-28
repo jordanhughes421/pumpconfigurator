@@ -100,11 +100,11 @@ function SelectionForm() {
           setConstraints({ [key]: isNaN(v) ? undefined : v });
           setSpeedError('');
         }}
-        className={`w-full pl-3 pr-12 py-2 bg-zinc-800 border rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
-          speedError ? 'border-red-600' : 'border-zinc-700'
+        className={`w-full pl-3 pr-12 py-2 bg-white border rounded text-sm tabular-nums text-ink focus:outline-none focus:border-brand [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+          speedError ? 'border-bad-line' : 'border-line-strong'
         }`}
       />
-      <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">rpm</span>
+      <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-ink-muted">rpm</span>
     </div>
   );
   useEffect(() => { setCompare([]); }, [candidates]);
@@ -189,7 +189,7 @@ function SelectionForm() {
     const shown = typed[key] ?? (metric === undefined ? '' : q ? String(Number(u.to(metric, q).toPrecision(4))) : String(metric));
     return (
     <div>
-      <label htmlFor={`duty-${key}`} className="text-xs text-zinc-400 block mb-1">{label}</label>
+      <label htmlFor={`duty-${key}`} className="text-xs text-ink-muted block mb-1">{label}</label>
       <div className="relative">
         <input
           id={`duty-${key}`}
@@ -206,15 +206,15 @@ function SelectionForm() {
             if (fieldErrors[key]) setFieldErrors({ ...fieldErrors, [key]: undefined });
           }}
           aria-invalid={!!fieldErrors[key]}
-          className={`w-full pl-3 ${unit ? 'pr-14' : 'pr-3'} bg-zinc-800 border rounded font-mono text-zinc-100 focus:outline-none focus:border-blue-500 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+          className={`w-full pl-3 ${unit ? 'pr-14' : 'pr-3'} bg-white border rounded tabular-nums text-ink focus:outline-none focus:border-brand [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
             big ? 'py-2.5 text-lg' : 'py-2 text-sm'
-          } ${fieldErrors[key] ? 'border-red-600' : 'border-zinc-700'}`}
+          } ${fieldErrors[key] ? 'border-bad-line' : 'border-line-strong'}`}
         />
         {unit && (
-          <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">{unit}</span>
+          <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-ink-muted">{unit}</span>
         )}
       </div>
-      {fieldErrors[key] && <p className="mt-1 text-[11px] text-red-400">{fieldErrors[key]}</p>}
+      {fieldErrors[key] && <p className="mt-1 text-xs text-bad">{fieldErrors[key]}</p>}
     </div>
     );
   };
@@ -293,19 +293,19 @@ function SelectionForm() {
         {/* Duty point form */}
         <div className="lg:sticky lg:top-4">
           {collapsed && searchedDuty && (
-            <div className="lg:hidden flex items-center justify-between gap-3 p-3 border border-zinc-800 rounded-lg bg-zinc-900">
+            <div className="lg:hidden flex items-center justify-between gap-3 p-3 border border-line rounded-lg bg-white">
               <div className="min-w-0">
-                <div className="font-mono text-zinc-100">
+                <div className="tabular-nums text-ink">
                   {u.fmt(Number(searchedDuty.flow_m3h), 'flow')} at {u.fmt(Number(searchedDuty.head_m), 'head')}
                 </div>
-                <div className="text-xs text-zinc-400 mt-0.5">
+                <div className="text-xs text-ink-muted mt-0.5">
                   NPSH available {u.fmt(Number(searchedDuty.npsha_m), 'head')} {'\u00B7'} {searchLimits(searchedConstraints)}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setFormOpen(true)}
-                className="shrink-0 px-3 py-2 text-sm rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800"
+                className="shrink-0 px-3 py-2 text-sm rounded border border-line-strong text-ink-soft hover:bg-tone"
               >
                 Change
               </button>
@@ -316,9 +316,9 @@ function SelectionForm() {
             onSubmit={e => { e.preventDefault(); handleSearch(); }}
             className={`space-y-3 ${collapsed ? 'hidden lg:block' : ''}`}
           >
-            <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-              <h2 className="text-sm font-medium text-zinc-200">Duty point</h2>
-              <p className="text-xs text-zinc-500 mt-0.5 mb-3">What the pump has to deliver.</p>
+            <div className="p-4 border border-line rounded-lg bg-white">
+              <h2 className="text-sm font-medium text-ink-soft">Duty point</h2>
+              <p className="text-xs text-ink-muted mt-0.5 mb-3">What the pump has to deliver.</p>
               <div className="grid grid-cols-2 gap-3">
                 {numField('Flow', 'flow_m3h', { q: 'flow' }, true)}
                 {numField('Head', 'head_m', { q: 'head' }, true)}
@@ -328,16 +328,16 @@ function SelectionForm() {
               </div>
               <div className="mt-4">
                 <div className="flex items-baseline justify-between gap-2 mb-1.5">
-                  <span id="duty-types-label" className="text-xs text-zinc-400">Pump type</span>
-                  <span className="text-[11px] text-zinc-500">
+                  <span id="duty-types-label" className="text-xs text-ink-muted">Pump type</span>
+                  <span className="text-xs text-ink-muted">
                     {chosenTypes.length === 0 ? 'Any type' : chosenTypes.length <= 3 ? chosenTypes.join(', ') : `${chosenTypes.length} chosen`}
                     {sales && (
-                      <button type="button" aria-expanded={showTypes} aria-controls="duty-types" onClick={() => setTypesOpen(!showTypes)} className="ml-2 text-blue-400 hover:text-blue-300">
+                      <button type="button" aria-expanded={showTypes} aria-controls="duty-types" onClick={() => setTypesOpen(!showTypes)} className="ml-2 text-brand hover:text-brand-dark">
                         {showTypes ? 'Hide' : 'Choose'}
                       </button>
                     )}
                     {chosenTypes.length > 0 && (
-                      <button type="button" onClick={() => setConstraints({ hi_type_codes: [] })} className="ml-2 text-zinc-300 hover:text-zinc-100 underline underline-offset-2">
+                      <button type="button" onClick={() => setConstraints({ hi_type_codes: [] })} className="ml-2 text-ink-soft hover:text-ink underline underline-offset-2">
                         Clear
                       </button>
                     )}
@@ -354,7 +354,7 @@ function SelectionForm() {
                           onClick={() => setConstraints({
                             hi_type_codes: allOn ? chosenTypes.filter(c => !g.codes.includes(c)) : [...new Set([...chosenTypes, ...g.codes])],
                           })}
-                          className={`text-[11px] mb-1 hover:text-zinc-100 ${allOn ? 'text-blue-300' : 'text-zinc-500'}`}
+                          className={`text-xs mb-1 hover:text-ink ${allOn ? 'text-brand' : 'text-ink-muted'}`}
                           title={allOn ? `Remove every ${g.name.toLowerCase()} type` : `Choose every ${g.name.toLowerCase()} type`}
                         >
                           {g.name}
@@ -368,8 +368,8 @@ function SelectionForm() {
                                 type="button"
                                 aria-pressed={on}
                                 onClick={() => setConstraints({ hi_type_codes: on ? chosenTypes.filter(c => c !== code) : [...chosenTypes, code] })}
-                                className={`py-1.5 ${g.name === 'Custom' ? 'px-2' : ''} rounded border font-mono text-xs focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 ${
-                                  on ? 'border-blue-500 bg-blue-600 text-white' : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:border-zinc-500'
+                                className={`py-1.5 ${g.name === 'Custom' ? 'px-2' : ''} rounded border tabular-nums text-xs focus:outline-none focus-visible:ring-1 focus-visible:ring-brand ${
+                                  on ? 'border-brand bg-brand text-white' : 'border-line-strong bg-tone text-ink-soft hover:border-ink-muted'
                                 }`}
                               >
                                 {code}
@@ -384,8 +384,8 @@ function SelectionForm() {
               </div>
               <div className="mt-4">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <label htmlFor={constraints.vfd ? 'duty-speed-min' : 'duty-speed'} className="text-xs text-zinc-400">Speed</label>
-                  <label className="flex items-center gap-1.5 text-xs text-zinc-300">
+                  <label htmlFor={constraints.vfd ? 'duty-speed-min' : 'duty-speed'} className="text-xs text-ink-muted">Speed</label>
+                  <label className="flex items-center gap-1.5 text-xs text-ink-soft">
                     <input
                       type="checkbox"
                       checked={constraints.vfd || false}
@@ -396,7 +396,7 @@ function SelectionForm() {
                           : { vfd: false });
                         setSpeedError('');
                       }}
-                      className="rounded border-zinc-600 bg-zinc-800"
+                      className="rounded border-line-strong bg-white"
                     />
                     Variable speed drive (VFD)
                   </label>
@@ -404,7 +404,7 @@ function SelectionForm() {
                 {constraints.vfd ? (
                   <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                     {rpmField('duty-speed-min', 'Lowest speed (rpm)', 'speed_min_rpm')}
-                    <span className="text-xs text-zinc-500">to</span>
+                    <span className="text-xs text-ink-muted">to</span>
                     {rpmField('duty-speed-max', 'Highest speed (rpm)', 'speed_max_rpm')}
                   </div>
                 ) : (
@@ -416,7 +416,7 @@ function SelectionForm() {
                         setSpeedOther(e.target.value === 'other');
                         if (e.target.value !== 'other') setConstraints({ driver_speed_rpm: e.target.value ? Number(e.target.value) : undefined });
                       }}
-                      className={`${speedOther ? '' : 'col-span-2'} w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500`}
+                      className={`${speedOther ? '' : 'col-span-2'} w-full px-3 py-2 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand`}
                     >
                       <option value="">Any speed</option>
                       <optgroup label="60 Hz">
@@ -430,8 +430,8 @@ function SelectionForm() {
                     {speedOther && rpmField('duty-speed-other', 'Speed (rpm)', 'driver_speed_rpm')}
                   </div>
                 )}
-                {speedError && <p className="mt-1 text-[11px] text-red-400">{speedError}</p>}
-                <p className="mt-1.5 text-[11px] text-zinc-500">
+                {speedError && <p className="mt-1 text-xs text-bad">{speedError}</p>}
+                <p className="mt-1.5 text-xs text-ink-muted">
                   {constraints.vfd
                     ? 'Each pump is run at the speed in this range that meets the duty, never above its catalog speed.'
                     : constraints.driver_speed_rpm
@@ -440,14 +440,14 @@ function SelectionForm() {
                 </p>
               </div>
               {(activeProject?.certifications?.length ?? 0) > 0 && (
-                <p className="mt-3 text-xs text-zinc-500">
+                <p className="mt-3 text-xs text-ink-muted">
                   Each result says whether it can meet the project's certifications:{' '}
-                  <Link to={`/projects/${projectId}`} className="text-zinc-300 hover:text-zinc-100">{activeProject!.certifications.join(', ')}</Link>
+                  <Link to={`/projects/${projectId}`} className="text-ink-soft hover:text-ink">{activeProject!.certifications.join(', ')}</Link>
                 </p>
               )}
             </div>
 
-            <div className="border border-zinc-800 rounded-lg bg-zinc-900">
+            <div className="border border-line rounded-lg bg-white">
               <button
                 type="button"
                 aria-expanded={liquidOpen}
@@ -456,32 +456,32 @@ function SelectionForm() {
                 className="w-full flex items-center justify-between gap-3 p-4 text-left"
               >
                 <span className="min-w-0">
-                  <span className="block text-sm font-medium text-zinc-200">Liquid</span>
-                  {!liquidOpen && <span className="block text-xs text-zinc-500 mt-0.5 truncate">{liquidSummary}</span>}
+                  <span className="block text-sm font-medium text-ink-soft">Liquid</span>
+                  {!liquidOpen && <span className="block text-xs text-ink-muted mt-0.5 truncate">{liquidSummary}</span>}
                 </span>
-                <span aria-hidden="true" className="text-zinc-500 text-xs">{liquidOpen ? '\u25B2' : '\u25BC'}</span>
+                <span aria-hidden="true" className="text-ink-muted text-xs">{liquidOpen ? '\u25B2' : '\u25BC'}</span>
               </button>
               <div id="duty-liquid" hidden={!liquidOpen} className="px-4 pb-4">
                 <div className="grid grid-cols-3 gap-3">
                   <div className={glycolDuty ? 'col-span-2' : 'col-span-3'}>
-                    <label htmlFor="duty-fluid" className="text-xs text-zinc-400 block mb-1">Liquid</label>
+                    <label htmlFor="duty-fluid" className="text-xs text-ink-muted block mb-1">Liquid</label>
                     <select
                       id="duty-fluid"
                       value={(LIQUID_KINDS as readonly string[]).includes(dutyPoint.fluid_type ?? 'water') ? (dutyPoint.fluid_type ?? 'water') : 'other'}
                       onChange={e => pickLiquid(e.target.value)}
-                      className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand"
                     >
                       {LIQUID_KINDS.map(k => <option key={k} value={k}>{LIQUID_KIND_LABELS[k]}</option>)}
                     </select>
                   </div>
                   {glycolDuty && (
                     <div>
-                      <label htmlFor="duty-glycol" className="text-xs text-zinc-400 block mb-1">Glycol, % by mass</label>
+                      <label htmlFor="duty-glycol" className="text-xs text-ink-muted block mb-1">Glycol, % by mass</label>
                       <input
                         id="duty-glycol" type="number" step="any" inputMode="decimal" min={0} max={60}
                         value={dutyPoint.glycol_pct ?? ''}
                         onChange={e => setGlycol(e.target.value === '' ? undefined : Number(e.target.value), undefined)}
-                        className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 bg-white border border-line-strong rounded text-sm tabular-nums text-ink focus:outline-none focus:border-brand"
                       />
                     </div>
                   )}
@@ -501,8 +501,8 @@ function SelectionForm() {
                     </>
                   )}
                 </div>
-                {glycolNotes.length > 0 && <p className="mt-2 text-xs text-amber-400" role="alert">{glycolNotes.join(' ')}</p>}
-                <p className="mt-3 text-xs text-zinc-500">
+                {glycolNotes.length > 0 && <p className="mt-2 text-xs text-warn" role="alert">{glycolNotes.join(' ')}</p>}
+                <p className="mt-3 text-xs text-ink-muted">
                   {glycolDuty ? 'Specific gravity and viscosity are typical values for the mixture at the temperature. ' : ''}
                   A viscous liquid is corrected by ANSI/HI 9.6.7: pumps are trimmed and ranked on the corrected curves, and power includes the specific gravity.
                 </p>
@@ -512,11 +512,11 @@ function SelectionForm() {
             <button
               type="submit"
               disabled={isSearching}
-              className="w-full px-4 py-3 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500 disabled:opacity-50 transition-colors"
+              className="w-full px-4 py-3 bg-brand text-white text-sm font-medium rounded hover:bg-brand-dark disabled:opacity-50 transition-colors"
             >
               {isSearching ? <span className="inline-flex items-center gap-2"><ImpellerSpinner /> Searching...</span> : 'Search pumps'}
             </button>
-            {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
+            {error && <p role="alert" className="text-bad text-sm">{error}</p>}
           </form>
         </div>
 
@@ -525,16 +525,16 @@ function SelectionForm() {
           {isSearching && <SearchingPumps duty={`${u.fmt(Number(dutyPoint.flow_m3h), 'flow')} at ${u.fmt(Number(dutyPoint.head_m), 'head')}`} />}
 
           {!isSearching && viscousResults.length > 0 && (
-            <div className={`px-3 py-2 rounded-lg border text-sm ${outsideMethod ? 'border-amber-800/60 bg-amber-950/30 text-amber-200' : 'border-zinc-800 bg-zinc-900 text-zinc-300'}`} data-testid="viscous-note">
+            <div className={`px-3 py-2 rounded-lg border text-sm ${outsideMethod ? 'border-warn-line bg-warn-soft text-warn' : 'border-line bg-white text-ink-soft'}`} data-testid="viscous-note">
               Corrected for viscosity ({u.fmt(Number(searchedDuty?.fluid_viscosity_cst), 'viscosity')}) by ANSI/HI 9.6.7: head, efficiency and power are on the liquid, and power includes SG {Number(searchedDuty?.fluid_sg ?? 1)}.
               {outsideMethod && ' Some pumps are outside the method\u2019s range (B over 40 or over 3000 cSt): confirm their values with a test on the liquid.'}
             </div>
           )}
 
           {!isSearching && searchedDuty && stale && (
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border border-amber-800/60 bg-amber-950/30 text-sm text-amber-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border border-warn-line bg-warn-soft text-sm text-warn">
               <span>The inputs have changed since this search.</span>
-              <button type="button" onClick={handleSearch} className="px-3 py-1 text-xs font-medium rounded bg-amber-600 text-white hover:bg-amber-500">
+              <button type="button" onClick={handleSearch} className="px-3 py-1 text-xs font-medium rounded bg-warn text-white hover:bg-warn/90">
                 Search again
               </button>
             </div>
@@ -542,23 +542,23 @@ function SelectionForm() {
 
           {!isSearching && searchedDuty && candidates.length > 0 && (
             <>
-              <p data-tour="results" className="text-sm text-zinc-400">
-                <span className="block text-base text-zinc-100 font-medium mb-1">
+              <p data-tour="results" className="text-sm text-ink-muted">
+                <span className="block text-base text-ink font-medium mb-1">
                   {candidates.length} {candidates.length === 1 ? 'pump' : 'pumps'} for{' '}
-                  <span className="font-mono">{u.fmt(Number(searchedDuty.flow_m3h), 'flow')}</span> at{' '}
-                  <span className="font-mono">{u.fmt(Number(searchedDuty.head_m), 'head')}</span>
+                  <span className="tabular-nums">{u.fmt(Number(searchedDuty.flow_m3h), 'flow')}</span> at{' '}
+                  <span className="tabular-nums">{u.fmt(Number(searchedDuty.head_m), 'head')}</span>
                 </span>
                 Values are at the duty flow with the impeller trimmed for the duty head{searchedConstraints?.vfd ? ', at the speed the drive would run each pump' : ''}.
                 {candidates.length > 1 && compared.length === 0 && ' Tick Compare on up to three pumps to see them side by side.'}
               </p>
               {candidates.length > 1 && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-                  <label className="flex items-center gap-2 text-zinc-400">
+                  <label className="flex items-center gap-2 text-ink-muted">
                     Sort by
                     <select
                       value={sortBy}
                       onChange={e => setSortBy(e.target.value as SortKey)}
-                      className="px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-zinc-100 focus:outline-none focus:border-blue-500"
+                      className="px-2 py-1.5 bg-white border border-line-strong rounded text-ink focus:outline-none focus:border-brand"
                     >
                       <option value="match">Best match</option>
                       <option value="efficiency">Highest efficiency</option>
@@ -568,17 +568,17 @@ function SelectionForm() {
                   </label>
                   {types.length > 1 && (
                     <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by pump type">
-                      <span className="text-zinc-400 mr-0.5">Type</span>
+                      <span className="text-ink-muted mr-0.5">Type</span>
                       {['', ...types].map(t => (
                         <button
                           key={t || 'all'}
                           type="button"
                           aria-pressed={activeType === t}
                           onClick={() => setTypeFilter(t)}
-                          className={`px-2 py-1 rounded border font-mono ${
+                          className={`px-2 py-1 rounded border tabular-nums ${
                             activeType === t
-                              ? 'border-blue-600 bg-blue-900/30 text-blue-200'
-                              : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:border-zinc-500'
+                              ? 'border-brand bg-brand-soft text-brand'
+                              : 'border-line-strong bg-tone text-ink-soft hover:border-ink-muted'
                           }`}
                         >
                           {t || 'All'}
@@ -586,7 +586,7 @@ function SelectionForm() {
                       ))}
                     </div>
                   )}
-                  {sortBy !== 'match' && <span className="text-zinc-500">The # column still shows the match rank.</span>}
+                  {sortBy !== 'match' && <span className="text-ink-muted">The # column still shows the match rank.</span>}
                 </div>
               )}
               {compared.length > 0 && (
@@ -635,11 +635,11 @@ function SelectionForm() {
           )}
 
           {!isSearching && searchedDuty && candidates.length === 0 && !error && (
-            <div className="p-6 border border-zinc-800 rounded-lg bg-zinc-900 text-sm">
-              <p className="text-zinc-200 font-medium">
+            <div className="p-6 border border-line rounded-lg bg-white text-sm">
+              <p className="text-ink-soft font-medium">
                 No pumps match {u.fmt(Number(searchedDuty.flow_m3h), 'flow')} at {u.fmt(Number(searchedDuty.head_m), 'head')}.
               </p>
-              <p className="text-zinc-400 mt-2">
+              <p className="text-ink-muted mt-2">
                 A pump is listed when the duty flow is inside its flow range and it can be trimmed to give the duty head at that
                 flow{searchedConstraints?.vfd ? ' at the speed it would run at' : ''}. This search was limited to{' '}
                 {searchLimits(searchedConstraints).replace(' \u00B7 ', ', ')}. Try more pump types or another speed, or check the flow and head units.
@@ -665,8 +665,8 @@ function SelectionForm() {
 function ReadOnlyValue({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <span className="text-xs text-zinc-400 block mb-1">{label}</span>
-      <span className="block w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded text-sm font-mono text-zinc-300" title="Looked up for the mixture">{value}</span>
+      <span className="text-xs text-ink-muted block mb-1">{label}</span>
+      <span className="block w-full px-3 py-2 bg-white border border-line rounded text-sm tabular-nums text-ink-soft" title="Looked up for the mixture">{value}</span>
     </div>
   );
 }
@@ -725,7 +725,7 @@ function CompareToggle({ c, compare, onToggle }: { c: PumpCandidate; compare: st
   const full = !checked && compare.length >= MAX_COMPARE;
   return (
     <label
-      className={`inline-flex items-center gap-1.5 text-[11px] font-sans ${full ? 'text-zinc-600' : 'text-zinc-400 cursor-pointer'}`}
+      className={`inline-flex items-center gap-1.5 text-xs font-sans ${full ? 'text-ink-muted' : 'text-ink-muted cursor-pointer'}`}
       title={full ? `Compare up to ${MAX_COMPARE} pumps at a time` : undefined}
     >
       <input
@@ -733,7 +733,7 @@ function CompareToggle({ c, compare, onToggle }: { c: PumpCandidate; compare: st
         checked={checked}
         disabled={full}
         onChange={() => onToggle(c.pump_size_id)}
-        className="rounded border-zinc-600 bg-zinc-800"
+        className="rounded border-line-strong bg-white"
       />
       Compare
     </label>
@@ -764,62 +764,62 @@ function ComparePanel({ candidates, npsha, dutyFlow, dutyHead, onSelect, onRemov
     { label: 'Score', cells: candidates.map(c => c.score.toFixed(0)), best: best(candidates.map(c => c.score), true) },
   ];
   return (
-    <section className="p-3 sm:p-4 border border-zinc-700 rounded-lg bg-zinc-900">
+    <section className="p-3 sm:p-4 border border-line-strong rounded-lg bg-white">
       <div className="flex items-center justify-between gap-2 mb-2">
-        <h3 className="text-sm font-medium text-zinc-200">Comparison</h3>
-        <button type="button" onClick={onClear} className="text-xs text-zinc-400 hover:text-zinc-200">Clear</button>
+        <h3 className="text-sm font-medium text-ink-soft">Comparison</h3>
+        <button type="button" onClick={onClear} className="text-xs text-ink-muted hover:text-ink-soft">Clear</button>
       </div>
       <CompareChart candidates={candidates} dutyFlow={dutyFlow} dutyHead={dutyHead} />
       <div className="overflow-x-auto mt-3">
         <table className="w-full text-xs">
           <thead>
             <tr>
-              <th className="text-left font-normal text-zinc-500 pr-3 pb-2"></th>
+              <th className="text-left font-normal text-ink-muted pr-3 pb-2"></th>
               {candidates.map((c, i) => (
                 <th key={c.pump_size_id} className="text-right align-bottom px-1 sm:px-2 pb-2 min-w-[4.5rem] sm:min-w-[7.5rem]">
                   <span className="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style={{ background: COMPARE_COLORS[i % COMPARE_COLORS.length] }} />
-                  <span className="font-mono text-zinc-100 break-all">{c.model_code}</span>
-                  <div className="font-mono font-normal text-[10px] text-zinc-500 break-all">{c.size_designation}</div>
+                  <span className="tabular-nums text-ink break-all">{c.model_code}</span>
+                  <div className="tabular-nums font-normal text-xs text-ink-muted break-all">{c.size_designation}</div>
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            <tr className="border-t border-zinc-800">
-              <td className="py-1.5 pr-2 text-zinc-400 sm:whitespace-nowrap">Operating region</td>
+            <tr className="border-t border-line">
+              <td className="py-1.5 pr-2 text-ink-muted sm:whitespace-nowrap">Operating region</td>
               {rows.map((r, i) => <td key={i} className="py-1.5 px-1 sm:px-2 text-right"><RegionBadge region={r.region} /></td>)}
             </tr>
             {candidates.some(c => doeBadge(c.doe)) && (
-              <tr className="border-t border-zinc-800">
-                <td className="py-1.5 pr-2 text-zinc-400 sm:whitespace-nowrap">DOE PEI</td>
+              <tr className="border-t border-line">
+                <td className="py-1.5 pr-2 text-ink-muted sm:whitespace-nowrap">DOE PEI</td>
                 {candidates.map(c => (
-                  <td key={c.pump_size_id} className="py-1.5 px-1 sm:px-2 text-right font-mono text-zinc-200">
+                  <td key={c.pump_size_id} className="py-1.5 px-1 sm:px-2 text-right tabular-nums text-ink-soft">
                     {c.doe ? (peiText(c.doe) ?? doeBadge(c.doe)?.text ?? '') : ''}
                   </td>
                 ))}
               </tr>
             )}
             {candidates.some(c => c.certification_fit) && (
-              <tr className="border-t border-zinc-800 align-top">
-                <td className="py-1.5 pr-2 text-zinc-400 sm:whitespace-nowrap">Certifications</td>
+              <tr className="border-t border-line align-top">
+                <td className="py-1.5 pr-2 text-ink-muted sm:whitespace-nowrap">Certifications</td>
                 {candidates.map(c => <td key={c.pump_size_id} className="py-1.5 px-1 sm:px-2 text-right"><CertTag c={c} /></td>)}
               </tr>
             )}
             {lines.map(l => (
-              <tr key={l.label} className="border-t border-zinc-800">
-                <td className="py-1.5 pr-2 text-zinc-400 sm:whitespace-nowrap">{l.label}</td>
+              <tr key={l.label} className="border-t border-line">
+                <td className="py-1.5 pr-2 text-ink-muted sm:whitespace-nowrap">{l.label}</td>
                 {l.cells.map((v, i) => (
-                  <td key={i} className={`py-1.5 px-1 sm:px-2 text-right font-mono ${l.best === i ? 'text-green-400' : 'text-zinc-200'}`}>{v}</td>
+                  <td key={i} className={`py-1.5 px-1 sm:px-2 text-right tabular-nums ${l.best === i ? 'text-ok' : 'text-ink-soft'}`}>{v}</td>
                 ))}
               </tr>
             ))}
-            <tr className="border-t border-zinc-800">
+            <tr className="border-t border-line">
               <td></td>
               {candidates.map(c => (
                 <td key={c.pump_size_id} className="pt-2 px-1 sm:px-2">
                   <div className="flex flex-col-reverse items-end gap-1.5 sm:flex-row sm:justify-end sm:items-center sm:gap-2">
-                    <button type="button" onClick={() => onRemove(c.pump_size_id)} className="text-[11px] text-zinc-500 hover:text-zinc-300">Remove</button>
-                    <button type="button" onClick={() => onSelect(c)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500">Select</button>
+                    <button type="button" onClick={() => onRemove(c.pump_size_id)} className="text-xs text-ink-muted hover:text-ink-soft">Remove</button>
+                    <button type="button" onClick={() => onSelect(c)} className="px-2 py-1 text-xs bg-brand text-white rounded hover:bg-brand-dark">Select</button>
                   </div>
                 </td>
               ))}
@@ -827,7 +827,7 @@ function ComparePanel({ candidates, npsha, dutyFlow, dutyHead, onSelect, onRemov
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-[11px] text-zinc-500">Green marks the best value in a row.</p>
+      <p className="mt-2 text-xs text-ink-muted">Green marks the best value in a row.</p>
     </section>
   );
 }
@@ -838,13 +838,13 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
   onSelect: (c: PumpCandidate) => void; compare: string[]; onToggleCompare: (id: string) => void;
 }) {
   const u = useUnits();
-  const th = 'px-2 py-2 text-zinc-400 font-medium whitespace-nowrap';
+  const th = 'px-2 py-2 text-ink-muted font-medium whitespace-nowrap';
   // Sorting slides the pumps to their new places
   const list = useReorder<HTMLElement>(candidates.map(c => c.pump_size_id).join());
   return (
     <section ref={list}>
-      <h3 className="text-sm font-medium text-zinc-300">{title} <span className="text-zinc-500 font-normal">({candidates.length})</span></h3>
-      {note && <p className="text-xs text-zinc-500 mt-0.5">{note}</p>}
+      <h3 className="text-sm font-medium text-ink-soft">{title} <span className="text-ink-muted font-normal">({candidates.length})</span></h3>
+      {note && <p className="text-xs text-ink-muted mt-0.5">{note}</p>}
 
       {/* Phones: one card per pump */}
       <div className="md:hidden space-y-3 mt-2">
@@ -852,19 +852,19 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
           const v = rowValues(c, npsha, u);
           const issues = fitIssues(c, npsha, u);
           return (
-            <div key={c.pump_size_id} data-flip={c.pump_size_id} style={{ '--i': i } as CSSProperties} className="anim-rise p-3 border border-zinc-800 rounded-lg bg-zinc-900">
+            <div key={c.pump_size_id} data-flip={c.pump_size_id} style={{ '--i': i } as CSSProperties} className="anim-rise p-3 border border-line rounded-lg bg-white">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-sm text-zinc-100 font-mono break-words">
-                    <span className="text-zinc-500 mr-2">{rankOf.get(c.pump_size_id)}</span>{c.model_code}
+                  <div className="text-sm text-ink tabular-nums break-words">
+                    <span className="text-ink-muted mr-2">{rankOf.get(c.pump_size_id)}</span>{c.model_code}
                   </div>
-                  <div className="text-xs text-zinc-400 font-mono break-words">{c.size_designation} {'\u00B7'} {c.hi_type_code}</div>
+                  <div className="text-xs text-ink-muted tabular-nums break-words">{c.size_designation} {'\u00B7'} {c.hi_type_code}</div>
                   <DoeTag c={c} />
                         <CertTag c={c} besideIssues />
                 </div>
                 <RegionBadge region={v.region} />
               </div>
-              {v.rated && <p className="text-[11px] text-zinc-500 mt-1">Catalog rated values; no curve on file.</p>}
+              {v.rated && <p className="text-xs text-ink-muted mt-1">Catalog rated values; no curve on file.</p>}
               {!v.rated && <div className="mt-2"><CurveThumb candidate={c} dutyFlow={dutyFlow} dutyHead={dutyHead} /></div>}
               <div className="grid grid-cols-3 gap-x-3 gap-y-2 mt-3">
                 <Stat label="Head" value={`${v.head} ${u.label('head')}`} />
@@ -879,15 +879,15 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
               </div>
               <Issues issues={issues} />
               {c.score_breakdown && (
-                <details className="mt-2 text-xs text-zinc-400">
-                  <summary className="cursor-pointer text-zinc-500">How the score was built</summary>
+                <details className="mt-2 text-xs text-ink-muted">
+                  <summary className="cursor-pointer text-ink-muted">How the score was built</summary>
                   <ScoreBreakdown c={c} />
                 </details>
               )}
               <div className="mt-2"><CompareToggle c={c} compare={compare} onToggle={onToggleCompare} /></div>
               <button
                 onClick={() => onSelect(c)}
-                className="mt-3 w-full px-3 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-500"
+                className="mt-3 w-full px-3 py-2 text-sm bg-brand text-white rounded hover:bg-brand-dark"
               >
                 Select
               </button>
@@ -897,12 +897,12 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
       </div>
 
       {/* Tablets and up: table */}
-      <div className="hidden md:block border border-zinc-800 rounded-lg mt-2">
+      <div className="hidden md:block border border-line rounded-lg mt-2">
         {/* Visible overflow on wide screens so the score popover is not clipped */}
         <div className="overflow-x-auto xl:overflow-visible rounded-lg">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-zinc-900 border-b border-zinc-800 align-bottom">
+              <tr className="bg-white border-b border-line align-bottom">
                 <th className={`text-left ${th}`}>#</th>
                 <th className={`text-left ${th}`}>Pump</th>
                 <th className={`text-left ${th}`}>Curve</th>
@@ -914,7 +914,7 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
                 <th className={`text-right ${th}`}>Margin<Unit>{u.label('head')}</Unit></th>
                 <th className={`text-right ${th}`}>BEP flow<Unit>%</Unit></th>
                 <th className={`text-right ${th}`}>Score<Unit>{'\u00A0'}</Unit></th>
-                <th className="px-2 py-2 sticky right-0 bg-zinc-900"></th>
+                <th className="px-2 py-2 sticky right-0 bg-white"></th>
               </tr>
             </thead>
             <tbody>
@@ -922,30 +922,30 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
                 const v = rowValues(c, npsha, u);
                 const issues = fitIssues(c, npsha, u);
                 const picked = compare.includes(c.pump_size_id);
-                const td = 'px-2 py-2.5 font-mono text-right text-zinc-300 whitespace-nowrap';
-                const bg = picked ? 'bg-blue-950/30' : '';
+                const td = 'px-2 py-2.5 tabular-nums text-right text-ink-soft whitespace-nowrap';
+                const bg = picked ? 'bg-brand-soft' : '';
                 return (
                   <Fragment key={c.pump_size_id}>
-                    <tr data-flip={`row-${c.pump_size_id}`} style={{ '--i': i } as CSSProperties} className={`anim-rise border-t border-zinc-800 first:border-t-0 align-middle ${bg}`}>
-                      <td className="pl-3 pr-1 py-2.5 text-zinc-500 font-mono">{rankOf.get(c.pump_size_id)}</td>
+                    <tr data-flip={`row-${c.pump_size_id}`} style={{ '--i': i } as CSSProperties} className={`anim-rise border-t border-line first:border-t-0 align-middle ${bg}`}>
+                      <td className="pl-3 pr-1 py-2.5 text-ink-muted tabular-nums">{rankOf.get(c.pump_size_id)}</td>
                       <td className="px-2 py-2.5">
-                        <div className="text-zinc-100 font-mono text-[13px]">{c.model_code}</div>
-                        <div className="text-zinc-400 font-mono text-[11px] whitespace-nowrap">{c.size_designation}</div>
-                        <div className="text-zinc-500 font-mono text-[11px] whitespace-nowrap">{c.hi_type_code} {'\u00B7'} {speedText(c)}</div>
+                        <div className="text-ink tabular-nums text-[13px]">{c.model_code}</div>
+                        <div className="text-ink-muted tabular-nums text-xs whitespace-nowrap">{c.size_designation}</div>
+                        <div className="text-ink-muted tabular-nums text-xs whitespace-nowrap">{c.hi_type_code} {'\u00B7'} {speedText(c)}</div>
                         <DoeTag c={c} />
                         <CertTag c={c} besideIssues />
                       </td>
                       <td className="px-2 py-2">
                         {v.rated
-                          ? <span className="block w-28 text-[11px] text-zinc-500">Catalog rated values; no curve on file.</span>
+                          ? <span className="block w-28 text-xs text-ink-muted">Catalog rated values; no curve on file.</span>
                           : <CurveThumb candidate={c} dutyFlow={dutyFlow} dutyHead={dutyHead} />}
                       </td>
                       <td className={td}>{v.trim}</td>
                       <td className={td}>{v.head}</td>
-                      <td className={`${td} !text-zinc-100`}>{v.eff}</td>
+                      <td className={`${td} !text-ink`}>{v.eff}</td>
                       <td className={td}>{v.power}</td>
                       <td className={td}>{v.npshr}</td>
-                      <td className={`${td} ${v.margin < 0 ? '!text-red-400' : ''}`}>{marginText(v.margin, u)}</td>
+                      <td className={`${td} ${v.margin < 0 ? '!text-bad' : ''}`}>{marginText(v.margin, u)}</td>
                       <td className={td}>
                         <span className="mr-1.5">{v.pct}</span><RegionBadge region={v.region} />
                       </td>
@@ -953,23 +953,23 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
                         <span className="relative inline-block group">
                           <button
                             type="button"
-                            className="font-mono font-medium text-zinc-100 underline decoration-dotted decoration-zinc-600 underline-offset-4"
+                            className="tabular-nums font-medium text-ink underline decoration-dotted decoration-line-strong underline-offset-4"
                             aria-label={`Score ${c.score.toFixed(0)}, show how it was built`}
                           >
                             {c.score.toFixed(0)}
                           </button>
                           {c.score_breakdown && (
-                            <span className="hidden group-hover:block group-focus-within:block absolute right-0 top-6 z-20 w-72 p-3 text-left rounded border border-zinc-700 bg-zinc-900 shadow-lg">
+                            <span className="hidden group-hover:block group-focus-within:block absolute right-0 top-6 z-20 w-72 p-3 text-left rounded border border-line-strong bg-white shadow-lg">
                               <ScoreBreakdown c={c} />
                             </span>
                           )}
                         </span>
                       </td>
-                      <td className={`pl-2 pr-3 py-2 sticky right-0 ${picked ? 'bg-[#0b1226]' : 'bg-zinc-950'}`}>
+                      <td className={`pl-2 pr-3 py-2 sticky right-0 ${picked ? 'bg-[#0b1226]' : 'bg-ground'}`}>
                         <div className="flex flex-col items-end gap-1.5">
                           <button
                             onClick={() => onSelect(c)}
-                            className="px-3 py-1.5 text-xs font-medium bg-blue-600 text-white rounded hover:bg-blue-500"
+                            className="px-3 py-1.5 text-xs font-medium bg-brand text-white rounded hover:bg-brand-dark"
                           >
                             Select
                           </button>
@@ -996,14 +996,14 @@ function ResultGroup({ title, note, candidates, rankOf, npsha, dutyFlow, dutyHea
 
 /** The unit under a column heading. */
 function Unit({ children }: { children: ReactNode }) {
-  return <span className="block text-[10px] font-normal font-mono text-zinc-500">{children}</span>;
+  return <span className="block text-xs font-normal tabular-nums text-ink-muted">{children}</span>;
 }
 
 function Stat({ label, value, bad }: { label: string; value: string; bad?: boolean }) {
   return (
     <div>
-      <div className="text-[10px] text-zinc-500">{label}</div>
-      <div className={`font-mono text-sm ${bad ? 'text-red-400' : 'text-zinc-100'}`}>{value}</div>
+      <div className="text-xs text-ink-muted">{label}</div>
+      <div className={`tabular-nums text-sm ${bad ? 'text-bad' : 'text-ink'}`}>{value}</div>
     </div>
   );
 }
@@ -1013,7 +1013,7 @@ function Issues({ issues }: { issues: string[] }) {
   return (
     <ul className="mt-1.5 space-y-0.5">
       {issues.map(msg => (
-        <li key={msg} className="text-[11px] text-amber-400 font-sans">{'\u26A0'} {msg}</li>
+        <li key={msg} className="text-xs text-warn font-sans">{'\u26A0'} {msg}</li>
       ))}
     </ul>
   );
@@ -1024,15 +1024,15 @@ function ScoreBreakdown({ c }: { c: PumpCandidate }) {
     <span className="block mt-1 space-y-1 text-xs font-sans">
       {(c.score_breakdown ?? []).map(b => (
         <span key={b.label} className="flex justify-between gap-3">
-          <span className="text-zinc-400">{b.label}</span>
-          <span className={`font-mono ${b.points < 0 ? 'text-red-400' : 'text-zinc-200'}`}>
+          <span className="text-ink-muted">{b.label}</span>
+          <span className={`tabular-nums ${b.points < 0 ? 'text-bad' : 'text-ink-soft'}`}>
             {b.points > 0 && b.label !== 'Base score' ? '+' : ''}{b.points.toFixed(1)}
           </span>
         </span>
       ))}
-      <span className="flex justify-between gap-3 pt-1 border-t border-zinc-700">
-        <span className="text-zinc-300">Score</span>
-        <span className="font-mono text-zinc-100">{c.score.toFixed(1)}</span>
+      <span className="flex justify-between gap-3 pt-1 border-t border-line-strong">
+        <span className="text-ink-soft">Score</span>
+        <span className="tabular-nums text-ink">{c.score.toFixed(1)}</span>
       </span>
     </span>
   );
@@ -1040,9 +1040,9 @@ function ScoreBreakdown({ c }: { c: PumpCandidate }) {
 
 function RegionBadge({ region }: { region: string }) {
   const colors: Record<string, string> = {
-    POR: 'bg-green-900/50 text-green-400 border-green-800',
-    AOR: 'bg-amber-900/50 text-amber-400 border-amber-800',
-    outside: 'bg-red-900/50 text-red-400 border-red-800',
+    POR: 'bg-ok-soft text-ok border-ok-line',
+    AOR: 'bg-warn-soft text-warn border-warn-line',
+    outside: 'bg-bad-soft text-bad border-bad-line',
   };
   const meaning: Record<string, string> = {
     POR: 'Preferred operating region',
@@ -1050,7 +1050,7 @@ function RegionBadge({ region }: { region: string }) {
     outside: 'Outside the allowable operating region',
   };
   return (
-    <span title={meaning[region] || meaning.outside} className={`px-1.5 py-0.5 text-[10px] font-sans rounded border ${colors[region] || colors.outside}`}>
+    <span title={meaning[region] || meaning.outside} className={`px-1.5 py-0.5 text-xs font-sans rounded border ${colors[region] || colors.outside}`}>
       {region}
     </span>
   );
@@ -1065,9 +1065,9 @@ function DoeTag({ c }: { c: PumpCandidate }) {
   if (sales && !['rated', 'above_limit'].includes(c.doe.status)) return null;
   const pei = peiText(c.doe);
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]" title={c.doe.note ?? undefined}>
+    <div className="mt-1 flex flex-wrap items-center gap-1 text-xs" title={c.doe.note ?? undefined}>
       <span className={`rounded border px-1.5 py-px ${BADGE_TONE[b.tone]}`}>{b.text}</span>
-      {pei && <span className="font-mono text-zinc-400 whitespace-nowrap">{pei}</span>}
+      {pei && <span className="tabular-nums text-ink-muted whitespace-nowrap">{pei}</span>}
     </div>
   );
 }
@@ -1078,13 +1078,13 @@ function CertTag({ c, besideIssues }: { c: PumpCandidate; besideIssues?: boolean
   if (!fit) return null;
   const codes = (status: string) => fit.checks.filter(k => k.status === status).map(k => k.code).join(', ');
   if (fit.status === 'can') {
-    return <div className="mt-1 text-[11px] text-green-400" title={codes('can')}>{'\u2713'} Can meet certifications</div>;
+    return <div className="mt-1 text-xs text-ok" title={codes('can')}>{'\u2713'} Can meet certifications</div>;
   }
   // The issues under the pump already say it, with the reason
-  if (fit.status === 'cannot') return besideIssues ? null : <div className="mt-1 text-[11px] text-red-400">Cannot meet {codes('cannot')}</div>;
+  if (fit.status === 'cannot') return besideIssues ? null : <div className="mt-1 text-xs text-bad">Cannot meet {codes('cannot')}</div>;
   return (
-    <details className="mt-1 text-[11px] text-zinc-400">
-      <summary className="cursor-pointer text-amber-400">To check: {codes('check')}</summary>
+    <details className="mt-1 text-xs text-ink-muted">
+      <summary className="cursor-pointer text-warn">To check: {codes('check')}</summary>
       <ul className="mt-1 space-y-0.5 max-w-[16rem]">
         {fit.checks.filter(k => k.status === 'check').map(k => <li key={k.code}>{k.code}: {k.reason}</li>)}
       </ul>

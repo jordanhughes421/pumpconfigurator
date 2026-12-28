@@ -24,10 +24,10 @@ interface Construction {
   materials: Array<{ model_part_id: string; material_id: string; display_name: string; material_code: string }>;
 }
 
-const field = 'bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-200 w-full';
-const label = 'flex flex-col gap-0.5 text-[11px] text-zinc-500 min-w-0';
-const smallButton = 'px-2 py-1 text-xs bg-zinc-800 rounded text-zinc-300 hover:text-white disabled:opacity-40';
-const primaryButton = 'px-3 py-1.5 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40';
+const field = 'bg-tone border border-line-strong rounded px-2 py-1 text-xs text-ink-soft w-full';
+const label = 'flex flex-col gap-0.5 text-xs text-ink-muted min-w-0';
+const smallButton = 'px-2 py-1 text-xs bg-tone rounded text-ink-soft hover:text-ink disabled:opacity-40';
+const primaryButton = 'px-3 py-1.5 text-xs font-medium rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-40';
 
 export function ConstructionsSection({ modelId, onGoToParts }: { modelId: string; onGoToParts: () => void }) {
   const base = `/api/pumps/models/${modelId}/constructions`;
@@ -67,34 +67,34 @@ export function ConstructionsSection({ modelId, onGoToParts }: { modelId: string
     }
   }, [reload]);
 
-  if (!list || !parts) return <p className="text-sm text-zinc-500">{error ? `Could not load: ${error}` : 'Loading constructions...'}</p>;
+  if (!list || !parts) return <p className="text-sm text-ink-muted">{error ? `Could not load: ${error}` : 'Loading constructions...'}</p>;
 
   if (!built) {
     return (
-      <div className="border border-zinc-800 rounded bg-zinc-900 p-4 text-sm text-zinc-400">
+      <div className="border border-line rounded bg-white p-4 text-sm text-ink-muted">
         Constructions pick a material for each part of this model, so the parts list comes first.{' '}
-        <button onClick={onGoToParts} className="text-blue-400 hover:text-blue-300 underline">Build the parts list</button>
+        <button onClick={onGoToParts} className="text-brand hover:text-brand-dark underline">Build the parts list</button>
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-ink-muted">
         A construction is a named set of materials, such as "Bronze fitted" or "All 316SS". On a configured pump it fills in
         every part it covers in one step. Each part offers only the materials allowed for it on this model.
-        A construction can carry a price adder under <Link to="/catalog?tab=prices" className="text-blue-400 hover:text-blue-300 underline">Catalog, Prices</Link>.
+        A construction can carry a price adder under <Link to="/catalog?tab=prices" className="text-brand hover:text-brand-dark underline">Catalog, Prices</Link>.
       </p>
-      {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
+      {error && <p className="text-sm text-bad" role="alert">{error}</p>}
 
       <ul className="space-y-2">
         {list.map(c => (
-          <li key={c.id} className="border border-zinc-800 rounded bg-zinc-900">
+          <li key={c.id} className="border border-line rounded bg-white">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
-              <span className="font-mono text-sm text-zinc-100">{c.code}</span>
-              <span className="text-sm text-zinc-200">{c.name}</span>
-              {c.is_default && <span className="text-[11px] px-1.5 py-0.5 rounded bg-blue-950 text-blue-300">Default</span>}
-              <span className="text-xs text-zinc-500">
+              <span className="tabular-nums text-sm text-ink">{c.code}</span>
+              <span className="text-sm text-ink-soft">{c.name}</span>
+              {c.is_default && <span className="text-xs px-1.5 py-0.5 rounded bg-brand-soft text-brand">Default</span>}
+              <span className="text-xs text-ink-muted">
                 {c.materials.length} of {parts.length} parts set
                 {c.configurations > 0 && `, used by ${c.configurations} configured pump${c.configurations === 1 ? '' : 's'}`}
               </span>
@@ -124,7 +124,7 @@ export function ConstructionsSection({ modelId, onGoToParts }: { modelId: string
             )}
           </li>
         ))}
-        {list.length === 0 && <li className="text-xs text-zinc-500">No constructions yet.</li>}
+        {list.length === 0 && <li className="text-xs text-ink-muted">No constructions yet.</li>}
       </ul>
 
       <AddConstruction busy={busy} create={body => run(() => apiPost(base, body))} />
@@ -137,7 +137,7 @@ function AddConstruction({ busy, create }: { busy: boolean; create: (body: objec
   const [name, setName] = useState('');
   return (
     <form
-      className="grid gap-3 items-end grid-cols-2 sm:grid-cols-[8rem_1fr_auto] border border-dashed border-zinc-700 rounded p-3"
+      className="grid gap-3 items-end grid-cols-2 sm:grid-cols-[8rem_1fr_auto] border border-dashed border-line-strong rounded p-3"
       onSubmit={async e => {
         e.preventDefault();
         if (await create({ code, name })) { setCode(''); setName(''); }
@@ -145,7 +145,7 @@ function AddConstruction({ busy, create }: { busy: boolean; create: (body: objec
     >
       <label className={label}>
         Code
-        <input value={code} onChange={e => setCode(e.target.value)} maxLength={20} required placeholder="e.g. BF" className={`${field} font-mono`} />
+        <input value={code} onChange={e => setCode(e.target.value)} maxLength={20} required placeholder="e.g. BF" className={`${field} tabular-nums`} />
       </label>
       <label className={label}>
         Name
@@ -173,7 +173,7 @@ function Editor({ construction, parts, busy, save }: {
 
   return (
     <form
-      className="border-t border-zinc-800 p-3 space-y-3"
+      className="border-t border-line p-3 space-y-3"
       onSubmit={e => {
         e.preventDefault();
         save({
@@ -185,7 +185,7 @@ function Editor({ construction, parts, busy, save }: {
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-[8rem_1fr]">
         <label className={label}>
           Code
-          <input value={code} onChange={e => setCode(e.target.value)} maxLength={20} required className={`${field} font-mono`} />
+          <input value={code} onChange={e => setCode(e.target.value)} maxLength={20} required className={`${field} tabular-nums`} />
         </label>
         <label className={label}>
           Name

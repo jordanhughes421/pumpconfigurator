@@ -64,10 +64,10 @@ export function ComplianceTab({ config, onFix }: Props) {
   const isMechSeal = !!config.sealType && config.sealType !== 'packed' && config.sealType !== 'dynamic_expeller';
 
   const statusColor = (status: string) => ({
-    valid: 'bg-green-900/50 text-green-400 border-green-700',
-    warning: 'bg-amber-900/50 text-amber-400 border-amber-700',
-    invalid: 'bg-red-900/50 text-red-400 border-red-700',
-  }[status] || 'bg-zinc-800 text-zinc-400 border-zinc-700');
+    valid: 'bg-ok-soft text-ok border-ok-line',
+    warning: 'bg-warn-soft text-warn border-warn-line',
+    invalid: 'bg-bad-soft text-bad border-bad-line',
+  }[status] || 'bg-tone text-ink-muted border-line-strong');
 
   // Group messages by tier
   const grouped = validation?.messages.reduce((acc, m) => {
@@ -94,16 +94,16 @@ export function ComplianceTab({ config, onFix }: Props) {
         <button
           onClick={handleValidate}
           disabled={running}
-          className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded border border-zinc-700 hover:bg-zinc-700 disabled:opacity-50 transition-colors"
+          className="px-3 py-1.5 bg-tone text-ink-soft text-sm rounded border border-line-strong hover:bg-tone-strong disabled:opacity-50 transition-colors"
         >
           {running ? 'Checking...' : 'Re-check now'}
         </button>
-        <span className="text-xs text-zinc-500">Checked automatically after every change.</span>
+        <span className="text-xs text-ink-muted">Checked automatically after every change.</span>
       </div>
       {validationError && (
-        <p className="text-sm text-amber-400">Validation could not run: {validationError}</p>
+        <p className="text-sm text-warn">Validation could not run: {validationError}</p>
       )}
-      {!validation && !validationError && <p className="text-sm text-zinc-500">Checking configuration...</p>}
+      {!validation && !validationError && <p className="text-sm text-ink-muted">Checking configuration...</p>}
 
       {validation && (
         <>
@@ -125,7 +125,7 @@ export function ComplianceTab({ config, onFix }: Props) {
               });
               return (
                 <div key={t.key}>
-                  <h4 className="text-sm font-medium text-zinc-300 mb-2">{t.icon} {t.label}</h4>
+                  <h4 className="text-sm font-medium text-ink-soft mb-2">{t.icon} {t.label}</h4>
                   <div className="space-y-1">
                     {msgs.map((m, i) => (
                       <div key={i} className={`px-3 py-2 rounded text-sm ${tierBg(t.key)}`}>
@@ -134,19 +134,19 @@ export function ComplianceTab({ config, onFix }: Props) {
                         )}
                         <span>{checkText(m, u)}</span>
                         {m.suggestion && (
-                          <span className="block text-xs text-zinc-400 mt-0.5">{humanizeText(m.suggestion)}</span>
+                          <span className="block text-xs text-ink-muted mt-0.5">{humanizeText(m.suggestion)}</span>
                         )}
-                        {!simple && <span className="block text-[10px] font-mono text-zinc-500 mt-1 break-all" title="Rule code">{m.code}</span>}
+                        {!simple && <span className="block text-xs tabular-nums text-ink-muted mt-1 break-all" title="Rule code">{m.code}</span>}
                         {/* "Not evaluated" lacks data of the model, which no choice on this pump can supply */}
                         {m.code.endsWith('_NOT_EVALUATED') ? (
-                          <Link to={`/catalog/models/${config.pumpSize.model.id}?tab=certification`} className="block text-xs text-blue-400 hover:text-blue-300 mt-1">
+                          <Link to={`/catalog/models/${config.pumpSize.model.id}?tab=certification`} className="block text-xs text-brand hover:text-brand-dark mt-1">
                             Open certification data {'\u2192'}
                           </Link>
                         ) : onFix && (
                           <button
                             type="button"
                             onClick={() => onFix(m.area ?? 'materials')}
-                            className="block text-xs text-blue-400 hover:text-blue-300 mt-1"
+                            className="block text-xs text-brand hover:text-brand-dark mt-1"
                           >
                             {t.key === 'warning' || t.key === 'advisory' ? 'Open' : 'Fix in'} {m.area === 'hydraulic' ? 'Hydraulic' : m.area === 'motor' ? 'Motor' : 'Materials'} {'\u2192'}
                           </button>
@@ -160,7 +160,7 @@ export function ComplianceTab({ config, onFix }: Props) {
           </div>
 
           {validation.messages.length === 0 && (
-            <p className="text-sm text-zinc-400">The duty point, NPSH, motor, materials and certifications were checked. Nothing needs attention.</p>
+            <p className="text-sm text-ink-muted">The duty point, NPSH, motor, materials and certifications were checked. Nothing needs attention.</p>
           )}
 
           {/* Section 4: Configuration Summary */}
@@ -187,7 +187,7 @@ export function ComplianceTab({ config, onFix }: Props) {
 
             {config.materialSelections.length > 0 && (
               <div className="mt-4">
-                <h5 className="text-xs text-zinc-400 mb-2">Material selections</h5>
+                <h5 className="text-xs text-ink-muted mb-2">Material selections</h5>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs">
                   {config.materialSelections.map(ms => {
                     let label = humanize(ms.componentKey);
@@ -198,8 +198,8 @@ export function ComplianceTab({ config, onFix }: Props) {
                     }
                     return (
                       <div key={ms.componentKey} className="flex justify-between gap-3 py-0.5">
-                        <span className="text-zinc-400">{label}</span>
-                        <span className="text-zinc-300 text-right">{ms.material.commonName}</span>
+                        <span className="text-ink-muted">{label}</span>
+                        <span className="text-ink-soft text-right">{ms.material.commonName}</span>
                       </div>
                     );
                   })}
@@ -216,17 +216,17 @@ export function ComplianceTab({ config, onFix }: Props) {
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4">
-      <span className="text-zinc-500 shrink-0">{label}</span>
-      <span className="text-zinc-100 font-mono text-right min-w-0 break-words">{value}</span>
+      <span className="text-ink-muted shrink-0">{label}</span>
+      <span className="text-ink tabular-nums text-right min-w-0 break-words">{value}</span>
     </div>
   );
 }
 
 function tierBg(tier: string) {
   return {
-    hard_block: 'bg-red-900/20 text-red-300',
-    cert_block: 'bg-amber-900/20 text-amber-300',
-    warning: 'bg-yellow-900/20 text-yellow-300',
-    advisory: 'bg-blue-900/20 text-blue-300',
-  }[tier] || 'bg-zinc-800 text-zinc-300';
+    hard_block: 'bg-bad-soft text-bad',
+    cert_block: 'bg-warn-soft text-warn',
+    warning: 'bg-warn-soft text-warn',
+    advisory: 'bg-brand-soft text-brand',
+  }[tier] || 'bg-tone text-ink-soft';
 }

@@ -62,7 +62,7 @@ export function CurveThumb({ candidate, dutyFlow, dutyHead }: { candidate: PumpC
 
   return (
     <svg
-      width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" className="shrink-0 rounded bg-zinc-950/60 border border-zinc-800"
+      width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" className="shrink-0 rounded bg-ground/60 border border-line"
       aria-label={pct !== null ? `Curve sketch: duty point at ${pct}% of best efficiency flow` : 'Curve sketch with the duty point'}
     >
       {bep !== null && (

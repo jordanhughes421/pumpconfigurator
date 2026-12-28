@@ -2,39 +2,46 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Small grey text (text-zinc-400, 500 and 600) reads at 4.5:1 or better on what is
-   behind it: light greys on the dark screens, dark greys on the white sheets. */
-:root, .bg-white :is(.bg-zinc-800, .bg-zinc-900, .bg-zinc-950) {
-  --ink-400: 161 161 170;
-  --ink-500: 154 154 164;
-  --ink-600: 143 143 153;
-}
-.bg-white, .bg-zinc-50, .bg-zinc-100 {
-  --ink-400: 105 105 114;
-  --ink-500: 105 105 114;
-  --ink-600: 82 82 91;
-}
-@media print {
-  :root { --ink-400: 105 105 114; --ink-500: 105 105 114; --ink-600: 82 82 91; }
+/* Overpass, served by the app itself. It comes from the lettering of road signs: quick to
+   read at a glance, and 0 and O, 1, l and I stay apart in part numbers and pump codes. */
+@layer base {
+  html { background: theme('colors.ground'); color: theme('colors.ink.DEFAULT'); accent-color: theme('colors.brand.DEFAULT'); }
+  h1, h2, h3 { text-wrap: balance; }
+  :where(input, select, textarea)::placeholder { color: theme('colors.ink.muted'); opacity: 1; }
+  :where(table) { font-variant-numeric: tabular-nums; }
 }
 
-body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-}
-
-.font-mono {
-  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+/* The shared pieces. Use these for new work; utilities can still adjust them. */
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded border border-line-strong bg-white px-3.5 py-2 text-sm font-medium text-ink no-underline hover:border-ink-muted hover:bg-tone disabled:opacity-50 disabled:pointer-events-none; }
+  /* One per screen, for the next step */
+  .btn-primary { @apply border-brand bg-brand text-white hover:border-brand-dark hover:bg-brand-dark; }
+  .btn-danger { @apply border-bad-line text-bad hover:border-bad hover:bg-bad-soft; }
+  .btn-sm { @apply px-2.5 py-1 text-xs; }
+  /* Anything typed in or picked from */
+  .field { @apply w-full rounded border border-line-strong bg-white px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-line; }
+  .field-label { @apply mb-1 block text-xs font-medium text-ink-soft; }
+  .card { @apply rounded-lg border border-line bg-white; }
+  /* A small fact next to a name */
+  .tag { @apply inline-flex items-center whitespace-nowrap rounded bg-tone px-1.5 py-0.5 text-xs font-medium text-ink-soft; }
+  .tag-ok { @apply bg-ok-soft text-ok; }
+  .tag-warn { @apply bg-warn-soft text-warn; }
+  .tag-bad { @apply bg-bad-soft text-bad; }
+  .tag-brand { @apply bg-brand-soft text-brand; }
+  .link { @apply text-brand underline decoration-brand-line underline-offset-2 hover:text-brand-dark hover:decoration-brand; }
 }
 
 /* Printing (data sheet): white page, real margins, keep light backgrounds. */
 /* One visible keyboard focus ring everywhere; mouse clicks do not show it. */
 :where(a, button, summary, [role='switch'], [tabindex]):focus-visible {
-  outline: 2px solid #60a5fa;
+  outline: 2px solid theme('colors.brand.DEFAULT');
   outline-offset: 2px;
 }
 
 @media print {
   html, body { background: #fff !important; }
+  /* Screen text is a size larger than paper needs */
+  html { font-size: 14px; }
   /* Banners, shaded bands and bars print even with "Background graphics" off. */
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   /* Never split a table row, a chart or a heading from what follows it. */
@@ -52,9 +59,9 @@ body {
     /* Page numbers on every printed sheet. */
     @bottom-right {
       content: "Page " counter(page) " of " counter(pages);
-      font-family: 'Inter', system-ui, sans-serif;
+      font-family: 'Overpass Variable', system-ui, sans-serif;
       font-size: 8pt;
-      color: #71717a;
+      color: #566259;
     }
   }
 }
@@ -74,17 +81,17 @@ body {
   .stack-table .stack-end { grid-row: 1; grid-column: -2; text-align: right; }
   .stack-table td[data-label] { position: relative; grid-column: 1 / -1; padding-left: 6.5rem; min-height: 1.25rem; }
   .stack-table tr:has(> .stack-lead) td[data-label] { grid-column: 2 / -1; }
-  .stack-table td[data-label]::before { content: attr(data-label); position: absolute; left: 0; font: 12px/1.4 'Inter', system-ui, sans-serif; color: rgb(var(--ink-500)); }
+  .stack-table td[data-label]::before { content: attr(data-label); position: absolute; left: 0; font: 12px/1.4 'Overpass Variable', system-ui, sans-serif; color: theme('colors.ink.muted'); }
   .stack-table td[data-empty='true'] { display: none; }
   .stack-table td[colspan] { grid-column: 1 / -2; }
 }
 
 /* Guided tour: a ring around what the current step talks about. */
 .tour-highlight {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid theme('colors.brand.DEFAULT');
   outline-offset: 4px;
   border-radius: 6px;
-  box-shadow: 0 0 0 8px rgba(59, 130, 246, 0.18);
+  box-shadow: 0 0 0 8px theme('colors.brand.line / 45%');
   scroll-margin-top: 16px;
 }
 @media print {
@@ -136,7 +143,7 @@ body {
 
 /* A card you can open lifts a little under the pointer */
 .lift { transition: translate .15s ease-out, scale .12s ease-out, border-color .15s, box-shadow .15s; }
-@media (hover: hover) { .lift:hover { translate: 0 -2px; box-shadow: 0 6px 16px rgb(0 0 0 / .35); } }
+@media (hover: hover) { .lift:hover { translate: 0 -2px; box-shadow: 0 4px 14px rgb(22 33 28 / .12); } }
 /* A bar growing from its start */
 .anim-grow { transform-origin: left; animation: grow .5s cubic-bezier(.2, .8, .3, 1) backwards; }
 /* The marker of a design check sliding to its value */
@@ -146,11 +153,11 @@ body {
 /* Vapor bubbles at the impeller eye when the pump lacks NPSH */
 .anim-bubble { transform-box: fill-box; transform-origin: center; animation: bubble 1.5s ease-in infinite; }
 /* Where content will be while it loads: a light passes over it */
-.skeleton { position: relative; overflow: hidden; background: #18181b; }
-.skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .06), transparent); animation: shimmer 1.3s ease-in-out infinite; }
+.skeleton { position: relative; overflow: hidden; background: theme('colors.tone.DEFAULT'); }
+.skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .7), transparent); animation: shimmer 1.3s ease-in-out infinite; }
 /* The stamp a quote gets as it is issued; it lands, stays a moment and fades */
 .issue-stamp { position: absolute; z-index: 10; left: 50%; top: 5.5rem; pointer-events: none; animation: stamp 2.1s ease-out both; }
-.issue-stamp::before { content: attr(data-text); display: block; white-space: nowrap; border: 4px double currentColor; border-radius: 8px; padding: .4rem 1.1rem; font-size: 1.6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #16a34a; background: rgb(255 255 255 / .85); }
+.issue-stamp::before { content: attr(data-text); display: block; white-space: nowrap; border: 4px double currentColor; border-radius: 8px; padding: .4rem 1.1rem; font-size: 1.6rem; font-weight: 800; color: theme('colors.ok.DEFAULT'); background: rgb(255 255 255 / .85); }
 
 /* Folds open and close smoothly where the browser can; elsewhere they simply open */
 @supports (interpolate-size: allow-keywords) {

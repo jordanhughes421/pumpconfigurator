@@ -16,9 +16,9 @@ export function SheetFooter({ document: doc, reference, children }: {
   const company = useCompanyStore(s => s.company);
   const date = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   return (
-    <footer className="mt-5 pt-2 border-t border-zinc-300 text-[11px] leading-snug text-zinc-500">
+    <footer className="mt-5 pt-2 border-t border-line-strong text-xs leading-snug text-ink-muted">
       {children && <p>{children}</p>}
-      <p className="mt-1.5 flex flex-wrap justify-between gap-x-4 text-zinc-400 print:text-zinc-500">
+      <p className="mt-1.5 flex flex-wrap justify-between gap-x-4 text-ink-muted print:text-ink-muted">
         <span className="min-w-0 break-words">{[company?.name, doc, reference].filter(Boolean).join(' · ')}</span>
         <span>{date}</span>
       </p>

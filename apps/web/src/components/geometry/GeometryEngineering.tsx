@@ -20,9 +20,9 @@ import type { GeometryTestResult, ImpellerGeometry, VoluteGeometry } from '../..
 
 interface ModelInfo { id: string; model_code: string; hi_type_code: string; rated_speed_rpm: number }
 
-const CARD = 'p-4 border border-zinc-800 rounded-lg bg-zinc-900';
-const INPUT = 'w-full px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500';
-const LABEL = 'text-xs text-zinc-400 mb-1 block';
+const CARD = 'p-4 border border-line rounded-lg bg-white';
+const INPUT = 'w-full px-3 py-1.5 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand';
+const LABEL = 'text-xs text-ink-muted mb-1 block';
 
 const n = (v: unknown): number | null => (v == null || v === '' || !isFinite(Number(v)) ? null : Number(v));
 const asRecord = (o: object) => o as unknown as Record<string, unknown>;
@@ -135,7 +135,7 @@ export function GeometryEngineering({ focus, impeller, volute, modelId, nextSeq,
 
   if (!own) return null;
   if (!modelId) {
-    return <div className={CARD}><p className="text-sm text-zinc-500">Assign this {focus} to a model to predict its performance and check the design.</p></div>;
+    return <div className={CARD}><p className="text-sm text-ink-muted">Assign this {focus} to a model to predict its performance and check the design.</p></div>;
   }
 
   const otherLabel = focus === 'impeller' ? 'Volute' : 'Impeller';
@@ -146,8 +146,8 @@ export function GeometryEngineering({ focus, impeller, volute, modelId, nextSeq,
       <div className={CARD}>
         <div className="flex flex-wrap items-end gap-3 mb-4">
           <div className="mr-auto">
-            <h3 className="text-sm font-medium text-zinc-300">Predicted performance</h3>
-            <p className="text-xs text-zinc-500 mt-0.5">Worked out from the dimensions of the impeller and volute, then corrected with this model's test results.</p>
+            <h3 className="text-sm font-medium text-ink-soft">Predicted performance</h3>
+            <p className="text-xs text-ink-muted mt-0.5">Worked out from the dimensions of the impeller and volute, then corrected with this model's test results.</p>
           </div>
           <label className="block w-56 max-w-full">
             <span className={LABEL}>{otherLabel}</span>
@@ -160,20 +160,20 @@ export function GeometryEngineering({ focus, impeller, volute, modelId, nextSeq,
             <span className={LABEL}>Speed (rpm)</span>
             <input type="number" inputMode="numeric" value={speed} onChange={e => setSpeed(e.target.value)} className={INPUT} />
           </label>
-          <label className="flex items-center gap-2 text-sm text-zinc-300 pb-1.5">
+          <label className="flex items-center gap-2 text-sm text-ink-soft pb-1.5">
             <input type="checkbox" checked={doubleSuction} onChange={e => setDoubleSuction(e.target.checked)} />
             Double suction
           </label>
         </div>
 
         {others.length === 0 ? (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-ink-muted">
             Add {focus === 'impeller' ? 'a volute' : 'an impeller'} on{' '}
-            <Link to={`/geometry/models/${modelId}`} className="underline hover:text-zinc-300">{model?.model_code ?? 'the model'}</Link>{' '}
+            <Link to={`/geometry/models/${modelId}`} className="underline hover:text-ink-soft">{model?.model_code ?? 'the model'}</Link>{' '}
             to predict performance: best efficiency is where the impeller and the volute match.
           </p>
         ) : raw && !raw.ok ? (
-          <p className="text-sm text-amber-200/90">Not enough dimensions to predict. Missing: {raw.missing.join(', ')}.</p>
+          <p className="text-sm text-warn">Not enough dimensions to predict. Missing: {raw.missing.join(', ')}.</p>
         ) : prediction ? (
           <>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -185,7 +185,7 @@ export function GeometryEngineering({ focus, impeller, volute, modelId, nextSeq,
               <Tile label="Specific speed" value={`${prediction.nq.toFixed(1)}`} sub={`${Math.round(prediction.nsUs)} US`} />
             </div>
 
-            <div className="mt-3 text-xs text-zinc-400 space-y-1">
+            <div className="mt-3 text-xs text-ink-muted space-y-1">
               {calibration.n > 0 ? (
                 <label className="flex items-start gap-2">
                   <input type="checkbox" checked={useCalibration} onChange={e => setUseCalibration(e.target.checked)} className="mt-0.5" />
@@ -208,11 +208,11 @@ export function GeometryEngineering({ focus, impeller, volute, modelId, nextSeq,
 
             {comparisons.length > 0 && (
               <details className="mt-4">
-                <summary className="text-xs text-zinc-400 cursor-pointer hover:text-zinc-200">Prediction against each test ({comparisons.length})</summary>
+                <summary className="text-xs text-ink-muted cursor-pointer hover:text-ink-soft">Prediction against each test ({comparisons.length})</summary>
                 <div className="overflow-x-auto mt-2">
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className="text-zinc-500 text-left">
+                      <tr className="text-ink-muted text-left">
                         <th className="font-normal py-1 pr-3">Impeller</th>
                         <th className="font-normal py-1 px-2 text-right">D2 ({u.label('length')})</th>
                         <th className="font-normal py-1 px-2 text-right">rpm</th>
@@ -223,9 +223,9 @@ export function GeometryEngineering({ focus, impeller, volute, modelId, nextSeq,
                     </thead>
                     <tbody>
                       {comparisons.map(({ test, predicted }) => (
-                        <tr key={test.id} className="border-t border-zinc-800 font-mono text-zinc-300">
+                        <tr key={test.id} className="border-t border-line tabular-nums text-ink-soft">
                           <td className="py-1.5 pr-3">
-                            <Link to={`/geometry/impellers/${test.impellerGeometryId}`} className="underline hover:text-white">{test.impellerGeometry?.patternNumber ?? 'Impeller'}</Link>
+                            <Link to={`/geometry/impellers/${test.impellerGeometryId}`} className="underline hover:text-ink">{test.impellerGeometry?.patternNumber ?? 'Impeller'}</Link>
                           </td>
                           <td className="py-1.5 px-2 text-right">{u.plain(test.d2ActualMm, 'length')}</td>
                           <td className="py-1.5 px-2 text-right">{test.speedRpm}</td>
@@ -237,7 +237,7 @@ export function GeometryEngineering({ focus, impeller, volute, modelId, nextSeq,
                     </tbody>
                   </table>
                 </div>
-                <p className="text-xs text-zinc-500 mt-2">Predicted values here are uncorrected. The percentage is how far the test is from the prediction; the correction is their average.</p>
+                <p className="text-xs text-ink-muted mt-2">Predicted values here are uncorrected. The percentage is how far the test is from the prediction; the correction is their average.</p>
               </details>
             )}
           </>
@@ -263,9 +263,9 @@ export function GeometryEngineering({ focus, impeller, volute, modelId, nextSeq,
 
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="p-3 rounded bg-zinc-950 border border-zinc-800">
-      <div className="text-base font-mono text-zinc-100 whitespace-nowrap">{value}{sub && <span className="text-xs text-zinc-500 ml-1.5">{sub}</span>}</div>
-      <div className="text-xs text-zinc-500">{label}</div>
+    <div className="p-3 rounded bg-ground border border-line">
+      <div className="text-base tabular-nums text-ink whitespace-nowrap">{value}{sub && <span className="text-xs text-ink-muted ml-1.5">{sub}</span>}</div>
+      <div className="text-xs text-ink-muted">{label}</div>
     </div>
   );
 }
@@ -273,7 +273,7 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
 function Versus({ a, b, ratio }: { a: string; b: string; ratio: number | null }) {
   return (
     <td className="py-1.5 px-2 text-right whitespace-nowrap">
-      {a} / {b} {ratio != null && <span className="text-zinc-500">({pctChange(ratio)})</span>}
+      {a} / {b} {ratio != null && <span className="text-ink-muted">({pctChange(ratio)})</span>}
     </td>
   );
 }
@@ -281,10 +281,10 @@ function Versus({ a, b, ratio }: { a: string; b: string; ratio: number | null })
 // --- Design checks ---------------------------------------------------------------
 
 const STATUS_STYLE: Record<CheckStatus, { dot: string; text: string; word: string }> = {
-  ok: { dot: 'bg-emerald-500', text: 'text-emerald-300', word: 'In range' },
-  info: { dot: 'bg-zinc-500', text: 'text-zinc-400', word: 'For reference' },
-  advisory: { dot: 'bg-amber-400', text: 'text-amber-300', word: 'Look at this' },
-  warning: { dot: 'bg-red-500', text: 'text-red-300', word: 'Out of range' },
+  ok: { dot: 'bg-ok', text: 'text-ok', word: 'In range' },
+  info: { dot: 'bg-line-strong', text: 'text-ink-muted', word: 'For reference' },
+  advisory: { dot: 'bg-warn', text: 'text-warn', word: 'Look at this' },
+  warning: { dot: 'bg-bad', text: 'text-bad', word: 'Out of range' },
 };
 
 function checkValue(c: DesignCheck, v: number, u: UnitFormat): string {
@@ -316,10 +316,10 @@ function CheckGauge({ check: c }: { check: DesignCheck }) {
   const at = (v: number) => ((v - from) / (to - from)) * 100;
   return (
     <span className="relative block h-3 w-28 self-center" aria-hidden="true">
-      <span className="absolute inset-x-0 top-[5px] h-0.5 rounded bg-zinc-700" />
-      <span className="absolute top-1 h-1 rounded bg-emerald-700" style={{ left: `${at(low)}%`, width: `${at(high) - at(low)}%` }} />
+      <span className="absolute inset-x-0 top-[5px] h-0.5 rounded bg-tone-strong" />
+      <span className="absolute top-1 h-1 rounded bg-ok" style={{ left: `${at(low)}%`, width: `${at(high) - at(low)}%` }} />
       <span className="anim-gauge absolute inset-0" style={{ transform: `translateX(${at(c.value)}%)` }}>
-        <span className={`absolute -left-1 top-0.5 h-2 w-2 rounded-full ring-2 ring-zinc-900 ${STATUS_STYLE[c.status].dot}`} />
+        <span className={`absolute -left-1 top-0.5 h-2 w-2 rounded-full ring-2 ring-ink ${STATUS_STYLE[c.status].dot}`} />
       </span>
     </span>
   );
@@ -336,9 +336,9 @@ function ChecksCard({ u, checks, duty, doubleSuction }: {
   return (
     <div className={CARD}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-1">
-        <h3 className="text-sm font-medium text-zinc-300">Design checks</h3>
+        <h3 className="text-sm font-medium text-ink-soft">Design checks</h3>
         {checks.length > 0 && (
-          <span className={`text-xs ${warnings ? 'text-red-300' : advisories ? 'text-amber-300' : 'text-emerald-300'}`}>
+          <span className={`text-xs ${warnings ? 'text-bad' : advisories ? 'text-warn' : 'text-ok'}`}>
             {warnings === 0 && advisories === 0
               ? 'Everything in range'
               : [warnings ? `${warnings} out of range` : null, advisories ? `${advisories} to look at` : null].filter(Boolean).join(', ')}
@@ -346,18 +346,18 @@ function ChecksCard({ u, checks, duty, doubleSuction }: {
         )}
       </div>
       {duty ? (
-        <p className="text-xs text-zinc-500 mb-3">
+        <p className="text-xs text-ink-muted mb-3">
           Against published design guidance, at the {duty.source} best efficiency point: {u.fmt(duty.qBepM3h, 'flow')}, {u.fmt(duty.hBepM, 'head')}, {duty.speedRpm} rpm
           (specific speed {specificSpeed(duty.speedRpm, duty.qBepM3h, duty.hBepM, doubleSuction).toFixed(1)}, {Math.round(specificSpeed(duty.speedRpm, duty.qBepM3h, duty.hBepM, doubleSuction) * NQ_TO_NS_US)} US).
           A value out of range is often a typing error, so check the dimension first.
         </p>
       ) : (
-        <p className="text-sm text-zinc-500">The checks need a best efficiency point: a test result at full diameter, or enough dimensions to predict one.</p>
+        <p className="text-sm text-ink-muted">The checks need a best efficiency point: a test result at full diameter, or enough dimensions to predict one.</p>
       )}
       {groups.map(group => (
         <div key={group} className="mt-3">
-          <h4 className="text-xs text-zinc-500 uppercase tracking-wider mb-1">{group}</h4>
-          <ul className="divide-y divide-zinc-800">
+          <h4 className="text-xs text-ink-muted mb-1">{group}</h4>
+          <ul className="divide-y divide-line">
             {checks.filter(c => c.group === group).map(c => {
               const s = STATUS_STYLE[c.status];
               const band = checkBand(c, u);
@@ -366,14 +366,14 @@ function ChecksCard({ u, checks, duty, doubleSuction }: {
                   <span className={`mt-1.5 h-2 w-2 rounded-full ${s.dot}`} aria-hidden="true" />
                   <div>
                     <div className="flex flex-wrap items-baseline gap-x-3">
-                      <span className="text-sm text-zinc-200">{c.label}</span>
-                      <span className="text-sm font-mono text-zinc-100">{checkValue(c, c.value, u)}</span>
-                      {band && <span className="text-xs text-zinc-500">usual {band}</span>}
+                      <span className="text-sm text-ink-soft">{c.label}</span>
+                      <span className="text-sm tabular-nums text-ink">{checkValue(c, c.value, u)}</span>
+                      {band && <span className="text-xs text-ink-muted">usual {band}</span>}
                       <span className={`text-xs ${s.text} sm:ml-auto`}>{s.word}</span>
                       {band && <CheckGauge check={c} />}
                     </div>
-                    <p className="text-xs text-zinc-400 mt-0.5">{c.note}</p>
-                    <p className="text-[11px] text-zinc-600 mt-0.5">{c.basis}</p>
+                    <p className="text-xs text-ink-muted mt-0.5">{c.note}</p>
+                    <p className="text-xs text-ink-muted mt-0.5">{c.basis}</p>
                   </div>
                 </li>
               );
@@ -441,8 +441,8 @@ function WhatIf({ u, focus, imp, vol, speedRpm, doubleSuction, baseline, nextSeq
 
   return (
     <div className={CARD}>
-      <h3 className="text-sm font-medium text-zinc-300">Try a shop modification</h3>
-      <p className="text-xs text-zinc-500 mt-0.5 mb-3">
+      <h3 className="text-sm font-medium text-ink-soft">Try a shop modification</h3>
+      <p className="text-xs text-ink-muted mt-0.5 mb-3">
         See what a modification should do to the curve before any metal is cut. The change is applied to the {baseline.tested ? 'latest tested curve' : 'predicted curve'}.
       </p>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,16rem)_minmax(0,12rem)] mb-3">
@@ -462,8 +462,8 @@ function WhatIf({ u, focus, imp, vol, speedRpm, doubleSuction, baseline, nextSeq
         )}
       </div>
 
-      {result && !result.ok && <p className="text-sm text-amber-200/90">{result.error}.</p>}
-      {!result && <p className="text-xs text-zinc-500">Enter an amount to see the effect.</p>}
+      {result && !result.ok && <p className="text-sm text-warn">{result.error}.</p>}
+      {!result && <p className="text-xs text-ink-muted">Enter an amount to see the effect.</p>}
 
       {effect && modified && (
         <>
@@ -471,7 +471,7 @@ function WhatIf({ u, focus, imp, vol, speedRpm, doubleSuction, baseline, nextSeq
             <div className="space-y-3">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-xs text-zinc-500 text-left">
+                  <tr className="text-xs text-ink-muted text-left">
                     <th className="font-normal py-1">Dimension</th>
                     <th className="font-normal py-1 text-right">Now</th>
                     <th className="font-normal py-1 text-right">After</th>
@@ -479,10 +479,10 @@ function WhatIf({ u, focus, imp, vol, speedRpm, doubleSuction, baseline, nextSeq
                 </thead>
                 <tbody>
                   {effect.changes.map(c => (
-                    <tr key={c.field} className="border-t border-zinc-800">
-                      <td className="py-1.5 text-zinc-300">{c.label}</td>
-                      <td className="py-1.5 text-right font-mono text-zinc-400">{fmtChange(c.unit, c.before)}</td>
-                      <td className="py-1.5 text-right font-mono text-amber-300">{fmtChange(c.unit, c.after)}</td>
+                    <tr key={c.field} className="border-t border-line">
+                      <td className="py-1.5 text-ink-soft">{c.label}</td>
+                      <td className="py-1.5 text-right tabular-nums text-ink-muted">{fmtChange(c.unit, c.before)}</td>
+                      <td className="py-1.5 text-right tabular-nums text-warn">{fmtChange(c.unit, c.after)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -494,7 +494,7 @@ function WhatIf({ u, focus, imp, vol, speedRpm, doubleSuction, baseline, nextSeq
                 <Tile label="NPSHr at the same flow" value={pctChange(effect.ratios.npshr)} />
               </div>
               <ModifiedSketch key={kind} focus={focus} imp={imp} vol={vol} changes={effect.changes} />
-              {effect.notes.map(note => <p key={note} className="text-xs text-zinc-400">{note}</p>)}
+              {effect.notes.map(note => <p key={note} className="text-xs text-ink-muted">{note}</p>)}
             </div>
             <div className="min-w-0">
               <PredictionChart u={u} predicted={baseline.points} modified={modified} baselineName={baseline.tested ? 'Tested' : 'Predicted'} />
@@ -502,10 +502,10 @@ function WhatIf({ u, focus, imp, vol, speedRpm, doubleSuction, baseline, nextSeq
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button type="button" onClick={record} disabled={saving || saved}
-              className="text-xs px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50">
+              className="text-xs px-3 py-1.5 bg-brand text-white rounded hover:bg-brand-dark disabled:opacity-50">
               {saved ? 'Added to the modification history' : saving ? 'Saving...' : 'Add to the modification history'}
             </button>
-            <span className="text-xs text-zinc-500">Records the planned change and its predicted effect. The dimensions above stay as they are until you edit them.</span>
+            <span className="text-xs text-ink-muted">Records the planned change and its predicted effect. The dimensions above stay as they are until you edit them.</span>
           </div>
         </>
       )}
@@ -595,11 +595,11 @@ function PredictionChart({ u, predicted, tested, modified, bep, baselineName = '
         ))}
         {bep && <circle className="anim-dot" cx={x(u.to(bep.q, 'flow'))} cy={y(u.to(bep.h, 'head'))} r="4.5" fill={HEAD} stroke="#18181b" strokeWidth="1.5" />}
       </svg>
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-zinc-400">
+      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-ink-muted">
         {legend.map(l => (
           <span key={l.name} className="inline-flex items-center gap-1.5">
             {l.dot
-              ? <span className="inline-block h-2 w-2 rounded-full border border-zinc-200" />
+              ? <span className="inline-block h-2 w-2 rounded-full border border-line" />
               : <svg width="18" height="4" aria-hidden="true"><line x1="0" x2="18" y1="2" y2="2" stroke={l.color} strokeWidth="2" strokeDasharray={l.dash} /></svg>}
             {l.name}
           </span>

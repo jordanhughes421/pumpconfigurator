@@ -24,11 +24,11 @@ export function TourButton({ className, children = 'Take the tour' }: { classNam
         disabled={starting}
         title="About two minutes, with sample data you can remove afterwards"
         onClick={() => { setError(null); start().catch((e: Error) => setError(e.message)); }}
-        className={className ?? 'px-4 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800 disabled:opacity-50'}
+        className={className ?? 'px-4 py-2 text-sm font-medium rounded border border-line-strong text-ink-soft hover:bg-tone disabled:opacity-50'}
       >
         {starting ? 'Preparing sample data...' : children}
       </button>
-      {error && <p role="alert" className="basis-full text-sm text-red-400">{error}</p>}
+      {error && <p role="alert" className="basis-full text-sm text-bad">{error}</p>}
     </>
   );
 }
@@ -106,37 +106,37 @@ export function TourPanel() {
       <div aria-hidden="true" className="print:hidden h-56 sm:h-44" />
       <section
         aria-label="Guided tour"
-        className="anim-sheet print:hidden fixed z-40 inset-x-0 bottom-0 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[420px] border-t sm:border border-blue-500/60 sm:rounded-lg bg-zinc-900 shadow-2xl shadow-black/60 p-4"
+        className="anim-sheet print:hidden fixed z-40 inset-x-0 bottom-0 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[420px] border-t sm:border border-brand-line sm:rounded-lg bg-white shadow-2xl shadow-black/60 p-4"
       >
         <div className="flex items-center gap-3">
-          <span className="text-[11px] uppercase tracking-wider text-blue-300">Tour · step {Math.min(index, steps.length - 1) + 1} of {steps.length}</span>
-          <div className="flex-1 h-1 rounded bg-zinc-800" aria-hidden="true">
-            <div className="h-1 rounded bg-blue-500 transition-all duration-300" style={{ width: `${((Math.min(index, steps.length - 1) + 1) / steps.length) * 100}%` }} />
+          <span className="text-xs text-brand">Tour · step {Math.min(index, steps.length - 1) + 1} of {steps.length}</span>
+          <div className="flex-1 h-1 rounded bg-tone" aria-hidden="true">
+            <div className="h-1 rounded bg-brand transition-all duration-300" style={{ width: `${((Math.min(index, steps.length - 1) + 1) / steps.length) * 100}%` }} />
           </div>
-          <button type="button" onClick={end} className="text-xs text-zinc-400 hover:text-zinc-200" title="Close the tour. The sample project stays until you remove it.">
+          <button type="button" onClick={end} className="text-xs text-ink-muted hover:text-ink-soft" title="Close the tour. The sample project stays until you remove it.">
             End tour
           </button>
         </div>
-        <h2 ref={heading} tabIndex={-1} className="mt-2 text-base font-semibold text-zinc-100 outline-none">{step.title}</h2>
-        <p className="mt-1 text-[13px] sm:text-sm leading-snug text-zinc-300" aria-live="polite">{step.text}</p>
+        <h2 ref={heading} tabIndex={-1} className="mt-2 text-base font-semibold text-ink outline-none">{step.title}</h2>
+        <p className="mt-1 text-[13px] sm:text-sm leading-snug text-ink-soft" aria-live="polite">{step.text}</p>
         {step.link && (
-          <a href={step.link.href} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm text-blue-400 hover:text-blue-300 underline">{step.link.label}</a>
+          <a href={step.link.href} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm text-brand hover:text-brand-dark underline">{step.link.label}</a>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {index > 0 && (
-            <button type="button" onClick={() => go(index - 1)} className="px-3 py-1.5 text-sm rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800">Back</button>
+            <button type="button" onClick={() => go(index - 1)} className="px-3 py-1.5 text-sm rounded border border-line-strong text-ink-soft hover:bg-tone">Back</button>
           )}
           {away && (
-            <button type="button" onClick={() => navigate(step.path)} className="px-3 py-1.5 text-sm rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800">Show me this step</button>
+            <button type="button" onClick={() => navigate(step.path)} className="px-3 py-1.5 text-sm rounded border border-line-strong text-ink-soft hover:bg-tone">Show me this step</button>
           )}
           <span className="flex-1" />
           {last ? (
             <>
-              <button type="button" disabled={busy} onClick={remove} className="px-3 py-1.5 text-sm rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800 disabled:opacity-50">Remove sample data</button>
-              <button type="button" disabled={busy} onClick={end} className="px-4 py-1.5 text-sm font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50">Finish</button>
+              <button type="button" disabled={busy} onClick={remove} className="px-3 py-1.5 text-sm rounded border border-line-strong text-ink-soft hover:bg-tone disabled:opacity-50">Remove sample data</button>
+              <button type="button" disabled={busy} onClick={end} className="px-4 py-1.5 text-sm font-medium rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-50">Finish</button>
             </>
           ) : (
-            <button type="button" onClick={() => go(index + 1)} className="px-4 py-1.5 text-sm font-medium rounded bg-blue-600 hover:bg-blue-500 text-white">Next</button>
+            <button type="button" onClick={() => go(index + 1)} className="px-4 py-1.5 text-sm font-medium rounded bg-brand hover:bg-brand-dark text-white">Next</button>
           )}
         </div>
       </section>

@@ -49,18 +49,18 @@ export function MaterialsPanel() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-zinc-400">{count(filtered.length, 'material')}</p>
+          <p className="text-sm text-ink-muted">{count(filtered.length, 'material')}</p>
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search materials..."
-            className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 w-full sm:w-64"
+            className="px-3 py-1.5 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand w-full sm:w-64"
           />
         </div>
-        <Link to="/catalog?tab=import" state={{ importKind: 'materials' }} className="ml-auto px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:text-white">
+        <Link to="/catalog?tab=import" state={{ importKind: 'materials' }} className="ml-auto px-3 py-1.5 bg-tone text-ink-soft text-sm rounded hover:text-ink">
           Import from Excel
         </Link>
-        <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">
+        <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-brand text-white text-sm rounded hover:bg-brand-dark">
           New material
         </button>
       </div>
@@ -86,24 +86,24 @@ export function MaterialsPanel() {
                 onCancel={() => setEditingId(null)}
               />
             ) : (
-              <div key={m.id} className="border border-zinc-800 rounded-lg bg-zinc-900 p-3">
+              <div key={m.id} className="border border-line rounded-lg bg-white p-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-sm text-zinc-100">{m.commonName}</div>
-                    <div className="font-mono text-xs text-zinc-400 break-all">{m.materialCode}</div>
+                    <div className="text-sm text-ink">{m.commonName}</div>
+                    <div className="tabular-nums text-xs text-ink-muted break-all">{m.materialCode}</div>
                   </div>
-                  <span className="shrink-0 px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded">{humanize(m.materialGroup)}</span>
+                  <span className="shrink-0 px-1.5 py-0.5 text-xs bg-tone text-ink-muted rounded">{humanize(m.materialGroup)}</span>
                 </div>
-                {m.specification && <div className="mt-1.5 text-xs text-zinc-500">{m.specification}</div>}
-                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
-                  {m.maxTemperatureC != null && <span><span className="text-zinc-600">Max temp</span> {u.val(m.maxTemperatureC, 'temp')}</span>}
-                  {m.hardnessMinBhn != null && <span><span className="text-zinc-600">BHN</span> {m.hardnessMinBhn}-{m.hardnessMaxBhn}</span>}
+                {m.specification && <div className="mt-1.5 text-xs text-ink-muted">{m.specification}</div>}
+                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
+                  {m.maxTemperatureC != null && <span><span className="text-ink-muted">Max temp</span> {u.val(m.maxTemperatureC, 'temp')}</span>}
+                  {m.hardnessMinBhn != null && <span><span className="text-ink-muted">BHN</span> {m.hardnessMinBhn}-{m.hardnessMaxBhn}</span>}
                   {m.isFerrous != null && <span>{m.isFerrous ? 'Ferrous' : 'Non-ferrous'}</span>}
                 </div>
                 <div className="mt-2.5 flex gap-2">
-                  <button onClick={() => setDetailId(m.id)} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-blue-400">Details</button>
-                  <button onClick={() => setEditingId(m.id)} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-zinc-300">Edit</button>
-                  <button onClick={async () => { if (await confirmDialog(`Delete material "${m.commonName}"?`)) await deleteMaterial(m.id); }} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-red-400 ml-auto">Delete</button>
+                  <button onClick={() => setDetailId(m.id)} className="px-2.5 py-1.5 text-xs bg-tone rounded text-brand">Details</button>
+                  <button onClick={() => setEditingId(m.id)} className="px-2.5 py-1.5 text-xs bg-tone rounded text-ink-soft">Edit</button>
+                  <button onClick={async () => { if (await confirmDialog(`Delete material "${m.commonName}"?`)) await deleteMaterial(m.id); }} className="px-2.5 py-1.5 text-xs bg-tone rounded text-bad ml-auto">Delete</button>
                 </div>
               </div>
             )
@@ -112,7 +112,7 @@ export function MaterialsPanel() {
         <div className="hidden md:block overflow-x-auto">
           <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
             <thead>
-              <tr className="text-left text-xs text-zinc-500 border-b border-zinc-800">
+              <tr className="text-left text-xs text-ink-muted border-b border-line">
                 <th className="pb-2 pr-4">Code</th>
                 <th className="pb-2 pr-4">Name</th>
                 <th className="pb-2 pr-4">Group</th>
@@ -138,23 +138,23 @@ export function MaterialsPanel() {
                     </td>
                   </tr>
                 ) : (
-                  <tr key={m.id} className="border-b border-zinc-800/50 hover:bg-zinc-800/30">
-                    <td className="py-2 pr-4 font-mono text-zinc-100">{m.materialCode}</td>
-                    <td className="py-2 pr-4 text-zinc-300">{m.commonName}</td>
+                  <tr key={m.id} className="border-b border-line hover:bg-tone/30">
+                    <td className="py-2 pr-4 tabular-nums text-ink">{m.materialCode}</td>
+                    <td className="py-2 pr-4 text-ink-soft">{m.commonName}</td>
                     <td className="py-2 pr-4">
-                      <span className="px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded">{humanize(m.materialGroup)}</span>
+                      <span className="px-1.5 py-0.5 text-xs bg-tone text-ink-muted rounded">{humanize(m.materialGroup)}</span>
                     </td>
-                    <td className="py-2 pr-4 text-zinc-500 text-xs">{m.specification || '-'}</td>
-                    <td className="py-2 pr-4 text-zinc-400">{m.maxTemperatureC != null ? u.val(m.maxTemperatureC, 'temp') : '-'}</td>
-                    <td className="py-2 pr-4 text-zinc-400">
+                    <td className="py-2 pr-4 text-ink-muted text-xs">{m.specification || '-'}</td>
+                    <td className="py-2 pr-4 text-ink-muted">{m.maxTemperatureC != null ? u.val(m.maxTemperatureC, 'temp') : '-'}</td>
+                    <td className="py-2 pr-4 text-ink-muted">
                       {m.hardnessMinBhn != null ? `${m.hardnessMinBhn}-${m.hardnessMaxBhn}` : '-'}
                     </td>
-                    <td className="py-2 pr-4 text-zinc-400">{m.isFerrous == null ? '-' : m.isFerrous ? 'Yes' : 'No'}</td>
+                    <td className="py-2 pr-4 text-ink-muted">{m.isFerrous == null ? '-' : m.isFerrous ? 'Yes' : 'No'}</td>
                     <td className="py-2 text-right">
                       <div className="flex gap-2 justify-end">
-                        <button onClick={() => setDetailId(m.id)} className="px-2 py-1 text-xs text-blue-400 hover:text-blue-300 bg-zinc-800 rounded">Details</button>
-                        <button onClick={() => setEditingId(m.id)} className="px-2 py-1 text-xs text-zinc-400 hover:text-zinc-200 bg-zinc-800 rounded">Edit</button>
-                        <button onClick={async () => { if (await confirmDialog(`Delete material "${m.commonName}"?`)) await deleteMaterial(m.id); }} className="px-2 py-1 text-xs text-red-400 hover:text-red-300 bg-zinc-800 rounded">Delete</button>
+                        <button onClick={() => setDetailId(m.id)} className="px-2 py-1 text-xs text-brand hover:text-brand-dark bg-tone rounded">Details</button>
+                        <button onClick={() => setEditingId(m.id)} className="px-2 py-1 text-xs text-ink-muted hover:text-ink-soft bg-tone rounded">Edit</button>
+                        <button onClick={async () => { if (await confirmDialog(`Delete material "${m.commonName}"?`)) await deleteMaterial(m.id); }} className="px-2 py-1 text-xs text-bad hover:text-bad bg-tone rounded">Delete</button>
                       </div>
                     </td>
                   </tr>
@@ -220,8 +220,8 @@ function MaterialForm({ initial, onSave, onCancel }: { initial?: CatalogMaterial
     : [materialGroup, ...MATERIAL_GROUPS];
 
   return (
-    <div data-guard className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 space-y-3">
-      <h4 className="text-sm font-medium text-zinc-300">{initial ? 'Edit' : 'New'} Material</h4>
+    <div data-guard className="mb-4 p-4 border border-line-strong rounded-lg bg-white space-y-3">
+      <h4 className="text-sm font-medium text-ink-soft">{initial ? 'Edit' : 'New'} Material</h4>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Input label="Material code" value={materialCode} onChange={setMaterialCode} autoFocus placeholder="e.g. CF8M" />
         <Input label="Common name" value={commonName} onChange={setCommonName} placeholder="e.g. 316 Stainless Steel" />
@@ -237,12 +237,12 @@ function MaterialForm({ initial, onSave, onCancel }: { initial?: CatalogMaterial
         <Input label="Hardness max (BHN)" value={hardnessMaxBhn} onChange={setHardnessMaxBhn} type="number" />
       </div>
       <div className="flex flex-wrap items-center gap-4">
-        <label className="flex items-center gap-2 text-xs text-zinc-400">
-          <input type="checkbox" checked={domesticSource} onChange={e => setDomesticSource(e.target.checked)} className="rounded bg-zinc-800 border-zinc-700" />
+        <label className="flex items-center gap-2 text-xs text-ink-muted">
+          <input type="checkbox" checked={domesticSource} onChange={e => setDomesticSource(e.target.checked)} className="rounded bg-white border-line-strong" />
           Domestic source available
         </label>
-        <label className="flex items-center gap-2 text-xs text-zinc-400">
-          <input type="checkbox" checked={isHardenable} onChange={e => setIsHardenable(e.target.checked)} className="rounded bg-zinc-800 border-zinc-700" />
+        <label className="flex items-center gap-2 text-xs text-ink-muted">
+          <input type="checkbox" checked={isHardenable} onChange={e => setIsHardenable(e.target.checked)} className="rounded bg-white border-line-strong" />
           Hardenable
         </label>
       </div>
@@ -251,10 +251,10 @@ function MaterialForm({ initial, onSave, onCancel }: { initial?: CatalogMaterial
       )}
       <Input label="Notes" value={notes} onChange={setNotes} />
       <div className="flex gap-2">
-        <button onClick={handleSubmit} disabled={saving} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 disabled:opacity-50">
+        <button onClick={handleSubmit} disabled={saving} className="px-3 py-1.5 bg-brand text-white text-sm rounded hover:bg-brand-dark disabled:opacity-50">
           {saving ? 'Saving...' : 'Save'}
         </button>
-        <button onClick={onCancel} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:bg-zinc-700">Cancel</button>
+        <button onClick={onCancel} className="px-3 py-1.5 bg-tone text-ink-soft text-sm rounded hover:bg-tone-strong">Cancel</button>
       </div>
     </div>
   );
@@ -318,14 +318,14 @@ function MaterialDetail({ material, componentDefs, certifications, onBack, onSav
 
   return (
     <div>
-      <button onClick={onBack} className="text-sm text-zinc-400 hover:text-zinc-200 mb-4 flex items-center gap-1">
+      <button onClick={onBack} className="text-sm text-ink-muted hover:text-ink-soft mb-4 flex items-center gap-1">
         &larr; Back to Materials
       </button>
 
       <div className="flex flex-wrap items-center gap-4 mb-6">
-        <h3 className="text-lg font-semibold text-zinc-100 font-mono">{material.materialCode}</h3>
-        <span className="text-zinc-300">{material.commonName}</span>
-        <span className="px-1.5 py-0.5 text-xs bg-zinc-800 text-zinc-400 rounded">{humanize(material.materialGroup)}</span>
+        <h3 className="text-lg font-semibold text-ink tabular-nums">{material.materialCode}</h3>
+        <span className="text-ink-soft">{material.commonName}</span>
+        <span className="px-1.5 py-0.5 text-xs bg-tone text-ink-muted rounded">{humanize(material.materialGroup)}</span>
       </div>
 
       {/* Properties summary */}
@@ -341,10 +341,10 @@ function MaterialDetail({ material, componentDefs, certifications, onBack, onSav
       </div>
 
       {/* Certifications section */}
-      <div className="mb-6 p-4 border border-zinc-800 rounded-lg bg-zinc-900">
+      <div className="mb-6 p-4 border border-line rounded-lg bg-white">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h4 className="text-sm font-medium text-zinc-300">Certifications</h4>
-          <button onClick={handleSaveCerts} disabled={savingCerts} className="px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50">
+          <h4 className="text-sm font-medium text-ink-soft">Certifications</h4>
+          <button onClick={handleSaveCerts} disabled={savingCerts} className="px-3 py-1 text-xs bg-brand text-white rounded hover:bg-brand-dark disabled:opacity-50">
             {savingCerts ? 'Saving...' : 'Save certifications'}
           </button>
         </div>
@@ -355,8 +355,8 @@ function MaterialDetail({ material, componentDefs, certifications, onBack, onSav
               onClick={() => toggleCert(code)}
               className={`px-2.5 py-1 text-xs rounded border transition-colors ${
                 selectedCerts.has(code)
-                  ? 'bg-blue-600 border-blue-500 text-white'
-                  : 'bg-zinc-800 border-zinc-700 text-zinc-400 hover:border-zinc-500'
+                  ? 'bg-brand border-brand text-white'
+                  : 'bg-tone border-line-strong text-ink-muted hover:border-ink-muted'
               }`}
             >
               {code}
@@ -366,17 +366,17 @@ function MaterialDetail({ material, componentDefs, certifications, onBack, onSav
       </div>
 
       {/* Component assignments section */}
-      <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
+      <div className="p-4 border border-line rounded-lg bg-white">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h4 className="text-sm font-medium text-zinc-300">Allowed components</h4>
-          <button onClick={handleSaveComps} disabled={savingComps} className="px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50">
+          <h4 className="text-sm font-medium text-ink-soft">Allowed components</h4>
+          <button onClick={handleSaveComps} disabled={savingComps} className="px-3 py-1 text-xs bg-brand text-white rounded hover:bg-brand-dark disabled:opacity-50">
             {savingComps ? 'Saving...' : 'Save components'}
           </button>
         </div>
         <div className="space-y-4 max-h-[500px] overflow-y-auto">
           {Object.entries(compsByType).sort(([a], [b]) => a.localeCompare(b)).map(([hiType, comps]) => (
             <div key={hiType}>
-              <h5 className="text-xs font-medium text-zinc-500 uppercase tracking-wider mb-2">{hiType}</h5>
+              <h5 className="text-xs font-medium text-ink-muted mb-2">{hiType}</h5>
               <div className="flex flex-wrap gap-2">
                 {comps.map(c => (
                   <button
@@ -384,8 +384,8 @@ function MaterialDetail({ material, componentDefs, certifications, onBack, onSav
                     onClick={() => toggleComp(c.id)}
                     className={`px-2 py-1 text-xs rounded border transition-colors ${
                       selectedComps.has(c.id)
-                        ? 'bg-emerald-600 border-emerald-500 text-white'
-                        : 'bg-zinc-800 border-zinc-700 text-zinc-400 hover:border-zinc-500'
+                        ? 'bg-ok border-ok-line text-white'
+                        : 'bg-tone border-line-strong text-ink-muted hover:border-ink-muted'
                     }`}
                   >
                     {c.displayName}
@@ -402,9 +402,9 @@ function MaterialDetail({ material, componentDefs, certifications, onBack, onSav
 
 function PropCard({ label, value }: { label: string; value: string | null }) {
   return (
-    <div className="p-3 bg-zinc-800/50 rounded border border-zinc-800">
-      <div className="text-xs text-zinc-500 mb-1">{label}</div>
-      <div className="text-sm text-zinc-200">{value || '-'}</div>
+    <div className="p-3 bg-tone/50 rounded border border-line">
+      <div className="text-xs text-ink-muted mb-1">{label}</div>
+      <div className="text-sm text-ink-soft">{value || '-'}</div>
     </div>
   );
 }

@@ -31,8 +31,8 @@ export function DocumentRef({ doc, className = '' }: { doc: DocumentRow; classNa
     : <span title={title} className={className}>{text}</span>;
 }
 
-const field = 'bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-200 w-full';
-const label = 'flex flex-col gap-0.5 text-[11px] text-zinc-500 min-w-0';
+const field = 'bg-tone border border-line-strong rounded px-2 py-1 text-xs text-ink-soft w-full';
+const label = 'flex flex-col gap-0.5 text-xs text-ink-muted min-w-0';
 const grid = 'grid gap-x-3 gap-y-2 items-end grid-cols-2 md:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1.2fr)_4.5rem_minmax(0,1.6fr)_auto]';
 
 export function DocumentLinks({
@@ -87,12 +87,12 @@ export function DocumentLinks({
     if (ok) setDraft({ kind: draft.kind, number: '', title: '', revision: '', url: '' });
   };
 
-  if (!docs) return <p className="text-xs text-zinc-500">{error ? `Could not load the documents: ${error}` : 'Loading documents...'}</p>;
+  if (!docs) return <p className="text-xs text-ink-muted">{error ? `Could not load the documents: ${error}` : 'Loading documents...'}</p>;
 
   return (
     <div className="text-xs space-y-3">
-      {sharedNote && <p className="text-zinc-500">{sharedNote}</p>}
-      {docs.length === 0 && <p className="text-zinc-500">No drawings or documents yet.</p>}
+      {sharedNote && <p className="text-ink-muted">{sharedNote}</p>}
+      {docs.length === 0 && <p className="text-ink-muted">No drawings or documents yet.</p>}
       <ul className="space-y-2">
         {docs.map(d => (
           <li key={d.id} className={grid}>
@@ -102,22 +102,22 @@ export function DocumentLinks({
               </select>
             </label>
             <label className={label}>Number
-              <input key={`n-${d.number}`} defaultValue={d.number ?? ''} maxLength={100} disabled={busy} onBlur={saveOnBlur(d, 'number')} className={`${field} font-mono`} />
+              <input key={`n-${d.number}`} defaultValue={d.number ?? ''} maxLength={100} disabled={busy} onBlur={saveOnBlur(d, 'number')} className={`${field} tabular-nums`} />
             </label>
             <label className={label}>Title
               <input key={`t-${d.title}`} defaultValue={d.title ?? ''} maxLength={200} disabled={busy} onBlur={saveOnBlur(d, 'title')} className={field} />
             </label>
             <label className={label}>Rev
-              <input key={`r-${d.revision}`} defaultValue={d.revision ?? ''} maxLength={10} disabled={busy} onBlur={saveOnBlur(d, 'revision')} className={`${field} font-mono`} />
+              <input key={`r-${d.revision}`} defaultValue={d.revision ?? ''} maxLength={10} disabled={busy} onBlur={saveOnBlur(d, 'revision')} className={`${field} tabular-nums`} />
             </label>
             <label className={label}>Link
               <input key={`u-${d.url}`} defaultValue={d.url ?? ''} maxLength={1000} disabled={busy} placeholder="https://" onBlur={saveOnBlur(d, 'url')} className={field} />
             </label>
             <div className="col-span-2 md:col-span-1 flex gap-1">
               {d.url
-                ? <a href={safeHref(d.url)} target="_blank" rel="noopener noreferrer" className="px-2 py-1 bg-zinc-800 rounded text-blue-300 hover:text-blue-200">Open</a>
-                : <span className="px-2 py-1 text-zinc-600">No link</span>}
-              <button disabled={busy} className="px-2 py-1 bg-zinc-800 rounded text-red-400 hover:text-red-300 disabled:opacity-40"
+                ? <a href={safeHref(d.url)} target="_blank" rel="noopener noreferrer" className="px-2 py-1 bg-tone rounded text-brand hover:text-brand-dark">Open</a>
+                : <span className="px-2 py-1 text-ink-muted">No link</span>}
+              <button disabled={busy} className="px-2 py-1 bg-tone rounded text-bad hover:text-bad disabled:opacity-40"
                 onClick={async () => {
                   if (await confirmDialog(`Remove ${d.number || d.title || 'this document'} from the list? The file itself is not touched.`, 'Remove')) {
                     run(() => apiDelete(`/api/documents/${d.id}`) as unknown as Promise<DocumentList>);
@@ -136,21 +136,21 @@ export function DocumentLinks({
           </select>
         </label>
         <label className={label}>Number
-          <input value={draft.number} onChange={e => setDraft({ ...draft, number: e.target.value })} maxLength={100} placeholder="e.g. DWG-10234" className={`${field} font-mono`} />
+          <input value={draft.number} onChange={e => setDraft({ ...draft, number: e.target.value })} maxLength={100} placeholder="e.g. DWG-10234" className={`${field} tabular-nums`} />
         </label>
         <label className={label}>Title
           <input value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} maxLength={200} className={field} />
         </label>
         <label className={label}>Rev
-          <input value={draft.revision} onChange={e => setDraft({ ...draft, revision: e.target.value })} maxLength={10} className={`${field} font-mono`} />
+          <input value={draft.revision} onChange={e => setDraft({ ...draft, revision: e.target.value })} maxLength={10} className={`${field} tabular-nums`} />
         </label>
         <label className={label}>Link
           <input value={draft.url} onChange={e => setDraft({ ...draft, url: e.target.value })} maxLength={1000} placeholder="https://" className={field} />
         </label>
-        <button type="submit" disabled={busy || !canAdd} className="col-span-2 md:col-span-1 px-3 py-1.5 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40">Add</button>
+        <button type="submit" disabled={busy || !canAdd} className="col-span-2 md:col-span-1 px-3 py-1.5 text-xs font-medium rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-40">Add</button>
       </form>
-      {error && <p className="text-amber-300" role="alert">{error}</p>}
-      <p className="text-zinc-600">The link is the web address of the file in your document system or shared drive. Files are not uploaded here.</p>
+      {error && <p className="text-warn" role="alert">{error}</p>}
+      <p className="text-ink-muted">The link is the web address of the file in your document system or shared drive. Files are not uploaded here.</p>
     </div>
   );
 }

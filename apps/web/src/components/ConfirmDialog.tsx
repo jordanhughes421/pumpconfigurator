@@ -58,7 +58,7 @@ export function ConfirmHost() {
   if (!pending) return null;
   return (
     <div
-      className="anim-fade fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-3"
+      className="anim-fade fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/50 p-3"
       onClick={() => close(false)}
     >
       <div
@@ -67,23 +67,23 @@ export function ConfirmHost() {
         aria-modal="true"
         aria-describedby="confirm-dialog-message"
         onClick={(e) => e.stopPropagation()}
-        className="anim-sheet w-full max-w-sm rounded-lg border border-zinc-700 bg-zinc-900 p-4 shadow-xl"
+        className="anim-sheet w-full max-w-sm rounded-lg border border-line-strong bg-white p-4 shadow-xl"
       >
-        <p id="confirm-dialog-message" className="text-sm text-zinc-100 break-words">{pending.message}</p>
-        <p className="mt-1 text-xs text-zinc-500">This cannot be undone.</p>
+        <p id="confirm-dialog-message" className="text-sm text-ink break-words">{pending.message}</p>
+        <p className="mt-1 text-xs text-ink-muted">This cannot be undone.</p>
         <div className="mt-4 flex justify-end gap-2">
           <button
             ref={cancelRef}
             type="button"
             onClick={() => close(false)}
-            className="px-3 py-2 text-sm rounded bg-zinc-800 text-zinc-200 hover:bg-zinc-700 focus:outline-none focus:ring-2 focus:ring-zinc-500"
+            className="px-3 py-2 text-sm rounded bg-tone text-ink-soft hover:bg-tone-strong focus:outline-none focus:ring-2 focus:ring-line-strong"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={() => close(true)}
-            className="px-3 py-2 text-sm rounded bg-red-600 text-white hover:bg-red-500 focus:outline-none focus:ring-2 focus:ring-red-400"
+            className="px-3 py-2 text-sm rounded bg-bad text-white hover:bg-bad/90 focus:outline-none focus:ring-2 focus:ring-bad-line"
           >
             {pending.confirmLabel}
           </button>

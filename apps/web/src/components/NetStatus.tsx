@@ -7,17 +7,17 @@ export function NetStatus() {
   return (
     <div className="print:hidden fixed bottom-3 inset-x-3 sm:inset-x-auto sm:right-4 sm:w-96 z-40 space-y-2" aria-live="polite">
       {slow && (
-        <div className="anim-sheet flex items-start gap-2 rounded-lg border border-zinc-700 bg-zinc-900 p-3 text-sm text-zinc-200 shadow-lg">
-          <span className="mt-1 inline-block w-2 h-2 rounded-full bg-blue-400 animate-pulse shrink-0" aria-hidden="true" />
+        <div className="anim-sheet flex items-start gap-2 rounded-lg border border-line-strong bg-white p-3 text-sm text-ink-soft shadow-lg">
+          <span className="mt-1 inline-block w-2 h-2 rounded-full bg-brand animate-pulse shrink-0" aria-hidden="true" />
           <span>
             Still working. The server may be waking up, which can take up to a minute.
           </span>
         </div>
       )}
       {notices.map((n) => (
-        <div key={n.id} role="alert" className="anim-sheet flex items-start gap-2 rounded-lg border border-red-800 bg-red-950 p-3 text-sm text-red-100 shadow-lg">
+        <div key={n.id} role="alert" className="anim-sheet flex items-start gap-2 rounded-lg border border-bad-line bg-bad-soft p-3 text-sm text-bad shadow-lg">
           <span className="min-w-0 flex-1 break-words">{n.text}</span>
-          <button type="button" onClick={() => dismiss(n.id)} className="shrink-0 text-red-300 hover:text-white" aria-label="Dismiss">
+          <button type="button" onClick={() => dismiss(n.id)} className="shrink-0 text-bad hover:text-ink" aria-label="Dismiss">
             {'✕'}
           </button>
         </div>

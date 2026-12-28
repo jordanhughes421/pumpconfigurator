@@ -49,7 +49,7 @@ const SEGMENT_HELP: Record<SegmentType, string> = {
 
 const SEPARATORS: [string, string][] = [['-', 'Dash'], ['.', 'Dot'], ['/', 'Slash'], ['_', 'Underscore'], [' ', 'Space'], ['', 'None']];
 
-const inputClass = 'bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-200';
+const inputClass = 'bg-tone border border-line-strong rounded px-2 py-1 text-xs text-ink-soft';
 
 export function NumberingPanel() {
   const [segments, setSegments] = useState<Segment[] | null>(null);
@@ -82,7 +82,7 @@ export function NumberingPanel() {
     return () => { stale = true; clearTimeout(timer); };
   }, [segments, separator]);
 
-  if (!segments) return <p className="text-sm text-zinc-500">{problem ? `Could not load the pattern: ${problem}` : 'Loading...'}</p>;
+  if (!segments) return <p className="text-sm text-ink-muted">{problem ? `Could not load the pattern: ${problem}` : 'Loading...'}</p>;
 
   const change = (next: Segment[]) => { setSegments(next); setDirty(true); setSavedNote(false); };
   const update = (i: number, patch: Partial<Segment>) => change(segments.map((s, j) => (j === i ? { ...s, ...patch } : s)));
@@ -114,15 +114,15 @@ export function NumberingPanel() {
 
   return (
     <div className="max-w-4xl">
-      <h3 className="text-base font-semibold text-zinc-100 mb-1">Part number pattern</h3>
-      <p className="text-sm text-zinc-500 mb-4">
+      <h3 className="text-base font-semibold text-ink mb-1">Part number pattern</h3>
+      <p className="text-sm text-ink-muted mb-4">
         New part numbers are built from these segments, in order. Changing the pattern never renumbers parts
         that already have a number, and a number typed in by hand always takes precedence.
         {!saved && ' This is the starting pattern; it has not been changed yet.'}
       </p>
 
       <div className="flex flex-wrap items-center gap-2 mb-3">
-        <span className="text-xs text-zinc-500">Start from:</span>
+        <span className="text-xs text-ink-muted">Start from:</span>
         {PRESETS.map(p => {
           const current = sameSegments(segments, p.segments);
           return (
@@ -130,7 +130,7 @@ export function NumberingPanel() {
               key={p.label}
               onClick={() => change(p.segments.map(seg => ({ ...seg })))}
               aria-pressed={current}
-              className={`px-2 py-1 text-xs rounded border ${current ? 'border-blue-500 text-blue-300 bg-blue-950/40' : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:text-white'}`}
+              className={`px-2 py-1 text-xs rounded border ${current ? 'border-brand text-brand bg-brand-soft' : 'border-line-strong bg-tone text-ink-soft hover:text-ink'}`}
             >
               {p.label}
             </button>
@@ -140,8 +140,8 @@ export function NumberingPanel() {
 
       <ol className="space-y-2 mb-3">
         {segments.map((seg, i) => (
-          <li key={i} className="flex flex-wrap items-center gap-2 border border-zinc-800 rounded bg-zinc-900 p-2">
-            <span className="text-xs text-zinc-600 w-4 text-right">{i + 1}</span>
+          <li key={i} className="flex flex-wrap items-center gap-2 border border-line rounded bg-white p-2">
+            <span className="text-xs text-ink-muted w-4 text-right">{i + 1}</span>
             <select
               value={seg.type}
               aria-label={`Segment ${i + 1} type`}
@@ -161,11 +161,11 @@ export function NumberingPanel() {
                 maxLength={20}
                 aria-label="Fixed text"
                 onChange={e => update(i, { value: e.target.value })}
-                className={`${inputClass} w-28 font-mono`}
+                className={`${inputClass} w-28 tabular-nums`}
               />
             )}
             {(seg.type === 'sequence' || seg.type === 'item') && (
-              <label className="flex items-center gap-1 text-xs text-zinc-500">
+              <label className="flex items-center gap-1 text-xs text-ink-muted">
                 Digits
                 <input
                   type="number" min={1} max={10}
@@ -175,29 +175,29 @@ export function NumberingPanel() {
                 />
               </label>
             )}
-            <span className="text-xs text-zinc-500 flex-1 min-w-[10rem]">{SEGMENT_HELP[seg.type]}</span>
+            <span className="text-xs text-ink-muted flex-1 min-w-[10rem]">{SEGMENT_HELP[seg.type]}</span>
             <div className="flex gap-1 ml-auto">
-              <button onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up" className="px-2 py-1 text-xs bg-zinc-800 rounded text-zinc-300 disabled:opacity-30">&uarr;</button>
-              <button onClick={() => move(i, 1)} disabled={i === segments.length - 1} aria-label="Move down" className="px-2 py-1 text-xs bg-zinc-800 rounded text-zinc-300 disabled:opacity-30">&darr;</button>
-              <button onClick={() => change(segments.filter((_, j) => j !== i))} disabled={segments.length === 1} className="px-2 py-1 text-xs bg-zinc-800 rounded text-red-400 disabled:opacity-30">Remove</button>
+              <button onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up" className="px-2 py-1 text-xs bg-tone rounded text-ink-soft disabled:opacity-30">&uarr;</button>
+              <button onClick={() => move(i, 1)} disabled={i === segments.length - 1} aria-label="Move down" className="px-2 py-1 text-xs bg-tone rounded text-ink-soft disabled:opacity-30">&darr;</button>
+              <button onClick={() => change(segments.filter((_, j) => j !== i))} disabled={segments.length === 1} className="px-2 py-1 text-xs bg-tone rounded text-bad disabled:opacity-30">Remove</button>
             </div>
           </li>
         ))}
       </ol>
 
       <div className="flex flex-wrap items-center gap-2 mb-5">
-        <span className="text-xs text-zinc-500">Add:</span>
+        <span className="text-xs text-ink-muted">Add:</span>
         {(Object.keys(SEGMENT_LABELS) as SegmentType[]).map(t => (
           <button
             key={t}
             onClick={() => add(t)}
             disabled={segments.length >= 8 || (t === 'sequence' && hasSequence)}
-            className="px-2 py-1 text-xs bg-zinc-800 rounded text-zinc-300 hover:text-white disabled:opacity-30"
+            className="px-2 py-1 text-xs bg-tone rounded text-ink-soft hover:text-ink disabled:opacity-30"
           >
             {SEGMENT_LABELS[t]}
           </button>
         ))}
-        <label className="flex items-center gap-2 text-xs text-zinc-500 sm:ml-auto">
+        <label className="flex items-center gap-2 text-xs text-ink-muted sm:ml-auto">
           Between segments
           <select value={separator} onChange={e => { setSeparator(e.target.value); setDirty(true); setSavedNote(false); }} className={inputClass}>
             {SEPARATORS.map(([v, label]) => <option key={label} value={v}>{label}</option>)}
@@ -205,33 +205,33 @@ export function NumberingPanel() {
         </label>
       </div>
 
-      <div className="border border-zinc-800 rounded bg-zinc-900 p-3 mb-4">
-        <div className="text-[11px] uppercase tracking-wider text-zinc-500 mb-2">Preview</div>
-        {problem && <p className="text-sm text-amber-300" role="alert">{problem}</p>}
+      <div className="border border-line rounded bg-white p-3 mb-4">
+        <div className="text-xs text-ink-muted mb-2">Preview</div>
+        {problem && <p className="text-sm text-warn" role="alert">{problem}</p>}
         {!problem && preview && preview.model === null && (
-          <p className="text-sm text-zinc-500">Build a model's parts list to see sample numbers here.</p>
+          <p className="text-sm text-ink-muted">Build a model's parts list to see sample numbers here.</p>
         )}
         {!problem && preview && preview.model && (
           <>
-            <p className="text-xs text-zinc-500 mb-2">
-              First {preview.samples.length} of {preview.total} numbers for model <span className="font-mono text-zinc-300">{preview.model.model_code}</span>
+            <p className="text-xs text-ink-muted mb-2">
+              First {preview.samples.length} of {preview.total} numbers for model <span className="tabular-nums text-ink-soft">{preview.model.model_code}</span>
             </p>
             <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
               {preview.samples.map(s => (
                 <li key={s.part} className="flex flex-wrap justify-between gap-x-3 text-xs">
-                  <span className="text-zinc-500">{s.part}</span>
-                  <span className="font-mono text-zinc-100">{s.number}</span>
+                  <span className="text-ink-muted">{s.part}</span>
+                  <span className="tabular-nums text-ink">{s.number}</span>
                 </li>
               ))}
             </ul>
             {preview.duplicates.length > 0 && (
-              <p className="text-sm text-amber-300 mt-2" role="alert">
+              <p className="text-sm text-warn mt-2" role="alert">
                 {preview.duplicates.length} number{preview.duplicates.length === 1 ? ' repeats' : 's repeat'} within this model, e.g. {preview.duplicates[0]}.
                 Give the part types or materials different codes, or add a running number.
               </p>
             )}
             {preview.repeats_across_models && (
-              <p className="text-sm text-zinc-400 mt-2 border-t border-zinc-800 pt-2">
+              <p className="text-sm text-ink-muted mt-2 border-t border-line pt-2">
                 Without the model code or a running number, the same part type and material gets the same number on
                 every model of a pump type. That is what you want for a part those models share. When you number a
                 model and a number is already in use on another model
@@ -248,11 +248,11 @@ export function NumberingPanel() {
         <button
           onClick={save}
           disabled={saving || !dirty || !!problem}
-          className="px-4 py-2 text-sm font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40"
+          className="px-4 py-2 text-sm font-medium rounded bg-brand hover:bg-brand-dark text-white disabled:opacity-40"
         >
           {saving ? 'Saving...' : 'Save pattern'}
         </button>
-        {savedNote && <span className="text-xs text-green-400">Saved. New part numbers will use this pattern.</span>}
+        {savedNote && <span className="text-xs text-ok">Saved. New part numbers will use this pattern.</span>}
       </div>
     </div>
   );

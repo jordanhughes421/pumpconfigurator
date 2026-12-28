@@ -250,7 +250,7 @@ export function HydraulicTab({ config }: Props) {
   const trimRatio = maxD > 0 ? trimMm / maxD : 1;
 
   if (loading && !autoTrimming) return <Loading>Loading curves...</Loading>;
-  if (!scaledCurves) return <p className="text-zinc-500 text-sm">No curve data available.</p>;
+  if (!scaledCurves) return <p className="text-ink-muted text-sm">No curve data available.</p>;
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-4 sm:gap-6">
@@ -281,10 +281,10 @@ export function HydraulicTab({ config }: Props) {
       <div className="max-sm:contents grid gap-4 content-start items-start sm:grid-cols-2 xl:grid-cols-1">
         {/* Impeller and volute combination */}
         {hydraulicOptions.length > 0 && (
-          <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
+          <div className="p-4 border border-line rounded-lg bg-white">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <label htmlFor="hydraulic-choice" className="text-xs text-zinc-400 font-medium">Impeller and volute</label>
-              <Link to={`/catalog/models/${modelId}?tab=hydraulics`} className="text-[10px] text-blue-400 hover:text-blue-300">
+              <label htmlFor="hydraulic-choice" className="text-xs text-ink-muted font-medium">Impeller and volute</label>
+              <Link to={`/catalog/models/${modelId}?tab=hydraulics`} className="text-xs text-brand hover:text-brand-dark">
                 Manage
               </Link>
             </div>
@@ -292,21 +292,21 @@ export function HydraulicTab({ config }: Props) {
               id="hydraulic-choice"
               value={config.hydraulicId ?? ''}
               onChange={e => updateConfiguration(config.id, { hydraulic_id: e.target.value || null })}
-              className="w-full px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+              className="w-full px-2 py-1 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand"
             >
               <option value="">Not chosen (model limits)</option>
               {hydraulicOptions.map(h => (
                 <option key={h.id} value={h.id}>{hydraulicText(h)}</option>
               ))}
             </select>
-            <p className="text-xs text-zinc-500 mt-2">
+            <p className="text-xs text-ink-muted mt-2">
               Sets the impeller diameter range: {u.num(minD, 'length')} to {u.fmt(maxD, 'length')}.
               {config.hydraulic?.status === 'obsolete' && (
-                <span className="text-amber-400"> This combination is obsolete.</span>
+                <span className="text-warn"> This combination is obsolete.</span>
               )}
             </p>
             {curveSource && config.hydraulicId && (
-              <p className={`text-xs mt-1 ${curveSource.match === 'pairing' ? 'text-zinc-500' : 'text-amber-400'}`}>
+              <p className={`text-xs mt-1 ${curveSource.match === 'pairing' ? 'text-ink-muted' : 'text-warn'}`}>
                 {curveSource.note}.{' '}
                 {curveSource.match !== 'pairing' && (
                   <Link to={`/catalog/models/${modelId}?tab=hydraulics`} className="underline">Assign curves</Link>
@@ -317,13 +317,13 @@ export function HydraulicTab({ config }: Props) {
         )}
 
         {/* Impeller trim and speed */}
-        <div className="max-sm:-order-1 p-4 border border-zinc-800 rounded-lg bg-zinc-900">
+        <div className="max-sm:-order-1 p-4 border border-line rounded-lg bg-white">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <h4 className="text-xs text-zinc-400 font-medium">Impeller trim</h4>
+            <h4 className="text-xs text-ink-muted font-medium">Impeller trim</h4>
             <button
               onClick={autoTrim}
               disabled={autoTrimming}
-              className="text-[10px] text-blue-400 hover:text-blue-300"
+              className="text-xs text-brand hover:text-brand-dark"
             >
               Auto trim
             </button>
@@ -341,27 +341,27 @@ export function HydraulicTab({ config }: Props) {
             step={1}
             value={trimMm}
             onChange={e => handleTrimChange(Number(e.target.value))}
-            className="w-full accent-blue-500"
+            className="w-full accent-brand"
           />
-          <div className="flex justify-between text-xs font-mono mt-1">
-            <span className="text-zinc-500">{u.fmt(minD, 'length')}</span>
-            <span className="text-zinc-100 text-sm">{u.fmt(trimMm, 'length')}</span>
-            <span className="text-zinc-500">{u.fmt(maxD, 'length')}</span>
+          <div className="flex justify-between text-xs tabular-nums mt-1">
+            <span className="text-ink-muted">{u.fmt(minD, 'length')}</span>
+            <span className="text-ink text-sm">{u.fmt(trimMm, 'length')}</span>
+            <span className="text-ink-muted">{u.fmt(maxD, 'length')}</span>
           </div>
           </div>
           </div>
           {trimRatio < 0.80 && (
-            <p className="mt-2 text-xs text-amber-400">
+            <p className="mt-2 text-xs text-warn">
               Trim ratio {trimRatio.toFixed(3)} is below 0.80 — affinity law accuracy degraded
             </p>
           )}
-          <div className="mt-3 pt-3 border-t border-zinc-800 flex items-center gap-2">
-            <h4 className="text-xs text-zinc-400 font-medium mr-1">Speed</h4>
+          <div className="mt-3 pt-3 border-t border-line flex items-center gap-2">
+            <h4 className="text-xs text-ink-muted font-medium mr-1">Speed</h4>
             <SpeedInput value={speedRpm} limits={speedLimits(Math.max(refSpeed, ps.model.ratedSpeedRpm ?? 0))} onChange={handleSpeedChange} />
             {speedRpm !== refSpeed && (
               <button
                 onClick={() => handleSpeedChange(refSpeed)}
-                className="ml-auto text-xs text-blue-400 hover:text-blue-300"
+                className="ml-auto text-xs text-brand hover:text-brand-dark"
               >
                 Reset ({refSpeed})
               </button>
@@ -370,9 +370,9 @@ export function HydraulicTab({ config }: Props) {
         </div>
 
         {/* Performance at the duty flow — always shown */}
-        <div className="max-sm:-order-1 p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-          <h4 className="text-xs text-zinc-400 font-medium mb-2">
-            At duty flow <span className="text-zinc-600 font-normal">({u.fmt(Number(config.dutyFlowM3h), 'flow')})</span>
+        <div className="max-sm:-order-1 p-4 border border-line rounded-lg bg-white">
+          <h4 className="text-xs text-ink-muted font-medium mb-2">
+            At duty flow <span className="text-ink-muted font-normal">({u.fmt(Number(config.dutyFlowM3h), 'flow')})</span>
           </h4>
           {dutyPerformance ? (
             <>
@@ -397,7 +397,7 @@ export function HydraulicTab({ config }: Props) {
               </div>
             </>
           ) : (
-            <p className="text-xs text-amber-400">
+            <p className="text-xs text-warn">
               The duty flow is outside this curve's range at the current trim and speed.
             </p>
           )}
@@ -411,8 +411,8 @@ export function HydraulicTab({ config }: Props) {
 
         {/* Operating Point Readout */}
         {operatingPoint && (
-          <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-            <h4 className="text-xs text-zinc-400 font-medium mb-2">Operating point <span className="text-zinc-600 font-normal">(on system curve)</span></h4>
+          <div className="p-4 border border-line rounded-lg bg-white">
+            <h4 className="text-xs text-ink-muted font-medium mb-2">Operating point <span className="text-ink-muted font-normal">(on system curve)</span></h4>
             <div className="grid grid-cols-2 gap-2 text-sm">
               <Readout label="Flow" value={u.fmt(operatingPoint.flow_m3h, 'flow')} />
               <Readout label="Head" value={u.fmt(operatingPoint.head_m, 'head')} />
@@ -428,18 +428,18 @@ export function HydraulicTab({ config }: Props) {
         )}
 
         {/* System Curve */}
-        {(!sales || showSystem) && <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-          <label className="flex items-center gap-2 text-sm text-zinc-300 mb-2">
+        {(!sales || showSystem) && <div className="p-4 border border-line rounded-lg bg-white">
+          <label className="flex items-center gap-2 text-sm text-ink-soft mb-2">
             <input
               type="checkbox"
               checked={showSystem}
               onChange={e => handleSystemCurveToggle(e.target.checked)}
-              className="rounded border-zinc-600 bg-zinc-800"
+              className="rounded border-line-strong bg-white"
             />
             System curve
           </label>
           {!showSystem && (
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-ink-muted">
               Turn on to see where this pump will actually run against your piping.
             </p>
           )}
@@ -447,7 +447,7 @@ export function HydraulicTab({ config }: Props) {
             <>
               <div className="grid grid-cols-2 gap-3 mt-2 items-end">
                 <div>
-                  <label htmlFor="sys-static" className="text-xs text-zinc-400 block mb-1">
+                  <label htmlFor="sys-static" className="text-xs text-ink-muted block mb-1">
                     Static head ({u.label('head')})
                   </label>
                   <input
@@ -456,11 +456,11 @@ export function HydraulicTab({ config }: Props) {
                     inputMode="decimal"
                     value={staticText}
                     onChange={e => handleStaticText(e.target.value)}
-                    className="w-full px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
+                    className="w-full px-2 py-1 bg-white border border-line-strong rounded text-sm tabular-nums text-ink focus:outline-none focus:border-brand"
                   />
                 </div>
                 <div>
-                  <label htmlFor="sys-friction" className="text-xs text-zinc-400 block mb-1">
+                  <label htmlFor="sys-friction" className="text-xs text-ink-muted block mb-1">
                     Friction loss at {sys.arrangement === 'parallel' ? u.fmt(designFlow, 'flow', 0) : 'duty flow'} ({u.label('head')})
                   </label>
                   <input
@@ -470,12 +470,12 @@ export function HydraulicTab({ config }: Props) {
                     min={0}
                     value={frictionText}
                     onChange={e => handleFrictionText(e.target.value)}
-                    className="w-full px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
+                    className="w-full px-2 py-1 bg-white border border-line-strong rounded text-sm tabular-nums text-ink focus:outline-none focus:border-brand"
                   />
                 </div>
               </div>
               <label className="block mt-3">
-                <span className="text-xs text-zinc-400 block mb-1">
+                <span className="text-xs text-ink-muted block mb-1">
                   Static head varies by {'\u00B1'} ({u.label('head')}), optional
                 </span>
                 <input
@@ -485,34 +485,34 @@ export function HydraulicTab({ config }: Props) {
                   value={rangeText}
                   onChange={e => handleRangeText(e.target.value)}
                   placeholder="0"
-                  className="w-full px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
+                  className="w-full px-2 py-1 bg-white border border-line-strong rounded text-sm tabular-nums text-ink focus:outline-none focus:border-brand"
                 />
               </label>
               {rangeEnds && (
                 rangeEnds.low && rangeEnds.high ? (
-                  <p className="text-xs text-zinc-300 mt-2">
+                  <p className="text-xs text-ink-soft mt-2">
                     Runs between {u.fmt(rangeEnds.high.flow_m3h, 'flow', 0)} and {u.fmt(rangeEnds.low.flow_m3h, 'flow', 0)}
                     {bepFlow ? ` (${Math.round((rangeEnds.high.flow_m3h / bepFlow) * 100)}% to ${Math.round((rangeEnds.low.flow_m3h / bepFlow) * 100)}% of BEP)` : ''}.
                     {[rangeEnds.low, rangeEnds.high].some(p => p.operating_region === 'outside') && (
-                      <span className="text-amber-400"> Part of that range is outside the allowable operating region.</span>
+                      <span className="text-warn"> Part of that range is outside the allowable operating region.</span>
                     )}
                   </p>
                 ) : (
-                  <p className="text-xs text-amber-400 mt-2">
+                  <p className="text-xs text-warn mt-2">
                     At one end of that range the system curve does not cross the pump curve.
                   </p>
                 )
               )}
-              <p className="text-xs text-zinc-500 mt-2">
+              <p className="text-xs text-ink-muted mt-2">
                 System needs {u.fmt(systemAtDuty, 'head')} at {u.fmt(designFlow, 'flow')}
                 {Math.abs(systemAtDuty - systemDutyHead) < 0.05
                   ? `, matching the duty head${sys.arrangement === 'single' ? '' : ' of the pumps together'}.`
                   : `; the duty head is ${u.fmt(systemDutyHead, 'head')}${sys.arrangement === 'series' ? ` for the ${sys.pumps} pumps` : ''}.`}{' '}
                 Static head is the lift and pressure difference with no flow. Friction loss grows with the square of flow.
               </p>
-              <p className="text-xs text-zinc-400 mt-2">
+              <p className="text-xs text-ink-muted mt-2">
                 {sys.arrangement !== 'single' && `${arrangementText(sys)}: the chart shows one pump with all of them running. `}
-                <Link to={`/projects/${config.projectId}/configure/${config.id}/system`} className="text-blue-400 hover:text-blue-300">
+                <Link to={`/projects/${config.projectId}/configure/${config.id}/system`} className="text-brand hover:text-brand-dark">
                   {sys.arrangement === 'single' ? 'Pumps in parallel or series, and variable speed' : 'Open the system'}
                 </Link>
               </p>
@@ -520,14 +520,14 @@ export function HydraulicTab({ config }: Props) {
           )}
         </div>}
         {sales && !showSystem && (
-          <p className="text-xs text-zinc-500 sm:col-span-2 xl:col-span-1 px-1">
+          <p className="text-xs text-ink-muted sm:col-span-2 xl:col-span-1 px-1">
             The system curve, catalog curve tools and every check are in Full detail.{' '}
-            <button type="button" onClick={() => setMode('engineering')} className="text-blue-400 hover:text-blue-300">Show full detail</button>
+            <button type="button" onClick={() => setMode('engineering')} className="text-brand hover:text-brand-dark">Show full detail</button>
           </p>
         )}
-        {!sales && <p className="text-xs text-zinc-500 sm:col-span-2 xl:col-span-1 px-1">
+        {!sales && <p className="text-xs text-ink-muted sm:col-span-2 xl:col-span-1 px-1">
           These curves come from the catalog.{' '}
-          <Link to="/catalog?tab=pumps" state={{ size: config.pumpSizeId }} className="text-blue-400 hover:text-blue-300">
+          <Link to="/catalog?tab=pumps" state={{ size: config.pumpSizeId }} className="text-brand hover:text-brand-dark">
             Open the curves for {config.pumpSize.sizeDesignation}
           </Link>{' '}
           to reshape them, add trims or check a factory test.
@@ -540,9 +540,9 @@ export function HydraulicTab({ config }: Props) {
 function Readout({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div>
-      <span className="text-xs text-zinc-500">{label}</span>
-      <div className="font-mono text-zinc-100">{value}</div>
-      {note && <div className="text-[10px] text-zinc-500">{note}</div>}
+      <span className="text-xs text-ink-muted">{label}</span>
+      <div className="tabular-nums text-ink">{value}</div>
+      {note && <div className="text-xs text-ink-muted">{note}</div>}
     </div>
   );
 }
@@ -559,18 +559,18 @@ function NpshMargin({ npsha, npshr, u }: { npsha: number; npshr: number; u: Unit
   const margin = npsha - npshr;
   return (
     <div>
-      <span className="text-xs text-zinc-500">NPSH margin</span>
-      <div className={`font-mono ${margin < 0 ? 'text-red-400' : 'text-zinc-100'}`}>{u.fmt(margin, 'head')}</div>
-      <div className="text-[10px] text-zinc-500">NPSHa {u.fmt(npsha, 'head')}</div>
+      <span className="text-xs text-ink-muted">NPSH margin</span>
+      <div className={`tabular-nums ${margin < 0 ? 'text-bad' : 'text-ink'}`}>{u.fmt(margin, 'head')}</div>
+      <div className="text-xs text-ink-muted">NPSHa {u.fmt(npsha, 'head')}</div>
     </div>
   );
 }
 
 function RegionBadge({ region }: { region: string }) {
   const styles: Record<string, string> = {
-    POR: 'bg-green-900/50 text-green-400 border-green-800',
-    AOR: 'bg-amber-900/50 text-amber-400 border-amber-800',
-    outside: 'bg-red-900/50 text-red-400 border-red-800',
+    POR: 'bg-ok-soft text-ok border-ok-line',
+    AOR: 'bg-warn-soft text-warn border-warn-line',
+    outside: 'bg-bad-soft text-bad border-bad-line',
   };
   const labels: Record<string, string> = {
     POR: 'Preferred operating region',
@@ -607,9 +607,9 @@ function SpeedInput({ value, limits, onChange }: { value: number; limits: { min:
           if (ok(e.target.value)) { last.current = Number(e.target.value); onChange(last.current); }
         }}
         onBlur={() => { if (wrong) setText(String(value)); }}
-        className={`w-24 px-2 py-1 bg-zinc-800 border rounded text-sm font-mono text-zinc-100 focus:outline-none ${wrong ? 'border-amber-500' : 'border-zinc-700 focus:border-blue-500'}`}
+        className={`w-24 px-2 py-1 bg-white border rounded text-sm tabular-nums text-ink focus:outline-none ${wrong ? 'border-warn-line' : 'border-line-strong focus:border-brand'}`}
       />
-      <span className="text-xs text-zinc-400" role={wrong ? 'status' : undefined}>{wrong ? `${limits.min} to ${limits.max} rpm` : 'rpm'}</span>
+      <span className="text-xs text-ink-muted" role={wrong ? 'status' : undefined}>{wrong ? `${limits.min} to ${limits.max} rpm` : 'rpm'}</span>
     </>
   );
 }

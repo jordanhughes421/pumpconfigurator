@@ -9,7 +9,7 @@ import { ImpellerSpinner } from './Impeller';
 export function Loading({ children, blocks = 3 }: { children: ReactNode; blocks?: number }) {
   return (
     <div role="status" className="anim-late">
-      <p className="flex items-center gap-2 text-sm text-zinc-500"><ImpellerSpinner />{children}</p>
+      <p className="flex items-center gap-2 text-sm text-ink-muted"><ImpellerSpinner />{children}</p>
       {blocks > 0 && (
         <div aria-hidden="true" className="mt-4 space-y-3">
           {Array.from({ length: blocks }, (_, i) => <div key={i} className="skeleton h-20 rounded-lg" style={{ opacity: 1 - i / (blocks + 1) }} />)}

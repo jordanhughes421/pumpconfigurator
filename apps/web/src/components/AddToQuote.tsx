@@ -49,31 +49,31 @@ export function AddToQuote({ projectId, configId }: { projectId: string; configI
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
 
-  const item = 'w-full text-left px-3 py-2 text-sm hover:bg-zinc-800 disabled:opacity-50';
+  const item = 'w-full text-left px-3 py-2 text-sm hover:bg-tone disabled:opacity-50';
   return (
     <div ref={box} className="relative">
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-haspopup="menu"
-        className="px-3 py-2 text-sm font-medium rounded bg-blue-600 text-white hover:bg-blue-500">
+        className="px-3 py-2 text-sm font-medium rounded bg-brand text-white hover:bg-brand-dark">
         Add to quote
       </button>
       {open && (
         <div role="menu" aria-label="Add this pump to a quote"
-          className="anim-pop absolute right-0 z-30 mt-1 w-72 max-w-[90vw] rounded-md border border-zinc-700 bg-zinc-900 shadow-lg py-1">
-          {error && <p role="alert" className="px-3 py-2 text-xs text-red-400">{error}</p>}
-          {!quotes && !error && <p className="px-3 py-2 text-xs text-zinc-500">Loading quotes...</p>}
+          className="anim-pop absolute right-0 z-30 mt-1 w-72 max-w-[90vw] rounded-md border border-line-strong bg-white shadow-lg py-1">
+          {error && <p role="alert" className="px-3 py-2 text-xs text-bad">{error}</p>}
+          {!quotes && !error && <p className="px-3 py-2 text-xs text-ink-muted">Loading quotes...</p>}
           {quotes?.map(q => {
             const on = q.configuration_ids?.includes(configId);
             return (
               <button key={q.id} type="button" role="menuitem" disabled={busy} onClick={() => addTo(q)} className={item}>
-                <span className="font-mono text-zinc-100">{q.number}</span>
-                <span className="text-zinc-400"> {q.customer_name || 'No customer yet'}</span>
-                <span className="block text-xs text-zinc-500">
+                <span className="tabular-nums text-ink">{q.number}</span>
+                <span className="text-ink-muted"> {q.customer_name || 'No customer yet'}</span>
+                <span className="block text-xs text-ink-muted">
                   {QUOTE_STATUS_LABELS[q.status]}, {q.lines ?? 0} pump{q.lines === 1 ? '' : 's'}{on ? ', this pump is on it' : ''}
                 </span>
               </button>
             );
           })}
-          <button type="button" role="menuitem" disabled={busy || (!quotes && !error)} onClick={startNew} className={`${item} text-blue-300 ${quotes?.length ? 'border-t border-zinc-800' : ''}`}>
+          <button type="button" role="menuitem" disabled={busy || (!quotes && !error)} onClick={startNew} className={`${item} text-brand ${quotes?.length ? 'border-t border-line' : ''}`}>
             {busy ? 'Working...' : 'New quote with this pump'}
           </button>
         </div>

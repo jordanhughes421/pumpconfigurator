@@ -72,7 +72,7 @@ export function ConfiguratorPage() {
   if (!config || config.id !== configId || !activeProject) {
     const failed = !loading && ((!config || config.id !== configId) ? configError : projectError);
     return failed
-      ? <p role="alert" className="text-amber-300 text-sm">This pump could not be loaded: {failed}</p>
+      ? <p role="alert" className="text-warn text-sm">This pump could not be loaded: {failed}</p>
       : <Loading>Loading configuration...</Loading>;
   }
 
@@ -121,7 +121,7 @@ export function ConfiguratorPage() {
       {/* Which pump this is: tag and service first, then the model and its duty */}
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-1">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-3 text-lg font-semibold text-zinc-100">
+          <div className="flex flex-wrap items-baseline gap-x-3 text-lg font-semibold text-ink">
             <EditableField
               value={config.tagNumber || ''}
               placeholder="Add a tag"
@@ -133,11 +133,11 @@ export function ConfiguratorPage() {
               muted
               onSave={v => updateConfiguration(configId!, { service: v })}
             />
-            {saving && <span className="text-xs font-normal text-zinc-500">saving...</span>}
+            {saving && <span className="text-xs font-normal text-ink-muted">saving...</span>}
           </div>
-          <p className="mt-0.5 text-sm text-zinc-400 break-words">
+          <p className="mt-0.5 text-sm text-ink-muted break-words">
             {modelCode} {'\u00B7'} {ps.sizeDesignation} {'\u00B7'} {hiType} {'\u00B7'}{' '}
-            <span className="text-zinc-200">{u.fmt(Number(config.dutyFlowM3h), 'flow')} at {u.fmt(Number(config.dutyHeadM), 'head')}</span>
+            <span className="text-ink-soft">{u.fmt(Number(config.dutyFlowM3h), 'flow')} at {u.fmt(Number(config.dutyHeadM), 'head')}</span>
           </p>
         </div>
         <ValidationChip
@@ -152,15 +152,15 @@ export function ConfiguratorPage() {
       {(!simple || certs.length > 0 || activeTab === 'Compliance') && <CertificationBar projectId={projectId!} activeCerts={certs} />}
 
       {/* Steps: name, state and what was chosen. All five fit a phone. */}
-      <div role="navigation" aria-label="Configuration steps" className="relative mt-3 grid grid-cols-5 border-b border-zinc-800">
+      <div role="navigation" aria-label="Configuration steps" className="relative mt-3 grid grid-cols-5 border-b border-line">
         {TABS.map((tab, i) => (
           <button
             key={tab}
             aria-current={activeTab === tab ? 'step' : undefined}
             onClick={() => setActiveTab(tab)}
             title={steps[tab].done ? `${tab}: done` : `${tab}: ${steps[tab].hint}`}
-            className={`min-w-0 flex flex-col items-center gap-1 px-0.5 py-2 text-[11px] font-medium sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-x-2 sm:gap-y-0 sm:px-3 sm:text-left sm:text-sm ${
-              activeTab === tab ? 'text-blue-400' : 'text-zinc-400 hover:text-zinc-200'
+            className={`min-w-0 flex flex-col items-center gap-1 px-0.5 py-2 text-xs font-medium sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-x-2 sm:gap-y-0 sm:px-3 sm:text-left sm:text-sm ${
+              activeTab === tab ? 'text-brand' : 'text-ink-muted hover:text-ink-soft'
             }`}
           >
             <StepDot done={steps[tab].done} number={i + 1} />
@@ -168,12 +168,12 @@ export function ConfiguratorPage() {
               {tab}
               <span className="sr-only">{steps[tab].done ? ' (done)' : ' (to do)'}</span>
             </span>
-            <span className="col-start-2 max-sm:hidden truncate text-xs font-normal text-zinc-500">{chosen[tab] ?? 'Not chosen'}</span>
+            <span className="col-start-2 max-sm:hidden truncate text-xs font-normal text-ink-muted">{chosen[tab] ?? 'Not chosen'}</span>
           </button>
         ))}
         <AllDone key={configId} known={!!validation} done={remaining.length === 0} />
         {/* One marker that slides to the open step */}
-        <span aria-hidden="true" className="absolute -bottom-px left-0 h-0.5 w-1/5 bg-blue-500 transition-transform duration-200 ease-out" style={{ transform: `translateX(${tabIndex * 100}%)` }} />
+        <span aria-hidden="true" className="absolute -bottom-px left-0 h-0.5 w-1/5 bg-brand transition-transform duration-200 ease-out" style={{ transform: `translateX(${tabIndex * 100}%)` }} />
       </div>
 
       {/* Tab content: slides in from the side it is on */}
@@ -185,22 +185,22 @@ export function ConfiguratorPage() {
         {activeTab === 'Compliance' && <ComplianceTab config={config} onFix={area => setActiveTab(area === 'hydraulic' ? 'Hydraulic' : area === 'motor' ? 'Motor' : 'Materials')} />}
       </div>
 
-      {configError && <p role="alert" className="mt-4 text-sm text-amber-300">Not saved: {configError}</p>}
+      {configError && <p role="alert" className="mt-4 text-sm text-warn">Not saved: {configError}</p>}
 
       <SpecialRequests configId={configId!} quiet={simple && activeTab !== 'Compliance'} />
 
       {/* Step footer: what this step still needs, and where to go next */}
-      <div className="mt-6 pt-4 border-t border-zinc-800 flex flex-wrap items-center gap-3">
+      <div className="mt-6 pt-4 border-t border-line flex flex-wrap items-center gap-3">
         {prevTab && (
           <button
             type="button"
             onClick={() => { setActiveTab(prevTab); window.scrollTo({ top: 0 }); }}
-            className="px-3 py-2 text-sm rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+            className="px-3 py-2 text-sm rounded bg-tone text-ink-soft hover:bg-tone-strong"
           >
             {'\u2190'} {prevTab}
           </button>
         )}
-        <p className="text-xs text-zinc-500 min-w-0 flex-1">
+        <p className="text-xs text-ink-muted min-w-0 flex-1">
           {activeTab === 'Compliance'
             ? remaining.length === 0
               ? 'Every step is complete.'
@@ -213,7 +213,7 @@ export function ConfiguratorPage() {
           <button
             type="button"
             onClick={() => { setActiveTab(nextTab); window.scrollTo({ top: 0 }); }}
-            className="ml-auto px-3 py-2 text-sm rounded bg-blue-600 text-white hover:bg-blue-500"
+            className="ml-auto px-3 py-2 text-sm rounded bg-brand text-white hover:bg-brand-dark"
           >
             Next: {nextTab} {'\u2192'}
           </button>
@@ -222,14 +222,14 @@ export function ConfiguratorPage() {
           <div className="ml-auto flex flex-wrap gap-2">
             <Link
               to={`/projects/${projectId}`}
-              className="px-3 py-2 text-sm rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+              className="px-3 py-2 text-sm rounded bg-tone text-ink-soft hover:bg-tone-strong"
               title="Quotes for this project are on the project page"
             >
               Project and quotes
             </Link>
             <Link
               to={`/projects/${projectId}/configure/${configId}/datasheet`}
-              className="px-3 py-2 text-sm rounded bg-blue-600 text-white hover:bg-blue-500"
+              className="px-3 py-2 text-sm rounded bg-brand text-white hover:bg-brand-dark"
             >
               Next: Data sheet {'\u2192'}
             </Link>
@@ -266,8 +266,8 @@ function StepDot({ done, number }: { done: boolean; number: number }) {
     <span
       ref={ref}
       aria-hidden="true"
-      className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] leading-none transition-colors ${
-        done ? 'bg-green-700 text-green-100' : 'border border-zinc-600 text-zinc-400'
+      className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-xs leading-none transition-colors ${
+        done ? 'bg-ok text-ok' : 'border border-line-strong text-ink-muted'
       }`}
     >
       {done ? '\u2713' : number}
@@ -279,18 +279,18 @@ function StepDot({ done, number }: { done: boolean; number: number }) {
 function ValidationChip({ validation, validating, error, onClick }: {
   validation: ValidationResult | null; validating: boolean; error: string | null; onClick: () => void;
 }) {
-  let tone = 'bg-zinc-800 text-zinc-400 border-zinc-700';
+  let tone = 'bg-tone text-ink-muted border-line-strong';
   let text = 'Checking\u2026';
   if (validation) {
     const result = checkSummary(validation.summary);
     text = result.text;
     tone = {
-      bad: 'bg-red-900/50 text-red-300 border-red-700',
-      warn: 'bg-amber-900/50 text-amber-300 border-amber-700',
-      good: 'bg-green-900/50 text-green-300 border-green-700',
+      bad: 'bg-bad-soft text-bad border-bad-line',
+      warn: 'bg-warn-soft text-warn border-warn-line',
+      good: 'bg-ok-soft text-ok border-ok-line',
     }[result.tone];
   } else if (error && !validating) {
-    tone = 'bg-zinc-800 text-amber-300 border-zinc-700';
+    tone = 'bg-tone text-warn border-line-strong';
     text = 'Validation unavailable';
   }
   const chip = usePop<HTMLButtonElement>(text);
@@ -319,9 +319,9 @@ function EditableField({ value, placeholder, muted = false, onSave }: { value: s
       <button
         onClick={() => { setText(value); setEditing(true); }}
         title="Click to change"
-        className={`text-left hover:underline decoration-dotted decoration-zinc-500 underline-offset-4 ${muted ? 'font-normal text-zinc-400' : ''}`}
+        className={`text-left hover:underline decoration-dotted decoration-line-strong underline-offset-4 ${muted ? 'font-normal text-ink-muted' : ''}`}
       >
-        {value || <span className="text-sm font-normal text-zinc-500">{placeholder}</span>}
+        {value || <span className="text-sm font-normal text-ink-muted">{placeholder}</span>}
       </button>
     );
   }
@@ -333,7 +333,7 @@ function EditableField({ value, placeholder, muted = false, onSave }: { value: s
       onBlur={() => { onSave(text); setEditing(false); }}
       onKeyDown={e => { if (e.key === 'Enter') { onSave(text); setEditing(false); } }}
       placeholder={placeholder}
-      className="px-2 py-0.5 bg-zinc-800 border border-zinc-600 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
+      className="px-2 py-0.5 bg-white border border-line-strong rounded text-sm tabular-nums text-ink focus:outline-none focus:border-brand"
       autoFocus
     />
   );

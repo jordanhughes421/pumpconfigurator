@@ -253,7 +253,7 @@ export function DataSheetPage() {
           {format === 'api610' && <Row label="Minimum continuous flow" value={ps.minFlowM3h ? u.fmt(Number(ps.minFlowM3h), 'flow') : notGiven} />}
         </>
       ) : (
-        <p className="py-1 text-zinc-500">
+        <p className="py-1 text-ink-muted">
           {curvesLoading ? 'Calculating…' : 'No performance curve covers the duty flow at this trim and speed.'}
         </p>
       )}
@@ -276,7 +276,7 @@ export function DataSheetPage() {
           )}
         </>
       ) : (
-        <p className="py-1 text-zinc-500">{curvesLoading ? 'Calculating…' : 'No performance curve covers the rated flow at this trim and speed.'}</p>
+        <p className="py-1 text-ink-muted">{curvesLoading ? 'Calculating…' : 'No performance curve covers the rated flow at this trim and speed.'}</p>
       )}
     </Section>
   );
@@ -326,7 +326,7 @@ export function DataSheetPage() {
           )}
         </>
       ) : (
-        <p className="py-1 text-zinc-500">No motor selected.</p>
+        <p className="py-1 text-ink-muted">No motor selected.</p>
       )}
     </Section>
   );
@@ -338,7 +338,7 @@ export function DataSheetPage() {
       {format === 'api610' && <Row label="NPSH test" value={notGiven} />}
       {certs.length > 0
         ? <p className="py-1">{format === 'house' ? '' : 'Project certifications: '}{certs.join(', ')}</p>
-        : <p className="py-1 text-zinc-500">None required for this project.</p>}
+        : <p className="py-1 text-ink-muted">None required for this project.</p>}
       <Row label="Validation status" value={status} />
     </Section>
   );
@@ -351,7 +351,7 @@ export function DataSheetPage() {
         {dims.filter(r => r.kind === 'text' && !r.standard).map(r => <Row key={r.key} label={r.label} value={r.value_text ?? ''} />)}
         {ps.model.weightKg != null && <Row label="Weight of bare pump" value={u.fmt(Number(ps.model.weightKg), 'mass')} />}
       </div>
-      {lengths.length === 0 && <p className="py-1 text-zinc-500">No outline dimensions are entered for this model.</p>}
+      {lengths.length === 0 && <p className="py-1 text-ink-muted">No outline dimensions are entered for this model.</p>}
     </Section>
   );
 
@@ -359,10 +359,10 @@ export function DataSheetPage() {
     <div>
       <PumpPageTabs projectId={projectId!} configId={configId!} active="datasheet">
         {formats.length > 1 && (
-          <label className="flex items-center gap-2 text-xs text-zinc-400">
+          <label className="flex items-center gap-2 text-xs text-ink-muted">
             Format
             <select value={format} onChange={e => pickFormat(e.target.value as DataSheetFormat)}
-              className="bg-zinc-800 border border-zinc-700 rounded px-2 py-2 text-sm text-zinc-100 focus:outline-none focus:border-blue-500">
+              className="bg-white border border-line-strong rounded px-2 py-2 text-sm text-ink focus:outline-none focus:border-brand">
               {formats.map(f => <option key={f} value={f}>{DATA_SHEET_FORMATS.find(x => x.code === f)!.name}</option>)}
             </select>
           </label>
@@ -370,30 +370,30 @@ export function DataSheetPage() {
         <button
           type="button"
           onClick={() => window.print()}
-          className="px-4 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800"
+          className="px-4 py-2 text-sm font-medium rounded border border-line-strong text-ink-soft hover:bg-tone"
         >
           Print or save as PDF
         </button>
       </PumpPageTabs>
       <LiquidDetails config={config} />
       {setup && lengths.length === 0 && (
-        <p className="print:hidden text-xs text-zinc-500 mb-3 max-w-[820px] mx-auto">
+        <p className="print:hidden text-xs text-ink-muted mb-3 max-w-[820px] mx-auto">
           No outline dimensions are entered for {ps.model.modelCode} yet.{' '}
           {auth.can('catalog')
-            ? <Link to={`/catalog/models/${ps.model.id}?tab=datasheets`} className="text-blue-400 hover:text-blue-300">Add dimensions and choose formats in model setup</Link>
+            ? <Link to={`/catalog/models/${ps.model.id}?tab=datasheets`} className="text-brand hover:text-brand-dark">Add dimensions and choose formats in model setup</Link>
             : 'Engineering adds them in model setup.'}
         </p>
       )}
 
-      <article className="datasheet mx-auto max-w-[820px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
+      <article className="datasheet mx-auto max-w-[820px] bg-white text-ink rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
         <SheetBrand />
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-zinc-900 pb-3">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-ink pb-3">
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-wider text-zinc-500">{sheetTitle}</p>
+            <p className="text-xs text-ink-muted">{sheetTitle}</p>
             <h1 className="text-xl font-semibold break-words">{ps.model.modelCode}</h1>
-            <p className="text-zinc-600 break-words">{ps.model.family.name} {'·'} {ps.sizeDesignation} {'·'} {ps.model.family.hiTypeCode}</p>
+            <p className="text-ink-muted break-words">{ps.model.family.name} {'·'} {ps.sizeDesignation} {'·'} {ps.model.family.hiTypeCode}</p>
           </div>
-          <dl className="text-right text-[12px]">
+          <dl className="text-right text-xs">
             <Meta label="Project" value={activeProject?.name || dash} />
             <Meta label="Tag" value={config.tagNumber || dash} />
             <Meta label="Service" value={config.service || dash} />
@@ -422,7 +422,7 @@ export function DataSheetPage() {
               ))}
             </div>
           ) : (
-            <p className="py-1 text-zinc-500">No materials selected yet.</p>
+            <p className="py-1 text-ink-muted">No materials selected yet.</p>
           )}
         </Section>
 
@@ -464,8 +464,8 @@ export function DataSheetPage() {
                 value={t.pass == null ? `Grade ${t.grade}, no verdict yet` : `${t.pass ? 'Pass' : 'Fail'}, grade ${t.grade} (ANSI/HI 14.6)`}
               />
             ))}
-            <p className="print:hidden pt-1 text-[12px]">
-              <Link to={`/projects/${projectId}/configure/${configId}/test`} className="text-blue-700 hover:underline">Open the test results</Link>
+            <p className="print:hidden pt-1 text-xs">
+              <Link to={`/projects/${projectId}/configure/${configId}/test`} className="text-brand hover:underline">Open the test results</Link>
             </p>
           </Section>
         )}
@@ -497,7 +497,7 @@ export function DataSheetPage() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-4 break-inside-avoid">
-      <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-300 pb-1 mb-1">{title}</h2>
+      <h2 className="text-xs font-semibold text-ink-muted border-b border-line-strong pb-1 mb-1">{title}</h2>
       {children}
     </section>
   );
@@ -506,9 +506,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Row({ label, value, wrap }: { label: string; value: string; wrap?: boolean }) {
   const empty = value === 'Not selected' || value === 'Not given';
   return (
-    <div className="flex justify-between gap-4 py-[3px] border-b border-zinc-100">
-      <span className={`text-zinc-600 ${wrap ? 'min-w-0' : 'shrink-0'}`}>{label}</span>
-      <span className={`text-right ${wrap ? 'shrink-0' : 'min-w-0 break-words'} ${empty ? 'text-zinc-400 italic' : 'font-medium'}`}>{value}</span>
+    <div className="flex justify-between gap-4 py-[3px] border-b border-line">
+      <span className={`text-ink-muted ${wrap ? 'min-w-0' : 'shrink-0'}`}>{label}</span>
+      <span className={`text-right ${wrap ? 'shrink-0' : 'min-w-0 break-words'} ${empty ? 'text-ink-muted italic' : 'font-medium'}`}>{value}</span>
     </div>
   );
 }
@@ -517,8 +517,8 @@ function Meta({ label, value }: { label: string; value: string }) {
   const empty = !value || value === '—';
   return (
     <div className={`flex justify-end gap-2 ${empty ? 'print:hidden' : ''}`}>
-      <dt className="text-zinc-500">{label}</dt>
-      <dd className={empty ? 'text-zinc-400 italic' : 'font-medium break-words'}>{empty ? 'Not set' : value}</dd>
+      <dt className="text-ink-muted">{label}</dt>
+      <dd className={empty ? 'text-ink-muted italic' : 'font-medium break-words'}>{empty ? 'Not set' : value}</dd>
     </div>
   );
 }

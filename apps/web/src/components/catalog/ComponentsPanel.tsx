@@ -54,7 +54,7 @@ export function ComponentsPanel() {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3 mb-4">
-        <p className="text-sm text-zinc-400">
+        <p className="text-sm text-ink-muted">
           {q ? `${shownCount} of ${componentDefs.length} components` : count(componentDefs.length, 'component')} across {count(grouped.length, 'HI type')}
           {!q && totalDrawings > 0 && ` \u00B7 ${totalDrawings} drawings`}
         </p>
@@ -64,23 +64,23 @@ export function ComponentsPanel() {
           onChange={e => setSearch(e.target.value)}
           placeholder="Search component, type, part number..."
           aria-label="Search components"
-          className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 w-full sm:w-72"
+          className="px-3 py-1.5 bg-white border border-line-strong rounded text-sm text-ink focus:outline-none focus:border-brand w-full sm:w-72"
         />
       </div>
       {q && shownCount === 0 && (
-        <p className="text-sm text-zinc-500 mb-4">
+        <p className="text-sm text-ink-muted mb-4">
           No component matches "{search.trim()}".{' '}
-          <button type="button" onClick={() => setSearch('')} className="text-blue-400 hover:text-blue-300">Clear search</button>
+          <button type="button" onClick={() => setSearch('')} className="text-brand hover:text-brand-dark">Clear search</button>
         </p>
       )}
       <div className="space-y-4">
         {grouped.map(([hiType, comps]) => (
-          <div key={hiType} className="border border-zinc-800 rounded-lg bg-zinc-900">
-            <div className="px-4 py-3 border-b border-zinc-800">
+          <div key={hiType} className="border border-line rounded-lg bg-white">
+            <div className="px-4 py-3 border-b border-line">
               <PumpTypeBadge code={hiType} />
-              <span className="text-xs text-zinc-500 ml-2">{count(comps.length, 'component')}</span>
+              <span className="text-xs text-ink-muted ml-2">{count(comps.length, 'component')}</span>
             </div>
-            <div className="divide-y divide-zinc-800">
+            <div className="divide-y divide-line">
               {comps.map(comp => {
                 const pnCount = comp.partNumbers.length;
                 const dwgCount = comp.partNumbers.reduce((s, pn) => s + pn.drawings.length, 0);
@@ -88,16 +88,16 @@ export function ComponentsPanel() {
                   <div key={comp.id} id={`component-${comp.id}`}>
                     <button
                       onClick={() => setExpandedComp(expandedComp === comp.id ? null : comp.id)}
-                      className="w-full flex flex-wrap items-center gap-3 px-4 py-2.5 text-left hover:bg-zinc-800/50"
+                      className="w-full flex flex-wrap items-center gap-3 px-4 py-2.5 text-left hover:bg-tone/50"
                     >
-                      <span className="text-sm text-zinc-100 w-48">{comp.displayName}</span>
-                      <span className="text-xs text-zinc-500 w-36">{comp.componentKey}</span>
-                      <span className="text-xs text-zinc-600 ml-auto">
+                      <span className="text-sm text-ink w-48">{comp.displayName}</span>
+                      <span className="text-xs text-ink-muted w-36">{comp.componentKey}</span>
+                      <span className="text-xs text-ink-muted ml-auto">
                         {pnCount > 0 && `${pnCount} P/N`}
                         {pnCount > 0 && dwgCount > 0 && ' \u00B7 '}
                         {dwgCount > 0 && `${dwgCount} dwg`}
                       </span>
-                      <span className="text-zinc-600 text-xs">{expandedComp === comp.id ? '\u25B2' : '\u25BC'}</span>
+                      <span className="text-ink-muted text-xs">{expandedComp === comp.id ? '\u25B2' : '\u25BC'}</span>
                     </button>
 
                     {expandedComp === comp.id && (
@@ -146,20 +146,20 @@ function ComponentDetailPanel({ comp, allModels, onAddPartNumber, onUpdatePartNu
   const [editingProp, setEditingProp] = useState<string | null>(null);
 
   return (
-    <div className="px-4 py-3 bg-zinc-950/50 space-y-4">
+    <div className="px-4 py-3 bg-ground/50 space-y-4">
       {/* Component info badges */}
-      <div className="flex gap-2 text-[10px]">
-        {comp.isWetted && <span className="px-1.5 py-0.5 bg-blue-900/40 text-blue-400 border border-blue-800 rounded">wetted</span>}
-        {comp.isPressureBoundary && <span className="px-1.5 py-0.5 bg-amber-900/40 text-amber-400 border border-amber-800 rounded">pressure boundary</span>}
-        {comp.isPerStage && <span className="px-1.5 py-0.5 bg-purple-900/40 text-purple-400 border border-purple-800 rounded">per-stage</span>}
-        {comp.isRequired && <span className="px-1.5 py-0.5 bg-green-900/40 text-green-400 border border-green-800 rounded">required</span>}
+      <div className="flex gap-2 text-xs">
+        {comp.isWetted && <span className="px-1.5 py-0.5 bg-brand-soft text-brand border border-brand-line rounded">wetted</span>}
+        {comp.isPressureBoundary && <span className="px-1.5 py-0.5 bg-warn-soft text-warn border border-warn-line rounded">pressure boundary</span>}
+        {comp.isPerStage && <span className="px-1.5 py-0.5 bg-tone text-ink-soft rounded">per-stage</span>}
+        {comp.isRequired && <span className="px-1.5 py-0.5 bg-ok-soft text-ok border border-ok-line rounded">required</span>}
       </div>
 
       {/* Part Numbers */}
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <span className="text-xs text-zinc-400 font-medium uppercase tracking-wider">Part numbers</span>
-          <button onClick={() => setShowAddPN(true)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500">
+          <span className="text-xs text-ink-muted font-medium">Part numbers</span>
+          <button onClick={() => setShowAddPN(true)} className="px-2 py-1 text-xs bg-brand text-white rounded hover:bg-brand-dark">
             Add part number
           </button>
         </div>
@@ -173,11 +173,11 @@ function ComponentDetailPanel({ comp, allModels, onAddPartNumber, onUpdatePartNu
         )}
 
         {comp.partNumbers.length === 0 ? (
-          <p className="text-xs text-zinc-600">No part numbers yet.</p>
+          <p className="text-xs text-ink-muted">No part numbers yet.</p>
         ) : (
           <div className="space-y-2">
             {comp.partNumbers.map(pn => (
-              <div key={pn.id} className="border border-zinc-800 rounded bg-zinc-900">
+              <div key={pn.id} className="border border-line rounded bg-white">
                 {editingPN === pn.id ? (
                   <div className="px-3 py-2">
                     <PartNumberForm
@@ -189,50 +189,50 @@ function ComponentDetailPanel({ comp, allModels, onAddPartNumber, onUpdatePartNu
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center gap-3 px-3 py-2">
-                    <span className="text-sm text-zinc-100 font-mono">{pn.partNumber}</span>
+                    <span className="text-sm text-ink tabular-nums">{pn.partNumber}</span>
                     {pn.model && (
-                      <span className="text-[10px] text-zinc-400 bg-zinc-800 px-1.5 py-0.5 rounded border border-zinc-700">
+                      <span className="text-xs text-ink-muted bg-tone px-1.5 py-0.5 rounded border border-line-strong">
                         {pn.model.modelCode}
                       </span>
                     )}
                     {!pn.model && (
-                      <span className="text-[10px] text-zinc-500 italic">all models</span>
+                      <span className="text-xs text-ink-muted italic">all models</span>
                     )}
                     {pn.certifications && pn.certifications.length > 0 && (
                       <span className="flex gap-0.5">
                         {pn.certifications.map((c: string) => (
-                          <span key={c} className="text-[9px] px-1 py-0 bg-green-900/40 text-green-400 border border-green-800 rounded">{c}</span>
+                          <span key={c} className="text-xs px-1 py-0 bg-ok-soft text-ok border border-ok-line rounded">{c}</span>
                         ))}
                       </span>
                     )}
                     {pn.lubricationTypes && pn.lubricationTypes.length > 0 && (
                       <span className="flex gap-0.5">
                         {pn.lubricationTypes.map((t: string) => (
-                          <span key={t} className="text-[9px] px-1 py-0 bg-blue-900/40 text-blue-400 border border-blue-800 rounded">{t.replace(/_/g, ' ')}</span>
+                          <span key={t} className="text-xs px-1 py-0 bg-brand-soft text-brand border border-brand-line rounded">{t.replace(/_/g, ' ')}</span>
                         ))}
                       </span>
                     )}
                     {pn.notes && (
-                      <span className="text-[10px] text-zinc-500 truncate max-w-[200px]" title={pn.notes}>{pn.notes}</span>
+                      <span className="text-xs text-ink-muted truncate max-w-[200px]" title={pn.notes}>{pn.notes}</span>
                     )}
-                    <span className="text-xs text-zinc-600 ml-auto">
+                    <span className="text-xs text-ink-muted ml-auto">
                       {pn.drawings.length > 0 && `${pn.drawings.length} drawing${pn.drawings.length > 1 ? 's' : ''}`}
                     </span>
                     <button
                       onClick={() => setExpandedPN(expandedPN === pn.id ? null : pn.id)}
-                      className="text-xs text-zinc-400 hover:text-zinc-200"
+                      className="text-xs text-ink-muted hover:text-ink-soft"
                     >
                       {expandedPN === pn.id ? 'Collapse' : 'Expand'}
                     </button>
                     <button
                       onClick={() => setEditingPN(pn.id)}
-                      className="text-xs text-zinc-400 hover:text-zinc-200"
+                      className="text-xs text-ink-muted hover:text-ink-soft"
                     >
                       Edit
                     </button>
                     <button
                       onClick={async () => { if (await confirmDialog(`Delete part number "${pn.partNumber}" and all its drawings?`)) await onDeletePartNumber(pn.id); }}
-                      className="text-xs text-red-400 hover:text-red-300"
+                      className="text-xs text-bad hover:text-bad"
                     >
                       Delete
                     </button>
@@ -256,8 +256,8 @@ function ComponentDetailPanel({ comp, allModels, onAddPartNumber, onUpdatePartNu
       {/* Property Definitions */}
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <span className="text-xs text-zinc-400 font-medium uppercase tracking-wider">Properties</span>
-          <button onClick={() => setShowAddProp(true)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500">
+          <span className="text-xs text-ink-muted font-medium">Properties</span>
+          <button onClick={() => setShowAddProp(true)} className="px-2 py-1 text-xs bg-brand text-white rounded hover:bg-brand-dark">
             Add property
           </button>
         </div>
@@ -270,7 +270,7 @@ function ComponentDetailPanel({ comp, allModels, onAddPartNumber, onUpdatePartNu
         )}
 
         {(!comp.propertyDefs || comp.propertyDefs.length === 0) ? (
-          <p className="text-xs text-zinc-600">No properties defined.</p>
+          <p className="text-xs text-ink-muted">No properties defined.</p>
         ) : (
           <div className="space-y-1">
             {comp.propertyDefs.map(pd => (
@@ -282,17 +282,17 @@ function ComponentDetailPanel({ comp, allModels, onAddPartNumber, onUpdatePartNu
                     onCancel={() => setEditingProp(null)}
                   />
                 ) : (
-                  <div className="flex flex-wrap items-center gap-3 px-3 py-1.5 bg-zinc-900 rounded border border-zinc-800">
-                    <span className="text-xs text-zinc-500 font-mono w-36">{pd.propertyKey}</span>
-                    <span className="text-xs text-zinc-200 w-32">{pd.displayName}</span>
-                    <span className="text-[10px] text-zinc-500 w-12">{pd.unit || '—'}</span>
-                    <span className="text-[10px] text-zinc-600 w-16">{pd.dataType}</span>
-                    {pd.isRequired && <span className="text-[10px] text-green-400">req</span>}
+                  <div className="flex flex-wrap items-center gap-3 px-3 py-1.5 bg-white rounded border border-line">
+                    <span className="text-xs text-ink-muted tabular-nums w-36">{pd.propertyKey}</span>
+                    <span className="text-xs text-ink-soft w-32">{pd.displayName}</span>
+                    <span className="text-xs text-ink-muted w-12">{pd.unit || '—'}</span>
+                    <span className="text-xs text-ink-muted w-16">{pd.dataType}</span>
+                    {pd.isRequired && <span className="text-xs text-ok">req</span>}
                     <span className="ml-auto" />
-                    <button onClick={() => setEditingProp(pd.id)} className="text-xs text-zinc-400 hover:text-zinc-200">Edit</button>
+                    <button onClick={() => setEditingProp(pd.id)} className="text-xs text-ink-muted hover:text-ink-soft">Edit</button>
                     <button
                       onClick={async () => { if (await confirmDialog(`Delete property "${pd.displayName}"?`)) await onDeletePropertyDef(pd.id); }}
-                      className="text-xs text-red-400 hover:text-red-300"
+                      className="text-xs text-bad hover:text-bad"
                     >Delete</button>
                   </div>
                 )}
@@ -317,8 +317,8 @@ function PartNumberDrawings({ pn, onAddDrawing, onUpdateDrawing, onDeleteDrawing
   return (
     <div className="px-3 pb-3 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[10px] text-zinc-500 uppercase tracking-wider">Drawings</span>
-        <button onClick={() => setShowAdd(true)} className="px-1.5 py-0.5 text-[10px] bg-blue-600 text-white rounded hover:bg-blue-500">
+        <span className="text-xs text-ink-muted">Drawings</span>
+        <button onClick={() => setShowAdd(true)} className="px-1.5 py-0.5 text-xs bg-brand text-white rounded hover:bg-brand-dark">
           Add drawing
         </button>
       </div>
@@ -339,16 +339,16 @@ function PartNumberDrawings({ pn, onAddDrawing, onUpdateDrawing, onDeleteDrawing
       )}
 
       {pn.drawings.length === 0 ? (
-        <p className="text-[10px] text-zinc-600">No drawings yet.</p>
+        <p className="text-xs text-ink-muted">No drawings yet.</p>
       ) : (
         <div className="space-y-1">
           {pn.drawings.map(d => (
-            <div key={d.id} className="flex flex-wrap items-center gap-3 px-2 py-1.5 bg-zinc-950 rounded border border-zinc-800">
-              <span className="text-xs text-zinc-300 font-mono w-28">{d.drawingNumber}</span>
-              {d.title && <span className="text-xs text-zinc-400 flex-1">{d.title}</span>}
-              <a href={safeHref(d.drawingUrl)} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-400 hover:text-blue-300 underline">Open</a>
-              <button onClick={() => setEditingDrawing(d)} className="text-xs text-zinc-400 hover:text-zinc-200">Edit</button>
-              <button onClick={async () => { if (await confirmDialog(`Delete drawing "${d.drawingNumber}"?`)) await onDeleteDrawing(d.id); }} className="text-xs text-red-400 hover:text-red-300">Delete</button>
+            <div key={d.id} className="flex flex-wrap items-center gap-3 px-2 py-1.5 bg-ground rounded border border-line">
+              <span className="text-xs text-ink-soft tabular-nums w-28">{d.drawingNumber}</span>
+              {d.title && <span className="text-xs text-ink-muted flex-1">{d.title}</span>}
+              <a href={safeHref(d.drawingUrl)} target="_blank" rel="noopener noreferrer" className="text-xs text-brand hover:text-brand-dark underline">Open</a>
+              <button onClick={() => setEditingDrawing(d)} className="text-xs text-ink-muted hover:text-ink-soft">Edit</button>
+              <button onClick={async () => { if (await confirmDialog(`Delete drawing "${d.drawingNumber}"?`)) await onDeleteDrawing(d.id); }} className="text-xs text-bad hover:text-bad">Delete</button>
             </div>
           ))}
         </div>
@@ -388,35 +388,35 @@ function PartNumberForm({ allModels, initial, onSave, onCancel }: {
   };
 
   return (
-    <div data-guard className="mb-3 p-3 border border-zinc-700 rounded bg-zinc-900 space-y-2">
-      <h4 className="text-xs font-medium text-zinc-300">{initial ? 'Edit' : 'Add'} Part Number</h4>
+    <div data-guard className="mb-3 p-3 border border-line-strong rounded bg-white space-y-2">
+      <h4 className="text-xs font-medium text-ink-soft">{initial ? 'Edit' : 'Add'} Part Number</h4>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Part Number *</label>
+          <label className="text-xs text-ink-muted block mb-0.5">Part Number *</label>
           <input value={partNumber} onChange={e => setPartNumber(e.target.value)} placeholder="PN-4521-A"
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500" autoFocus />
+            className="w-full px-2 py-1.5 bg-white border border-line-strong rounded text-xs text-ink focus:outline-none focus:border-brand" autoFocus />
         </div>
         <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Pump model (optional)</label>
+          <label className="text-xs text-ink-muted block mb-0.5">Pump model (optional)</label>
           <select value={modelId} onChange={e => setModelId(e.target.value)}
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500">
+            className="w-full px-2 py-1.5 bg-white border border-line-strong rounded text-xs text-ink focus:outline-none focus:border-brand">
             <option value="">-- All models --</option>
             {allModels.map(m => <option key={m.id} value={m.id}>{m.modelCode}</option>)}
           </select>
         </div>
         <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Notes (optional)</label>
+          <label className="text-xs text-ink-muted block mb-0.5">Notes (optional)</label>
           <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Notes..."
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500" />
+            className="w-full px-2 py-1.5 bg-white border border-line-strong rounded text-xs text-ink focus:outline-none focus:border-brand" />
         </div>
       </div>
       {/* Certifications */}
       <div>
-        <label className="text-[10px] text-zinc-500 block mb-1">Certifications</label>
+        <label className="text-xs text-ink-muted block mb-1">Certifications</label>
         <div className="flex flex-wrap gap-1">
           {CERTIFICATION_CODES.map(c => (
             <button key={c} onClick={() => toggleCert(c)}
-              className={`px-1.5 py-0.5 text-[10px] rounded border ${certs.has(c) ? 'bg-green-900/50 text-green-400 border-green-700' : 'bg-zinc-800 text-zinc-500 border-zinc-700'} hover:border-zinc-500`}>
+              className={`px-1.5 py-0.5 text-xs rounded border ${certs.has(c) ? 'bg-ok-soft text-ok border-ok-line' : 'bg-tone text-ink-muted border-line-strong'} hover:border-ink-muted`}>
               {c}
             </button>
           ))}
@@ -424,23 +424,23 @@ function PartNumberForm({ allModels, initial, onSave, onCancel }: {
       </div>
       {/* Lubrication types */}
       <div>
-        <label className="text-[10px] text-zinc-500 block mb-1">Lubrication compatibility</label>
+        <label className="text-xs text-ink-muted block mb-1">Lubrication compatibility</label>
         <div className="flex flex-wrap gap-1">
           {OH_BB_LUBRICATION_TYPES.map(t => (
             <button key={t} onClick={() => toggleLube(t)}
-              className={`px-1.5 py-0.5 text-[10px] rounded border ${lubeTypes.has(t) ? 'bg-blue-900/50 text-blue-400 border-blue-700' : 'bg-zinc-800 text-zinc-500 border-zinc-700'} hover:border-zinc-500`}>
+              className={`px-1.5 py-0.5 text-xs rounded border ${lubeTypes.has(t) ? 'bg-brand-soft text-brand border-brand' : 'bg-tone text-ink-muted border-line-strong'} hover:border-ink-muted`}>
               {t.replace(/_/g, ' ')}
             </button>
           ))}
         </div>
-        <p className="text-[9px] text-zinc-600 mt-0.5">Leave all unselected for universal compatibility</p>
+        <p className="text-xs text-ink-muted mt-0.5">Leave all unselected for universal compatibility</p>
       </div>
       <div className="flex gap-2">
         <button onClick={handleSubmit} disabled={saving || !partNumber.trim()}
-          className="px-2 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-500 disabled:opacity-50">
+          className="px-2 py-1 bg-brand text-white text-xs rounded hover:bg-brand-dark disabled:opacity-50">
           {saving ? 'Saving...' : 'Save'}
         </button>
-        <button onClick={onCancel} className="px-2 py-1 bg-zinc-800 text-zinc-300 text-xs rounded hover:bg-zinc-700">Cancel</button>
+        <button onClick={onCancel} className="px-2 py-1 bg-tone text-ink-soft text-xs rounded hover:bg-tone-strong">Cancel</button>
       </div>
     </div>
   );
@@ -469,31 +469,31 @@ function DrawingForm({ initial, onSave, onCancel }: {
   };
 
   return (
-    <div data-guard className="mb-3 p-3 border border-zinc-700 rounded bg-zinc-900 space-y-2">
-      <h4 className="text-xs font-medium text-zinc-300">{initial ? 'Edit' : 'Add'} Drawing</h4>
+    <div data-guard className="mb-3 p-3 border border-line-strong rounded bg-white space-y-2">
+      <h4 className="text-xs font-medium text-ink-soft">{initial ? 'Edit' : 'Add'} Drawing</h4>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Drawing Number *</label>
+          <label className="text-xs text-ink-muted block mb-0.5">Drawing Number *</label>
           <input value={drawingNumber} onChange={e => setDrawingNumber(e.target.value)} placeholder="DWG-4521-A"
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500" autoFocus />
+            className="w-full px-2 py-1.5 bg-white border border-line-strong rounded text-xs text-ink focus:outline-none focus:border-brand" autoFocus />
         </div>
         <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">URL *</label>
+          <label className="text-xs text-ink-muted block mb-0.5">URL *</label>
           <input value={drawingUrl} onChange={e => setDrawingUrl(e.target.value)} placeholder="https://..."
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500" />
+            className="w-full px-2 py-1.5 bg-white border border-line-strong rounded text-xs text-ink focus:outline-none focus:border-brand" />
         </div>
         <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Title (optional)</label>
+          <label className="text-xs text-ink-muted block mb-0.5">Title (optional)</label>
           <input value={title} onChange={e => setTitle(e.target.value)} placeholder="Assembly drawing"
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500" />
+            className="w-full px-2 py-1.5 bg-white border border-line-strong rounded text-xs text-ink focus:outline-none focus:border-brand" />
         </div>
       </div>
       <div className="flex gap-2">
         <button onClick={handleSubmit} disabled={saving || !drawingNumber.trim() || !drawingUrl.trim()}
-          className="px-2 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-500 disabled:opacity-50">
+          className="px-2 py-1 bg-brand text-white text-xs rounded hover:bg-brand-dark disabled:opacity-50">
           {saving ? 'Saving...' : 'Save'}
         </button>
-        <button onClick={onCancel} className="px-2 py-1 bg-zinc-800 text-zinc-300 text-xs rounded hover:bg-zinc-700">Cancel</button>
+        <button onClick={onCancel} className="px-2 py-1 bg-tone text-ink-soft text-xs rounded hover:bg-tone-strong">Cancel</button>
       </div>
     </div>
   );
@@ -526,48 +526,48 @@ function PropertyDefForm({ initial, onSave, onCancel }: {
   };
 
   return (
-    <div data-guard className="mb-3 p-3 border border-zinc-700 rounded bg-zinc-900 space-y-2">
-      <h4 className="text-xs font-medium text-zinc-300">{initial ? 'Edit' : 'Add'} Property</h4>
+    <div data-guard className="mb-3 p-3 border border-line-strong rounded bg-white space-y-2">
+      <h4 className="text-xs font-medium text-ink-soft">{initial ? 'Edit' : 'Add'} Property</h4>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
         <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Key *</label>
+          <label className="text-xs text-ink-muted block mb-0.5">Key *</label>
           <input value={propertyKey} onChange={e => setPropertyKey(e.target.value)} placeholder="bore_dia_mm"
             disabled={!!initial}
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500 disabled:opacity-50" autoFocus />
+            className="w-full px-2 py-1.5 bg-white border border-line-strong rounded text-xs text-ink focus:outline-none focus:border-brand disabled:opacity-50" autoFocus />
         </div>
         <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Display Name *</label>
+          <label className="text-xs text-ink-muted block mb-0.5">Display Name *</label>
           <input value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="Bore diameter"
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500" />
+            className="w-full px-2 py-1.5 bg-white border border-line-strong rounded text-xs text-ink focus:outline-none focus:border-brand" />
         </div>
         <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Unit</label>
+          <label className="text-xs text-ink-muted block mb-0.5">Unit</label>
           <input value={unit} onChange={e => setUnit(e.target.value)} placeholder="mm"
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500" />
+            className="w-full px-2 py-1.5 bg-white border border-line-strong rounded text-xs text-ink focus:outline-none focus:border-brand" />
         </div>
         <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Type</label>
+          <label className="text-xs text-ink-muted block mb-0.5">Type</label>
           <select value={dataType} onChange={e => setDataType(e.target.value)}
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500">
+            className="w-full px-2 py-1.5 bg-white border border-line-strong rounded text-xs text-ink focus:outline-none focus:border-brand">
             <option value="number">number</option>
             <option value="text">text</option>
             <option value="select">select</option>
           </select>
         </div>
         <div className="flex items-end pb-1">
-          <label className="flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer">
+          <label className="flex items-center gap-1.5 text-xs text-ink-soft cursor-pointer">
             <input type="checkbox" checked={isRequired} onChange={e => setIsRequired(e.target.checked)}
-              className="rounded border-zinc-700" />
+              className="rounded border-line-strong" />
             Required
           </label>
         </div>
       </div>
       <div className="flex gap-2">
         <button onClick={handleSubmit} disabled={saving || !propertyKey.trim() || !displayName.trim()}
-          className="px-2 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-500 disabled:opacity-50">
+          className="px-2 py-1 bg-brand text-white text-xs rounded hover:bg-brand-dark disabled:opacity-50">
           {saving ? 'Saving...' : 'Save'}
         </button>
-        <button onClick={onCancel} className="px-2 py-1 bg-zinc-800 text-zinc-300 text-xs rounded hover:bg-zinc-700">Cancel</button>
+        <button onClick={onCancel} className="px-2 py-1 bg-tone text-ink-soft text-xs rounded hover:bg-tone-strong">Cancel</button>
       </div>
     </div>
   );

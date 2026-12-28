@@ -168,7 +168,7 @@ export function TestChart({ curves, guarantee, also, result, raw }: Props) {
       <div ref={containerRef} className="w-full">
         <svg ref={svgRef} role="img" aria-label={summary} className="block print:w-full print:h-auto" />
       </div>
-      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-zinc-600">
+      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
         <li className="flex items-center gap-1.5">
           <svg width="20" height="10" aria-hidden="true"><rect x="0" y="1" width="20" height="8" fill={C.band} opacity="0.12" /><line x1="0" y1="5" x2="20" y2="5" stroke={C.published} strokeWidth="2" /></svg>
           Published curve, with the grade {result.grade.code} head band

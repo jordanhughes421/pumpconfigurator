@@ -43,21 +43,21 @@ export function FlowLab({ imp, vol, prediction, geometric, doubleSuction }: {
   const at = pointAt(prediction.curve, flow);
 
   return (
-    <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900" data-testid="flow-lab">
+    <div className="p-4 border border-line rounded-lg bg-white" data-testid="flow-lab">
       <div className="flex flex-wrap items-start gap-3 mb-3">
         <div className="mr-auto">
-          <h3 className="text-sm font-medium text-zinc-300">Watch the flow</h3>
-          <p className="text-xs text-zinc-500 mt-0.5">Water moving at the velocities worked out from the dimensions, slowed down {SLOWER} times.</p>
+          <h3 className="text-sm font-medium text-ink-soft">Watch the flow</h3>
+          <p className="text-xs text-ink-muted mt-0.5">Water moving at the velocities worked out from the dimensions, slowed down {SLOWER} times.</p>
         </div>
-        <div className="relative flex rounded border border-zinc-700 p-0.5 text-xs" role="group" aria-label="Point of view">
-          <SlidePill id="flow-view" className="rounded bg-zinc-700" />
+        <div className="relative flex rounded border border-line-strong p-0.5 text-xs" role="group" aria-label="Point of view">
+          <SlidePill id="flow-view" className="rounded bg-tone-strong" />
           {([['casing', 'Stand outside'], ['impeller', 'Ride the impeller']] as const).map(([v, label]) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
-              className={`relative px-2.5 py-1 rounded ${view === v ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'}`}>{label}</button>
+              className={`relative px-2.5 py-1 rounded ${view === v ? 'text-white' : 'text-ink-muted hover:text-ink-soft'}`}>{label}</button>
           ))}
         </div>
         <button type="button" onClick={() => setPlaying(p => !p)}
-          className="text-xs px-3 py-1.5 border border-zinc-700 text-zinc-300 rounded hover:bg-zinc-800 w-16">
+          className="text-xs px-3 py-1.5 border border-line-strong text-ink-soft rounded hover:bg-tone w-16">
           {playing ? 'Pause' : 'Play'}
         </button>
       </div>
@@ -65,7 +65,7 @@ export function FlowLab({ imp, vol, prediction, geometric, doubleSuction }: {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-center">
         <div>
           <FlowCanvas g={g} s={s} speedRpm={geometric.speedRpm} view={view} playing={playing} />
-          <div className="mt-2 flex items-center justify-center gap-2 text-xs text-zinc-400">
+          <div className="mt-2 flex items-center justify-center gap-2 text-xs text-ink-muted">
             <span>0</span>
             <span className="h-1.5 w-32 rounded-full" style={{ background: `linear-gradient(90deg, ${SPEED_COLORS.join(',')})` }} aria-hidden="true" />
             <span>{u.fmt(s.outlet.u, 'velocity')} (tip speed)</span>
@@ -74,12 +74,12 @@ export function FlowLab({ imp, vol, prediction, geometric, doubleSuction }: {
 
         <div className="space-y-4 min-w-0">
           <label className="block">
-            <span className="flex items-baseline justify-between gap-2 text-xs text-zinc-400">
+            <span className="flex items-baseline justify-between gap-2 text-xs text-ink-muted">
               <span>Flow</span>
-              <span><span className="font-mono text-sm text-zinc-100">{u.fmt(flow, 'flow')}</span>, {pct}% of best efficiency</span>
+              <span><span className="tabular-nums text-sm text-ink">{u.fmt(flow, 'flow')}</span>, {pct}% of best efficiency</span>
             </span>
             <input type="range" min={20} max={130} step={1} value={pct} onChange={e => setPct(Number(e.target.value))}
-              aria-label="Flow, percent of best efficiency" className="w-full mt-1 accent-blue-500" />
+              aria-label="Flow, percent of best efficiency" className="w-full mt-1 accent-brand" />
           </label>
           {at && <OperatingPoint curve={prediction.curve} q={flow} h={at.h} text={`${u.fmt(at.h, 'head')}, ${at.eta.toFixed(1)}% efficiency`} />}
           <OutletTriangle s={s} />
@@ -87,7 +87,7 @@ export function FlowLab({ imp, vol, prediction, geometric, doubleSuction }: {
           <Match s={s} />
         </div>
       </div>
-      <p className="text-xs text-zinc-500 mt-3">
+      <p className="text-xs text-ink-muted mt-3">
         Schematic: the water follows the vanes and fills the casing evenly. Wakes and recirculation at low flow are not shown.
         Velocities come from the dimensions alone, without the test correction.
       </p>
@@ -116,7 +116,7 @@ function OperatingPoint({ curve, q, h, text }: { curve: Prediction['curve']; q: 
         <path d={`M${x(q)},${H - 3}V${y(h)}`} stroke={FAINT} strokeDasharray="2 2" />
         <circle cx={x(q)} cy={y(h)} r="4" fill={C_COLOR} />
       </svg>
-      <span className="text-sm font-mono text-zinc-200">{text}</span>
+      <span className="text-sm tabular-nums text-ink-soft">{text}</span>
     </div>
   );
 }
@@ -152,14 +152,14 @@ function Triangle({ uLen, cu, cm, ghost, label, children }: {
   const pt = (x: number, y: number): [number, number] => [8 + (x - left) * k, h + 8 - y * k];
   return (
     <div>
-      <div className="text-xs text-zinc-400 mb-1">{label}</div>
+      <div className="text-xs text-ink-muted mb-1">{label}</div>
       <svg viewBox={`0 0 ${TRI_W} ${h + 16}`} className="w-full max-w-sm" aria-hidden="true">
         {ghost && <Arrow from={pt(uLen, 0)} to={pt(...ghost)} color={W_COLOR} dashed />}
         <Arrow from={pt(0, 0)} to={pt(uLen, 0)} color={U_COLOR} />
         <Arrow from={pt(uLen, 0)} to={pt(cu, cm)} color={W_COLOR} />
         <Arrow from={pt(0, 0)} to={pt(cu, cm)} color={C_COLOR} />
       </svg>
-      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-zinc-300">{children}</div>
+      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-ink-soft">{children}</div>
     </div>
   );
 }
@@ -172,7 +172,7 @@ function OutletTriangle({ s }: { s: FlowState }) {
       <Key color={U_COLOR}>vane tip {u.fmt(o.u, 'velocity')}</Key>
       <Key color={C_COLOR}>water {u.fmt(o.c, 'velocity')}</Key>
       <Key color={W_COLOR}>seen from the vane {u.fmt(o.w, 'velocity')}</Key>
-      <span className="text-zinc-500">Dashed: without slip</span>
+      <span className="text-ink-muted">Dashed: without slip</span>
     </Triangle>
   );
 }
@@ -187,7 +187,7 @@ function InletTriangle({ inlet }: { inlet: NonNullable<FlowState['inlet']> }) {
       <Key color={C_COLOR}>water {u.fmt(inlet.cm, 'velocity')}</Key>
       <Key color={W_COLOR}>arrives at {inlet.flowAngle.toFixed(1)}°</Key>
       {inlet.vaneAngle != null && inlet.incidence != null && (
-        <span className="text-zinc-500">
+        <span className="text-ink-muted">
           Dashed: the vane, {inlet.vaneAngle.toFixed(1)}° ({Math.abs(inlet.incidence).toFixed(1)}° {inlet.incidence >= 0 ? 'steeper' : 'flatter'} than the water)
         </span>
       )}
@@ -206,15 +206,15 @@ function Match({ s }: { s: FlowState }) {
   const max = Math.max(s.c3, s.cThroat, 0.01) * 1.05;
   return (
     <div className="text-xs">
-      <div className="text-zinc-400 mb-1">At the casing throat</div>
+      <div className="text-ink-muted mb-1">At the casing throat</div>
       {([['The impeller delivers', s.cThroat, C_COLOR], ['The throat carries', s.c3, '#4ade80']] as const).map(([name, v, color]) => (
         <div key={name} className="grid grid-cols-[8.5rem_minmax(0,1fr)_4.5rem] items-center gap-2 py-0.5">
-          <span className="text-zinc-300">{name}</span>
-          <span className="h-1.5 rounded-full bg-zinc-800 overflow-hidden"><span className="block h-full w-full rounded-full origin-left" style={{ background: color, transform: `scaleX(${Math.max(v, 0) / max})` }} /></span>
-          <span className="font-mono text-zinc-200 text-right">{u.fmt(v, 'velocity')}</span>
+          <span className="text-ink-soft">{name}</span>
+          <span className="h-1.5 rounded-full bg-tone overflow-hidden"><span className="block h-full w-full rounded-full origin-left" style={{ background: color, transform: `scaleX(${Math.max(v, 0) / max})` }} /></span>
+          <span className="tabular-nums text-ink-soft text-right">{u.fmt(v, 'velocity')}</span>
         </div>
       ))}
-      <p className="text-zinc-300 mt-1">{verdict}</p>
+      <p className="text-ink-soft mt-1">{verdict}</p>
     </div>
   );
 }

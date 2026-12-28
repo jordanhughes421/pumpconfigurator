@@ -12,6 +12,7 @@ import { useViewMode } from './stores/viewModeStore';
 import { SlidePill } from './components/SlidePill';
 import { Loading } from './components/Loading';
 import { useEnter } from './lib/motion';
+import { ImpellerMark } from './components/Impeller';
 import { AppMenu } from './components/AppMenu';
 import { GlobalSearch } from './components/GlobalSearch';
 import { AuthGate, ConfirmEmailNotice, UserMenu } from './components/SignIn';
@@ -71,7 +72,7 @@ const ModelSetupPage = lazyPage(() => import('./pages/ModelSetupPage'), 'ModelSe
 const SettingsPage = lazyPage(() => import('./pages/SettingsPage'), 'SettingsPage');
 
 function navClass(active: boolean) {
-  return `relative px-2 py-1 rounded ${active ? 'text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`;
+  return `relative px-1 pb-2.5 pt-2 sm:py-4 font-medium ${active ? 'text-white' : 'text-white/75 hover:text-white'}`;
 }
 
 export default function App() {
@@ -109,27 +110,28 @@ function Shell() {
   const openProblems = useOpenProblems();
 
   return (
-    <div className="min-h-screen bg-zinc-950 print:bg-white">
+    <div className="min-h-screen bg-ground print:bg-white">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded focus:bg-blue-600 focus:text-white focus:text-sm"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded focus:bg-brand focus:text-white focus:text-sm"
       >
         Skip to content
       </a>
-      <header className="print:hidden border-b border-zinc-800 bg-zinc-900 px-3 sm:px-6 py-3 flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-4">
-        <Link to="/" className="text-base sm:text-lg font-semibold text-zinc-100 tracking-tight whitespace-nowrap hover:text-white">
+      <header className="print:hidden bg-brand-dark px-3 sm:px-6 pt-3 sm:pt-0 flex flex-wrap items-center gap-x-2 sm:gap-x-3">
+        <Link to="/" className="mr-2 flex items-center gap-2 whitespace-nowrap text-base font-bold text-white sm:mr-5 sm:text-lg">
+          <ImpellerMark className="h-6 w-6 text-marker" />
           Magnum Opus
         </Link>
-        <nav aria-label="Main" className="max-sm:order-last max-sm:w-full sm:ml-auto relative flex gap-1 sm:gap-3 text-sm">
-          <SlidePill id="main" className="rounded bg-zinc-800" />
+        <nav aria-label="Main" className="max-sm:order-last max-sm:w-full relative flex gap-5 text-sm sm:mr-auto sm:gap-6">
+          <SlidePill id="main" className="border-b-[3px] border-marker" />
           <Link to="/" aria-current={isProjects || undefined} className={navClass(isProjects)}>Projects</Link>
           <Link to="/quotes" aria-current={isQuotes || undefined} className={navClass(isQuotes)}>Quotes</Link>
           <Link to="/catalog" aria-current={isCatalog || undefined} className={navClass(isCatalog)}>Catalog</Link>
           {(mode === 'engineering' || isGeometry) && <Link to="/geometry" aria-current={isGeometry || undefined} className={navClass(isGeometry)}>Geometry</Link>}
         </nav>
         <span className="max-sm:ml-auto flex"><GlobalSearch /></span>
-        <div role="group" aria-label="Display units" className="relative flex shrink-0 rounded border border-zinc-700 overflow-hidden text-xs">
-          <SlidePill id="units" className="bg-zinc-700" />
+        <div role="group" aria-label="Display units" className="relative flex shrink-0 rounded border border-white/35 overflow-hidden text-xs">
+          <SlidePill id="units" className="bg-white" />
           {(['metric', 'us'] as const).map(u => (
             <button
               key={u}
@@ -137,7 +139,7 @@ function Shell() {
               aria-pressed={system === u}
               onClick={() => setSystem(u)}
               title={u === 'metric' ? 'Metric: m³/h, m, kW, mm' : 'US customary: gpm, ft, hp, in'}
-              className={`relative px-2 py-1 ${system === u ? 'text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
+              className={`relative px-2.5 py-1.5 font-medium ${system === u ? 'text-brand-dark' : 'text-white/80 hover:text-white'}`}
             >
               {u === 'metric' ? 'SI' : 'US'}
             </button>

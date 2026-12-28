@@ -34,11 +34,11 @@ function Removed({ inner, outer }: { inner: number; outer: number }) {
 }
 
 function Missing({ what }: { what: string }) {
-  return <p className="text-xs text-zinc-500 py-6 text-center">Enter {what} to see this view.</p>;
+  return <p className="text-xs text-ink-muted py-6 text-center">Enter {what} to see this view.</p>;
 }
 
 function Caption({ children }: { children: React.ReactNode }) {
-  return <figcaption className="text-xs text-zinc-500 mt-1 text-center">{children}</figcaption>;
+  return <figcaption className="text-xs text-ink-muted mt-1 text-center">{children}</figcaption>;
 }
 
 /** Text label for a dimension, placed in drawing coordinates. */

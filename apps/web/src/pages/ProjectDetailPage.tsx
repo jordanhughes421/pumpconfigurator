@@ -106,12 +106,12 @@ export function ProjectDetailPage() {
       <Breadcrumbs items={[{ label: 'Projects', to: '/' }, { label: activeProject.name }]} />
 
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <h1 className="text-xl font-semibold text-zinc-100">{activeProject.name}</h1>
+        <h1 className="text-xl font-semibold text-ink">{activeProject.name}</h1>
         <div className="flex flex-wrap gap-2">
           {configs.length > 0 && (
             <Link
               to={`/projects/${projectId}/summary`}
-              className="px-4 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition-colors"
+              className="px-4 py-2 text-sm font-medium rounded border border-line-strong text-ink-soft hover:bg-tone transition-colors"
             >
               Pump schedule
             </Link>
@@ -119,7 +119,7 @@ export function ProjectDetailPage() {
           {can('projects') && (
             <MoreMenu
               label="More for this job"
-              buttonClassName="px-3 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition-colors"
+              buttonClassName="px-3 py-2 text-sm font-medium rounded border border-line-strong text-ink-soft hover:bg-tone transition-colors"
               items={[{ label: 'Duplicate job', onClick: () => setCopying(copying ? null : { name: `Copy of ${activeProject.name}`.slice(0, 200), includeQuotes: true }) },
                 // The tour's sample project has its own "Remove sample data" on the project list
                 ...(activeProject.isDemo ? [] : [
@@ -132,7 +132,7 @@ export function ProjectDetailPage() {
           )}
           <button
             onClick={() => navigate(`/projects/${projectId}/select`)}
-            className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500 transition-colors"
+            className="px-4 py-2 bg-brand text-white text-sm font-medium rounded hover:bg-brand-dark transition-colors"
           >
             Add pump
           </button>
@@ -140,41 +140,41 @@ export function ProjectDetailPage() {
       </div>
 
       {activeProject.archivedAt && (
-        <p role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-300">
+        <p role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-line-strong bg-white px-3 py-2 text-sm text-ink-soft">
           <span className="min-w-0">This project is archived. It is out of the project list, and everything in it is kept.</span>
-          {can('projects') && <button type="button" onClick={() => setArchived(false)} className="text-blue-400 hover:text-blue-300 underline">Restore</button>}
+          {can('projects') && <button type="button" onClick={() => setArchived(false)} className="text-brand hover:text-brand-dark underline">Restore</button>}
         </p>
       )}
 
       {cannotDelete && (
-        <div role="alert" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-300">
+        <div role="alert" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn">
           <span className="min-w-0">
             This project cannot be deleted because {activeProject.issuedQuotes!.length === 1 ? 'a quote was' : 'quotes were'} issued from it: {activeProject.issuedQuotes!.join(', ')}.
           </span>
-          {!activeProject.archivedAt && <button type="button" onClick={() => setArchived(true)} className="text-blue-400 hover:text-blue-300 underline">Archive it instead</button>}
-          <button type="button" onClick={() => setCannotDelete(false)} className="text-zinc-300 hover:text-zinc-100 underline">Close</button>
+          {!activeProject.archivedAt && <button type="button" onClick={() => setArchived(true)} className="text-brand hover:text-brand-dark underline">Archive it instead</button>}
+          <button type="button" onClick={() => setCannotDelete(false)} className="text-ink-soft hover:text-ink underline">Close</button>
         </div>
       )}
 
       {copying && (
-        <div className="anim-rise mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 text-sm" data-testid="duplicate-job">
-          <h3 className="font-medium text-zinc-200 mb-1">Duplicate this job</h3>
-          <p className="text-zinc-400 mb-3">
+        <div className="anim-rise mb-4 p-4 border border-line-strong rounded-lg bg-white text-sm" data-testid="duplicate-job">
+          <h3 className="font-medium text-ink-soft mb-1">Duplicate this job</h3>
+          <p className="text-ink-muted mb-3">
             Makes a new project with the same certifications and a copy of every pump: duty point, selection, trim and speed,
             materials, motor, drive, baseplate, seal, BOM items and system. Issued revisions, customer links, acceptance and
             discount approvals are not copied.
           </p>
-          <label className="block text-xs text-zinc-400 mb-1" htmlFor="duplicate-name">Name of the new project</label>
+          <label className="block text-xs text-ink-muted mb-1" htmlFor="duplicate-name">Name of the new project</label>
           <input
             id="duplicate-name"
             value={copying.name}
             maxLength={200}
             onChange={e => setCopying({ ...copying, name: e.target.value })}
             onKeyDown={e => e.key === 'Enter' && handleDuplicateJob()}
-            className="w-full sm:max-w-md px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-zinc-100 focus:outline-none focus:border-blue-500"
+            className="w-full sm:max-w-md px-3 py-2 bg-white border border-line-strong rounded text-ink focus:outline-none focus:border-brand"
             autoFocus
           />
-          <label className="mt-3 flex items-start gap-2 text-zinc-300">
+          <label className="mt-3 flex items-start gap-2 text-ink-soft">
             <input
               type="checkbox"
               checked={copying.includeQuotes}
@@ -188,11 +188,11 @@ export function ProjectDetailPage() {
               type="button"
               onClick={handleDuplicateJob}
               disabled={copyBusy}
-              className="px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50"
+              className="px-3 py-1.5 bg-brand text-white rounded hover:bg-brand-dark disabled:opacity-50"
             >
               {copyBusy ? 'Duplicating\u2026' : 'Duplicate'}
             </button>
-            <button type="button" onClick={() => setCopying(null)} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 rounded hover:bg-zinc-700">
+            <button type="button" onClick={() => setCopying(null)} className="px-3 py-1.5 bg-tone text-ink-soft rounded hover:bg-tone-strong">
               Cancel
             </button>
           </div>
@@ -205,7 +205,7 @@ export function ProjectDetailPage() {
       />
 
       <div className="mt-6 mb-3 flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-medium text-zinc-400 mr-auto">
+        <h3 className="text-sm font-medium text-ink-muted mr-auto">
           Pumps ({shown.length === configs.length ? configs.length : `${shown.length} of ${configs.length}`})
         </h3>
         {(configs.length > 4 || pumpQuery || pumpType) && (
@@ -216,19 +216,19 @@ export function ProjectDetailPage() {
               placeholder="Find tag, service, model..."
               value={pumpQuery}
               onChange={e => setPumpQuery(e.target.value)}
-              className="w-44 px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-zinc-100 focus:outline-none focus:border-blue-500"
+              className="w-44 px-2 py-1.5 bg-white border border-line-strong rounded text-ink focus:outline-none focus:border-brand"
             />
             {types.length > 1 && (
               <select aria-label="Pump type" value={pumpType} onChange={e => setPumpType(e.target.value)}
-                className="px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-zinc-200">
+                className="px-2 py-1.5 bg-white border border-line-strong rounded text-ink-soft">
                 <option value="">All types</option>
                 {types.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
             )}
-            <label className="flex items-center gap-1 text-zinc-500">
+            <label className="flex items-center gap-1 text-ink-muted">
               Sort
               <select aria-label="Sort pumps" value={pumpSort} onChange={e => setPumpSort(e.target.value as PumpSort)}
-                className="px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-zinc-200">
+                className="px-2 py-1.5 bg-white border border-line-strong rounded text-ink-soft">
                 {PUMP_SORTS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
               </select>
             </label>
@@ -237,16 +237,16 @@ export function ProjectDetailPage() {
       </div>
 
       {configs.length === 0 ? (
-        <div className="p-5 border border-zinc-800 rounded-lg bg-zinc-900 text-sm">
-          <p className="text-zinc-200 font-medium">No pumps in this project yet.</p>
-          <ol className="mt-2 space-y-1 text-zinc-400 list-decimal pl-5">
+        <div className="p-5 border border-line rounded-lg bg-white text-sm">
+          <p className="text-ink-soft font-medium">No pumps in this project yet.</p>
+          <ol className="mt-2 space-y-1 text-ink-muted list-decimal pl-5">
             <li>Add a pump and enter the duty point: flow, head and NPSH available.</li>
             <li>Pick from the ranked pumps, then choose materials, motor and baseplate.</li>
             <li>Print the data sheet and bill of materials, then gather the pumps into a quote.</li>
           </ol>
           <button
             onClick={() => navigate(`/projects/${projectId}/select`)}
-            className="mt-4 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500"
+            className="mt-4 px-4 py-2 bg-brand text-white text-sm font-medium rounded hover:bg-brand-dark"
           >
             Add the first pump
           </button>
@@ -254,23 +254,23 @@ export function ProjectDetailPage() {
       ) : (
         <>
         {shown.length === 0 && (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-ink-muted">
             No pump matches.{' '}
-            <button type="button" onClick={() => { setPumpQuery(''); setPumpType(''); }} className="text-blue-400 hover:text-blue-300">Show all pumps</button>
+            <button type="button" onClick={() => { setPumpQuery(''); setPumpType(''); }} className="text-brand hover:text-brand-dark">Show all pumps</button>
           </p>
         )}
         <div ref={list} className="grid gap-3 lg:grid-cols-2">
           {shown.map((c, i) => {
             const open = `/projects/${projectId}/configure/${c.id}`;
             return (
-              <div key={c.id} data-flip={c.id} style={{ '--i': i } as CSSProperties} className="anim-rise p-4 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-700 transition-colors">
+              <div key={c.id} data-flip={c.id} style={{ '--i': i } as CSSProperties} className="anim-rise p-4 border border-line rounded-lg bg-white hover:border-line-strong transition-colors">
                 <div className="flex items-start justify-between gap-3">
                   <Link to={open} className="min-w-0 group">
-                    <div className="text-zinc-100 font-medium break-words group-hover:text-white">
+                    <div className="text-ink font-medium break-words group-hover:text-ink">
                       {c.tagNumber || c.pumpSize.model.modelCode}
-                      {c.service && <span className="text-zinc-400 font-normal"> {'\u00B7'} {c.service}</span>}
+                      {c.service && <span className="text-ink-muted font-normal"> {'\u00B7'} {c.service}</span>}
                     </div>
-                    <div className="text-xs text-zinc-400 font-mono break-words mt-0.5">
+                    <div className="text-xs text-ink-muted tabular-nums break-words mt-0.5">
                       {c.pumpSize.sizeDesignation} {'\u00B7'} {c.pumpSize.model.family.hiTypeCode}
                     </div>
                   </Link>
@@ -283,14 +283,14 @@ export function ProjectDetailPage() {
                   <Fact label="Motor" value={c.motor ? u.fmt(Number(c.motor.powerKw), 'power', u.system === 'us' ? 0 : 1) : 'Not selected'} />
                 </dl>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <Link to={open} className="px-3 py-1.5 text-xs font-medium rounded bg-zinc-700 text-zinc-50 hover:bg-zinc-600">
+                  <Link to={open} className="px-3 py-1.5 text-xs font-medium rounded bg-tone-strong text-ink hover:bg-line-strong">
                     Configure
                   </Link>
-                  <Link to={`${open}/datasheet`} className="px-3 py-1.5 text-xs font-medium rounded border border-zinc-700 text-zinc-300 hover:bg-zinc-800">
+                  <Link to={`${open}/datasheet`} className="px-3 py-1.5 text-xs font-medium rounded border border-line-strong text-ink-soft hover:bg-tone">
                     Data sheet
                   </Link>
                   {c.updatedAt && (
-                    <span className="max-sm:hidden text-[11px] text-zinc-500">Updated {new Date(c.updatedAt).toLocaleDateString()}</span>
+                    <span className="max-sm:hidden text-xs text-ink-muted">Updated {new Date(c.updatedAt).toLocaleDateString()}</span>
                   )}
                   <span className="ml-auto">
                     <MoreMenu
@@ -357,18 +357,18 @@ function sortPumps(list: ProjectPump[], by: PumpSort): ProjectPump[] {
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-zinc-500">{label}</dt>
-      <dd className="font-mono text-zinc-200">{value}</dd>
+      <dt className="text-ink-muted">{label}</dt>
+      <dd className="tabular-nums text-ink-soft">{value}</dd>
     </div>
   );
 }
 
 function StatusBadge({ status }: { status: string }) {
   const colors: Record<string, string> = {
-    valid: 'bg-green-900/50 text-green-400 border-green-800',
-    warning: 'bg-amber-900/50 text-amber-400 border-amber-800',
-    invalid: 'bg-red-900/50 text-red-400 border-red-800',
-    pending: 'bg-zinc-800 text-zinc-400 border-zinc-700',
+    valid: 'bg-ok-soft text-ok border-ok-line',
+    warning: 'bg-warn-soft text-warn border-warn-line',
+    invalid: 'bg-bad-soft text-bad border-bad-line',
+    pending: 'bg-tone text-ink-muted border-line-strong',
   };
   return (
     <span className={`shrink-0 px-2 py-0.5 text-xs rounded border ${colors[status] || colors.pending}`}>

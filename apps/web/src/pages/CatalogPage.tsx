@@ -31,8 +31,8 @@ export function CatalogPage() {
 
   return (
     <div>
-      <h1 className="text-xl font-semibold text-zinc-100 mb-4">Catalog</h1>
-      <nav aria-label="Catalog sections" className="flex flex-wrap items-center border-b border-zinc-800 mb-6">
+      <h1 className="text-xl font-semibold text-ink mb-4">Catalog</h1>
+      <nav aria-label="Catalog sections" className="flex flex-wrap items-center border-b border-line mb-6">
         {shown.map(tab => (
           <Link
             key={tab}
@@ -40,8 +40,8 @@ export function CatalogPage() {
             aria-current={activeTab === tab ? 'page' : undefined}
             className={`px-3 sm:px-4 py-2 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
               activeTab === tab
-                ? 'border-blue-500 text-blue-400'
-                : 'border-transparent text-zinc-500 hover:text-zinc-300'
+                ? 'border-brand text-brand'
+                : 'border-transparent text-ink-muted hover:text-ink-soft'
             }`}
           >
             {tab}
@@ -50,7 +50,7 @@ export function CatalogPage() {
         <MoreMenu
           label="More catalog tabs"
           button={<>More <span aria-hidden="true">▾</span></>}
-          buttonClassName="px-3 sm:px-4 py-2 text-sm font-medium whitespace-nowrap text-zinc-500 hover:text-zinc-300"
+          buttonClassName="px-3 sm:px-4 py-2 text-sm font-medium whitespace-nowrap text-ink-muted hover:text-ink-soft"
           items={folded.map(t => ({ label: t, onClick: () => navigate({ search: searchFor(tabSlug(t)) }) }))}
         />
       </nav>

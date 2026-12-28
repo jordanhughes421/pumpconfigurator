@@ -22,9 +22,9 @@ import { useDocumentTitle } from '../lib/useDocumentTitle';
 // parallel or series, and where it runs at reduced speed. A printable sheet.
 
 const REGION: Record<string, { text: string; tone: string }> = {
-  POR: { text: 'Preferred', tone: 'text-green-700' },
-  AOR: { text: 'Allowable', tone: 'text-amber-700' },
-  outside: { text: 'Outside', tone: 'text-red-700' },
+  POR: { text: 'Preferred', tone: 'text-ok' },
+  AOR: { text: 'Allowable', tone: 'text-warn' },
+  outside: { text: 'Outside', tone: 'text-bad' },
 };
 
 export function SystemPage() {
@@ -115,45 +115,45 @@ export function SystemPage() {
   return (
     <div>
       <PumpPageTabs projectId={projectId!} configId={configId!} active="system">
-        <button type="button" onClick={() => window.print()} className="px-4 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800">
+        <button type="button" onClick={() => window.print()} className="px-4 py-2 text-sm font-medium rounded border border-line-strong text-ink-soft hover:bg-tone">
           Print or save as PDF
         </button>
       </PumpPageTabs>
 
-      <section className="print:hidden mx-auto max-w-[820px] border border-zinc-800 rounded-lg bg-zinc-900 p-4 mb-4">
-        <h2 className="text-sm font-semibold text-zinc-100 mb-1">The system this pump runs against</h2>
-        <p className="text-xs text-zinc-500 mb-3">
+      <section className="print:hidden mx-auto max-w-[820px] border border-line rounded-lg bg-white p-4 mb-4">
+        <h2 className="text-sm font-semibold text-ink mb-1">The system this pump runs against</h2>
+        <p className="text-xs text-ink-muted mb-3">
           {saved
             ? 'Saved with this pump as you leave each field.'
             : 'Nothing is saved yet, so half of the duty head is assumed to be static. Change any value to save your own system with this pump.'}
         </p>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
-          <div role="group" aria-label="Arrangement" className="inline-flex rounded-md border border-zinc-700 bg-zinc-800 p-0.5 text-sm">
+          <div role="group" aria-label="Arrangement" className="inline-flex rounded-md border border-line-strong bg-tone p-0.5 text-sm">
             {(['single', 'parallel', 'series'] as Arrangement[]).map(a => (
               <button
                 key={a} type="button" aria-pressed={sys.arrangement === a}
                 onClick={() => setArrangement(a, a === 'single' ? 1 : Math.max(2, sys.pumps))}
-                className={`rounded px-3 py-1.5 font-medium ${sys.arrangement === a ? 'bg-blue-600 text-white' : 'text-zinc-300 hover:bg-zinc-700'}`}
+                className={`rounded px-3 py-1.5 font-medium ${sys.arrangement === a ? 'bg-brand text-white' : 'text-ink-soft hover:bg-tone-strong'}`}
               >
                 {ARRANGEMENT_LABELS[a]}
               </button>
             ))}
           </div>
           {multi && (
-            <label className="flex items-center gap-2 text-xs text-zinc-400">
+            <label className="flex items-center gap-2 text-xs text-ink-muted">
               Pumps
               <select
                 value={sys.pumps}
                 onChange={e => setArrangement(sys.arrangement, Number(e.target.value))}
-                className="bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-sm text-zinc-100"
+                className="bg-white border border-line-strong rounded px-2 py-1.5 text-sm text-ink"
               >
                 {Array.from({ length: MAX_SYSTEM_PUMPS - 1 }, (_, i) => i + 2).map(n => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
           )}
-          <label className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer">
-            <input type="checkbox" checked={sys.variableSpeed} onChange={e => save({ variableSpeed: e.target.checked })} className="rounded border-zinc-600 bg-zinc-800" />
+          <label className="flex items-center gap-2 text-sm text-ink-soft cursor-pointer">
+            <input type="checkbox" checked={sys.variableSpeed} onChange={e => save({ variableSpeed: e.target.checked })} className="rounded border-line-strong bg-white" />
             Variable speed
           </label>
         </div>
@@ -173,7 +173,7 @@ export function SystemPage() {
             metric={sys.staticRangeM} onSave={v => save({ staticRangeM: v })}
           />
           {sys.variableSpeed && (
-            <label className="flex flex-col gap-0.5 text-[11px] text-zinc-400 min-w-0">
+            <label className="flex flex-col gap-0.5 text-xs text-ink-muted min-w-0">
               <span>Lowest speed (%)</span>
               <input
                 key={`min-${sys.minSpeedPct}`}
@@ -183,29 +183,29 @@ export function SystemPage() {
                   if (e.target.value.trim() === '' || !Number.isFinite(v) || v < 10 || v > 100) { e.target.value = String(sys.minSpeedPct); return; }
                   if (v !== sys.minSpeedPct) save({ minSpeedPct: v });
                 }}
-                className="bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-sm text-zinc-100 w-full"
+                className="bg-tone border border-line-strong rounded px-2 py-1 text-sm text-ink w-full"
               />
-              <span className="text-zinc-600">What the drive and motor allow</span>
+              <span className="text-ink-muted">What the drive and motor allow</span>
             </label>
           )}
         </div>
-        <p className="mt-3 text-xs text-zinc-500">
+        <p className="mt-3 text-xs text-ink-muted">
           The system needs {u.fmt(designHead, 'head')} at {u.fmt(designFlow, 'flow', 0)}
           {Math.abs(designHead - dutyHead * (sys.arrangement === 'series' ? sys.pumps : 1)) < 0.05
             ? `, which is ${multi ? `the duty point of each pump (${u.fmt(dutyFlow, 'flow', 0)} at ${u.fmt(dutyHead, 'head')})` : 'the duty point'}.`
             : `. Each pump was selected for ${u.fmt(dutyFlow, 'flow', 0)} at ${u.fmt(dutyHead, 'head')}.`}{' '}
-          Impeller trim and speed are set on the <Link to={base} className="text-blue-400 hover:text-blue-300">Hydraulic step</Link>.
+          Impeller trim and speed are set on the <Link to={base} className="text-brand hover:text-brand-dark">Hydraulic step</Link>.
           {sys.variableSpeed && (
             <>
               {' '}
               {config.drive ? `Drive: ${config.drive.modelNumber}, chosen on the ` : 'No drive is chosen yet. Choose one on the '}
-              <Link to={`${base}?tab=motor`} className="text-blue-400 hover:text-blue-300">Motor step</Link>.
+              <Link to={`${base}?tab=motor`} className="text-brand hover:text-brand-dark">Motor step</Link>.
             </>
           )}
           {saved && (
             <>
               {' '}
-              <button type="button" onClick={() => updateConfiguration(config.id, { system_curve: null })} className="underline hover:text-zinc-300">
+              <button type="button" onClick={() => updateConfiguration(config.id, { system_curve: null })} className="underline hover:text-ink-soft">
                 Remove the system
               </button>
             </>
@@ -213,15 +213,15 @@ export function SystemPage() {
         </p>
       </section>
 
-      <article className="datasheet mx-auto max-w-[820px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
+      <article className="datasheet mx-auto max-w-[820px] bg-white text-ink rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
         <SheetBrand />
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-zinc-900 pb-3">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-ink pb-3">
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-wider text-zinc-500">System analysis</p>
+            <p className="text-xs text-ink-muted">System analysis</p>
             <h1 className="text-xl font-semibold break-words">{ps.model.modelCode}</h1>
-            <p className="text-zinc-600 break-words">{ps.model.family.name} {'·'} {ps.sizeDesignation} {'·'} {arrangementLine}</p>
+            <p className="text-ink-muted break-words">{ps.model.family.name} {'·'} {ps.sizeDesignation} {'·'} {arrangementLine}</p>
           </div>
-          <dl className="text-right text-[12px]">
+          <dl className="text-right text-xs">
             <Meta label="Project" value={activeProject?.name || dash} />
             <Meta label="Tag" value={config.tagNumber || dash} />
             <Meta label="Service" value={config.service || dash} />
@@ -230,7 +230,7 @@ export function SystemPage() {
         </header>
 
         {!scaledCurves ? (
-          <p className="mt-4 text-zinc-600">{curvesLoading ? 'Calculating...' : 'This pump has no curves, so the system cannot be worked out.'}</p>
+          <p className="mt-4 text-ink-muted">{curvesLoading ? 'Calculating...' : 'This pump has no curves, so the system cannot be worked out.'}</p>
         ) : (
           <>
             <div className="sheet-cols grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-8">
@@ -262,7 +262,7 @@ export function SystemPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left tabular-nums max-sm:whitespace-nowrap">
                   <thead>
-                    <tr className="text-[11px] text-zinc-500 border-b border-zinc-200">
+                    <tr className="text-xs text-ink-muted border-b border-line">
                       {multi && <Th>Running</Th>}
                       <Th right>{sys.arrangement === 'parallel' ? 'Total flow' : 'Flow'}</Th>
                       <Th right>Head</Th>
@@ -278,12 +278,12 @@ export function SystemPage() {
                   </thead>
                   <tbody>
                     {staging.map(r => (
-                      <tr key={r.running} className="border-b border-zinc-100">
+                      <tr key={r.running} className="border-b border-line">
                         {multi && <td className="py-1 pr-3 font-medium">{r.running} of {sys.pumps}</td>}
                         {r.point ? (
                           <PointCells p={r.point} sys={sys} power={power} />
                         ) : (
-                          <td colSpan={9} className="py-1 text-red-700 whitespace-normal">{REASON_TEXT[r.reason]}</td>
+                          <td colSpan={9} className="py-1 text-bad whitespace-normal">{REASON_TEXT[r.reason]}</td>
                         )}
                       </tr>
                     ))}
@@ -297,7 +297,7 @@ export function SystemPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left tabular-nums max-sm:whitespace-nowrap">
                     <thead>
-                      <tr className="text-[11px] text-zinc-500 border-b border-zinc-200">
+                      <tr className="text-xs text-ink-muted border-b border-line">
                         <Th>Speed</Th>
                         <Th right>{sys.arrangement === 'parallel' ? 'Total flow' : 'Flow'}</Th>
                         <Th right>Head</Th>
@@ -310,7 +310,7 @@ export function SystemPage() {
                     </thead>
                     <tbody>
                       {speeds.map(r => (
-                        <tr key={r.speed_pct} className="border-b border-zinc-100">
+                        <tr key={r.speed_pct} className="border-b border-line">
                           <td className="py-1 pr-3 font-medium whitespace-nowrap">{r.speed_pct} %, {Math.round((scaledCurves.speed_rpm * r.speed_pct) / 100)} rpm</td>
                           {r.point ? (
                             <>
@@ -323,7 +323,7 @@ export function SystemPage() {
                               <td className={`py-1 ${REGION[r.point.operating_region].tone}`}>{REGION[r.point.operating_region].text}</td>
                             </>
                           ) : (
-                            <td colSpan={7} className="py-1 text-red-700 whitespace-normal">{REASON_TEXT[r.reason]}</td>
+                            <td colSpan={7} className="py-1 text-bad whitespace-normal">{REASON_TEXT[r.reason]}</td>
                           )}
                         </tr>
                       ))}
@@ -398,7 +398,7 @@ function HeadField({ label, help, metric, onSave, allowNegative }: {
   const u = useUnits();
   const shown = u.num(metric, 'head');
   return (
-    <label className="flex flex-col gap-0.5 text-[11px] text-zinc-400 min-w-0">
+    <label className="flex flex-col gap-0.5 text-xs text-ink-muted min-w-0">
       <span>{label} ({u.label('head')})</span>
       <input
         key={`${shown}-${u.system}`}
@@ -409,9 +409,9 @@ function HeadField({ label, help, metric, onSave, allowNegative }: {
           if (e.target.value === shown) return;
           onSave(Math.round(u.from(v, 'head') * 1000) / 1000);
         }}
-        className="bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-sm text-zinc-100 w-full"
+        className="bg-tone border border-line-strong rounded px-2 py-1 text-sm text-ink w-full"
       />
-      <span className="text-zinc-600">{help}</span>
+      <span className="text-ink-muted">{help}</span>
     </label>
   );
 }
@@ -426,7 +426,7 @@ function Td({ children }: { children: React.ReactNode }) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-4 break-inside-avoid">
-      <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-300 pb-1 mb-1">{title}</h2>
+      <h2 className="text-xs font-semibold text-ink-muted border-b border-line-strong pb-1 mb-1">{title}</h2>
       {children}
     </section>
   );
@@ -434,8 +434,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-4 py-[3px] border-b border-zinc-100">
-      <span className="text-zinc-600">{label}</span>
+    <div className="flex justify-between gap-4 py-[3px] border-b border-line">
+      <span className="text-ink-muted">{label}</span>
       <span className="text-right font-medium min-w-0 break-words">{value}</span>
     </div>
   );
@@ -445,8 +445,8 @@ function Meta({ label, value }: { label: string; value: string }) {
   const empty = !value || value === '—';
   return (
     <div className={`flex justify-end gap-2 ${empty ? 'print:hidden' : ''}`}>
-      <dt className="text-zinc-500">{label}</dt>
-      <dd className={empty ? 'text-zinc-400 italic' : 'font-medium break-words'}>{empty ? 'Not set' : value}</dd>
+      <dt className="text-ink-muted">{label}</dt>
+      <dd className={empty ? 'text-ink-muted italic' : 'font-medium break-words'}>{empty ? 'Not set' : value}</dd>
     </div>
   );
 }
