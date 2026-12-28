@@ -37,7 +37,7 @@ const STATUS_STYLE: Record<SpecialRequest['status'], string> = {
   approved: 'bg-green-900/40 text-green-300 border-green-800',
   rejected: 'bg-red-900/40 text-red-300 border-red-800',
 };
-const STATUS_LABEL: Record<SpecialRequest['status'], string> = { pending: 'Waiting for engineering', approved: 'Approved', rejected: 'Rejected' };
+const STATUS_LABEL: Record<SpecialRequest['status'], string> = { pending: 'In review', approved: 'Approved', rejected: 'Rejected' };
 
 /** Who may approve or reject: engineering and admins, anyone while sign-in is off. */
 export function useCanDecide() {
@@ -108,7 +108,7 @@ export function RequestItem({ request, onChanged, showPump = false }: { request:
         {showPump && r.pump && r.project_id && (
           <Link to={`/projects/${r.project_id}/configure/${r.configuration_id}`} className="text-xs text-blue-400 hover:text-blue-300 underline">{r.pump}</Link>
         )}
-        <span className="text-xs text-zinc-500">asked {day(r.requested_at)}{r.requested_by ? ` by ${r.requested_by}` : ''}</span>
+        <span className="text-xs text-zinc-500">requested {day(r.requested_at)}{r.requested_by ? ` by ${r.requested_by}` : ''}</span>
       </div>
       {r.details && <p className="mt-1 text-sm text-zinc-400 whitespace-pre-wrap">{r.details}</p>}
       {r.status !== 'pending' && (
@@ -172,11 +172,11 @@ export function SpecialRequests({ configId, quiet = false }: { configId: string;
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
         <h2 className="text-sm font-semibold text-zinc-100">Special requests</h2>
         <p className="text-xs text-zinc-500 max-sm:order-last max-sm:basis-full sm:min-w-0 sm:flex-1">
-          Something outside the standard options, such as a special trim, material or test. Engineering approves it with a price and lead time adder that go on the quote.
-          {pending > 0 && ' A quote with this pump cannot be issued until engineering has answered.'}
+          Need something beyond the standard options, such as a custom trim, material or test? Engineering reviews it and sets any extra price and lead time, which carry onto the quote.
+          {pending > 0 && ' Quotes with this pump are on hold until the review is done.'}
         </p>
         {auth.can('projects') && !open && (
-          <button type="button" onClick={() => setOpen(true)} className="max-sm:ml-auto px-3 py-1.5 text-sm rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800">Ask engineering</button>
+          <button type="button" onClick={() => setOpen(true)} className="max-sm:ml-auto px-3 py-1.5 text-sm rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800">New request</button>
         )}
       </div>
       {open && (
@@ -186,14 +186,14 @@ export function SpecialRequests({ configId, quiet = false }: { configId: string;
               {CATEGORIES.map(c => <option key={c} value={c}>{humanize(c)}</option>)}
             </select>
           </label>
-          <label className="flex flex-col gap-0.5 text-[11px] text-zinc-500">What is asked for
+          <label className="flex flex-col gap-0.5 text-[11px] text-zinc-500">Request
             <input value={title} onChange={e => setTitle(e.target.value)} maxLength={200} required className={field} placeholder="e.g. Impeller trimmed to a special diameter" />
           </label>
-          <label className="flex flex-col gap-0.5 text-[11px] text-zinc-500 sm:col-span-2">Details for engineering
+          <label className="flex flex-col gap-0.5 text-[11px] text-zinc-500 sm:col-span-2">Details
             <textarea value={details} onChange={e => setDetails(e.target.value)} maxLength={4000} rows={2} className={field} placeholder="Why the customer needs it, sizes, standards" />
           </label>
           <div className="sm:col-span-2 flex gap-2">
-            <button type="submit" className="px-3 py-1.5 text-sm font-medium rounded bg-blue-600 hover:bg-blue-500 text-white">Send to engineering</button>
+            <button type="submit" className="px-3 py-1.5 text-sm font-medium rounded bg-blue-600 hover:bg-blue-500 text-white">Submit for review</button>
             <button type="button" onClick={() => setOpen(false)} className="px-3 py-1.5 text-sm rounded text-zinc-400 hover:text-zinc-200">Cancel</button>
           </div>
         </form>
@@ -227,9 +227,9 @@ export function SpecialRequestsPage() {
       <Breadcrumbs className="!mb-2" items={[{ label: 'Quotes', to: '/quotes' }, { label: 'Special requests' }]} />
       <h1 className="text-xl font-semibold text-zinc-100 mb-3">Special requests</h1>
       <section className="border border-zinc-800 rounded-lg bg-zinc-900 p-4">
-        <h2 className="text-sm font-semibold text-zinc-100">Waiting for engineering ({data.pending.length})</h2>
+        <h2 className="text-sm font-semibold text-zinc-100">In review ({data.pending.length})</h2>
         {data.pending.length === 0
-          ? <p className="mt-1 text-sm text-zinc-500">Nothing waiting. Sales asks from a pump's configurator.</p>
+          ? <p className="mt-1 text-sm text-zinc-500">No requests to review. New ones are made on a pump's configurator.</p>
           : <ul className="divide-y divide-zinc-800">{data.pending.map(r => <RequestItem key={r.id} request={r} onChanged={load} showPump />)}</ul>}
       </section>
       {data.decided.length > 0 && (
@@ -248,7 +248,7 @@ export function SpecialRequestsLink() {
   useEffect(() => { apiGet<{ pending: number }>('/api/special-requests?status=pending').then(d => setPending(d.pending)).catch(() => setPending(null)); }, []);
   return (
     <Link to="/special-requests" className="text-sm text-zinc-400 hover:text-zinc-200">
-      Special requests{pending ? ` (${pending} waiting)` : ''}
+      Special requests{pending ? ` (${pending} in review)` : ''}
     </Link>
   );
 }
