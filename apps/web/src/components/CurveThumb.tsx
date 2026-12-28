@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { evaluateCurve, scaleCurveBySpeed, scaleCurveByTrim, findBepFlow } from '@magnum-opus/shared';
+import { POR_LIMITS_PCT, evaluateCurve, scaleCurveBySpeed, scaleCurveByTrim, findBepFlow } from '@magnum-opus/shared';
 import type { CurveSet, PumpCandidate } from '@magnum-opus/shared';
 import { apiGet } from '../lib/api';
 
@@ -67,8 +67,8 @@ export function CurveThumb({ candidate, dutyFlow, dutyHead }: { candidate: PumpC
     >
       {bep !== null && (
         <>
-          {/* Preferred operating region, 80 to 110% of best efficiency flow */}
-          <rect x={x(bep * 0.8)} y={PAD} width={Math.max(x(Math.min(bep * 1.1, qMax)) - x(bep * 0.8), 0)} height={H - 2 * PAD} fill="#16a34a" opacity={0.16} />
+          {/* Preferred operating region */}
+          <rect x={x(bep * POR_LIMITS_PCT.min / 100)} y={PAD} width={Math.max(x(Math.min(bep * POR_LIMITS_PCT.max / 100, qMax)) - x(bep * POR_LIMITS_PCT.min / 100), 0)} height={H - 2 * PAD} fill="#16a34a" opacity={0.16} />
           <line x1={x(bep)} x2={x(bep)} y1={PAD} y2={H - PAD} stroke="#22c55e" strokeWidth={0.75} strokeDasharray="2,2" opacity={0.7} />
         </>
       )}

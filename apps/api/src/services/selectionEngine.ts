@@ -3,11 +3,11 @@ import { prisma } from '../lib/prisma.js';
 import { ratingOf } from './doe.js';
 import type {
   DutyPoint, SiteConstraints, PumpCandidate, HITypeCode, FlowRegime,
-  CandidateDutyPerformance, ScoreComponent, CurveSet,
+  CandidateDutyPerformance, Guardrail, ScoreComponent, CurveSet,
 } from '@magnum-opus/shared';
 import {
   findTrimForViscousDuty, scaleCurveByTrim, scaleCurveBySpeed, evaluateCurve, findBepFlow, evaluatePerformanceAtFlow, classifyOperatingRegion,
-  correctForViscosity, isDoubleSuctionType, rankCandidates,
+  checkGuardrails, correctForViscosity, isDoubleSuctionType, rankCandidates, suctionEnergyOf,
 } from '@magnum-opus/shared';
 import type { ViscousLiquid } from '@magnum-opus/shared';
 import { getReferenceCurveSet } from './curveEngine.js';
@@ -86,6 +86,14 @@ export function evaluateDutyOnCurves(
   ref: CurveSet, duty: Pick<DutyPoint, 'flow_m3h' | 'head_m' | 'npsha_m'> & { fluid_sg?: number },
   minImpellerMm: number, maxImpellerMm: number, liquid?: ViscousLiquid | null,
 ): CandidateDutyPerformance | null {
+  return dutyOnCurves(ref, duty, minImpellerMm, maxImpellerMm, liquid)?.atDuty ?? null;
+}
+
+/** The same, with the curves the values were read from. */
+function dutyOnCurves(
+  ref: CurveSet, duty: Pick<DutyPoint, 'flow_m3h' | 'head_m' | 'npsha_m'> & { fluid_sg?: number },
+  minImpellerMm: number, maxImpellerMm: number, liquid?: ViscousLiquid | null,
+): { atDuty: CandidateDutyPerformance; curves: CurveSet } | null {
   if (ref.HQ.representation !== 'polynomial') return null;
   const trim = findTrimForViscousDuty(ref, duty.flow_m3h, duty.head_m, minImpellerMm, maxImpellerMm, liquid);
   const trimmed = trim === ref.impeller_diameter_mm ? ref : scaleCurveByTrim(ref, trim);
@@ -111,7 +119,7 @@ export function evaluateDutyOnCurves(
     };
   }
 
-  return {
+  const atDuty: CandidateDutyPerformance = {
     trim_mm: trim,
     head_m: perf.head_m,
     efficiency_pct: perf.efficiency_pct,
@@ -124,6 +132,7 @@ export function evaluateDutyOnCurves(
     meets_head: perf.head_m >= duty.head_m * HEAD_ROUNDING,
     viscous,
   };
+  return { atDuty, curves };
 }
 
 /** Can the pump, trimmed for the duty, put the duty flow at about the duty head? */
@@ -198,19 +207,33 @@ interface DutyEvaluation {
   speed: number;
   /** The size has curves the duty was checked on. Then a null atDuty means the duty flow is off them. */
   hasCurves: boolean;
+  guardrails: Guardrail[];
 }
 
 /** Load the size's reference curves and evaluate the duty on them. */
 async function evaluateAtDuty(
   sizeId: string, duty: DutyPoint, minImpellerMm: number, maxImpellerMm: number,
   speeds: { low: number; top: number } | null, ratedRpm: number, liquid: ViscousLiquid,
+  catalog: { hiTypeCode: string; suctionSizeMm: number | null; ratedFlowM3h: number; ratedNpshrM: number | null },
 ): Promise<DutyEvaluation> {
+  const at = { dutyFlowM3h: duty.flow_m3h, npshaM: duty.npsha_m ?? null };
   const ref = await getReferenceCurveSet(sizeId);
   // Without curves a pump is judged on its rated values, at the nearest speed it may run at.
-  if (!ref || !usableCurves(ref)) return { atDuty: null, speed: speeds ? speeds.top : ratedRpm, hasCurves: false };
+  if (!ref || !usableCurves(ref)) {
+    const speed = speeds ? speeds.top : ratedRpm;
+    const r = speed / ratedRpm;
+    const rated = { flowM3h: catalog.ratedFlowM3h * r, npshrM: catalog.ratedNpshrM === null ? null : catalog.ratedNpshrM * r * r };
+    return { atDuty: null, speed, hasCurves: false, guardrails: checkGuardrails({ ...at, curves: null, rated }) };
+  }
   const speed = speeds ? speedForDuty(ref, duty, speeds.low, speeds.top, liquid) : ratedRpm;
   const atSpeed = !speeds || speed === ref.speed_rpm ? ref : scaleCurveBySpeed(ref, speed);
-  return { atDuty: evaluateDutyOnCurves(atSpeed, duty, minImpellerMm, maxImpellerMm, liquid), speed, hasCurves: true };
+  const found = dutyOnCurves(atSpeed, duty, minImpellerMm, maxImpellerMm, liquid);
+  if (!found) return { atDuty: null, speed, hasCurves: true, guardrails: [] };
+  const energy = suctionEnergyOf({
+    curves: found.curves, hiTypeCode: catalog.hiTypeCode, suctionSizeMm: catalog.suctionSizeMm,
+    bepFlowM3h: found.atDuty.bep_flow_m3h, fluidSg: duty.fluid_sg || 1,
+  });
+  return { atDuty: found.atDuty, speed, hasCurves: true, guardrails: checkGuardrails({ ...at, curves: found.curves, suggestedNpshRatio: energy?.suggestedRatio }) };
 }
 
 const INSTALLATION_TO_ORIENTATION: Record<string, string> = {
@@ -251,6 +274,7 @@ export async function findCandidates(
     rated_power_kw: Prisma.Decimal | null;
     rated_npshr_m: Prisma.Decimal | null;
     specific_speed_us: Prisma.Decimal | null;
+    suction_size_mm: Prisma.Decimal | number | null;
     impeller_diameter_mm: Prisma.Decimal;
     min_impeller_mm: Prisma.Decimal;
     max_impeller_mm: Prisma.Decimal;
@@ -285,6 +309,7 @@ export async function findCandidates(
       ps.rated_npshr_m,
       ps.specific_speed_us,
       ps.impeller_diameter_mm,
+      pm.suction_size_mm,
       pm.min_impeller_mm,
       pm.max_impeller_mm,
       ps.speed_rpm,
@@ -350,11 +375,15 @@ export async function findCandidates(
     candidates.map((c, i) => evaluateAtDuty(
       c.size_id, duty, limits[i].min_mm, limits[i].max_mm, speedsOf.get(c.size_id) ?? null, c.speed_rpm,
       { viscosityCst: duty.fluid_viscosity_cst ?? 1, stages: Number(c.num_stages) || 1, doubleSuction: isDoubleSuctionType(c.hi_type_code) },
+      {
+        hiTypeCode: c.hi_type_code, suctionSizeMm: c.suction_size_mm === null ? null : Number(c.suction_size_mm),
+        ratedFlowM3h: Number(c.rated_flow_m3h), ratedNpshrM: num(c.rated_npshr_m),
+      },
     )),
   );
 
   const scored: (PumpCandidate | null)[] = candidates.map((c, i) => {
-    const { atDuty, speed, hasCurves } = evaluated[i];
+    const { atDuty, speed, hasCurves, guardrails } = evaluated[i];
     // Rated values follow the running speed by the affinity laws.
     const r = speed / c.speed_rpm;
     const ratedFlow = Number(c.rated_flow_m3h) * r;
@@ -397,6 +426,7 @@ export async function findCandidates(
       pct_of_bep,
       operating_region,
       at_duty: atDuty,
+      guardrails,
       score_breakdown: breakdown,
       doe: ratingOf(c.hi_type_code,
         { doeClass: c.doe_class, doeBasicModel: c.model_basic_model, peiCl: c.model_pei_cl, peiVl: c.model_pei_vl },

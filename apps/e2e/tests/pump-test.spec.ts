@@ -4,7 +4,7 @@ import { test, expect, createProject, addPump, uniqueName } from './fixtures';
 
 test('enter a shop test, save it and see it on the data sheet', async ({ page }) => {
   await createProject(page, uniqueName('E2E test results'));
-  await addPump(page);
+  await addPump(page, '100', '50');
   const configUrl = page.url().split('?')[0];
 
   await page.getByRole('navigation', { name: 'Pages for this pump' }).getByRole('button', { name: /More/ }).click();

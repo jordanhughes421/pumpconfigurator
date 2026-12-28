@@ -3,7 +3,7 @@ import { Breadcrumbs } from '../components/Breadcrumbs';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { apiDelete, apiGet, apiPost, apiPut, apiPutEdit, isEditConflict } from '../lib/api';
 import { confirmDialog } from '../components/ConfirmDialog';
-import { humanize } from '../lib/labels';
+import { count, humanize } from '../lib/labels';
 import { money } from '../lib/money';
 import { useUnits, type UnitFormat } from '../lib/units';
 import { SheetFooter } from '../components/SheetFooter';
@@ -14,6 +14,7 @@ import { Fold } from '../components/Fold';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { SheetBrand } from '../components/SheetBrand';
 import { useAuth } from '../lib/auth';
+import { checkText, type CheckMessage } from '../lib/pumpChecks';
 
 // One quote: the pumps offered, prices and terms. The current state is edited here;
 // "Issue" freezes it as a numbered revision that can be opened, printed and compared.
@@ -44,6 +45,8 @@ interface SnapshotLine {
   lead_time_item?: string | null;
   model_id?: string;
   model_revision?: number;
+  /** What there was to review on the pump when the revision was issued; absent when it was not checked */
+  warnings?: CheckMessage[];
 }
 
 interface Snapshot {
@@ -82,7 +85,7 @@ export interface QuoteSummary {
 interface QuoteData {
   quote: QuoteSummary & { customer_ref: string | null; discount_pct: number; validity_days: number; lead_time: string | null; notes: string | null };
   live: Snapshot;
-  revisions: { revision: number; issued_at: string; issued_by?: string | null; margin_pct?: number | null; override_reason?: string | null; note: string | null; total: number; currency: string | null }[];
+  revisions: { revision: number; issued_at: string; issued_by?: string | null; margin_pct?: number | null; override_reason?: string | null; warnings?: number; note: string | null; total: number; currency: string | null }[];
   changes_since_issue: Change[];
   /** Where the discount stands against the limit of the person looking */
   discount?: { limit: number | null; over: boolean; approved: boolean; blocked: boolean; approvable: boolean; approved_pct: number | null; approved_by: string | null; approved_at: string | null };
@@ -104,7 +107,7 @@ interface QuoteData {
 interface QuoteReadiness {
   ready: boolean;
   can_override: boolean;
-  pumps: { configuration_id: string; pump: string; blocks: string[] }[];
+  pumps: { configuration_id: string; pump: string; blocks: string[]; warnings: CheckMessage[] }[];
 }
 
 interface Comparison {
@@ -265,6 +268,11 @@ export function QuotePage() {
   const liveLead = quoteLeadTime(data.live.lines);
   const locked = data.locked ?? null;
   const notReady = readiness && !readiness.ready ? readiness.pumps.filter(p => p.blocks.length > 0) : [];
+  // Shown while a next revision is being prepared, and on the revision that recorded them
+  const warned = (viewingIssued
+    ? snap.lines.map(l => ({ configuration_id: l.configuration_id, pump: l.tag || `${l.model_code} ${l.size}`, warnings: l.warnings ?? [] }))
+    : (!last || changed > 0) && !locked ? readiness?.pumps ?? [] : []
+  ).filter(p => p.warnings.length > 0);
   const canIssue = notReady.length === 0 && snap.lines.length > 0 && (!last || changed > 0) && q.status !== 'won' && q.status !== 'lost' && !disc?.blocked && !data.special_requests_waiting;
   const sheetDate = viewingIssued ? issued!.issued_at : new Date();
   const validUntil = new Date(new Date(sheetDate).getTime() + snap.quote.validity_days * 86400000);
@@ -363,6 +371,7 @@ export function QuotePage() {
         <NotReady key={notReady.map(p => p.configuration_id).join(',')} pumps={notReady} projectId={q.project_id} canOverride={!!readiness?.can_override && canEdit} busy={busy}
           blocked={!!disc?.blocked || !!data.special_requests_waiting} onIssue={issue} />
       )}
+      {warned.length > 0 && <Warnings pumps={warned} projectId={q.project_id} issued={viewingIssued} />}
       {!viewingIssued && locked && (
         <p className="print:hidden mx-auto max-w-[820px] mb-3 text-sm text-zinc-300 border border-zinc-700 bg-zinc-900 rounded-lg p-3" role="status">{locked}</p>
       )}
@@ -763,6 +772,7 @@ export function QuotePage() {
               <span className="text-zinc-300 tabular-nums">{money(r.total, r.currency ?? currency)}</span>
               {r.margin_pct != null && <span className="text-zinc-500" title="Internal margin when issued, admins only">margin {r.margin_pct} %</span>}
               {r.override_reason && <span className="text-amber-400">Issued although a pump failed its checks: {r.override_reason}</span>}
+              {!!r.warnings && <span className="text-amber-400">{count(r.warnings, 'warning')} on record</span>}
               {r.note && <span className="text-zinc-500">{r.note}</span>}
               <span className="ml-auto flex gap-3 text-xs">
                 {i > 0 && (
@@ -824,6 +834,30 @@ function Meta({ label, value }: { label: string; value: string }) {
       <dt className="text-zinc-500">{label}</dt>
       <dd className="font-medium break-words">{value}</dd>
     </div>
+  );
+}
+
+/** What does not stop the quote but is kept with it: amber flags and checks that lacked data. Internal, so it never prints. */
+function Warnings({ pumps, projectId, issued }: { pumps: { configuration_id: string; pump: string; warnings: CheckMessage[] }[]; projectId: string; issued: boolean }) {
+  const u = useUnits();
+  const total = pumps.reduce((n, p) => n + p.warnings.length, 0);
+  return (
+    <Fold
+      title={issued ? `${count(total, 'warning')} on record` : `${count(total, 'warning')} to review`}
+      className="print:hidden mx-auto max-w-[820px] mb-3"
+      note={issued ? 'Known when this revision was issued. Not shown to the customer.' : 'These do not stop the quote. They are recorded on the revision when it is issued.'}
+    >
+      <ul className="space-y-2 text-sm">
+        {pumps.map(p => (
+          <li key={p.configuration_id}>
+            <Link to={`/projects/${projectId}/configure/${p.configuration_id}?tab=compliance`} className="font-medium underline text-zinc-100">{p.pump}</Link>
+            <ul className="mt-0.5 list-disc pl-5 space-y-0.5 text-amber-400">
+              {p.warnings.map((w, i) => <li key={i}>{checkText(w, u)}</li>)}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </Fold>
   );
 }
 

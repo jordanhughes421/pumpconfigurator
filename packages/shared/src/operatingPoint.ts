@@ -109,7 +109,9 @@ export function computeFullOperatingPoint(
 export const POR_LIMITS_PCT = { min: 80, max: 110 } as const;
 export const AOR_LIMITS_PCT = { min: 70, max: 120 } as const;
 
-export function classifyOperatingRegion(pctOfBep: number): 'POR' | 'AOR' | 'outside' {
+export function classifyOperatingRegion(pct: number): 'POR' | 'AOR' | 'outside' {
+  // Without the floating point dust: a duty exactly on a limit is inside it
+  const pctOfBep = Math.round(pct * 1e6) / 1e6;
   if (pctOfBep >= POR_LIMITS_PCT.min && pctOfBep <= POR_LIMITS_PCT.max) return 'POR';
   if (pctOfBep >= AOR_LIMITS_PCT.min && pctOfBep <= AOR_LIMITS_PCT.max) return 'AOR';
   return 'outside';

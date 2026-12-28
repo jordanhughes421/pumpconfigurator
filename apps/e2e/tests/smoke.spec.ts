@@ -61,7 +61,7 @@ test('a pump opens on every page of the flow', async ({ page }) => {
   }
 
   await page.goto(base.replace(/\/configure\/.*/, '/summary'));
-  await expect(page.locator('main')).toContainText(/100\.0/);
+  await expect(page.locator('main')).toContainText(/150\.0/);
 });
 
 test('global search finds a pump model', async ({ page }) => {

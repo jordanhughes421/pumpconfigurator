@@ -13,7 +13,7 @@ test('duty point to ranked pumps to a configured pump', async ({ page }) => {
   projectUrl = page.url();
 
   await page.getByRole('button', { name: /^add (pump|the first pump)$/i }).first().click();
-  await page.getByLabel(/^Flow/).fill('100');
+  await page.getByLabel(/^Flow/).fill('150');
   await page.getByLabel(/^Head/).fill('50');
   // Search limited to pump types and a nominal speed; the Simple view folds the type buttons away
   await page.getByRole('button', { name: 'Choose', exact: true }).click();
@@ -26,7 +26,7 @@ test('duty point to ranked pumps to a configured pump', async ({ page }) => {
   await page.getByLabel(/^Head/).press('Enter');
 
   // Ranked results with values at the duty point
-  await expect(page.getByText(/\d+ pumps? for 100\.0 m³\/h at 50\.0 m/)).toBeVisible();
+  await expect(page.getByText(/\d+ pumps? for 150\.0 m³\/h at 50\.0 m/)).toBeVisible();
   const rows = page.locator('tbody tr').filter({ has: page.getByRole('button', { name: 'Select', exact: true }) });
   expect(await rows.count()).toBeGreaterThan(0);
   const scores = await page.getByRole('button', { name: /^Score \d+/ }).evaluateAll(els => els.map(e => Number(e.textContent)));
@@ -43,7 +43,7 @@ test('duty point to ranked pumps to a configured pump', async ({ page }) => {
   // Hydraulic step: chart, trim and performance at duty
   await expect(page.getByRole('img', { name: /Pump performance curves/ })).toBeVisible();
   await expect(page.getByRole('slider', { name: 'Impeller trim diameter' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: /at duty flow \(100\.0 m³\/h\)/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /at duty flow \(150\.0 m³\/h\)/i })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Hydraulic (done)' })).toBeVisible();
 });
 
@@ -123,7 +123,7 @@ test('data sheet shows the configured pump', async ({ page }) => {
   await expect(sheet.getByText('Pump data sheet').first()).toBeVisible();
   await expect(sheet.getByText(projectName).first()).toBeVisible();
   await expect(sheet.getByRole('heading', { name: /^duty conditions$/i })).toBeVisible();
-  await expect(sheet).toContainText('100.0 m³/h');
+  await expect(sheet).toContainText('150.0 m³/h');
   await expect(sheet).toContainText('50.0 m');
   await expect(sheet).toContainText('Single Mechanical');
   await expect(sheet.getByText('No motor selected.')).toHaveCount(0);
@@ -174,7 +174,7 @@ test('system page runs the pump in parallel at variable speed and the data sheet
   await expect(sheet.getByRole('cell', { name: '1 of 2' })).toBeVisible();
   await expect(sheet.getByRole('cell', { name: '2 of 2' })).toBeVisible();
   await expect(sheet).toContainText('2 pumps in parallel');
-  await expect(page.getByLabel(/^Friction loss at 200 m³\/h/)).toBeVisible();
+  await expect(page.getByLabel(/^Friction loss at 300 m³\/h/)).toBeVisible();
 
   // A typed static head is saved on leaving the field
   const staticHead = page.getByLabel(/^Static head \(m\)/);
