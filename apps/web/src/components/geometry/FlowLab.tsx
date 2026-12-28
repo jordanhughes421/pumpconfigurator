@@ -34,7 +34,7 @@ export function FlowLab({ imp, vol, prediction, geometric, doubleSuction }: {
   const [view, setView] = useState<View>('casing');
   const [playing, setPlaying] = useState(() => !reducedMotion());
 
-  const g = useMemo(() => flowGeometry(imp, vol), [imp, vol]);
+  const g = useMemo(() => flowGeometry(imp, vol, doubleSuction), [imp, vol, doubleSuction]);
   const s = useMemo(
     () => flowState(imp, vol, geometric.speedRpm, (geometric.qBepM3h * pct) / 100, doubleSuction),
     [imp, vol, geometric, pct, doubleSuction],
@@ -90,7 +90,8 @@ export function FlowLab({ imp, vol, prediction, geometric, doubleSuction }: {
       </div>
       <p className="text-xs text-zinc-500 mt-3">
         A quick simulation in the plane of the impeller, not a full CFD study: it shows wakes, slip and recirculation, but simplifies friction
-        and leaves out what happens across the passage width. The numbers are average velocities from the dimensions, without the test correction.
+        and leaves out what happens across the passage width. The vanes are drawn from their angles, without the wrap they have along the shaft.
+        The numbers are average velocities from the dimensions, without the test correction.
       </p>
     </div>
   );
@@ -194,6 +195,7 @@ function InletTriangle({ inlet }: { inlet: NonNullable<FlowState['inlet']> }) {
           Dashed: the vane, {inlet.vaneAngle.toFixed(1)}° ({Math.abs(inlet.incidence).toFixed(1)}° {inlet.incidence >= 0 ? 'steeper' : 'flatter'} than the water)
         </span>
       )}
+      {inlet.flowAngle > 45 && <span className="text-amber-400">The eye is very small for this flow. Check its diameter.</span>}
     </Triangle>
   );
 }
@@ -347,15 +349,21 @@ function drawSpeeds(f: FlowFrame, { g, view, tipSpeed, omega }: Scene): HTMLCanv
   const image = ctx.createImageData(f.nx, f.ny), px = image.data, r2 = g.r2 / 1000;
   const cell = (i: number, j: number) => 2 * (j * f.nx + i);
   for (let j = 0; j < f.ny; j++) for (let i = 0; i < f.nx; i++) {
-    let c = cell(i, j);
-    // The rim of a wall takes the color beside it, so that no dark edge shows
-    if (Number.isNaN(f.field[c])) {
-      const beside = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => i + a >= 0 && i + a < f.nx && j + b >= 0 && j + b < f.ny && !Number.isNaN(f.field[cell(i + a, j + b)]));
-      if (!beside) continue;
-      c = cell(i + beside[0], j + beside[1]);
+    const c = cell(i, j);
+    let vx = f.field[c], vy = f.field[c + 1];
+    // The rim of a wall takes the mean of the water beside it, so that no dark edge shows
+    if (Number.isNaN(vx)) {
+      let wet = 0;
+      vx = vy = 0;
+      for (let b = Math.max(0, j - 1); b <= Math.min(f.ny - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(f.nx - 1, i + 1); a++) {
+        const o = cell(a, b);
+        if (!Number.isNaN(f.field[o])) { vx += f.field[o]; vy += f.field[o + 1]; wet++; }
+      }
+      if (!wet) continue;
+      vx /= wet; vy /= wet;
     }
     const x = f.x0 + (i + 0.5) * f.h, y = f.y0 + (j + 0.5) * f.h, turning = view === 'impeller' ? omega : 0;
-    const speed = Math.hypot(f.field[c] + turning * y, f.field[c + 1] - turning * x);
+    const speed = Math.hypot(vx + turning * y, vy - turning * x);
     const color = PALETTE[Math.min(255, Math.floor((speed / tipSpeed) * 255))], o = 4 * (j * f.nx + i);
     px[o] = color[0]; px[o + 1] = color[1]; px[o + 2] = color[2];
     // Riding along, the water between the vanes is what to look at
