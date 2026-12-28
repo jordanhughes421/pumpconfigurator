@@ -12,15 +12,17 @@ export function Fold({ title, note, open, className = '', children }: {
 }) {
   const simple = useSalesView();
   return (
-    <details open={open ?? !simple} className={`fold group rounded-lg border border-zinc-800 bg-zinc-900 print:hidden ${className}`}>
-      <summary className="flex cursor-pointer select-none list-none flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-3 [&::-webkit-details-marker]:hidden">
-        <h2 className="text-sm font-semibold text-zinc-100">
-          <span aria-hidden="true" className="mr-2 inline-block text-zinc-500 transition-transform group-open:rotate-90">{'\u203A'}</span>
+    <details open={open ?? !simple} className={`fold group card print:hidden ${className}`}>
+      <summary className="flex cursor-pointer select-none list-none flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 py-3 hover:bg-ground [&::-webkit-details-marker]:hidden">
+        <h2 className="text-base font-semibold text-ink">
+          <svg aria-hidden="true" viewBox="0 0 8 12" className="mr-2.5 inline-block h-3 w-2 text-ink-muted transition-transform group-open:rotate-90">
+            <path d="M1.5 1.5 6 6l-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
           {title}
         </h2>
-        {note && <span className="min-w-0 text-xs text-zinc-400">{note}</span>}
+        {note && <span className="min-w-0 text-sm text-ink-muted">{note}</span>}
       </summary>
-      <div className="px-4 pb-4">{children}</div>
+      <div className="px-3 pb-5 pt-1">{children}</div>
     </details>
   );
 }

@@ -22,8 +22,8 @@ import { humanize } from '../lib/labels';
 import { checkText } from '../lib/pumpChecks';
 import { PumpPageTabs } from '../components/PumpPageTabs';
 import { SheetFooter } from '../components/SheetFooter';
+import { SheetHead, SheetRow, SheetSection } from '../components/Sheet';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
-import { SheetBrand } from '../components/SheetBrand';
 import type { SavedTest } from './TestPage';
 import {
   SEAL_TYPE_LABELS, FACE_MATERIAL_LABELS, ELASTOMER_LABELS, COUPLING_LABELS,
@@ -155,13 +155,13 @@ export function DataSheetPage() {
     : null;
   const onePump = system ? perPumpSystem(system, dutyFlow) : null;
   const systemSection = system && format !== 'nfpa20' && (
-    <Section title="System">
-      <Row label="Arrangement" value={`${arrangementText(system)}, ${system.variableSpeed ? 'variable speed' : 'fixed speed'}`} />
-      <Row label="Static head" value={u.fmt(system.staticHeadM, 'head')} />
-      <Row label={`Friction loss at ${u.fmt(systemFlow, 'flow', 0)}`} value={u.fmt(system.frictionHeadM, 'head')} />
-      <Row label="System head at the design flow" value={u.fmt(systemDesignHead(system), 'head')} />
+    <SheetSection title="System">
+      <SheetRow label="Arrangement" value={`${arrangementText(system)}, ${system.variableSpeed ? 'variable speed' : 'fixed speed'}`} />
+      <SheetRow label="Static head" value={u.fmt(system.staticHeadM, 'head')} />
+      <SheetRow label={`Friction loss at ${u.fmt(systemFlow, 'flow', 0)}`} value={u.fmt(system.frictionHeadM, 'head')} />
+      <SheetRow label="System head at the design flow" value={u.fmt(systemDesignHead(system), 'head')} />
       {systemRun && (
-        <Row
+        <SheetRow
           label={system.arrangement === 'single' ? 'Runs at, full speed' : `Runs at, all ${system.pumps} pumps at full speed`}
           value={systemRun.point
             ? `${u.fmt(systemRun.point.flow_m3h, 'flow', 0)} at ${u.fmt(systemRun.point.head_m, 'head')}, ${systemRun.point.pct_of_bep.toFixed(0)} % of BEP`
@@ -169,33 +169,33 @@ export function DataSheetPage() {
         />
       )}
       {systemSpeed && systemSpeed.point.speed_pct < 99.5 && (
-        <Row
+        <SheetRow
           label="Speed for the design flow"
           value={`${systemSpeed.point.speed_pct.toFixed(0)} % (${systemSpeed.point.speed_rpm} rpm), ${u.fmt(systemSpeed.point.total_power_kw, 'power')}`}
         />
       )}
-    </Section>
+    </SheetSection>
   );
   const dutySection = (title: string) => (
-    <Section title={title}>
-      {format !== 'nfpa20' && <Row label="Flow" value={u.fmt(dutyFlow, 'flow')} />}
-      {format !== 'nfpa20' && <Row label="Head" value={u.fmt(Number(config.dutyHeadM), 'head')} />}
-      <Row label="NPSH available" value={npsha > 0 ? u.fmt(npsha, 'head') : notGiven} />
-      {(format === 'house' || format === 'nfpa20') && <Row label="Specific gravity" value={String(Number(config.fluidSg))} />}
-      {(format === 'house' || format === 'nfpa20') && <Row label="Fluid temperature" value={config.fluidTempC != null ? u.fmt(Number(config.fluidTempC), 'temp') : notGiven} />}
-      {(format === 'api610' || config.suctionPressureBar != null) && <Row label="Suction pressure, gauge" value={config.suctionPressureBar != null ? u.fmt(Number(config.suctionPressureBar), 'pressure', u.system === 'us' ? 1 : 2) : notGiven} />}
-      {format === 'house' && config.fluidName && <Row label="Liquid" value={config.fluidName} />}
-      {format === 'api610' && <Row label="Service" value={config.service || notGiven} />}
-    </Section>
+    <SheetSection title={title}>
+      {format !== 'nfpa20' && <SheetRow label="Flow" value={u.fmt(dutyFlow, 'flow')} />}
+      {format !== 'nfpa20' && <SheetRow label="Head" value={u.fmt(Number(config.dutyHeadM), 'head')} />}
+      <SheetRow label="NPSH available" value={npsha > 0 ? u.fmt(npsha, 'head') : notGiven} />
+      {(format === 'house' || format === 'nfpa20') && <SheetRow label="Specific gravity" value={String(Number(config.fluidSg))} />}
+      {(format === 'house' || format === 'nfpa20') && <SheetRow label="Fluid temperature" value={config.fluidTempC != null ? u.fmt(Number(config.fluidTempC), 'temp') : notGiven} />}
+      {(format === 'api610' || config.suctionPressureBar != null) && <SheetRow label="Suction pressure, gauge" value={config.suctionPressureBar != null ? u.fmt(Number(config.suctionPressureBar), 'pressure', u.system === 'us' ? 1 : 2) : notGiven} />}
+      {format === 'house' && config.fluidName && <SheetRow label="Liquid" value={config.fluidName} />}
+      {format === 'api610' && <SheetRow label="Service" value={config.service || notGiven} />}
+    </SheetSection>
   );
   const liquidSection = (
-    <Section title="Liquid">
-      <Row label="Liquid" value={[config.fluidName, isGlycol(config.liquidKind) && config.glycolPct != null ? `${Number(config.glycolPct)} % glycol by mass` : null].filter(Boolean).join(', ') || notGiven} />
-      <Row label="Pumping temperature" value={config.fluidTempC != null ? u.fmt(Number(config.fluidTempC), 'temp') : notGiven} />
-      <Row label="Specific gravity" value={String(Number(config.fluidSg))} />
-      <Row label="Viscosity" value={config.fluidViscosityCst != null ? u.fmt(Number(config.fluidViscosityCst), 'viscosity') : notGiven} />
-      {format === 'api610' && <Row label="Vapor pressure, absolute" value={config.vaporPressureBar != null ? u.fmt(Number(config.vaporPressureBar), 'pressure', u.system === 'us' ? 1 : 3) : notGiven} />}
-    </Section>
+    <SheetSection title="Liquid">
+      <SheetRow label="Liquid" value={[config.fluidName, isGlycol(config.liquidKind) && config.glycolPct != null ? `${Number(config.glycolPct)} % glycol by mass` : null].filter(Boolean).join(', ') || notGiven} />
+      <SheetRow label="Pumping temperature" value={config.fluidTempC != null ? u.fmt(Number(config.fluidTempC), 'temp') : notGiven} />
+      <SheetRow label="Specific gravity" value={String(Number(config.fluidSg))} />
+      <SheetRow label="Viscosity" value={config.fluidViscosityCst != null ? u.fmt(Number(config.fluidViscosityCst), 'viscosity') : notGiven} />
+      {format === 'api610' && <SheetRow label="Vapor pressure, absolute" value={config.vaporPressureBar != null ? u.fmt(Number(config.vaporPressureBar), 'pressure', u.system === 'us' ? 1 : 3) : notGiven} />}
+    </SheetSection>
   );
   // US DOE rating as entered in model setup; never calculated here
   const n = (v: string | null | undefined) => (v == null ? null : Number(v));
@@ -205,164 +205,164 @@ export function DataSheetPage() {
   const doeShown = doe.status === 'rated' || doe.status === 'above_limit' || doe.status === 'missing' || doe.status === 'unset';
   const doeRows = doeShown && (
     <>
-      <Row label="US DOE equipment class" value={doe.equipment_class ?? notGiven} />
-      {doe.basic_model && <Row label="DOE basic model" value={doe.basic_model} />}
-      <Row label="Pump energy index (PEI)" value={peiText(doe) ?? notGiven} />
+      <SheetRow label="US DOE equipment class" value={doe.equipment_class ?? notGiven} />
+      {doe.basic_model && <SheetRow label="DOE basic model" value={doe.basic_model} />}
+      <SheetRow label="Pump energy index (PEI)" value={peiText(doe) ?? notGiven} />
     </>
   );
   const pumpSection = (
-    <Section title="Pump">
-      {format !== 'house' && <Row label="Type" value={`${type}, ${ps.model.family.name}`} />}
-      <Row label="Impeller diameter" value={u.fmt(trimMm || Number(config.impellerTrimMm), 'length')} />
-      <Row label={format === 'api610' ? 'Impeller, minimum to maximum' : 'Impeller range'} value={`${u.num(trimLimits(config).minD, 'length')} to ${u.fmt(trimLimits(config).maxD, 'length')}`} />
-      {config.hydraulic && <Row label="Impeller and volute" value={hydraulicLabel(config.hydraulic)} />}
+    <SheetSection title="Pump">
+      {format !== 'house' && <SheetRow label="Type" value={`${type}, ${ps.model.family.name}`} />}
+      <SheetRow label="Impeller diameter" value={u.fmt(trimMm || Number(config.impellerTrimMm), 'length')} />
+      <SheetRow label={format === 'api610' ? 'Impeller, minimum to maximum' : 'Impeller range'} value={`${u.num(trimLimits(config).minD, 'length')} to ${u.fmt(trimLimits(config).maxD, 'length')}`} />
+      {config.hydraulic && <SheetRow label="Impeller and volute" value={hydraulicLabel(config.hydraulic)} />}
       {config.hydraulic && curveSource && (
-        <Row label="Curve basis" wrap value={curveSource.match === 'pairing' ? `Curves of combination ${curveSource.hydraulic_code}` : curveSource.match === 'size' ? 'Catalog curves of the pump size' : `Curves of combination ${curveSource.hydraulic_code}, not of this combination`} />
+        <SheetRow label="Curve basis" wrap value={curveSource.match === 'pairing' ? `Curves of combination ${curveSource.hydraulic_code}` : curveSource.match === 'size' ? 'Catalog curves of the pump size' : `Curves of combination ${curveSource.hydraulic_code}, not of this combination`} />
       )}
-      <Row label="Speed" value={`${speedRpm || config.speedRpm || ps.speedRpm} rpm`} />
-      <Row label="Stages" value={String(config.numStages)} />
-      {format !== 'house' && <Row label="Suction nozzle" value={nozzle(ps.model.suctionSizeMm, flange('suction_flange'))} />}
-      {format !== 'house' && <Row label="Discharge nozzle" value={nozzle(ps.model.dischargeSizeMm, flange('discharge_flange'))} />}
-      {format === 'api610' && <Row label="Maximum allowable working pressure" value={ps.model.maxPressureBar != null ? u.fmt(Number(ps.model.maxPressureBar), 'pressure') : notGiven} />}
-      {format === 'api610' && <Row label="Maximum allowable temperature" value={ps.model.maxTemperatureC != null ? u.fmt(Number(ps.model.maxTemperatureC), 'temp') : notGiven} />}
+      <SheetRow label="Speed" value={`${speedRpm || config.speedRpm || ps.speedRpm} rpm`} />
+      <SheetRow label="Stages" value={String(config.numStages)} />
+      {format !== 'house' && <SheetRow label="Suction nozzle" value={nozzle(ps.model.suctionSizeMm, flange('suction_flange'))} />}
+      {format !== 'house' && <SheetRow label="Discharge nozzle" value={nozzle(ps.model.dischargeSizeMm, flange('discharge_flange'))} />}
+      {format === 'api610' && <SheetRow label="Maximum allowable working pressure" value={ps.model.maxPressureBar != null ? u.fmt(Number(ps.model.maxPressureBar), 'pressure') : notGiven} />}
+      {format === 'api610' && <SheetRow label="Maximum allowable temperature" value={ps.model.maxTemperatureC != null ? u.fmt(Number(ps.model.maxTemperatureC), 'temp') : notGiven} />}
       {doeRows}
-    </Section>
+    </SheetSection>
   );
   const performanceSection = (
-    <Section title={format === 'house' ? 'Performance at duty flow' : 'Performance'}>
+    <SheetSection title={format === 'house' ? 'Performance at duty flow' : 'Performance'}>
       {perf ? (
         <>
-          <Row label={viscous ? 'Head on curve, on the liquid' : 'Head on curve'} value={u.fmt(perf.head_m, 'head')} />
-          <Row label={viscous ? 'Efficiency, on the liquid' : 'Efficiency'} value={`${perf.efficiency_pct.toFixed(1)} %`} />
-          <Row label={format === 'house' ? 'Power absorbed' : 'Rated power'} value={`${u.fmt(perf.power_kw * sg, 'power')}${sg !== 1 ? `, at SG ${sg}` : ''}`} />
+          <SheetRow label={viscous ? 'Head on curve, on the liquid' : 'Head on curve'} value={u.fmt(perf.head_m, 'head')} />
+          <SheetRow label={viscous ? 'Efficiency, on the liquid' : 'Efficiency'} value={`${perf.efficiency_pct.toFixed(1)} %`} />
+          <SheetRow label={format === 'house' ? 'Power absorbed' : 'Rated power'} value={`${u.fmt(perf.power_kw * sg, 'power')}${sg !== 1 ? `, at SG ${sg}` : ''}`} />
           {viscous && waterDutyPerformance && (
-            <Row
+            <SheetRow
               label="On water"
               value={`${u.fmt(waterDutyPerformance.flow_m3h, 'flow', 0)} at ${u.fmt(waterDutyPerformance.head_m, 'head')}, ${waterDutyPerformance.efficiency_pct.toFixed(1)} %, ${u.fmt(waterDutyPerformance.power_kw, 'power')}`}
             />
           )}
-          {viscous && <Row label="Viscosity correction" value={`ANSI/HI 9.6.7, B ${viscous.b.toFixed(2)}${viscous.status === 'outside' ? ', outside the range' : ''}`} />}
-          {viscous && <Row label="Factors, flow / head / efficiency" value={`${viscous.cQ.toFixed(3)} / ${viscous.cH.toFixed(3)} / ${viscous.cEta.toFixed(3)}`} />}
-          <Row label="NPSH required" value={u.fmt(perf.npshr_m, 'head')} />
-          <Row label="NPSH margin" value={npsha > 0 ? u.fmt(npsha - perf.npshr_m, 'head') : notGiven} />
-          <Row label="Best efficiency flow" value={bepFlow ? u.fmt(bepFlow, 'flow', 0) : dash} />
-          <Row label="Duty as % of BEP" value={`${perf.pct_of_bep.toFixed(0)} %`} />
-          <Row label="Operating region" value={REGION_LABELS[perf.operating_region] || perf.operating_region} />
-          {format !== 'house' && points && <Row label="Head at shutoff" value={points.churn_head_m != null ? u.fmt(points.churn_head_m, 'head') : notGiven} />}
-          {format !== 'house' && points && <Row label="Largest power on the curve" value={points.max_power_kw != null ? u.fmt(points.max_power_kw, 'power') : notGiven} />}
-          {format === 'api610' && <Row label="Minimum continuous flow" value={ps.minFlowM3h ? u.fmt(Number(ps.minFlowM3h), 'flow') : notGiven} />}
+          {viscous && <SheetRow label="Viscosity correction" value={`ANSI/HI 9.6.7, B ${viscous.b.toFixed(2)}${viscous.status === 'outside' ? ', outside the range' : ''}`} />}
+          {viscous && <SheetRow label="Factors, flow / head / efficiency" value={`${viscous.cQ.toFixed(3)} / ${viscous.cH.toFixed(3)} / ${viscous.cEta.toFixed(3)}`} />}
+          <SheetRow label="NPSH required" value={u.fmt(perf.npshr_m, 'head')} />
+          <SheetRow label="NPSH margin" value={npsha > 0 ? u.fmt(npsha - perf.npshr_m, 'head') : notGiven} />
+          <SheetRow label="Best efficiency flow" value={bepFlow ? u.fmt(bepFlow, 'flow', 0) : dash} />
+          <SheetRow label="Duty as % of BEP" value={`${perf.pct_of_bep.toFixed(0)} %`} />
+          <SheetRow label="Operating region" value={REGION_LABELS[perf.operating_region] || perf.operating_region} />
+          {format !== 'house' && points && <SheetRow label="Head at shutoff" value={points.churn_head_m != null ? u.fmt(points.churn_head_m, 'head') : notGiven} />}
+          {format !== 'house' && points && <SheetRow label="Largest power on the curve" value={points.max_power_kw != null ? u.fmt(points.max_power_kw, 'power') : notGiven} />}
+          {format === 'api610' && <SheetRow label="Minimum continuous flow" value={ps.minFlowM3h ? u.fmt(Number(ps.minFlowM3h), 'flow') : notGiven} />}
         </>
       ) : (
-        <p className="py-1 text-zinc-500">
+        <p className="py-1 text-ink-muted">
           {curvesLoading ? 'Calculating…' : 'No performance curve covers the duty flow at this trim and speed.'}
         </p>
       )}
-    </Section>
+    </SheetSection>
   );
   const firePumpSection = (
-    <Section title="Fire pump rating">
+    <SheetSection title="Fire pump rating">
       {points && points.rated_head_m != null ? (
         <>
-          <Row label="Rated flow" value={u.fmt(points.rated_flow_m3h, 'flow')} />
-          <Row label="Rated head (pressure)" value={headAndPressure(points.rated_head_m)} />
-          <Row label="Churn, no flow" value={points.churn_head_m != null ? headAndPressure(points.churn_head_m) + pctText(points.churn_pct) : notGiven} />
-          <Row label={`At 150 % flow, ${u.fmt(points.overload_flow_m3h, 'flow')}`} value={points.overload_head_m != null ? headAndPressure(points.overload_head_m) + pctText(points.overload_pct) : notGiven} />
-          <Row label="Power at rated flow" value={points.rated_power_kw != null ? u.fmt(points.rated_power_kw, 'power') : notGiven} />
-          <Row label="Largest power on the curve" value={points.max_power_kw != null ? `${u.fmt(points.max_power_kw, 'power')} at ${u.fmt(points.max_power_flow_m3h, 'flow', 0)}` : notGiven} />
-          <Row label="Speed" value={`${speedRpm || config.speedRpm || ps.speedRpm} rpm`} />
-          {points.checks.map(c => <Row key={c.rule} wrap label={c.rule} value={yesNo(c.ok)} />)}
+          <SheetRow label="Rated flow" value={u.fmt(points.rated_flow_m3h, 'flow')} />
+          <SheetRow label="Rated head (pressure)" value={headAndPressure(points.rated_head_m)} />
+          <SheetRow label="Churn, no flow" value={points.churn_head_m != null ? headAndPressure(points.churn_head_m) + pctText(points.churn_pct) : notGiven} />
+          <SheetRow label={`At 150 % flow, ${u.fmt(points.overload_flow_m3h, 'flow')}`} value={points.overload_head_m != null ? headAndPressure(points.overload_head_m) + pctText(points.overload_pct) : notGiven} />
+          <SheetRow label="Power at rated flow" value={points.rated_power_kw != null ? u.fmt(points.rated_power_kw, 'power') : notGiven} />
+          <SheetRow label="Largest power on the curve" value={points.max_power_kw != null ? `${u.fmt(points.max_power_kw, 'power')} at ${u.fmt(points.max_power_flow_m3h, 'flow', 0)}` : notGiven} />
+          <SheetRow label="Speed" value={`${speedRpm || config.speedRpm || ps.speedRpm} rpm`} />
+          {points.checks.map(c => <SheetRow key={c.rule} wrap label={c.rule} value={yesNo(c.ok)} />)}
           {motor && points.max_power_kw != null && (
-            <Row wrap label="Motor covers the largest power on the curve" value={Number(motor.powerKw) >= points.max_power_kw ? 'Yes' : 'No'} />
+            <SheetRow wrap label="Motor covers the largest power on the curve" value={Number(motor.powerKw) >= points.max_power_kw ? 'Yes' : 'No'} />
           )}
         </>
       ) : (
-        <p className="py-1 text-zinc-500">{curvesLoading ? 'Calculating…' : 'No performance curve covers the rated flow at this trim and speed.'}</p>
+        <p className="py-1 text-ink-muted">{curvesLoading ? 'Calculating…' : 'No performance curve covers the rated flow at this trim and speed.'}</p>
       )}
-    </Section>
+    </SheetSection>
   );
   const constructionSection = (
-    <Section title={format === 'api610' ? 'Seal, bearings and baseplate' : 'Construction'}>
+    <SheetSection title={format === 'api610' ? 'Seal, bearings and baseplate' : 'Construction'}>
       {(() => {
         const c = constructionState(config);
-        return c ? <Row label="Materials" value={c.modified ? `${c.label} (with changes)` : c.label} /> : null;
+        return c ? <SheetRow label="Materials" value={c.modified ? `${c.label} (with changes)` : c.label} /> : null;
       })()}
-      <Row label="Seal" value={sealLabel} />
-      {isMechSeal && <Row label={format === 'api610' ? 'Seal flush plan' : 'Seal plan'} value={config.sealPlan ? `Plan ${config.sealPlan}` : notSelected} />}
-      {isMechSeal && <Row label="Seal faces" value={config.sealFaceMaterial ? (FACE_MATERIAL_LABELS[config.sealFaceMaterial] || humanize(config.sealFaceMaterial)) : notSelected} />}
-      {isMechSeal && <Row label="Elastomer" value={config.sealElastomer ? (ELASTOMER_LABELS[config.sealElastomer] || humanize(config.sealElastomer)) : notSelected} />}
-      <Row label="Coupling" value={config.couplingType ? (COUPLING_LABELS[config.couplingType] || humanize(config.couplingType)) : notSelected} />
-      <Row label={format === 'api610' ? 'Bearing lubrication' : 'Lubrication'} value={config.lubricationType ? humanize(config.lubricationType) : notSelected} />
+      <SheetRow label="Seal" value={sealLabel} />
+      {isMechSeal && <SheetRow label={format === 'api610' ? 'Seal flush plan' : 'Seal plan'} value={config.sealPlan ? `Plan ${config.sealPlan}` : notSelected} />}
+      {isMechSeal && <SheetRow label="Seal faces" value={config.sealFaceMaterial ? (FACE_MATERIAL_LABELS[config.sealFaceMaterial] || humanize(config.sealFaceMaterial)) : notSelected} />}
+      {isMechSeal && <SheetRow label="Elastomer" value={config.sealElastomer ? (ELASTOMER_LABELS[config.sealElastomer] || humanize(config.sealElastomer)) : notSelected} />}
+      <SheetRow label="Coupling" value={config.couplingType ? (COUPLING_LABELS[config.couplingType] || humanize(config.couplingType)) : notSelected} />
+      <SheetRow label={format === 'api610' ? 'Bearing lubrication' : 'Lubrication'} value={config.lubricationType ? humanize(config.lubricationType) : notSelected} />
       {config.bearingLubrication.map(b => (
-        <Row key={b.id} label={`${humanize(b.bearingGroup)} lubrication`} value={humanize(b.lubricationType)} />
+        <SheetRow key={b.id} label={`${humanize(b.bearingGroup)} lubrication`} value={humanize(b.lubricationType)} />
       ))}
-      <Row label="Baseplate" value={humanize(config.baseplate?.type || config.baseplateFrameType) || notSelected} />
-    </Section>
+      <SheetRow label="Baseplate" value={humanize(config.baseplate?.type || config.baseplateFrameType) || notSelected} />
+    </SheetSection>
   );
   const driverSection = (
-    <Section title="Driver">
+    <SheetSection title="Driver">
       {motor ? (
         <>
-          <Row label="Motor" value={[motor.manufacturer, motor.modelNumber].filter(Boolean).join(' ') || notSelected} />
-          <Row label="Rated power" value={u.fmt(Number(motor.powerKw), 'power', u.system === 'us' ? 0 : 1)} />
-          <Row label="Speed" value={motor.speedRpm ? `${motor.speedRpm} rpm` : dash} />
-          <Row label="Enclosure" value={motor.enclosure || dash} />
-          <Row label="Frame" value={motor.frame || dash} />
-          <Row label="Voltage" value={motor.voltage ? String(motor.voltage) : dash} />
+          <SheetRow label="Motor" value={[motor.manufacturer, motor.modelNumber].filter(Boolean).join(' ') || notSelected} />
+          <SheetRow label="Rated power" value={u.fmt(Number(motor.powerKw), 'power', u.system === 'us' ? 0 : 1)} />
+          <SheetRow label="Speed" value={motor.speedRpm ? `${motor.speedRpm} rpm` : dash} />
+          <SheetRow label="Enclosure" value={motor.enclosure || dash} />
+          <SheetRow label="Frame" value={motor.frame || dash} />
+          <SheetRow label="Voltage" value={motor.voltage ? String(motor.voltage) : dash} />
           {(motor.efficiencyClass || motor.fullLoadEfficiency != null) && (
-            <Row label="Efficiency" value={[motor.efficiencyClass, motor.fullLoadEfficiency != null ? `${Number(motor.fullLoadEfficiency)} % at full load` : null].filter(Boolean).join(', ')} />
+            <SheetRow label="Efficiency" value={[motor.efficiencyClass, motor.fullLoadEfficiency != null ? `${Number(motor.fullLoadEfficiency)} % at full load` : null].filter(Boolean).join(', ')} />
           )}
-          {motorAmps?.amps != null && <Row label="Full load current" value={`${motorAmps.amps} A${motorAmps.estimated ? ' (estimated)' : ''}`} />}
-          <Row
+          {motorAmps?.amps != null && <SheetRow label="Full load current" value={`${motorAmps.amps} A${motorAmps.estimated ? ' (estimated)' : ''}`} />}
+          <SheetRow
             label="Speed control"
             value={config.drive
               ? `Variable speed drive ${[config.drive.manufacturer, config.drive.modelNumber].filter(Boolean).join(' ')}`
               : 'Fixed speed, no drive'}
           />
           {config.drive && (
-            <Row
+            <SheetRow
               label="Drive"
               value={[`${Number(config.drive.outputCurrentA)} A`, config.drive.voltage, config.drive.enclosure, config.drive.hasBypass ? 'with bypass' : null, config.drive.harmonicMitigation].filter(Boolean).join(', ')}
             />
           )}
         </>
       ) : (
-        <p className="py-1 text-zinc-500">No motor selected.</p>
+        <p className="py-1 text-ink-muted">No motor selected.</p>
       )}
-    </Section>
+    </SheetSection>
   );
   const certSection = (
-    <Section title={format === 'nfpa20' ? 'Listings and approvals' : format === 'api610' ? 'Inspection and testing' : 'Certifications'}>
-      {format === 'nfpa20' && <Row label="Fire pump listings required" value={listings.join(', ') || notGiven} />}
-      {format === 'api610' && <Row label="Material certificates and tests" value={testing.map(c => humanize(c)).join(', ') || notGiven} />}
-      {format === 'api610' && <Row label="Performance test" value={notGiven} />}
-      {format === 'api610' && <Row label="NPSH test" value={notGiven} />}
+    <SheetSection title={format === 'nfpa20' ? 'Listings and approvals' : format === 'api610' ? 'Inspection and testing' : 'Certifications'}>
+      {format === 'nfpa20' && <SheetRow label="Fire pump listings required" value={listings.join(', ') || notGiven} />}
+      {format === 'api610' && <SheetRow label="Material certificates and tests" value={testing.map(c => humanize(c)).join(', ') || notGiven} />}
+      {format === 'api610' && <SheetRow label="Performance test" value={notGiven} />}
+      {format === 'api610' && <SheetRow label="NPSH test" value={notGiven} />}
       {certs.length > 0
         ? <p className="py-1">{format === 'house' ? '' : 'Project certifications: '}{certs.join(', ')}</p>
-        : <p className="py-1 text-zinc-500">None required for this project.</p>}
-      <Row label="Validation status" value={status} />
-    </Section>
+        : <p className="py-1 text-ink-muted">None required for this project.</p>}
+      <SheetRow label="Validation status" value={status} />
+    </SheetSection>
   );
   const dimensionsSection = (lengths.length > 0 || ps.model.weightKg != null || format !== 'house') && (
-    <Section title="Dimensions and weight">
-      <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-8">
-        {format === 'house' && (ps.model.suctionSizeMm || flange('suction_flange')) && <Row label="Suction nozzle" value={nozzle(ps.model.suctionSizeMm, flange('suction_flange'))} />}
-        {format === 'house' && (ps.model.dischargeSizeMm || flange('discharge_flange')) && <Row label="Discharge nozzle" value={nozzle(ps.model.dischargeSizeMm, flange('discharge_flange'))} />}
-        {lengths.map(r => <Row key={r.key} wrap label={r.label} value={u.fmt(r.value_mm, 'length', u.system === 'us' ? 2 : Number.isInteger(r.value_mm) ? 0 : 1)} />)}
-        {dims.filter(r => r.kind === 'text' && !r.standard).map(r => <Row key={r.key} label={r.label} value={r.value_text ?? ''} />)}
-        {ps.model.weightKg != null && <Row label="Weight of bare pump" value={u.fmt(Number(ps.model.weightKg), 'mass')} />}
+    <SheetSection title="Dimensions and weight">
+      <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-10">
+        {format === 'house' && (ps.model.suctionSizeMm || flange('suction_flange')) && <SheetRow label="Suction nozzle" value={nozzle(ps.model.suctionSizeMm, flange('suction_flange'))} />}
+        {format === 'house' && (ps.model.dischargeSizeMm || flange('discharge_flange')) && <SheetRow label="Discharge nozzle" value={nozzle(ps.model.dischargeSizeMm, flange('discharge_flange'))} />}
+        {lengths.map(r => <SheetRow key={r.key} wrap label={r.label} value={u.fmt(r.value_mm, 'length', u.system === 'us' ? 2 : Number.isInteger(r.value_mm) ? 0 : 1)} />)}
+        {dims.filter(r => r.kind === 'text' && !r.standard).map(r => <SheetRow key={r.key} label={r.label} value={r.value_text ?? ''} />)}
+        {ps.model.weightKg != null && <SheetRow label="Weight of bare pump" value={u.fmt(Number(ps.model.weightKg), 'mass')} />}
       </div>
-      {lengths.length === 0 && <p className="py-1 text-zinc-500">No outline dimensions are entered for this model.</p>}
-    </Section>
+      {lengths.length === 0 && <p className="py-1 text-ink-muted">No outline dimensions are entered for this model.</p>}
+    </SheetSection>
   );
 
   return (
     <div>
       <PumpPageTabs projectId={projectId!} configId={configId!} active="datasheet">
         {formats.length > 1 && (
-          <label className="flex items-center gap-2 text-xs text-zinc-400">
+          <label className="flex items-center gap-2 text-sm text-ink-soft">
             Format
             <select value={format} onChange={e => pickFormat(e.target.value as DataSheetFormat)}
-              className="bg-zinc-800 border border-zinc-700 rounded px-2 py-2 text-sm text-zinc-100 focus:outline-none focus:border-blue-500">
+              className="field w-auto">
               {formats.map(f => <option key={f} value={f}>{DATA_SHEET_FORMATS.find(x => x.code === f)!.name}</option>)}
             </select>
           </label>
@@ -370,38 +370,35 @@ export function DataSheetPage() {
         <button
           type="button"
           onClick={() => window.print()}
-          className="px-4 py-2 text-sm font-medium rounded border border-zinc-700 text-zinc-200 hover:bg-zinc-800"
+          className="btn"
         >
           Print or save as PDF
         </button>
       </PumpPageTabs>
       <LiquidDetails config={config} />
       {setup && lengths.length === 0 && (
-        <p className="print:hidden text-xs text-zinc-500 mb-3 max-w-[820px] mx-auto">
+        <p className="print:hidden text-xs text-ink-muted mb-3 max-w-[820px] mx-auto">
           No outline dimensions are entered for {ps.model.modelCode} yet.{' '}
           {auth.can('catalog')
-            ? <Link to={`/catalog/models/${ps.model.id}?tab=datasheets`} className="text-blue-400 hover:text-blue-300">Add dimensions and choose formats in model setup</Link>
+            ? <Link to={`/catalog/models/${ps.model.id}?tab=datasheets`} className="link">Add dimensions and choose formats in model setup</Link>
             : 'Engineering adds them in model setup.'}
         </p>
       )}
 
-      <article className="datasheet mx-auto max-w-[820px] bg-white text-zinc-900 rounded-lg print:rounded-none p-5 sm:p-8 print:p-0 text-[13px] leading-snug">
-        <SheetBrand />
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-zinc-900 pb-3">
-          <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-wider text-zinc-500">{sheetTitle}</p>
-            <h1 className="text-xl font-semibold break-words">{ps.model.modelCode}</h1>
-            <p className="text-zinc-600 break-words">{ps.model.family.name} {'·'} {ps.sizeDesignation} {'·'} {ps.model.family.hiTypeCode}</p>
-          </div>
-          <dl className="text-right text-[12px]">
-            <Meta label="Project" value={activeProject?.name || dash} />
-            <Meta label="Tag" value={config.tagNumber || dash} />
-            <Meta label="Service" value={config.service || dash} />
-            <Meta label="Date" value={today} />
-          </dl>
-        </header>
+      <article className="datasheet max-w-[820px]">
+        <SheetHead
+          kind={sheetTitle}
+          title={ps.model.modelCode}
+          sub={`${ps.model.family.name}, size ${ps.sizeDesignation}, type ${type}`}
+          facts={[
+            ['Project', activeProject?.name],
+            ['Tag', config.tagNumber],
+            ['Service', config.service],
+            ['Date', today],
+          ]}
+        />
 
-        <div className="sheet-cols grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-8">
+        <div className="sheet-cols grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-10">
           {format === 'house' && <>{dutySection('Duty conditions')}{pumpSection}{performanceSection}{systemSection}{constructionSection}{driverSection}{certSection}</>}
           {format === 'hi' && <>{liquidSection}{dutySection('Operating conditions')}{performanceSection}{systemSection}{pumpSection}{constructionSection}{driverSection}</>}
           {format === 'api610' && <>{dutySection('Operating conditions')}{liquidSection}{performanceSection}{systemSection}{pumpSection}{constructionSection}{driverSection}</>}
@@ -410,11 +407,11 @@ export function DataSheetPage() {
         {format === 'api610' && certSection}
         {format === 'hi' && certSection}
 
-        <Section title="Materials of construction">
+        <SheetSection title="Materials of construction">
           {config.materialSelections.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-10">
               {config.materialSelections.map(ms => (
-                <Row
+                <SheetRow
                   key={ms.componentKey}
                   label={humanize(ms.componentKey)}
                   value={ms.material.commonName + (ms.partNumber ? ` (${ms.partNumber.partNumber})` : '')}
@@ -422,17 +419,17 @@ export function DataSheetPage() {
               ))}
             </div>
           ) : (
-            <p className="py-1 text-zinc-500">No materials selected yet.</p>
+            <p className="py-1 text-ink-muted">No materials selected yet.</p>
           )}
-        </Section>
+        </SheetSection>
 
         {dimensionsSection}
 
         {scaledCurves && referenceCurves && (
           <div className="print:break-before-page">
-          <Section title="Performance curves">
+          <SheetSection title="Performance curves">
             {/* Narrower than the page so the fixed-size drawing also fits a printed sheet. */}
-            <div className="mx-auto max-w-[640px] pt-2">
+            <div className="mx-auto max-w-[640px] pt-2 print:max-w-[600px]">
               <HQChart
                 light
                 curveSet={scaledCurves}
@@ -451,27 +448,27 @@ export function DataSheetPage() {
                 waterCurveSet={viscous ? waterCurves : null}
               />
             </div>
-          </Section>
+          </SheetSection>
           </div>
         )}
 
         {tests.length > 0 && (
-          <Section title="Performance test">
+          <SheetSection title="Performance test">
             {tests.slice(0, 3).map(t => (
-              <Row
+              <SheetRow
                 key={t.id}
                 label={[t.serial_number ? `Serial number ${t.serial_number}` : 'Shop test', t.test_date && new Date(`${t.test_date}T12:00:00`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })].filter(Boolean).join(', ')}
                 value={t.pass == null ? `Grade ${t.grade}, no verdict yet` : `${t.pass ? 'Pass' : 'Fail'}, grade ${t.grade} (ANSI/HI 14.6)`}
               />
             ))}
-            <p className="print:hidden pt-1 text-[12px]">
-              <Link to={`/projects/${projectId}/configure/${configId}/test`} className="text-blue-700 hover:underline">Open the test results</Link>
+            <p className="print:hidden pt-2">
+              <Link to={`/projects/${projectId}/configure/${configId}/test`} className="link">Open the test results</Link>
             </p>
-          </Section>
+          </SheetSection>
         )}
 
         {(blocks.length > 0 || warnings.length > 0 || (doeShown && doe.note)) && (
-          <Section title="Open items">
+          <SheetSection title="Open items">
             <ul className="list-disc pl-5 py-1 space-y-0.5">
               {doeShown && doe.note && <li>US DOE: {doe.note}</li>}
               {[...blocks, ...warnings].slice(0, 12).map((m, i) => (
@@ -481,44 +478,15 @@ export function DataSheetPage() {
               ))}
               {blocks.length + warnings.length > 12 && <li>and {blocks.length + warnings.length - 12} more</li>}
             </ul>
-          </Section>
+          </SheetSection>
         )}
 
-        <SheetFooter document={sheetTitle} reference={[ps.model.modelCode, config.tagNumber].filter(Boolean).join(' · ')}>
+        <SheetFooter document={sheetTitle} reference={[ps.model.modelCode, config.tagNumber].filter(Boolean).join(', ')}>
           Performance is calculated from catalog curves scaled by the affinity laws for the impeller diameter and speed shown.
           For reference only until confirmed by a certified test.
           {format !== 'house' && ` Arranged in the style of ${format === 'hi' ? 'Hydraulic Institute' : format === 'api610' ? 'API 610' : 'NFPA 20'} data sheets; it is not the published form of the standard.`}
         </SheetFooter>
       </article>
-    </div>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-4 break-inside-avoid">
-      <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-300 pb-1 mb-1">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function Row({ label, value, wrap }: { label: string; value: string; wrap?: boolean }) {
-  const empty = value === 'Not selected' || value === 'Not given';
-  return (
-    <div className="flex justify-between gap-4 py-[3px] border-b border-zinc-100">
-      <span className={`text-zinc-600 ${wrap ? 'min-w-0' : 'shrink-0'}`}>{label}</span>
-      <span className={`text-right ${wrap ? 'shrink-0' : 'min-w-0 break-words'} ${empty ? 'text-zinc-400 italic' : 'font-medium'}`}>{value}</span>
-    </div>
-  );
-}
-
-function Meta({ label, value }: { label: string; value: string }) {
-  const empty = !value || value === '—';
-  return (
-    <div className={`flex justify-end gap-2 ${empty ? 'print:hidden' : ''}`}>
-      <dt className="text-zinc-500">{label}</dt>
-      <dd className={empty ? 'text-zinc-400 italic' : 'font-medium break-words'}>{empty ? 'Not set' : value}</dd>
     </div>
   );
 }

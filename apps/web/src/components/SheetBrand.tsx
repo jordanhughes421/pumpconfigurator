@@ -9,15 +9,20 @@ import { useCompanyStore } from '../stores/companyStore';
 export function SheetBrand() {
   const { company, load } = useCompanyStore();
   useEffect(() => { load(); }, [load]);
-  if (!company || (!company.logoDataUrl && !company.name && !company.contactLine)) return null;
+  return company && <CompanyBlock logoDataUrl={company.logoDataUrl} name={company.name} contactLine={company.contactLine} />;
+}
+
+/** The same block from given values, for the customer's copy of a quote. */
+export function CompanyBlock({ logoDataUrl, name, contactLine }: { logoDataUrl?: string | null; name?: string | null; contactLine?: string | null }) {
+  if (!logoDataUrl && !name && !contactLine) return null;
   return (
-    <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 print:flex-row print:items-center print:justify-between print:gap-4 pb-3 mb-3 border-b border-zinc-200">
-      {company.logoDataUrl
-        ? <img src={company.logoDataUrl} alt={company.name ? `${company.name} logo` : 'Company logo'} className="max-h-12 max-w-[220px] object-contain" />
-        : <span className="text-base font-semibold text-zinc-900">{company.name}</span>}
-      <div className="min-w-0 sm:text-right print:text-right text-[11px] leading-snug text-zinc-600">
-        {company.logoDataUrl && company.name && <div className="text-[12px] font-medium text-zinc-900">{company.name}</div>}
-        {company.contactLine && <div className="break-words">{company.contactLine}</div>}
+    <div className="mb-6 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 print:mb-3 print:flex-row print:items-center print:justify-between print:gap-4">
+      {logoDataUrl
+        ? <img src={logoDataUrl} alt={name ? `${name} logo` : 'Company logo'} className="max-h-12 max-w-[220px] object-contain" />
+        : <span className="text-lg font-bold">{name}</span>}
+      <div className="min-w-0 text-xs leading-snug text-ink-muted sm:text-right print:text-right">
+        {logoDataUrl && name && <div className="font-semibold text-ink">{name}</div>}
+        {contactLine && <div className="break-words">{contactLine}</div>}
       </div>
     </div>
   );

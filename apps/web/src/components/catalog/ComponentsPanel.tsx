@@ -7,8 +7,11 @@ import { CERTIFICATION_CODES, OH_BB_LUBRICATION_TYPES } from '@magnum-opus/share
 import { confirmDialog } from '../ConfirmDialog';
 import { PumpTypeBadge } from '../PumpTypeBadge';
 import { count } from '../../lib/labels';
+import { useSalesView } from '../../stores/viewModeStore';
+import { Check, Facts, FormPanel, ListBar, Pick, ROW_ACTION, ROW_DELETE } from './fields';
 
 export function ComponentsPanel() {
+  const simple = useSalesView();
   const { componentDefs, fetchComponentDefs, families, fetchFamilies, addPartNumber, updatePartNumber, deletePartNumber, addDrawing, updateDrawing, deleteDrawing, addPropertyDef, updatePropertyDef, deletePropertyDef } = useCatalogStore();
   // The app-wide search opens the component a part number belongs to.
   const linked = (useLocation().state as { open?: string } | null)?.open;
@@ -53,34 +56,27 @@ export function ComponentsPanel() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-3 mb-4">
-        <p className="text-sm text-zinc-400">
+      <ListBar search={search} onSearch={setSearch} label="Search components" placeholder="Search component, type, part number..."
+        note={<>
           {q ? `${shownCount} of ${componentDefs.length} components` : count(componentDefs.length, 'component')} across {count(grouped.length, 'HI type')}
-          {!q && totalDrawings > 0 && ` \u00B7 ${totalDrawings} drawings`}
-        </p>
-        <input
-          type="search"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          placeholder="Search component, type, part number..."
-          aria-label="Search components"
-          className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 w-full sm:w-72"
-        />
-      </div>
+          {!q && totalDrawings > 0 && `, ${count(totalDrawings, 'drawing')}`}
+        </>} />
       {q && shownCount === 0 && (
-        <p className="text-sm text-zinc-500 mb-4">
+        <p className="mb-4 text-sm text-ink-soft">
           No component matches "{search.trim()}".{' '}
-          <button type="button" onClick={() => setSearch('')} className="text-blue-400 hover:text-blue-300">Clear search</button>
+          <button type="button" onClick={() => setSearch('')} className="link">Clear search</button>
         </p>
       )}
-      <div className="space-y-4">
+      {!q && <p className="mb-4 max-w-3xl text-sm text-ink-soft">Open a pump type to see its components, their part numbers, drawings and properties.</p>}
+      <div className={grouped.length > 0 ? 'card divide-y divide-line' : ''}>
         {grouped.map(([hiType, comps]) => (
-          <div key={hiType} className="border border-zinc-800 rounded-lg bg-zinc-900">
-            <div className="px-4 py-3 border-b border-zinc-800">
+          <details key={hiType} open={!!q || comps.some(c => c.id === linked)} className="fold group/type">
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm hover:bg-ground [&::-webkit-details-marker]:hidden">
+              <span aria-hidden="true" className="text-ink-muted transition-transform group-open/type:rotate-90">{'\u203A'}</span>
               <PumpTypeBadge code={hiType} />
-              <span className="text-xs text-zinc-500 ml-2">{count(comps.length, 'component')}</span>
-            </div>
-            <div className="divide-y divide-zinc-800">
+              <span className="text-ink-soft">{count(comps.length, 'component')}</span>
+            </summary>
+            <div className="divide-y divide-line border-t border-line sm:pl-6">
               {comps.map(comp => {
                 const pnCount = comp.partNumbers.length;
                 const dwgCount = comp.partNumbers.reduce((s, pn) => s + pn.drawings.length, 0);
@@ -88,16 +84,16 @@ export function ComponentsPanel() {
                   <div key={comp.id} id={`component-${comp.id}`}>
                     <button
                       onClick={() => setExpandedComp(expandedComp === comp.id ? null : comp.id)}
-                      className="w-full flex flex-wrap items-center gap-3 px-4 py-2.5 text-left hover:bg-zinc-800/50"
+                      aria-expanded={expandedComp === comp.id}
+                      className="flex w-full items-baseline gap-3 px-4 py-2.5 text-left text-sm hover:bg-ground"
                     >
-                      <span className="text-sm text-zinc-100 w-48">{comp.displayName}</span>
-                      <span className="text-xs text-zinc-500 w-36">{comp.componentKey}</span>
-                      <span className="text-xs text-zinc-600 ml-auto">
-                        {pnCount > 0 && `${pnCount} P/N`}
-                        {pnCount > 0 && dwgCount > 0 && ' \u00B7 '}
-                        {dwgCount > 0 && `${dwgCount} dwg`}
+                      <span aria-hidden="true" className={`text-ink-muted transition-transform ${expandedComp === comp.id ? 'rotate-90' : ''}`}>{'\u203A'}</span>
+                      <span className="min-w-0 flex-1 text-ink sm:w-72 sm:flex-none">{comp.displayName}</span>
+                      {!simple && <span className="hidden text-ink-muted md:block">{comp.componentKey}</span>}
+                      <span className="ml-auto shrink-0 text-right text-ink-soft">
+                        {pnCount > 0 && count(pnCount, 'part number')}
+                        {dwgCount > 0 && `, ${count(dwgCount, 'drawing')}`}
                       </span>
-                      <span className="text-zinc-600 text-xs">{expandedComp === comp.id ? '\u25B2' : '\u25BC'}</span>
                     </button>
 
                     {expandedComp === comp.id && (
@@ -119,7 +115,7 @@ export function ComponentsPanel() {
                 );
               })}
             </div>
-          </div>
+          </details>
         ))}
       </div>
     </div>
@@ -139,6 +135,7 @@ function ComponentDetailPanel({ comp, allModels, onAddPartNumber, onUpdatePartNu
   onUpdatePropertyDef: (propDefId: string, data: any) => Promise<void>;
   onDeletePropertyDef: (propDefId: string) => Promise<void>;
 }) {
+  const simple = useSalesView();
   const [showAddPN, setShowAddPN] = useState(false);
   const [editingPN, setEditingPN] = useState<string | null>(null);
   const [expandedPN, setExpandedPN] = useState<string | null>(null);
@@ -146,20 +143,15 @@ function ComponentDetailPanel({ comp, allModels, onAddPartNumber, onUpdatePartNu
   const [editingProp, setEditingProp] = useState<string | null>(null);
 
   return (
-    <div className="px-4 py-3 bg-zinc-950/50 space-y-4">
-      {/* Component info badges */}
-      <div className="flex gap-2 text-[10px]">
-        {comp.isWetted && <span className="px-1.5 py-0.5 bg-blue-900/40 text-blue-400 border border-blue-800 rounded">wetted</span>}
-        {comp.isPressureBoundary && <span className="px-1.5 py-0.5 bg-amber-900/40 text-amber-400 border border-amber-800 rounded">pressure boundary</span>}
-        {comp.isPerStage && <span className="px-1.5 py-0.5 bg-purple-900/40 text-purple-400 border border-purple-800 rounded">per-stage</span>}
-        {comp.isRequired && <span className="px-1.5 py-0.5 bg-green-900/40 text-green-400 border border-green-800 rounded">required</span>}
-      </div>
+    <div className="space-y-5 bg-ground px-4 pb-5 pt-3 sm:pl-10">
+      <p className="text-sm text-ink-soft">
+        <Facts items={[comp.isWetted && 'wetted', comp.isPressureBoundary && 'pressure boundary', comp.isPerStage && 'per stage', comp.isRequired && 'required']} />
+      </p>
 
-      {/* Part Numbers */}
-      <div>
+            <div>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <span className="text-xs text-zinc-400 font-medium uppercase tracking-wider">Part numbers</span>
-          <button onClick={() => setShowAddPN(true)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500">
+          <h3 className="text-sm font-semibold text-ink">Part numbers</h3>
+          <button onClick={() => setShowAddPN(true)} className="btn btn-sm">
             Add part number
           </button>
         </div>
@@ -173,11 +165,11 @@ function ComponentDetailPanel({ comp, allModels, onAddPartNumber, onUpdatePartNu
         )}
 
         {comp.partNumbers.length === 0 ? (
-          <p className="text-xs text-zinc-600">No part numbers yet.</p>
+          <p className="text-xs text-ink-muted">No part numbers yet.</p>
         ) : (
-          <div className="space-y-2">
+          <div className="card divide-y divide-line">
             {comp.partNumbers.map(pn => (
-              <div key={pn.id} className="border border-zinc-800 rounded bg-zinc-900">
+              <div key={pn.id}>
                 {editingPN === pn.id ? (
                   <div className="px-3 py-2">
                     <PartNumberForm
@@ -188,54 +180,24 @@ function ComponentDetailPanel({ comp, allModels, onAddPartNumber, onUpdatePartNu
                     />
                   </div>
                 ) : (
-                  <div className="flex flex-wrap items-center gap-3 px-3 py-2">
-                    <span className="text-sm text-zinc-100 font-mono">{pn.partNumber}</span>
-                    {pn.model && (
-                      <span className="text-[10px] text-zinc-400 bg-zinc-800 px-1.5 py-0.5 rounded border border-zinc-700">
-                        {pn.model.modelCode}
-                      </span>
-                    )}
-                    {!pn.model && (
-                      <span className="text-[10px] text-zinc-500 italic">all models</span>
-                    )}
-                    {pn.certifications && pn.certifications.length > 0 && (
-                      <span className="flex gap-0.5">
-                        {pn.certifications.map((c: string) => (
-                          <span key={c} className="text-[9px] px-1 py-0 bg-green-900/40 text-green-400 border border-green-800 rounded">{c}</span>
-                        ))}
-                      </span>
-                    )}
-                    {pn.lubricationTypes && pn.lubricationTypes.length > 0 && (
-                      <span className="flex gap-0.5">
-                        {pn.lubricationTypes.map((t: string) => (
-                          <span key={t} className="text-[9px] px-1 py-0 bg-blue-900/40 text-blue-400 border border-blue-800 rounded">{t.replace(/_/g, ' ')}</span>
-                        ))}
-                      </span>
-                    )}
-                    {pn.notes && (
-                      <span className="text-[10px] text-zinc-500 truncate max-w-[200px]" title={pn.notes}>{pn.notes}</span>
-                    )}
-                    <span className="text-xs text-zinc-600 ml-auto">
-                      {pn.drawings.length > 0 && `${pn.drawings.length} drawing${pn.drawings.length > 1 ? 's' : ''}`}
+                  <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 px-4 py-2.5 text-sm">
+                    <span className="font-medium text-ink">{pn.partNumber}</span>
+                    <span className="text-ink-soft">{pn.model ? pn.model.modelCode : 'All models'}</span>
+                    {(pn.certifications?.length ?? 0) > 0 && <span className="text-ink-soft">{pn.certifications!.join(', ')}</span>}
+                    {(pn.lubricationTypes?.length ?? 0) > 0 && <span className="text-ink-soft">{pn.lubricationTypes!.map((t: string) => t.replace(/_/g, ' ')).join(', ')}</span>}
+                    {pn.notes && <span className="max-w-[16rem] truncate text-ink-muted" title={pn.notes}>{pn.notes}</span>}
+                    <span className="ml-auto flex gap-4">
+                      <button onClick={() => setExpandedPN(expandedPN === pn.id ? null : pn.id)} aria-expanded={expandedPN === pn.id} className={ROW_ACTION}>
+                        {expandedPN === pn.id ? 'Close drawings' : `Drawings (${pn.drawings.length})`}
+                      </button>
+                      <button onClick={() => setEditingPN(pn.id)} className={ROW_ACTION}>Edit</button>
+                      <button
+                        onClick={async () => { if (await confirmDialog(`Delete part number "${pn.partNumber}" and all its drawings?`)) await onDeletePartNumber(pn.id); }}
+                        className={ROW_DELETE}
+                      >
+                        Delete
+                      </button>
                     </span>
-                    <button
-                      onClick={() => setExpandedPN(expandedPN === pn.id ? null : pn.id)}
-                      className="text-xs text-zinc-400 hover:text-zinc-200"
-                    >
-                      {expandedPN === pn.id ? 'Collapse' : 'Expand'}
-                    </button>
-                    <button
-                      onClick={() => setEditingPN(pn.id)}
-                      className="text-xs text-zinc-400 hover:text-zinc-200"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={async () => { if (await confirmDialog(`Delete part number "${pn.partNumber}" and all its drawings?`)) await onDeletePartNumber(pn.id); }}
-                      className="text-xs text-red-400 hover:text-red-300"
-                    >
-                      Delete
-                    </button>
                   </div>
                 )}
 
@@ -253,11 +215,10 @@ function ComponentDetailPanel({ comp, allModels, onAddPartNumber, onUpdatePartNu
         )}
       </div>
 
-      {/* Property Definitions */}
-      <div>
+            <div>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <span className="text-xs text-zinc-400 font-medium uppercase tracking-wider">Properties</span>
-          <button onClick={() => setShowAddProp(true)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-500">
+          <h3 className="text-sm font-semibold text-ink">Properties</h3>
+          <button onClick={() => setShowAddProp(true)} className="btn btn-sm">
             Add property
           </button>
         </div>
@@ -270,9 +231,9 @@ function ComponentDetailPanel({ comp, allModels, onAddPartNumber, onUpdatePartNu
         )}
 
         {(!comp.propertyDefs || comp.propertyDefs.length === 0) ? (
-          <p className="text-xs text-zinc-600">No properties defined.</p>
+          <p className="text-xs text-ink-muted">No properties defined.</p>
         ) : (
-          <div className="space-y-1">
+          <div className="card divide-y divide-line">
             {comp.propertyDefs.map(pd => (
               <div key={pd.id}>
                 {editingProp === pd.id ? (
@@ -282,18 +243,18 @@ function ComponentDetailPanel({ comp, allModels, onAddPartNumber, onUpdatePartNu
                     onCancel={() => setEditingProp(null)}
                   />
                 ) : (
-                  <div className="flex flex-wrap items-center gap-3 px-3 py-1.5 bg-zinc-900 rounded border border-zinc-800">
-                    <span className="text-xs text-zinc-500 font-mono w-36">{pd.propertyKey}</span>
-                    <span className="text-xs text-zinc-200 w-32">{pd.displayName}</span>
-                    <span className="text-[10px] text-zinc-500 w-12">{pd.unit || '—'}</span>
-                    <span className="text-[10px] text-zinc-600 w-16">{pd.dataType}</span>
-                    {pd.isRequired && <span className="text-[10px] text-green-400">req</span>}
-                    <span className="ml-auto" />
-                    <button onClick={() => setEditingProp(pd.id)} className="text-xs text-zinc-400 hover:text-zinc-200">Edit</button>
-                    <button
-                      onClick={async () => { if (await confirmDialog(`Delete property "${pd.displayName}"?`)) await onDeletePropertyDef(pd.id); }}
-                      className="text-xs text-red-400 hover:text-red-300"
-                    >Delete</button>
+                  <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 px-4 py-2.5 text-sm">
+                    <span className="font-medium text-ink sm:w-44">{pd.displayName}</span>
+                    <span className="text-ink-soft sm:w-28">{pd.dataType}{pd.unit && `, ${pd.unit}`}</span>
+                    {pd.isRequired && <span className="text-ink-soft">required</span>}
+                    {!simple && <span className="text-ink-muted">{pd.propertyKey}</span>}
+                    <span className="ml-auto flex gap-4">
+                      <button onClick={() => setEditingProp(pd.id)} className={ROW_ACTION}>Edit</button>
+                      <button
+                        onClick={async () => { if (await confirmDialog(`Delete property "${pd.displayName}"?`)) await onDeletePropertyDef(pd.id); }}
+                        className={ROW_DELETE}
+                      >Delete</button>
+                    </span>
                   </div>
                 )}
               </div>
@@ -315,10 +276,10 @@ function PartNumberDrawings({ pn, onAddDrawing, onUpdateDrawing, onDeleteDrawing
   const [editingDrawing, setEditingDrawing] = useState<ComponentDrawing | null>(null);
 
   return (
-    <div className="px-3 pb-3 space-y-2">
+    <div className="space-y-2 border-t border-line px-4 pb-4 pt-3 sm:pl-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[10px] text-zinc-500 uppercase tracking-wider">Drawings</span>
-        <button onClick={() => setShowAdd(true)} className="px-1.5 py-0.5 text-[10px] bg-blue-600 text-white rounded hover:bg-blue-500">
+        <h4 className="text-sm font-medium text-ink">Drawings</h4>
+        <button onClick={() => setShowAdd(true)} className="btn btn-sm">
           Add drawing
         </button>
       </div>
@@ -339,16 +300,18 @@ function PartNumberDrawings({ pn, onAddDrawing, onUpdateDrawing, onDeleteDrawing
       )}
 
       {pn.drawings.length === 0 ? (
-        <p className="text-[10px] text-zinc-600">No drawings yet.</p>
+        <p className="text-xs text-ink-muted">No drawings yet.</p>
       ) : (
-        <div className="space-y-1">
+        <div className="divide-y divide-line">
           {pn.drawings.map(d => (
-            <div key={d.id} className="flex flex-wrap items-center gap-3 px-2 py-1.5 bg-zinc-950 rounded border border-zinc-800">
-              <span className="text-xs text-zinc-300 font-mono w-28">{d.drawingNumber}</span>
-              {d.title && <span className="text-xs text-zinc-400 flex-1">{d.title}</span>}
-              <a href={safeHref(d.drawingUrl)} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-400 hover:text-blue-300 underline">Open</a>
-              <button onClick={() => setEditingDrawing(d)} className="text-xs text-zinc-400 hover:text-zinc-200">Edit</button>
-              <button onClick={async () => { if (await confirmDialog(`Delete drawing "${d.drawingNumber}"?`)) await onDeleteDrawing(d.id); }} className="text-xs text-red-400 hover:text-red-300">Delete</button>
+            <div key={d.id} className="flex flex-wrap items-baseline gap-x-5 gap-y-1 py-2 text-sm">
+              <span className="font-medium text-ink">{d.drawingNumber}</span>
+              {d.title && <span className="flex-1 text-ink-soft">{d.title}</span>}
+              <span className="ml-auto flex gap-4">
+                <a href={safeHref(d.drawingUrl)} target="_blank" rel="noopener noreferrer" className={ROW_ACTION}>Open</a>
+                <button onClick={() => setEditingDrawing(d)} className={ROW_ACTION}>Edit</button>
+                <button onClick={async () => { if (await confirmDialog(`Delete drawing "${d.drawingNumber}"?`)) await onDeleteDrawing(d.id); }} className={ROW_DELETE}>Delete</button>
+              </span>
             </div>
           ))}
         </div>
@@ -388,61 +351,52 @@ function PartNumberForm({ allModels, initial, onSave, onCancel }: {
   };
 
   return (
-    <div data-guard className="mb-3 p-3 border border-zinc-700 rounded bg-zinc-900 space-y-2">
-      <h4 className="text-xs font-medium text-zinc-300">{initial ? 'Edit' : 'Add'} Part Number</h4>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Part Number *</label>
+    <FormPanel title={initial ? 'Edit part number' : 'Add part number'}>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <label className="block">
+          <span className="field-label">Part Number *</span>
           <input value={partNumber} onChange={e => setPartNumber(e.target.value)} placeholder="PN-4521-A"
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500" autoFocus />
-        </div>
-        <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Pump model (optional)</label>
+            className="field" autoFocus />
+        </label>
+        <label className="block">
+          <span className="field-label">Pump model (optional)</span>
           <select value={modelId} onChange={e => setModelId(e.target.value)}
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500">
+            className="field">
             <option value="">-- All models --</option>
             {allModels.map(m => <option key={m.id} value={m.id}>{m.modelCode}</option>)}
           </select>
-        </div>
-        <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Notes (optional)</label>
+        </label>
+        <label className="block">
+          <span className="field-label">Notes (optional)</span>
           <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Notes..."
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500" />
-        </div>
+            className="field" />
+        </label>
       </div>
-      {/* Certifications */}
       <div>
-        <label className="text-[10px] text-zinc-500 block mb-1">Certifications</label>
-        <div className="flex flex-wrap gap-1">
+        <p className="field-label">Certifications</p>
+        <div className="flex flex-wrap gap-2">
           {CERTIFICATION_CODES.map(c => (
-            <button key={c} onClick={() => toggleCert(c)}
-              className={`px-1.5 py-0.5 text-[10px] rounded border ${certs.has(c) ? 'bg-green-900/50 text-green-400 border-green-700' : 'bg-zinc-800 text-zinc-500 border-zinc-700'} hover:border-zinc-500`}>
-              {c}
-            </button>
+            <Pick key={c} on={certs.has(c)} onClick={() => toggleCert(c)}>{c}</Pick>
           ))}
         </div>
       </div>
-      {/* Lubrication types */}
       <div>
-        <label className="text-[10px] text-zinc-500 block mb-1">Lubrication compatibility</label>
-        <div className="flex flex-wrap gap-1">
+        <p className="field-label">Lubrication compatibility</p>
+        <div className="flex flex-wrap gap-2">
           {OH_BB_LUBRICATION_TYPES.map(t => (
-            <button key={t} onClick={() => toggleLube(t)}
-              className={`px-1.5 py-0.5 text-[10px] rounded border ${lubeTypes.has(t) ? 'bg-blue-900/50 text-blue-400 border-blue-700' : 'bg-zinc-800 text-zinc-500 border-zinc-700'} hover:border-zinc-500`}>
-              {t.replace(/_/g, ' ')}
-            </button>
+            <Pick key={t} on={lubeTypes.has(t)} onClick={() => toggleLube(t)}>{t.replace(/_/g, ' ')}</Pick>
           ))}
         </div>
-        <p className="text-[9px] text-zinc-600 mt-0.5">Leave all unselected for universal compatibility</p>
+        <p className="text-xs text-ink-muted mt-0.5">Leave all unselected for universal compatibility</p>
       </div>
       <div className="flex gap-2">
         <button onClick={handleSubmit} disabled={saving || !partNumber.trim()}
-          className="px-2 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-500 disabled:opacity-50">
+          className="btn btn-primary">
           {saving ? 'Saving...' : 'Save'}
         </button>
-        <button onClick={onCancel} className="px-2 py-1 bg-zinc-800 text-zinc-300 text-xs rounded hover:bg-zinc-700">Cancel</button>
+        <button onClick={onCancel} className="btn">Cancel</button>
       </div>
-    </div>
+    </FormPanel>
   );
 }
 
@@ -469,33 +423,32 @@ function DrawingForm({ initial, onSave, onCancel }: {
   };
 
   return (
-    <div data-guard className="mb-3 p-3 border border-zinc-700 rounded bg-zinc-900 space-y-2">
-      <h4 className="text-xs font-medium text-zinc-300">{initial ? 'Edit' : 'Add'} Drawing</h4>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Drawing Number *</label>
+    <FormPanel title={initial ? 'Edit drawing' : 'Add drawing'}>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <label className="block">
+          <span className="field-label">Drawing Number *</span>
           <input value={drawingNumber} onChange={e => setDrawingNumber(e.target.value)} placeholder="DWG-4521-A"
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500" autoFocus />
-        </div>
-        <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">URL *</label>
+            className="field" autoFocus />
+        </label>
+        <label className="block">
+          <span className="field-label">URL *</span>
           <input value={drawingUrl} onChange={e => setDrawingUrl(e.target.value)} placeholder="https://..."
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500" />
-        </div>
-        <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Title (optional)</label>
+            className="field" />
+        </label>
+        <label className="block">
+          <span className="field-label">Title (optional)</span>
           <input value={title} onChange={e => setTitle(e.target.value)} placeholder="Assembly drawing"
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500" />
-        </div>
+            className="field" />
+        </label>
       </div>
       <div className="flex gap-2">
         <button onClick={handleSubmit} disabled={saving || !drawingNumber.trim() || !drawingUrl.trim()}
-          className="px-2 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-500 disabled:opacity-50">
+          className="btn btn-primary">
           {saving ? 'Saving...' : 'Save'}
         </button>
-        <button onClick={onCancel} className="px-2 py-1 bg-zinc-800 text-zinc-300 text-xs rounded hover:bg-zinc-700">Cancel</button>
+        <button onClick={onCancel} className="btn">Cancel</button>
       </div>
-    </div>
+    </FormPanel>
   );
 }
 
@@ -526,49 +479,42 @@ function PropertyDefForm({ initial, onSave, onCancel }: {
   };
 
   return (
-    <div data-guard className="mb-3 p-3 border border-zinc-700 rounded bg-zinc-900 space-y-2">
-      <h4 className="text-xs font-medium text-zinc-300">{initial ? 'Edit' : 'Add'} Property</h4>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-        <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Key *</label>
+    <FormPanel title={initial ? 'Edit property' : 'Add property'}>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <label className="block">
+          <span className="field-label">Key *</span>
           <input value={propertyKey} onChange={e => setPropertyKey(e.target.value)} placeholder="bore_dia_mm"
             disabled={!!initial}
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500 disabled:opacity-50" autoFocus />
-        </div>
-        <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Display Name *</label>
+            className="field" autoFocus />
+        </label>
+        <label className="block">
+          <span className="field-label">Display Name *</span>
           <input value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="Bore diameter"
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500" />
-        </div>
-        <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Unit</label>
+            className="field" />
+        </label>
+        <label className="block">
+          <span className="field-label">Unit</span>
           <input value={unit} onChange={e => setUnit(e.target.value)} placeholder="mm"
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500" />
-        </div>
-        <div>
-          <label className="text-[10px] text-zinc-500 block mb-0.5">Type</label>
+            className="field" />
+        </label>
+        <label className="block">
+          <span className="field-label">Type</span>
           <select value={dataType} onChange={e => setDataType(e.target.value)}
-            className="w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-100 focus:outline-none focus:border-blue-500">
+            className="field">
             <option value="number">number</option>
             <option value="text">text</option>
             <option value="select">select</option>
           </select>
-        </div>
-        <div className="flex items-end pb-1">
-          <label className="flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer">
-            <input type="checkbox" checked={isRequired} onChange={e => setIsRequired(e.target.checked)}
-              className="rounded border-zinc-700" />
-            Required
-          </label>
-        </div>
+        </label>
+        <div className="self-end pb-1"><Check label="Required" checked={isRequired} onChange={setIsRequired} /></div>
       </div>
       <div className="flex gap-2">
         <button onClick={handleSubmit} disabled={saving || !propertyKey.trim() || !displayName.trim()}
-          className="px-2 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-500 disabled:opacity-50">
+          className="btn btn-primary">
           {saving ? 'Saving...' : 'Save'}
         </button>
-        <button onClick={onCancel} className="px-2 py-1 bg-zinc-800 text-zinc-300 text-xs rounded hover:bg-zinc-700">Cancel</button>
+        <button onClick={onCancel} className="btn">Cancel</button>
       </div>
-    </div>
+    </FormPanel>
   );
 }

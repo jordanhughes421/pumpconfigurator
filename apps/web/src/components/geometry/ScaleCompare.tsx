@@ -1,5 +1,6 @@
 import { useMorph } from '../../lib/motion';
 import { useUnits } from '../../lib/units';
+import { CHART } from '../../lib/palette';
 import { Rotor } from '../Impeller';
 
 const R = 58; // the larger of the two impellers
@@ -20,13 +21,13 @@ export function ScaleCompare({ from, to }: {
         <g transform="translate(70 62)"><Rotor r={d.from * k} speedRpm={from.speedRpm} /></g>
         <g transform="translate(210 62)">
           <Rotor r={d.to * k} speedRpm={to.speedRpm} />
-          <circle r={d.from * k} fill="none" stroke="#a1a1aa" strokeDasharray="3 3" />
+          <circle r={d.from * k} fill="none" stroke={CHART.label} strokeDasharray="3 3" />
         </g>
       </svg>
-      <figcaption className="mx-auto grid max-w-md grid-cols-2 text-center text-xs text-zinc-400">
+      <figcaption className="mx-auto grid max-w-md grid-cols-2 text-center text-xs text-ink-muted">
         {[from, to].map((p, i) => (
           <span key={i}>
-            <span className="block font-mono text-zinc-200">{p.code}</span>
+            <span className="block font-medium text-ink">{p.code}</span>
             {u.val(p.d2Mm, 'length')}, {p.speedRpm} rpm
           </span>
         ))}

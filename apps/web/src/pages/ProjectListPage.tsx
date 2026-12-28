@@ -7,9 +7,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { TourButton } from '../components/Tour';
 import { useTourStore } from '../stores/tourStore';
 import { useAuth } from '../lib/auth';
+import { CertificationChoices } from '../components/CertificationBar';
 import { confirmDialog } from '../components/ConfirmDialog';
 import { useProjectStore } from '../stores/projectStore';
-import { CERTIFICATION_CODES, type CertificationCode } from '@magnum-opus/shared';
+import type { CertificationCode } from '@magnum-opus/shared';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 export function ProjectListPage() {
@@ -74,60 +75,42 @@ export function ProjectListPage() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
-        <h1 className="text-xl font-semibold text-zinc-100">Projects</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+        <h1 className="text-2xl font-bold text-ink">Projects</h1>
         <div className="flex flex-wrap items-center gap-2">
           {!touring && <TourButton>{hasDemo ? 'Take the tour again' : 'Take the tour'}</TourButton>}
           <button
             onClick={() => setShowCreate(true)}
-            className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-500 transition-colors"
+            className="btn btn-primary"
           >
             New project
           </button>
         </div>
       </div>
 
-      {hasDemo && !touring && can('projects') && (
-        <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-400">
-          <span className="min-w-0">The project marked Demo is sample data from the guided tour.</span>
-          <button type="button" onClick={removeDemo} className="text-blue-400 hover:text-blue-300 underline">Remove sample data</button>
-        </p>
-      )}
-
-      {!loading && <GettingStarted hasProject={projects.some(p => !p.isDemo)} onNewProject={() => setShowCreate(true)} />}
-
       {showCreate && (
-        <div className="anim-rise mb-6 p-4 border border-zinc-700 rounded-lg bg-zinc-900">
-          <h3 className="text-sm font-medium text-zinc-300 mb-3">Create project</h3>
+        <div className="anim-rise card mb-6 px-3 py-4">
+          <h2 className="mb-3 text-lg font-semibold text-ink">Create project</h2>
+          <label className="field-label" htmlFor="new-project-name">Name</label>
           <input
+            id="new-project-name"
             value={name}
             onChange={e => setName(e.target.value)}
             placeholder="Project name"
-            className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 mb-3 focus:outline-none focus:border-blue-500"
+            className="field sm:max-w-md"
             autoFocus
             onKeyDown={e => e.key === 'Enter' && handleCreate()}
           />
-          <div className="mb-3">
-            <label className="text-xs text-zinc-400 mb-1 block">Certifications</label>
-            <div className="flex flex-wrap gap-2">
-              {CERTIFICATION_CODES.map(code => (
-                <button
-                  key={code}
-                  onClick={() => toggleCert(code)}
-                  className={`px-2 py-1 text-xs rounded border transition-colors ${
-                    selectedCerts.includes(code)
-                      ? 'bg-blue-600 border-blue-500 text-white'
-                      : 'bg-zinc-800 border-zinc-700 text-zinc-400 hover:border-zinc-500'
-                  }`}
-                >
-                  {code}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <button onClick={handleCreate} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">Create</button>
-            <button onClick={() => setShowCreate(false)} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:bg-zinc-700">Cancel</button>
+          <details className="fold group mt-4">
+            <summary className="w-fit cursor-pointer text-sm text-ink-soft max-sm:py-1.5">
+              Certifications: {selectedCerts.length ? <span className="font-semibold text-ink">{selectedCerts.join(', ')}</span> : 'none required'}
+            </summary>
+            <p className="mb-1 mt-2 text-sm text-ink-muted">What every pump of this project must meet. You can change it later.</p>
+            <CertificationChoices chosen={selectedCerts} onToggle={toggleCert} />
+          </details>
+          <div className="mt-5 flex gap-2">
+            <button onClick={handleCreate} className="btn btn-primary">Create</button>
+            <button onClick={() => setShowCreate(false)} className="btn">Cancel</button>
           </div>
         </div>
       )}
@@ -143,7 +126,7 @@ export function ProjectListPage() {
           <p>New here? The tour above walks a sample job from duty point to an accepted quote in about two minutes.</p>
         </EmptyState>
       ) : (
-        <div ref={list} className="grid gap-3">
+        <div className="grid gap-3">
           {projects.length > 4 && (
             <input
               type="search"
@@ -151,54 +134,68 @@ export function ProjectListPage() {
               onChange={e => setQuery(e.target.value)}
               aria-label="Search projects"
               placeholder="Search by project name or certification"
-              className="w-full sm:max-w-sm px-3 py-2 bg-zinc-900 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+              className="field sm:max-w-sm"
             />
           )}
-          {allArchived && !showArchived && !q && <p className="text-sm text-zinc-400">Every project is archived.</p>}
+          {allArchived && !showArchived && !q && <p className="text-sm text-ink-muted">Every project is archived.</p>}
           {shown.length === 0 && q && (
-            <p className="text-sm text-zinc-400">
+            <p className="text-sm text-ink-muted">
               No projects match "{query.trim()}".{' '}
-              <button type="button" onClick={() => setQuery('')} className="text-blue-400 hover:text-blue-300">Clear search</button>
+              <button type="button" onClick={() => setQuery('')} className="link">Clear search</button>
             </p>
           )}
-          {shown.map((p, i) => (
-            <button
-              key={p.id}
-              onClick={() => navigate(`/projects/${p.id}`)}
-              data-flip={p.id}
-              style={{ '--i': i } as CSSProperties}
-              className="anim-rise lift text-left p-4 border border-zinc-800 rounded-lg bg-zinc-900 hover:border-zinc-600"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium text-zinc-100">
-                  {p.name}
-                  {p.isDemo && <span className="ml-2 align-middle px-1.5 py-0.5 text-[10px] uppercase tracking-wider rounded bg-blue-500/20 text-blue-300">Demo</span>}
-                  {p.archivedAt && <span className="ml-2 align-middle px-1.5 py-0.5 text-[10px] uppercase tracking-wider rounded bg-zinc-800 text-zinc-400">Archived</span>}
-                </span>
-                <span className="text-xs text-zinc-500">
-                  {p._count ? `${p._count.configurations} ${p._count.configurations === 1 ? 'pump' : 'pumps'} \u00B7 ` : ''}
-                  {new Date(p.createdAt).toLocaleDateString()}
-                </span>
+          {shown.length > 0 && (
+            <div className="card overflow-hidden">
+              <div aria-hidden="true" className={`${ROW} list-head hidden md:grid`}>
+                <span>Project</span><span>Certifications</span><span className="text-right">Pumps</span><span className="text-right">Created</span>
               </div>
-              {p.certifications.length > 0 && (
-                <div className="flex flex-wrap gap-1 mt-2">
-                  {p.certifications.map(c => (
-                    <span key={c} className="px-1.5 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">
-                      {c}
+              <div ref={list} className="divide-y divide-line">
+                {shown.map((p, i) => (
+                  <button
+                    key={p.id}
+                    onClick={() => navigate(`/projects/${p.id}`)}
+                    data-flip={p.id}
+                    style={{ '--i': i } as CSSProperties}
+                    className={`anim-rise group ${ROW} w-full py-2.5 text-left hover:bg-tone/60 focus-visible:-outline-offset-2 active:!scale-100`}
+                  >
+                    <span className="min-w-0 break-words text-base font-semibold text-brand group-hover:underline group-hover:underline-offset-4 max-md:col-span-2">
+                      {p.name}
+                      {p.isDemo && <>{' '}<span className="tag ml-1">Demo</span></>}
+                      {p.archivedAt && <>{' '}<span className="tag align-middle">Archived</span></>}
                     </span>
-                  ))}
-                </div>
-              )}
-            </button>
-          ))}
+                    <span className={`min-w-0 text-sm text-ink-soft max-md:col-span-2 ${p.certifications.length ? '' : 'max-md:hidden'}`}>
+                      {p.certifications.length ? p.certifications.join(', ') : <span className="text-ink-muted">None required</span>}
+                    </span>
+                    <span className="text-sm tabular-nums text-ink-soft md:text-right">
+                      {!p._count ? '' : p._count.configurations === 0 ? 'No pumps' : `${p._count.configurations} ${p._count.configurations === 1 ? 'pump' : 'pumps'}`}
+                    </span>
+                    <span className="text-right text-sm tabular-nums text-ink-muted">{new Date(p.createdAt).toLocaleDateString()}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {archived.length > 0 && (
             <button type="button" aria-expanded={showArchived} onClick={() => setShowArchived(s => !s)}
-              className="justify-self-start text-sm text-zinc-400 hover:text-zinc-200 underline underline-offset-2">
+              className="justify-self-start text-sm text-ink-soft underline decoration-line-strong underline-offset-2 hover:text-ink max-sm:py-2">
               {showArchived ? 'Hide archived projects' : `Show ${archived.length} archived project${archived.length === 1 ? '' : 's'}`}
             </button>
           )}
         </div>
       )}
+
+      {!loading && <GettingStarted hasProject={projects.some(p => !p.isDemo)} onNewProject={() => setShowCreate(true)} />}
+
+
+      {hasDemo && !touring && can('projects') && (
+        <p className="mt-6 text-sm text-ink-muted">
+          The project marked Demo is sample data from the guided tour.{' '}
+          <button type="button" onClick={removeDemo} className="link">Remove sample data</button>
+        </p>
+      )}
     </div>
   );
 }
+
+/** One line of the list: name, certifications, pumps, date; two lines or three on a phone. */
+const ROW = 'grid grid-cols-[1fr_auto] items-baseline gap-x-6 gap-y-1 px-3 md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_6rem_7rem]';

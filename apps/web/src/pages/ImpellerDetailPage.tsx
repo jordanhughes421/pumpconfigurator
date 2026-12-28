@@ -6,6 +6,7 @@ import { useUnits, type Quantity } from '../lib/units';
 import { useGeometryStore, type ImpellerGeometry } from '../stores/geometryStore';
 import { apiGet } from '../lib/api';
 import { humanize } from '../lib/labels';
+import { Fold } from '../components/Fold';
 import { DocumentLinks } from '../components/DocumentLinks';
 import { ImpellerPlanSketch, ImpellerSectionSketch, type ImpellerSketchDims } from '../components/geometry/Sketches';
 import { useSettled } from '../lib/useSettled';
@@ -67,11 +68,10 @@ export function ImpellerDetailPage() {
     <div className="space-y-6">
       <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, ...(modelId ? [{ label: impeller.model?.modelCode ?? 'Model', to: `/geometry/models/${modelId}` }] : []), { label: `Impeller ${impeller.patternNumber}` }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold text-zinc-100">
-          {impeller.patternNumber} <span className="text-zinc-500 text-base">Rev {impeller.revision}</span>
+        <h1 className="text-2xl font-bold text-ink">
+          {impeller.patternNumber} <span className="ml-1 text-base font-normal text-ink-muted">Rev {impeller.revision}</span>
         </h1>
-        <button onClick={() => setEditing(!editing)}
-          className="ml-auto text-xs px-3 py-1.5 border border-zinc-700 text-zinc-300 rounded hover:bg-zinc-800">
+        <button onClick={() => setEditing(!editing)} className="btn ml-auto">
           {editing ? 'Cancel Edit' : 'Edit Geometry'}
         </button>
       </div>
@@ -86,9 +86,9 @@ export function ImpellerDetailPage() {
           reload();
         }} onCancel={() => setEditing(false)} />
       ) : (
-        <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-          <h3 className="text-sm font-medium text-zinc-300 mb-3">Geometry Parameters</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-8 gap-y-2 text-sm">
+        <div className="card px-3 py-4">
+          <h2 className="mb-4 text-base font-semibold text-ink">Geometry Parameters</h2>
+          <div className="grid gap-x-8 gap-y-5 sm:grid-cols-3">
             <GSection title="Inlet">
               <GRow label="D1" value={impeller.d1Mm} q="length" />
               <GRow label="D_hub" value={impeller.dHubMm} q="length" />
@@ -112,17 +112,11 @@ export function ImpellerDetailPage() {
               <GRow label="Back vanes" value={impeller.hasBackVanes ? 'Yes' : 'No'} />
             </GSection>
           </div>
-        </div>
-      )}
-
-      {!editing && (
-        <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-          <h3 className="text-sm font-medium text-zinc-300 mb-1">Sketch</h3>
-          <p className="text-xs text-zinc-500 mb-3">Drawn from the dimensions above, to scale. A value in the wrong field shows up here.</p>
-          <div className="grid gap-4 sm:grid-cols-2 items-center">
+          <div className="mt-6 grid items-center gap-6 sm:grid-cols-2">
             <ImpellerSectionSketch g={sketchDims(impeller)} />
             <ImpellerPlanSketch g={sketchDims(impeller)} />
           </div>
+          <p className="mt-3 text-xs text-ink-muted">Drawn to scale from these dimensions. A value in the wrong field shows up here.</p>
         </div>
       )}
 
@@ -135,11 +129,9 @@ export function ImpellerDetailPage() {
       )}
 
       {/* Drawings, CAD models and other documents for this pattern */}
-      <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-        <h3 className="text-sm font-medium text-zinc-300 mb-1">Drawings and CAD</h3>
-        <p className="text-xs text-zinc-500 mb-3">Shown on the BOM line of every pump built with this impeller.</p>
+      <Fold title="Drawings and CAD" note="Shown on the BOM line of every pump built with this impeller">
         <DocumentLinks ownerKind="impeller" ownerId={impeller.id} />
-      </div>
+      </Fold>
 
       <ModificationHistory targetType="impeller" targetId={impellerId!} onSaved={reload} />
 
@@ -199,8 +191,8 @@ function EditImpellerForm({ impeller, onSave, onCancel }: {
   };
 
   return (
-    <form onSubmit={submit} className="p-4 border border-blue-800 rounded-lg bg-zinc-900 space-y-3">
-      <h3 className="text-sm font-medium text-zinc-300">Edit Geometry Parameters</h3>
+    <form onSubmit={submit} className="card px-3 py-4 space-y-3">
+      <h2 className="text-base font-semibold text-ink">Edit Geometry Parameters</h2>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Pattern #" name="patternNumber" value={f.patternNumber} onChange={set} />
         <Inp label="Rev" name="revision" value={f.revision} onChange={set} />
@@ -219,18 +211,18 @@ function EditImpellerForm({ impeller, onSave, onCancel }: {
         <Inp label="A2 total" q="area" name="a2TotalMm2" value={f.a2TotalMm2} onChange={set} type="number" />
         <Inp label="Shroud" name="shroudType" value={f.shroudType} onChange={set} />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 items-center rounded border border-zinc-800 p-3" data-testid="live-sketch">
+      <div className="grid gap-4 sm:grid-cols-2 items-center border-t border-line pt-4" data-testid="live-sketch">
         <ImpellerSectionSketch g={sketchDims(typed)} />
         <ImpellerPlanSketch g={sketchDims(typed)} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-xs text-zinc-400">
+        <label className="flex items-center gap-2 text-sm text-ink-soft">
           <input type="checkbox" checked={f.hasBackVanes} onChange={e => set('hasBackVanes', e.target.checked)} />
           Back vanes
         </label>
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={onCancel} className="text-xs px-3 py-1.5 border border-zinc-700 text-zinc-400 rounded hover:bg-zinc-800">Cancel</button>
-          <button type="submit" disabled={saving} className="text-xs px-4 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50">
+          <button type="button" onClick={onCancel} className="btn">Cancel</button>
+          <button type="submit" disabled={saving} className="btn btn-primary">
             {saving ? 'Saving...' : 'Save Changes'}
           </button>
         </div>
@@ -242,8 +234,8 @@ function EditImpellerForm({ impeller, onSave, onCancel }: {
 function GSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h4 className="text-xs text-zinc-500 uppercase tracking-wider mb-2">{title}</h4>
-      <div className="space-y-1">{children}</div>
+      <h3 className="border-b border-line-strong pb-1 text-sm font-medium text-ink">{title}</h3>
+      <div className="divide-y divide-line">{children}</div>
     </div>
   );
 }
@@ -251,9 +243,9 @@ function GSection({ title, children }: { title: string; children: React.ReactNod
 function GRow({ label, value, unit, q }: { label: string; value: string | number | null | undefined; unit?: string; q?: Quantity }) {
   const u = useUnits();
   return (
-    <div className="flex justify-between text-sm">
-      <span className="text-zinc-500">{label}</span>
-      <span className="font-mono text-zinc-200">
+    <div className="flex justify-between gap-4 py-1.5 text-sm">
+      <span className="text-ink-muted">{label}</span>
+      <span className="text-right font-medium tabular-nums text-ink">
         {value == null ? '--' : q ? u.val(value, q) : `${value}${unit ? ` ${unit}` : ''}`}
       </span>
     </div>

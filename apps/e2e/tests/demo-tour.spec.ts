@@ -38,7 +38,7 @@ test('the tour walks a sample job and removes its data afterwards', async ({ pag
 
   await next.click();
   await expect(page).toHaveURL(/\/quotes\/[0-9a-f-]{36}\?rev=0$/);
-  await expect(page.getByRole('article').getByText('DEMO-0001')).toBeVisible();
+  await expect(page.getByRole('article').getByRole('heading', { name: 'DEMO-0001' })).toBeVisible();
 
   // Back and forward keep the place; a reload does too
   await tour.getByRole('button', { name: 'Back' }).click();

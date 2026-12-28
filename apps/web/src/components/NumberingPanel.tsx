@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiGet, apiPost, apiPut } from '../lib/api';
 import { useUnsavedChanges } from '../lib/unsavedChanges';
+import { Pick, ROW_DELETE } from './catalog/fields';
 
 // Catalog > Part numbers: the pattern that part numbers are generated from.
 
@@ -49,7 +50,7 @@ const SEGMENT_HELP: Record<SegmentType, string> = {
 
 const SEPARATORS: [string, string][] = [['-', 'Dash'], ['.', 'Dot'], ['/', 'Slash'], ['_', 'Underscore'], [' ', 'Space'], ['', 'None']];
 
-const inputClass = 'bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-200';
+const inputClass = 'field w-auto py-1.5';
 
 export function NumberingPanel() {
   const [segments, setSegments] = useState<Segment[] | null>(null);
@@ -82,7 +83,7 @@ export function NumberingPanel() {
     return () => { stale = true; clearTimeout(timer); };
   }, [segments, separator]);
 
-  if (!segments) return <p className="text-sm text-zinc-500">{problem ? `Could not load the pattern: ${problem}` : 'Loading...'}</p>;
+  if (!segments) return <p className="text-sm text-ink-muted">{problem ? `Could not load the pattern: ${problem}` : 'Loading...'}</p>;
 
   const change = (next: Segment[]) => { setSegments(next); setDirty(true); setSavedNote(false); };
   const update = (i: number, patch: Partial<Segment>) => change(segments.map((s, j) => (j === i ? { ...s, ...patch } : s)));
@@ -113,125 +114,117 @@ export function NumberingPanel() {
   const hasSequence = segments.some(s => s.type === 'sequence');
 
   return (
-    <div className="max-w-4xl">
-      <h3 className="text-base font-semibold text-zinc-100 mb-1">Part number pattern</h3>
-      <p className="text-sm text-zinc-500 mb-4">
-        New part numbers are built from these segments, in order. Changing the pattern never renumbers parts
-        that already have a number, and a number typed in by hand always takes precedence.
+    <div>
+      <h2 className="text-lg font-semibold text-ink">Part number pattern</h2>
+      <p className="mb-6 mt-1 max-w-3xl text-sm text-ink-soft">
+        New part numbers are built from these segments, in order. A new pattern never renumbers parts that already have a
+        number, and a number typed in by hand always wins.
         {!saved && ' This is the starting pattern; it has not been changed yet.'}
       </p>
 
-      <div className="flex flex-wrap items-center gap-2 mb-3">
-        <span className="text-xs text-zinc-500">Start from:</span>
-        {PRESETS.map(p => {
-          const current = sameSegments(segments, p.segments);
-          return (
-            <button
-              key={p.label}
-              onClick={() => change(p.segments.map(seg => ({ ...seg })))}
-              aria-pressed={current}
-              className={`px-2 py-1 text-xs rounded border ${current ? 'border-blue-500 text-blue-300 bg-blue-950/40' : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:text-white'}`}
-            >
-              {p.label}
+      <div className="grid grid-cols-1 items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div>
+          <p className="field-label">Start from</p>
+          <div className="mb-5 flex flex-wrap gap-2">
+            {PRESETS.map(p => (
+              <Pick key={p.label} on={sameSegments(segments, p.segments)} onClick={() => change(p.segments.map(seg => ({ ...seg })))}>{p.label}</Pick>
+            ))}
+          </div>
+
+          <ol className="card mb-4 divide-y divide-line">
+            {segments.map((seg, i) => (
+              <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 text-sm">
+                <span className="w-4 text-ink-muted">{i + 1}</span>
+                <select
+                  value={seg.type}
+                  aria-label={`Segment ${i + 1} type`}
+                  onChange={e => {
+                    const type = e.target.value as SegmentType;
+                    update(i, { type, value: type === 'text' ? 'P' : undefined, length: type === 'sequence' ? 6 : type === 'item' ? 4 : undefined });
+                  }}
+                  className={inputClass}
+                >
+                  {(Object.keys(SEGMENT_LABELS) as SegmentType[]).map(t => (
+                    <option key={t} value={t} disabled={t === 'sequence' && hasSequence && seg.type !== 'sequence'}>{SEGMENT_LABELS[t]}</option>
+                  ))}
+                </select>
+                {seg.type === 'text' && (
+                  <input value={seg.value ?? ''} maxLength={20} aria-label="Fixed text" onChange={e => update(i, { value: e.target.value })} className="field w-28 py-1.5" />
+                )}
+                {(seg.type === 'sequence' || seg.type === 'item') && (
+                  <label className="flex items-center gap-2 text-ink-soft">
+                    Digits
+                    <input
+                      type="number" min={1} max={10}
+                      value={seg.length ?? (seg.type === 'sequence' ? 6 : 4)}
+                      onChange={e => update(i, { length: Number(e.target.value) })}
+                      className="field w-16 py-1.5"
+                    />
+                  </label>
+                )}
+                <div className="ml-auto flex items-center gap-1">
+                  <button onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up" className="rounded px-2.5 py-1.5 text-ink-soft hover:bg-tone disabled:opacity-30">&uarr;</button>
+                  <button onClick={() => move(i, 1)} disabled={i === segments.length - 1} aria-label="Move down" className="rounded px-2.5 py-1.5 text-ink-soft hover:bg-tone disabled:opacity-30">&darr;</button>
+                  <button onClick={() => change(segments.filter((_, j) => j !== i))} disabled={segments.length === 1} className={`${ROW_DELETE} pl-2 disabled:opacity-30`}>Remove</button>
+                </div>
+                <p className="basis-full pl-7 text-xs text-ink-muted">{SEGMENT_HELP[seg.type]}</p>
+              </li>
+            ))}
+          </ol>
+
+          <div className="mb-6 flex flex-wrap items-end gap-x-6 gap-y-4">
+            <label>
+              <span className="field-label">Add a segment</span>
+              <select value="" disabled={segments.length >= 8} onChange={e => add(e.target.value as SegmentType)} className="field w-52">
+                <option value="">Choose...</option>
+                {(Object.keys(SEGMENT_LABELS) as SegmentType[]).map(t => (
+                  <option key={t} value={t} disabled={t === 'sequence' && hasSequence}>{SEGMENT_LABELS[t]}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span className="field-label">Between segments</span>
+              <select value={separator} onChange={e => { setSeparator(e.target.value); setDirty(true); setSavedNote(false); }} className="field w-40">
+                {SEPARATORS.map(([v, label]) => <option key={label} value={v}>{label}</option>)}
+              </select>
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button onClick={save} disabled={saving || !dirty || !!problem} className="btn btn-primary">
+              {saving ? 'Saving...' : 'Save pattern'}
             </button>
-          );
-        })}
-      </div>
+            {savedNote && <span className="text-sm text-ok" role="status">Saved. New part numbers will use this pattern.</span>}
+          </div>
+        </div>
 
-      <ol className="space-y-2 mb-3">
-        {segments.map((seg, i) => (
-          <li key={i} className="flex flex-wrap items-center gap-2 border border-zinc-800 rounded bg-zinc-900 p-2">
-            <span className="text-xs text-zinc-600 w-4 text-right">{i + 1}</span>
-            <select
-              value={seg.type}
-              aria-label={`Segment ${i + 1} type`}
-              onChange={e => {
-                const type = e.target.value as SegmentType;
-                update(i, { type, value: type === 'text' ? 'P' : undefined, length: type === 'sequence' ? 6 : type === 'item' ? 4 : undefined });
-              }}
-              className={inputClass}
-            >
-              {(Object.keys(SEGMENT_LABELS) as SegmentType[]).map(t => (
-                <option key={t} value={t} disabled={t === 'sequence' && hasSequence && seg.type !== 'sequence'}>{SEGMENT_LABELS[t]}</option>
-              ))}
-            </select>
-            {seg.type === 'text' && (
-              <input
-                value={seg.value ?? ''}
-                maxLength={20}
-                aria-label="Fixed text"
-                onChange={e => update(i, { value: e.target.value })}
-                className={`${inputClass} w-28 font-mono`}
-              />
-            )}
-            {(seg.type === 'sequence' || seg.type === 'item') && (
-              <label className="flex items-center gap-1 text-xs text-zinc-500">
-                Digits
-                <input
-                  type="number" min={1} max={10}
-                  value={seg.length ?? (seg.type === 'sequence' ? 6 : 4)}
-                  onChange={e => update(i, { length: Number(e.target.value) })}
-                  className={`${inputClass} w-14`}
-                />
-              </label>
-            )}
-            <span className="text-xs text-zinc-500 flex-1 min-w-[10rem]">{SEGMENT_HELP[seg.type]}</span>
-            <div className="flex gap-1 ml-auto">
-              <button onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up" className="px-2 py-1 text-xs bg-zinc-800 rounded text-zinc-300 disabled:opacity-30">&uarr;</button>
-              <button onClick={() => move(i, 1)} disabled={i === segments.length - 1} aria-label="Move down" className="px-2 py-1 text-xs bg-zinc-800 rounded text-zinc-300 disabled:opacity-30">&darr;</button>
-              <button onClick={() => change(segments.filter((_, j) => j !== i))} disabled={segments.length === 1} className="px-2 py-1 text-xs bg-zinc-800 rounded text-red-400 disabled:opacity-30">Remove</button>
-            </div>
-          </li>
-        ))}
-      </ol>
-
-      <div className="flex flex-wrap items-center gap-2 mb-5">
-        <span className="text-xs text-zinc-500">Add:</span>
-        {(Object.keys(SEGMENT_LABELS) as SegmentType[]).map(t => (
-          <button
-            key={t}
-            onClick={() => add(t)}
-            disabled={segments.length >= 8 || (t === 'sequence' && hasSequence)}
-            className="px-2 py-1 text-xs bg-zinc-800 rounded text-zinc-300 hover:text-white disabled:opacity-30"
-          >
-            {SEGMENT_LABELS[t]}
-          </button>
-        ))}
-        <label className="flex items-center gap-2 text-xs text-zinc-500 sm:ml-auto">
-          Between segments
-          <select value={separator} onChange={e => { setSeparator(e.target.value); setDirty(true); setSavedNote(false); }} className={inputClass}>
-            {SEPARATORS.map(([v, label]) => <option key={label} value={v}>{label}</option>)}
-          </select>
-        </label>
-      </div>
-
-      <div className="border border-zinc-800 rounded bg-zinc-900 p-3 mb-4">
-        <div className="text-[11px] uppercase tracking-wider text-zinc-500 mb-2">Preview</div>
-        {problem && <p className="text-sm text-amber-300" role="alert">{problem}</p>}
+        <div className="lg:border-l lg:border-line lg:pl-8">
+          <h3 className="mb-2 text-base font-semibold text-ink">Preview</h3>
+        {problem && <p className="text-sm text-warn" role="alert">{problem}</p>}
         {!problem && preview && preview.model === null && (
-          <p className="text-sm text-zinc-500">Build a model's parts list to see sample numbers here.</p>
+          <p className="text-sm text-ink-muted">Build a model's parts list to see sample numbers here.</p>
         )}
         {!problem && preview && preview.model && (
           <>
-            <p className="text-xs text-zinc-500 mb-2">
-              First {preview.samples.length} of {preview.total} numbers for model <span className="font-mono text-zinc-300">{preview.model.model_code}</span>
+            <p className="mb-2 text-sm text-ink-soft">
+              First {preview.samples.length} of {preview.total} numbers for model <span className="tabular-nums text-ink-soft">{preview.model.model_code}</span>
             </p>
-            <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+            <ul className="divide-y divide-line border-y border-line">
               {preview.samples.map(s => (
-                <li key={s.part} className="flex flex-wrap justify-between gap-x-3 text-xs">
-                  <span className="text-zinc-500">{s.part}</span>
-                  <span className="font-mono text-zinc-100">{s.number}</span>
+                <li key={s.part} className="flex flex-wrap justify-between gap-x-3 py-1.5 text-sm">
+                  <span className="text-ink-soft">{s.part}</span>
+                  <span className="font-medium text-ink">{s.number}</span>
                 </li>
               ))}
             </ul>
             {preview.duplicates.length > 0 && (
-              <p className="text-sm text-amber-300 mt-2" role="alert">
+              <p className="text-sm text-warn mt-2" role="alert">
                 {preview.duplicates.length} number{preview.duplicates.length === 1 ? ' repeats' : 's repeat'} within this model, e.g. {preview.duplicates[0]}.
                 Give the part types or materials different codes, or add a running number.
               </p>
             )}
             {preview.repeats_across_models && (
-              <p className="text-sm text-zinc-400 mt-2 border-t border-zinc-800 pt-2">
+              <p className="mt-3 text-sm text-ink-soft">
                 Without the model code or a running number, the same part type and material gets the same number on
                 every model of a pump type. That is what you want for a part those models share. When you number a
                 model and a number is already in use on another model
@@ -242,17 +235,7 @@ export function NumberingPanel() {
             )}
           </>
         )}
-      </div>
-
-      <div className="flex items-center gap-3">
-        <button
-          onClick={save}
-          disabled={saving || !dirty || !!problem}
-          className="px-4 py-2 text-sm font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40"
-        >
-          {saving ? 'Saving...' : 'Save pattern'}
-        </button>
-        {savedNote && <span className="text-xs text-green-400">Saved. New part numbers will use this pattern.</span>}
+        </div>
       </div>
     </div>
   );

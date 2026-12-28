@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LIQUID_KINDS, LIQUID_KIND_LABELS, glycolProperties, isGlycol } from '@magnum-opus/shared';
+import { Fold } from './Fold';
 import { useUnits, type Quantity } from '../lib/units';
 import { useConfigurationStore, type ConfigurationData } from '../stores/configurationStore';
 
@@ -7,8 +8,6 @@ import { useConfigurationStore, type ConfigurationData } from '../stores/configu
 // saves when it is left. Numbers are typed in the chosen units and stored in metric.
 // For a glycol mixture the server looks up SG and viscosity from the strength and
 // temperature. Viscosity corrects the curves (HI 9.6.7); SG scales the power.
-
-const field = 'w-full px-2 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500';
 
 function Field({ label, q, value, save, required, readOnly }: {
   readOnly?: boolean;
@@ -39,13 +38,13 @@ function Field({ label, q, value, save, required, readOnly }: {
 
   return (
     <label className="block min-w-0">
-      <span className="text-[11px] text-zinc-500 mb-0.5 block">{label}{q !== 'text' && q !== 'none' ? ` (${u.label(q)})` : ''}</span>
+      <span className="field-label">{label}{q !== 'text' && q !== 'none' ? ` (${u.label(q)})` : ''}</span>
       <input
         type={q === 'text' ? 'text' : 'number'} inputMode={q === 'text' ? undefined : 'decimal'} step="any" maxLength={q === 'text' ? 100 : undefined}
         value={text} onChange={e => setText(e.target.value)} onBlur={commit} readOnly={readOnly}
         title={readOnly ? 'Looked up from the glycol strength and temperature' : undefined}
         onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-        className={`${field}${readOnly ? ' text-zinc-400 bg-zinc-900' : ''}`}
+        className={`field ${readOnly ? '!bg-tone' : ''}`}
       />
     </label>
   );
@@ -79,16 +78,16 @@ export function LiquidDetails({ config, defaultOpen, compact }: { config: Config
   const given = [config.fluidName, config.fluidViscosityCst, config.vaporPressureBar, config.suctionPressureBar].filter(v => v != null && v !== '').length;
 
   return (
-    <details open={defaultOpen} className={`print:hidden ${compact ? '' : 'mx-auto max-w-[820px] mb-3'} rounded-lg border border-zinc-800 bg-zinc-900`}>
-      <summary className="cursor-pointer px-4 py-2 text-sm text-zinc-300 select-none">
-        Liquid and suction details
-        <span className="ml-2 text-xs text-zinc-500">{config.fluidName || 'Liquid not named'}{given < 4 ? `, ${4 - given} of 4 optional details not given` : ''}</span>
-      </summary>
-      <div className="px-4 pb-4 pt-1">
+    <Fold
+      title="Liquid and suction details"
+      note={<>{config.fluidName || 'Liquid not named'}{given < 4 ? `, ${4 - given} of 4 optional details not given` : ''}</>}
+      open={!!defaultOpen}
+      className={compact ? '' : 'mx-auto max-w-[820px] mb-3'}
+    >
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <label className="block min-w-0">
-            <span className="text-[11px] text-zinc-500 mb-0.5 block">Liquid type</span>
-            <select value={kind} onChange={e => pickKind(e.target.value)} className={field} aria-label="Liquid type">
+            <span className="field-label">Liquid type</span>
+            <select value={kind} onChange={e => pickKind(e.target.value)} className="field" aria-label="Liquid type">
               <option value="">Not said</option>
               {LIQUID_KINDS.map(k => <option key={k} value={k}>{LIQUID_KIND_LABELS[k]}</option>)}
             </select>
@@ -101,15 +100,14 @@ export function LiquidDetails({ config, defaultOpen, compact }: { config: Config
           <Field label="Vapor pressure, absolute" q="pressure" value={config.vaporPressureBar} save={save('vapor_pressure_bar')} />
           <Field label="Suction pressure, gauge" q="pressure" value={config.suctionPressureBar} save={save('suction_pressure_bar')} />
         </div>
-        {props && props.notes.length > 0 && <p className="mt-2 text-xs text-amber-400" role="alert">{props.notes.join(' ')}</p>}
-        <p className="mt-2 text-xs text-zinc-500">
+        {props && props.notes.length > 0 && <p className="mt-2 text-sm text-warn" role="alert">{props.notes.join(' ')}</p>}
+        <p className="mt-2 text-xs text-ink-muted">
           {glycol
             ? `Specific gravity and viscosity are looked up for the mixture at the pumping temperature (typical values; freezes at about ${props ? u.fmt(props.freezingPointC, 'temp', 0) : '--'}). `
             : ''}
           Viscosity corrects the pump curves by ANSI/HI 9.6.7 and specific gravity scales the power. These print on the data sheet.
         </p>
-        {error && <p className="mt-1 text-xs text-amber-400" role="alert">{error}</p>}
-      </div>
-    </details>
+        {error && <p className="mt-1 text-sm text-warn" role="alert">{error}</p>}
+    </Fold>
   );
 }

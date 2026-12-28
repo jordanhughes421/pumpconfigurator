@@ -6,6 +6,7 @@ import { useUnits, type Quantity } from '../lib/units';
 import { useGeometryStore, type VoluteGeometry } from '../stores/geometryStore';
 import { apiGet } from '../lib/api';
 import { humanize } from '../lib/labels';
+import { Fold } from '../components/Fold';
 import { DocumentLinks } from '../components/DocumentLinks';
 import { throatCount } from '@magnum-opus/shared';
 import { VolutePlanSketch, type VoluteSketchDims } from '../components/geometry/Sketches';
@@ -67,12 +68,11 @@ export function VoluteDetailPage() {
     <div className="space-y-6">
       <Breadcrumbs className="!-mb-3" items={[{ label: 'Geometry', to: '/geometry' }, ...(modelId ? [{ label: volute.model?.modelCode ?? 'Model', to: `/geometry/models/${modelId}` }] : []), { label: `Casing ${volute.patternNumber}` }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold text-zinc-100">
+        <h1 className="text-2xl font-bold text-ink">
           {volute.patternNumber}
-          {volute.voluteType && <span className="text-zinc-500 text-base ml-2">({volute.voluteType})</span>}
+          {volute.voluteType && <span className="ml-2 text-base font-normal text-ink-muted">({volute.voluteType})</span>}
         </h1>
-        <button onClick={() => setEditing(!editing)}
-          className="ml-auto text-xs px-3 py-1.5 border border-zinc-700 text-zinc-300 rounded hover:bg-zinc-800">
+        <button onClick={() => setEditing(!editing)} className="btn ml-auto">
           {editing ? 'Cancel Edit' : 'Edit Geometry'}
         </button>
       </div>
@@ -87,9 +87,10 @@ export function VoluteDetailPage() {
           reload();
         }} onCancel={() => setEditing(false)} />
       ) : (
-        <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-          <h3 className="text-sm font-medium text-zinc-300 mb-3">Volute Parameters</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
+        <div className="card grid gap-6 px-3 py-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+          <div>
+            <h2 className="mb-2 text-base font-semibold text-ink">Volute Parameters</h2>
+          <div className="divide-y divide-line">
             <Row label="Pattern #" value={volute.patternNumber} />
             <Row label="Volute type" value={humanize(volute.voluteType) || null} />
             <Row label="A3" value={volute.a3Mm2} q="area" />
@@ -101,15 +102,10 @@ export function VoluteDetailPage() {
             <Row label="Splitter" value={volute.hasSplitter ? 'Yes' : 'No'} />
             <Row label="Diffuser vanes" value={volute.hasDiffuserVanes ? 'Yes' : 'No'} />
           </div>
-        </div>
-      )}
-
-      {!editing && (
-        <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-          <h3 className="text-sm font-medium text-zinc-300 mb-1">Sketch</h3>
-          <p className="text-xs text-zinc-500 mb-3">Drawn from the dimensions above, to scale, with the passage area growing evenly round the casing.</p>
-          <div className="max-w-lg mx-auto">
+          </div>
+          <div className="mx-auto w-full max-w-md">
             <VolutePlanSketch g={voluteSketchDims(volute, testedD2(volute))} />
+            <p className="mt-1 text-center text-xs text-ink-muted">To scale, with the passage area growing evenly round the casing.</p>
           </div>
         </div>
       )}
@@ -123,11 +119,9 @@ export function VoluteDetailPage() {
       )}
 
       {/* Drawings, CAD models and other documents for this pattern */}
-      <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-        <h3 className="text-sm font-medium text-zinc-300 mb-1">Drawings and CAD</h3>
-        <p className="text-xs text-zinc-500 mb-3">Shown on the BOM line of every pump built with this volute.</p>
+      <Fold title="Drawings and CAD" note="Shown on the BOM line of every pump built with this volute">
         <DocumentLinks ownerKind="volute" ownerId={volute.id} />
-      </div>
+      </Fold>
 
       <ModificationHistory targetType="volute" targetId={voluteId!} onSaved={reload} onDeleted={reload} />
 
@@ -182,8 +176,8 @@ function EditVoluteForm({ volute, onSave, onCancel }: {
   };
 
   return (
-    <form onSubmit={submit} className="p-4 border border-blue-800 rounded-lg bg-zinc-900 space-y-3">
-      <h3 className="text-sm font-medium text-zinc-300">Edit Volute Parameters</h3>
+    <form onSubmit={submit} className="card px-3 py-4 space-y-3">
+      <h2 className="text-base font-semibold text-ink">Edit Volute Parameters</h2>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Pattern #" name="patternNumber" value={f.patternNumber} onChange={set} />
         <Inp label="Volute type" name="voluteType" value={f.voluteType} onChange={set} />
@@ -198,17 +192,17 @@ function EditVoluteForm({ volute, onSave, onCancel }: {
         <VolutePlanSketch g={voluteSketchDims(typed, testedD2(volute))} />
       </div>
       <div className="flex flex-wrap items-center gap-4">
-        <label className="flex items-center gap-2 text-xs text-zinc-400">
+        <label className="flex items-center gap-2 text-sm text-ink-soft">
           <input type="checkbox" checked={f.hasSplitter} onChange={e => set('hasSplitter', e.target.checked)} />
           Splitter
         </label>
-        <label className="flex items-center gap-2 text-xs text-zinc-400">
+        <label className="flex items-center gap-2 text-sm text-ink-soft">
           <input type="checkbox" checked={f.hasDiffuserVanes} onChange={e => set('hasDiffuserVanes', e.target.checked)} />
           Diffuser vanes
         </label>
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={onCancel} className="text-xs px-3 py-1.5 border border-zinc-700 text-zinc-400 rounded hover:bg-zinc-800">Cancel</button>
-          <button type="submit" disabled={saving} className="text-xs px-4 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50">
+          <button type="button" onClick={onCancel} className="btn">Cancel</button>
+          <button type="submit" disabled={saving} className="btn btn-primary">
             {saving ? 'Saving...' : 'Save Changes'}
           </button>
         </div>
@@ -220,9 +214,9 @@ function EditVoluteForm({ volute, onSave, onCancel }: {
 function Row({ label, value, unit, q }: { label: string; value: string | number | null | undefined; unit?: string; q?: Quantity }) {
   const u = useUnits();
   return (
-    <div className="flex justify-between text-sm">
-      <span className="text-zinc-500">{label}</span>
-      <span className="font-mono text-zinc-200">
+    <div className="flex justify-between gap-4 py-1.5 text-sm">
+      <span className="text-ink-muted">{label}</span>
+      <span className="text-right font-medium tabular-nums text-ink">
         {value == null ? '--' : q ? u.val(value, q) : `${value}${unit ? ` ${unit}` : ''}`}
       </span>
     </div>

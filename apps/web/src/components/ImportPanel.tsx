@@ -3,6 +3,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { tabSlug } from '../lib/tabParam';
 import { apiDownload, apiGet, apiUpload } from '../lib/api';
 import { humanize } from '../lib/labels';
+import { MoreMenu } from './MoreMenu';
+import { Pick } from './catalog/fields';
 
 // Catalog: load data from Excel or CSV. Three steps on one screen: choose what to
 // import, get a file to fill in (blank, or the current data to edit), then load it.
@@ -45,13 +47,7 @@ interface Report {
 interface Book { id: string; name: string; status: string; is_sample: boolean; currency: string }
 
 const ACTION_LABELS: Record<PlannedRow['action'], string> = { create: 'New', update: 'Changed', unchanged: 'No change', skip: 'Skipped', error: 'Problem' };
-const ACTION_STYLES: Record<PlannedRow['action'], string> = {
-  create: 'bg-green-950 text-green-300',
-  update: 'bg-blue-950 text-blue-300',
-  unchanged: 'bg-zinc-800 text-zinc-400',
-  skip: 'bg-zinc-800 text-zinc-400',
-  error: 'bg-red-950 text-red-300',
-};
+const ACTION_STYLES: Record<PlannedRow['action'], string> = { create: 'tag-ok', update: 'tag-brand', unchanged: '', skip: '', error: 'tag-bad' };
 // Where the imported data shows up afterwards
 const SEE_IN: Record<string, { tab: string; text: string }> = {
   pumps: { tab: 'Pumps', text: 'See the pumps' },
@@ -65,10 +61,7 @@ const SEE_IN: Record<string, { tab: string; text: string }> = {
 };
 const MAX_SHOWN = 300;
 
-const field = 'bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-200';
-const smallButton = 'inline-block px-2 py-1 text-xs bg-zinc-800 rounded text-zinc-300 hover:text-white disabled:opacity-40';
-const primaryButton = 'px-3 py-1.5 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40';
-const stepTitle = 'text-sm font-medium text-zinc-200';
+const stepTitle = 'text-base font-semibold text-ink';
 
 function show(v: Value): string {
   if (v === null || v === '') return 'blank';
@@ -144,7 +137,7 @@ export function ImportPanel() {
     }
   };
 
-  if (!kinds || !kind) return <p className="text-sm text-zinc-500">{error ? `Could not load: ${error}` : 'Loading...'}</p>;
+  if (!kinds || !kind) return <p className="text-sm text-ink-muted">{error ? `Could not load: ${error}` : 'Loading...'}</p>;
 
   const s = report?.summary;
   const toSave = s ? s.create + s.update : 0;
@@ -160,81 +153,80 @@ export function ImportPanel() {
   };
 
   return (
-    <div className="space-y-6 max-w-5xl">
-      <p className="text-xs text-zinc-500 max-w-3xl">
-        Load catalog data from Excel or CSV instead of typing it in. The file is checked first and you see every
-        change before anything is saved. Importing only adds and updates: nothing is deleted, and a blank cell leaves
-        the current value as it is.
+    <div className="max-w-5xl">
+      <p className="mb-6 max-w-3xl text-sm text-ink-soft">
+        Load catalog data from Excel or CSV instead of typing it in. You see every change before anything is saved.
+        Importing only adds and updates: nothing is deleted, and a blank cell leaves the current value as it is.
       </p>
 
-      <section className="space-y-2">
-        <h3 className={stepTitle}>1. What to import</h3>
+      <div className="card divide-y divide-line [&>section]:px-4 [&>section]:py-5 sm:[&>section]:px-6">
+      <section className="space-y-3">
+        <h2 className={stepTitle}>1. What to import</h2>
         <div role="group" aria-label="What to import" className="flex flex-wrap gap-2">
-          {kinds.map(k => (
-            <button key={k.key} type="button" aria-pressed={k.key === kind.key} onClick={() => setKindKey(k.key)}
-              className={`px-3 py-1.5 text-sm rounded border ${k.key === kind.key ? 'border-blue-500 bg-blue-950/40 text-blue-300' : 'border-zinc-700 text-zinc-400 hover:text-zinc-200'}`}>
-              {k.label}
-            </button>
-          ))}
+          {kinds.map(k => <Pick key={k.key} on={k.key === kind.key} onClick={() => setKindKey(k.key)}>{k.label}</Pick>)}
         </div>
-        <p className="text-xs text-zinc-400 max-w-3xl">{kind.description} {kind.matching}</p>
+        <p className="max-w-3xl text-sm text-ink-soft">{kind.description} {kind.matching}</p>
         {kind.needs_book && (
           books.length === 0 ? (
-            <p className="text-xs border border-amber-800 bg-amber-950/40 text-amber-300 rounded px-3 py-2">
+            <p className="rounded bg-warn-soft px-4 py-2.5 text-sm text-warn">
               Prices are loaded into a price book, and there is none of your own yet.{' '}
               <Link to="/catalog?tab=prices" className="underline">Add a price book under Prices</Link>, then come back here.
             </p>
           ) : (
-            <label className="flex flex-col gap-0.5 text-[11px] text-zinc-500 w-fit">
-              Price book to load into
-              <select value={bookId} onChange={e => setBookId(e.target.value)} className={`${field} min-w-[14rem]`}>
+            <label className="block max-w-sm">
+              <span className="field-label">Price book to load into</span>
+              <select value={bookId} onChange={e => setBookId(e.target.value)} className="field">
                 {books.map(b => <option key={b.id} value={b.id}>{b.name} ({b.status === 'active' ? 'in use' : b.status}, {b.currency})</option>)}
               </select>
             </label>
           )
         )}
         {kind.needs_book && book?.status === 'active' && (
-          <p className="text-xs text-amber-300">This book is in use, so imported prices apply to quotes straight away.</p>
+          <p className="text-sm text-warn">This book is in use, so imported prices apply to quotes straight away.</p>
         )}
       </section>
 
-      <section className="space-y-2">
-        <h3 className={stepTitle}>2. Get a file to fill in</h3>
-        <div className="flex flex-wrap items-center gap-2">
-          {ready ? (
-            <>
-              <button type="button" className={primaryButton} onClick={download('xlsx', true)}>Download current {kind.label.toLowerCase()} (Excel)</button>
-              <button type="button" className={smallButton} onClick={download('xlsx', false)}>Blank template (Excel)</button>
-              <button type="button" className={smallButton} onClick={download('csv', true)}>Current data (CSV)</button>
-              <button type="button" className={smallButton} onClick={download('csv', false)}>Blank template (CSV)</button>
-            </>
-          ) : <span className="text-xs text-zinc-500">Choose a price book first.</span>}
-          <button type="button" className={smallButton} aria-expanded={showColumns} onClick={() => setShowColumns(v => !v)}>
-            {showColumns ? 'Hide the columns' : 'Show the columns'}
-          </button>
-        </div>
-        <p className="text-xs text-zinc-500 max-w-3xl">
-          Fill in the spreadsheet and load it back in step 3. The Excel files have a pick list in every cell with fixed
-          choices (pump types, groups, models, materials, yes or no), number checks, an Example sheet with one filled-in
-          row, and the instructions. The current data is the easiest start: change or add rows and load the file back.
-          Your own spreadsheet works too, as long as the first row has these column headings. Extra columns are ignored.
+      <section className="space-y-3">
+        <h2 className={stepTitle}>2. Get a file to fill in</h2>
+        <p className="max-w-3xl text-sm text-ink-soft">
+          The current data is the easiest start: change or add rows, then load the file back in step 3.
         </p>
+        {ready ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn max-sm:whitespace-normal" onClick={download('xlsx', true)}>Download current {kind.label.toLowerCase()} (Excel)</button>
+            <button type="button" className="btn" onClick={download('xlsx', false)}>Blank template (Excel)</button>
+            <MoreMenu label="Files in CSV format" align="left" button="CSV instead" buttonClassName="px-2 py-2 text-sm text-brand hover:underline"
+              items={[
+                { label: 'Current data (CSV)', onClick: download('csv', true) },
+                { label: 'Blank template (CSV)', onClick: download('csv', false) },
+              ]} />
+          </div>
+        ) : <p className="text-sm text-ink-muted">Choose a price book first.</p>}
+        <button type="button" className="link text-sm" aria-expanded={showColumns} onClick={() => setShowColumns(v => !v)}>
+          {showColumns ? 'Hide the columns' : 'Show the columns'}
+        </button>
         {showColumns && (
-          <div className="overflow-x-auto border border-zinc-800 rounded">
-            <table className="w-full text-xs">
-              <thead className="text-left text-zinc-500">
-                <tr><th className="px-3 py-2 font-medium">Column</th><th className="px-3 py-2 font-medium">Required</th><th className="px-3 py-2 font-medium min-w-[16rem]">What goes in it</th><th className="px-3 py-2 font-medium">Example</th></tr>
+          <p className="max-w-3xl text-sm text-ink-soft">
+            Your own spreadsheet works too, as long as the first row has these headings; extra columns are ignored. The Excel files
+            have pick lists, number checks, an Example sheet with one filled-in row, and the instructions.
+          </p>
+        )}
+        {showColumns && (
+          <div className="border-y border-line">
+            <table role="table" className="stack-table w-full text-sm [&_td]:sm:px-3 [&_td]:sm:py-1.5">
+              <thead role="rowgroup" className="text-left text-xs text-ink-muted">
+                <tr role="row"><th role="columnheader" scope="col" className="px-3 py-2 font-medium">Column</th><th role="columnheader" scope="col" className="px-3 py-2 font-medium">Required</th><th role="columnheader" scope="col" className="px-3 py-2 font-medium min-w-[16rem]">What goes in it</th><th role="columnheader" scope="col" className="px-3 py-2 font-medium">Example</th></tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {kind.columns.map(c => (
-                  <tr key={c.key} className="border-t border-zinc-800 align-top">
-                    <td className="px-3 py-1.5 text-zinc-200 whitespace-nowrap">{c.header}</td>
-                    <td className="px-3 py-1.5 text-zinc-400">{c.required ? 'Yes' : ''}</td>
-                    <td className="px-3 py-1.5 text-zinc-400">
+                  <tr role="row" key={c.key} className="border-t border-line align-top">
+                    <td role="cell" className="font-medium text-ink sm:whitespace-nowrap">{c.header}</td>
+                    <td role="cell" data-label="Required" data-empty={!c.required} className="text-ink-muted">{c.required ? 'Yes' : ''}</td>
+                    <td role="cell" data-label="What goes in it" className="text-ink-soft">
                       {c.help}
-                      {c.options && <span className="block text-zinc-500">One of: {c.options.map(o => humanize(o)).join(', ')}</span>}
+                      {c.options && <span className="block">One of: {c.options.map(o => humanize(o)).join(', ')}</span>}
                     </td>
-                    <td className="px-3 py-1.5 font-mono text-zinc-400 whitespace-nowrap">{c.example ?? ''}</td>
+                    <td role="cell" data-label="Example" data-empty={!c.example} className="tabular-nums text-ink-soft sm:whitespace-nowrap">{c.example ?? ''}</td>
                   </tr>
                 ))}
               </tbody>
@@ -244,7 +236,7 @@ export function ImportPanel() {
       </section>
 
       <section className="space-y-3">
-        <h3 className={stepTitle}>3. Load the file and check it</h3>
+        <h2 className={stepTitle}>3. Load the file and check it</h2>
         <div
           onDragOver={e => { e.preventDefault(); if (ready) setDragging(true); }}
           onDragLeave={() => setDragging(false)}
@@ -253,34 +245,34 @@ export function ImportPanel() {
             const f = e.dataTransfer.files[0];
             if (f && ready) check(f);
           }}
-          className={`rounded border border-dashed px-4 py-6 text-center ${dragging ? 'border-blue-500 bg-blue-950/20' : 'border-zinc-700'}`}
+          className={`rounded border border-dashed px-4 py-8 text-center ${dragging ? 'border-brand bg-brand-soft' : 'border-line-strong bg-ground'}`}
         >
-          <input ref={input} id="import-file" type="file" accept=".xlsx,.csv,.txt,.tsv" className="sr-only" disabled={!ready || busy}
+          <input ref={input} id="import-file" type="file" accept=".xlsx,.csv,.txt,.tsv" className="peer sr-only" disabled={!ready || busy}
             onChange={e => { const f = e.target.files?.[0]; if (f) check(f); }} />
-          <label htmlFor="import-file" className={`${primaryButton} cursor-pointer inline-block ${!ready || busy ? 'opacity-40 pointer-events-none' : ''}`}>
+          <label htmlFor="import-file" className={`btn cursor-pointer peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2 ${report && canApply ? '' : 'btn-primary'} ${!ready || busy ? 'pointer-events-none opacity-50' : ''}`}>
             {file ? 'Choose another file' : 'Choose a file'}
           </label>
-          <p className="mt-2 text-xs text-zinc-500">
-            {file ? <>Loaded <span className="text-zinc-300">{file.name}</span>. Nothing is saved until you press Import.</> : 'or drop an .xlsx or .csv file here. Nothing is saved at this step.'}
+          <p className="mt-3 text-sm text-ink-soft">
+            {file ? <>Loaded <span className="font-medium text-ink">{file.name}</span>. Nothing is saved until you press Import.</> : 'or drop an .xlsx or .csv file here. Nothing is saved at this step.'}
           </p>
         </div>
 
-        {busy && <p className="text-sm text-zinc-400" role="status">{report ? 'Importing...' : 'Checking the file...'}</p>}
-        {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
+        {busy && <p className="text-sm text-ink-muted" role="status">{report ? 'Importing...' : 'Checking the file...'}</p>}
+        {error && <p className="text-sm text-bad" role="alert">{error}</p>}
 
         {report && report.file_problems.length > 0 && (
-          <div role="alert" className="text-sm border border-red-900 bg-red-950/40 text-red-300 rounded px-3 py-2 space-y-1">
+          <div role="alert" className="rounded bg-bad-soft px-4 py-3 text-sm text-bad space-y-1">
             <p className="font-medium">This file cannot be imported as it is.</p>
             {report.file_problems.map(p => <p key={p}>{p}</p>)}
-            {report.ignored_columns.length > 0 && <p className="text-red-300/80">Headings found: {report.ignored_columns.join(', ')}.</p>}
-            <p className="text-red-300/80">Download a template above to see the headings that are expected.</p>
+            {report.ignored_columns.length > 0 && <p className="text-bad">Headings found: {report.ignored_columns.join(', ')}.</p>}
+            <p className="text-bad">Download a template above to see the headings that are expected.</p>
           </div>
         )}
 
         {usable && s && (
           <>
             {report.applied ? (
-              <div role="status" className="text-sm border border-green-900 bg-green-950/40 text-green-300 rounded px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <div role="status" className="rounded bg-ok-soft px-4 py-3 text-sm text-ok flex flex-wrap items-center gap-x-4 gap-y-1">
                 <span>
                   Imported: {s.create} added, {s.update} updated.
                   {s.error > 0 && ` ${s.error} row${s.error === 1 ? '' : 's'} with problems left out.`}
@@ -290,16 +282,16 @@ export function ImportPanel() {
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <p className="text-sm text-zinc-200" role="status">
+                <p className="text-sm text-ink" role="status">
                   {s.total} row{s.total === 1 ? '' : 's'} read: {s.create} new, {s.update} changed, {s.unchanged} with no change
                   {s.skip > 0 && `, ${s.skip} skipped`}
-                  {s.error > 0 && <span className="text-red-300">, {s.error} with problems</span>}.
+                  {s.error > 0 && <span className="text-bad">, {s.error} with problems</span>}.
                 </p>
-                <button type="button" className={primaryButton} disabled={!canApply || busy} onClick={apply}>
+                <button type="button" className="btn btn-primary" disabled={!canApply || busy} onClick={apply}>
                   {toSave > 0 ? `Import ${toSave} row${toSave === 1 ? '' : 's'}` : 'Nothing to import'}
                 </button>
                 {s.error > 0 && toSave > 0 && (
-                  <label className="flex items-center gap-1.5 text-xs text-zinc-300">
+                  <label className="flex items-center gap-2 text-sm text-ink">
                     <input type="checkbox" checked={skipErrors} onChange={e => setSkipErrors(e.target.checked)} />
                     Leave out the {s.error} row{s.error === 1 ? '' : 's'} with problems and import the rest
                   </label>
@@ -307,27 +299,27 @@ export function ImportPanel() {
               </div>
             )}
             {!report.applied && s.error > 0 && !skipErrors && (
-              <p className="text-xs text-zinc-400">Fix the rows marked Problem in your file and load it again, or leave them out.</p>
+              <p className="text-sm text-ink-soft">Fix the rows marked Problem in your file and load it again, or leave them out.</p>
             )}
             {!report.applied && toSave === 0 && s.error === 0 && (
-              <p className="text-xs text-zinc-400">The file matches what is already in the catalog.</p>
+              <p className="text-sm text-ink-soft">The file matches what is already in the catalog.</p>
             )}
             {report.ignored_columns.length > 0 && (
-              <p className="text-xs text-amber-300">Ignored column{report.ignored_columns.length === 1 ? '' : 's'} with headings that are not recognised: {report.ignored_columns.join(', ')}.</p>
+              <p className="text-sm text-warn">Ignored column{report.ignored_columns.length === 1 ? '' : 's'} with headings that are not recognised: {report.ignored_columns.join(', ')}.</p>
             )}
 
-            <div role="group" aria-label="Rows to show" className="flex flex-wrap gap-1.5 text-xs">
+            <div role="group" aria-label="Rows to show" className="flex flex-wrap gap-x-5 border-b border-line text-sm">
               {([['all', `All (${s.total})`], ['changes', `New and changed (${toSave})`], ['problems', `Problems (${s.error})`]] as const).map(([key, text]) => (
                 <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}
-                  className={`px-2 py-1 rounded ${filter === key ? 'bg-zinc-700 text-zinc-100' : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'}`}>
+                  className={`border-b-[3px] py-2 ${filter === key ? 'border-marker font-semibold text-ink' : 'border-transparent text-ink-soft hover:text-ink'}`}>
                   {text}
                 </button>
               ))}
             </div>
 
-            <div className="overflow-x-auto border border-zinc-800 rounded">
-              <table className="w-full text-xs">
-                <thead className="text-left text-zinc-500">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-ink-muted">
                   <tr>
                     <th className="px-3 py-2 font-medium w-14">Row</th>
                     <th className="px-3 py-2 font-medium w-24">Result</th>
@@ -337,17 +329,17 @@ export function ImportPanel() {
                 </thead>
                 <tbody>
                   {shownRows.slice(0, MAX_SHOWN).map(r => (
-                    <tr key={r.line} className="border-t border-zinc-800 align-top">
-                      <td className="px-3 py-1.5 font-mono text-zinc-500">{r.line}</td>
-                      <td className="px-3 py-1.5"><span className={`px-1.5 py-0.5 rounded whitespace-nowrap ${ACTION_STYLES[r.action]}`}>{ACTION_LABELS[r.action]}</span></td>
-                      <td className="px-3 py-1.5 text-zinc-200">{r.label}</td>
-                      <td className="px-3 py-1.5 text-zinc-400">
-                        {r.issues.map((i, n) => <p key={n} className="text-red-300">{i.message}</p>)}
+                    <tr key={r.line} className="border-t border-line align-top">
+                      <td className="px-3 py-1.5 tabular-nums text-ink-muted">{r.line}</td>
+                      <td className="px-3 py-1.5"><span className={`tag ${ACTION_STYLES[r.action]}`}>{ACTION_LABELS[r.action]}</span></td>
+                      <td className="px-3 py-1.5 text-ink">{r.label}</td>
+                      <td className="px-3 py-1.5 text-ink-soft">
+                        {r.issues.map((i, n) => <p key={n} className="text-bad">{i.message}</p>)}
                         {r.action !== 'error' && r.changes.map(c => (
                           <p key={c.column}>
-                            <span className="text-zinc-500">{headerOf.get(c.column) ?? humanize(c.column)}:</span>{' '}
-                            {r.action === 'update' && <><span className="line-through text-zinc-500">{show(c.from)}</span> <span aria-hidden="true">→</span><span className="sr-only">becomes</span> </>}
-                            <span className="text-zinc-200">{show(c.to)}</span>
+                            <span className="text-ink-muted">{headerOf.get(c.column) ?? humanize(c.column)}:</span>{' '}
+                            {r.action === 'update' && <><span className="text-ink-muted">{show(c.from)}</span> <span aria-hidden="true">→</span><span className="sr-only">becomes</span> </>}
+                            <span className="text-ink">{show(c.to)}</span>
                           </p>
                         ))}
                         {r.note && <p>{r.note}</p>}
@@ -355,17 +347,18 @@ export function ImportPanel() {
                     </tr>
                   ))}
                   {shownRows.length === 0 && (
-                    <tr className="border-t border-zinc-800"><td colSpan={4} className="px-3 py-3 text-zinc-500">No rows of this kind.</td></tr>
+                    <tr className="border-t border-line"><td colSpan={4} className="px-3 py-3 text-ink-muted">No rows of this kind.</td></tr>
                   )}
                 </tbody>
               </table>
             </div>
             {shownRows.length > MAX_SHOWN && (
-              <p className="text-xs text-zinc-500">Showing the first {MAX_SHOWN} of {shownRows.length} rows. Use the buttons above to narrow the list.</p>
+              <p className="text-xs text-ink-muted">Showing the first {MAX_SHOWN} of {shownRows.length} rows. Use the buttons above to narrow the list.</p>
             )}
           </>
         )}
       </section>
+      </div>
     </div>
   );
 }

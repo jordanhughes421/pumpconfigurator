@@ -6,7 +6,8 @@ import type { CatalogMotor } from '../../stores/catalogStore';
 import { confirmDialog } from '../ConfirmDialog';
 import { useUnits, type UnitFormat } from '../../lib/units';
 import { count } from '../../lib/labels';
-import { Input, Select } from './fields';
+import { useSalesView } from '../../stores/viewModeStore';
+import { Check, Facts, FormPanel, HEAD, Input, ListBar, ROW, ROW_ACTION, ROW_DELETE, Select, TABLE } from './fields';
 
 /** Nameplate power in the selected system first, the other in brackets when known. */
 function motorPower(m: CatalogMotor, u: UnitFormat): string {
@@ -16,8 +17,12 @@ function motorPower(m: CatalogMotor, u: UnitFormat): string {
   return hp ? `${kw} (${hp})` : kw;
 }
 
+/** What the motor is approved or suited for, in words. */
+const listings = (m: CatalogMotor) => [m.isInverterDuty && 'inverter duty', m.ulListed && 'UL', m.fmApproved && 'FM', m.domesticManufactured && 'domestic'];
+
 export function MotorsPanel() {
   const u = useUnits();
+  const simple = useSalesView();
   const { motors, motorsLoading, fetchMotors, createMotor, updateMotor, deleteMotor } = useCatalogStore();
   const [showCreate, setShowCreate] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -36,27 +41,19 @@ export function MotorsPanel() {
     );
   });
 
+  const actions = (m: CatalogMotor) => (
+    <>
+      <button onClick={() => setEditingId(m.id)} className={ROW_ACTION}>Edit</button>
+      <button onClick={async () => { if (await confirmDialog('Delete this motor?')) await deleteMotor(m.id); }} className={ROW_DELETE}>Delete</button>
+    </>
+  );
+
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-zinc-400">{count(filtered.length, 'motor')}</p>
-          <input
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search motors..."
-            className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500 w-full sm:w-64"
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link to="/catalog?tab=import" state={{ importKind: 'motors' }} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:text-white">
-            Import from Excel
-          </Link>
-          <button onClick={() => setShowCreate(true)} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">
-            New motor
-          </button>
-        </div>
-      </div>
+      <ListBar note={count(filtered.length, 'motor')} search={search} onSearch={setSearch} label="Search motors" placeholder="Search motors...">
+        <Link to="/catalog?tab=import" state={{ importKind: 'motors' }} className="btn">Import from Excel</Link>
+        <button onClick={() => setShowCreate(true)} className="btn btn-primary">New motor</button>
+      </ListBar>
 
       {showCreate && (
         <MotorForm
@@ -69,70 +66,54 @@ export function MotorsPanel() {
         <Loading>Loading...</Loading>
       ) : (
         <>
-        <div className="md:hidden space-y-2">
+        <div className="card divide-y divide-line md:hidden">
           {filtered.map(m => (
             editingId === m.id ? (
-              <MotorForm
-                key={m.id}
-                initial={m}
-                onSave={async (data) => { await updateMotor(m.id, data); setEditingId(null); }}
-                onCancel={() => setEditingId(null)}
-              />
+              <div key={m.id} className="p-2 pb-0">
+                <MotorForm
+                  initial={m}
+                  onSave={async (data) => { await updateMotor(m.id, data); setEditingId(null); }}
+                  onCancel={() => setEditingId(null)}
+                />
+              </div>
             ) : (
-              <div key={m.id} className="border border-zinc-800 rounded-lg bg-zinc-900 p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-mono text-sm text-zinc-100 break-all">{m.modelNumber || '-'}</div>
-                    <div className="text-xs text-zinc-500">{m.manufacturer || '-'}</div>
-                  </div>
-                  <div className="shrink-0 text-right text-sm text-zinc-200">
-                    {motorPower(m, u)}
-                    {m.powerHp ? <div className="text-xs text-zinc-500">{Number(m.powerHp)} HP</div> : null}
-                  </div>
+              <div key={m.id} className="px-4 pb-1.5 pt-3 text-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="min-w-0 break-all font-medium text-ink">{m.modelNumber || 'No model number'}</span>
+                  <span className="shrink-0 text-ink">{motorPower(m, u)}</span>
                 </div>
-                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
-                  <span>{m.speedRpm} RPM</span>
-                  {m.voltage && <span>{m.voltage}</span>}
-                  {m.frame && <span><span className="text-zinc-600">Frame</span> {m.frame}</span>}
-                  {m.enclosure && <span>{m.enclosure}</span>}
-                </div>
-                <div className="mt-2.5 flex items-center gap-2">
-                  <div className="flex gap-1 mr-auto">
-                    {m.ulListed && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">UL</span>}
-                    {m.fmApproved && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">FM</span>}
-                    {m.isInverterDuty && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">VFD</span>}
-                    {m.domesticManufactured && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">DOM</span>}
-                  </div>
-                  <button onClick={() => setEditingId(m.id)} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-zinc-300">Edit</button>
-                  <button onClick={async () => { if (await confirmDialog('Delete this motor?')) await deleteMotor(m.id); }} className="px-2.5 py-1.5 text-xs bg-zinc-800 rounded text-red-400">Delete</button>
+                <p className="mt-0.5 text-ink-soft">{[m.manufacturer, `${m.speedRpm} rpm`, m.voltage, m.frame && `frame ${m.frame}`, m.enclosure].filter(Boolean).join(', ')}</p>
+                <div className="flex items-center gap-5">
+                  <span className="mr-auto text-xs text-ink-muted"><Facts items={listings(m)} /></span>
+                  {actions(m)}
                 </div>
               </div>
             )
           ))}
         </div>
-        <div className="hidden md:block overflow-x-auto">
-          <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
+        <div className="card hidden overflow-x-auto md:block">
+          <table className={TABLE}>
             <thead>
-              <tr className="text-left text-xs text-zinc-500 border-b border-zinc-800">
-                <th className="pb-2 pr-4">Manufacturer</th>
-                <th className="pb-2 pr-4">Model</th>
-                <th className="pb-2 pr-4">Power</th>
-                <th className="pb-2 pr-4">Speed</th>
-                <th className="pb-2 pr-4">Voltage</th>
-                <th className="pb-2 pr-4">Frame</th>
-                <th className="pb-2 pr-4">Enclosure</th>
-                <th className="pb-2 pr-4">Efficiency</th>
-                <th className="pb-2 pr-4">Full load</th>
-                <th className="pb-2 pr-4">Flags</th>
-                <th className="pb-2"></th>
+              <tr className={HEAD}>
+                <th>Model</th>
+                <th>Manufacturer</th>
+                <th className="text-right">Power</th>
+                <th className="text-right">Speed</th>
+                <th className="text-right">Voltage</th>
+                <th>Frame</th>
+                <th>Enclosure</th>
+                <th>Efficiency</th>
+                {!simple && <th className="text-right">Full load</th>}
+                <th>Listed for</th>
+                <th><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
               {filtered.map(m => (
                 editingId === m.id ? (
                   <tr key={m.id}>
-                    <td colSpan={11} className="py-2">
-                      <div className="whitespace-normal max-lg:sticky max-lg:left-0 max-lg:w-[calc(100vw-1.5rem)] sm:max-lg:w-[calc(100vw-3rem)]">
+                    <td colSpan={11} className="p-3 pb-0">
+                      <div className="whitespace-normal max-lg:sticky max-lg:left-0 max-lg:w-[calc(100vw-4.5rem)]">
                       <MotorForm
                         initial={m}
                         onSave={async (data) => { await updateMotor(m.id, data); setEditingId(null); }}
@@ -142,35 +123,23 @@ export function MotorsPanel() {
                     </td>
                   </tr>
                 ) : (
-                  <tr key={m.id} className="border-b border-zinc-800/50 hover:bg-zinc-800/30">
-                    <td className="py-2 pr-4 text-zinc-300">{m.manufacturer || '-'}</td>
-                    <td className="py-2 pr-4 font-mono text-zinc-100">{m.modelNumber || '-'}</td>
-                    <td className="py-2 pr-4 text-zinc-300">{motorPower(m, u)}</td>
-                    <td className="py-2 pr-4 text-zinc-400">{m.speedRpm} RPM</td>
-                    <td className="py-2 pr-4 text-zinc-400">{m.voltage}</td>
-                    <td className="py-2 pr-4 text-zinc-400">{m.frame}</td>
-                    <td className="py-2 pr-4 text-zinc-400">{m.enclosure}</td>
-                    <td className="py-2 pr-4 text-zinc-400">{[m.efficiencyClass, m.fullLoadEfficiency != null ? `${Number(m.fullLoadEfficiency)}%` : null].filter(Boolean).join(', ') || '-'}</td>
-                    <td className="py-2 pr-4 text-zinc-400">{m.fullLoadAmps != null ? `${Number(m.fullLoadAmps)} A` : '-'}</td>
-                    <td className="py-2 pr-4">
-                      <div className="flex gap-1">
-                        {m.ulListed && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">UL</span>}
-                        {m.fmApproved && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">FM</span>}
-                        {m.isInverterDuty && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">VFD</span>}
-                        {m.domesticManufactured && <span className="px-1 py-0.5 text-[10px] bg-zinc-800 text-zinc-400 rounded">DOM</span>}
-                      </div>
-                    </td>
-                    <td className="py-2 text-right">
-                      <div className="flex gap-2 justify-end">
-                        <button onClick={() => setEditingId(m.id)} className="px-2 py-1 text-xs text-zinc-400 hover:text-zinc-200 bg-zinc-800 rounded">Edit</button>
-                        <button onClick={async () => { if (await confirmDialog('Delete this motor?')) await deleteMotor(m.id); }} className="px-2 py-1 text-xs text-red-400 hover:text-red-300 bg-zinc-800 rounded">Delete</button>
-                      </div>
-                    </td>
+                  <tr key={m.id} className={ROW}>
+                    <td className="whitespace-nowrap font-medium text-ink">{m.modelNumber || '-'}</td>
+                    <td className="text-ink-soft">{m.manufacturer || '-'}</td>
+                    <td className="whitespace-nowrap text-right text-ink">{motorPower(m, u)}</td>
+                    <td className="whitespace-nowrap text-right text-ink-soft">{m.speedRpm} rpm</td>
+                    <td className="text-right text-ink-soft">{m.voltage}</td>
+                    <td className="text-ink-soft">{m.frame}</td>
+                    <td className="text-ink-soft">{m.enclosure}</td>
+                    <td className="whitespace-nowrap text-ink-soft">{[m.efficiencyClass, m.fullLoadEfficiency != null ? `${Number(m.fullLoadEfficiency)}%` : null].filter(Boolean).join(', ') || '-'}</td>
+                    {!simple && <td className="whitespace-nowrap text-right text-ink-soft">{m.fullLoadAmps != null ? `${Number(m.fullLoadAmps)} A` : '-'}</td>}
+                    <td className="text-ink-soft"><Facts items={listings(m)} /></td>
+                    <td><div className="flex justify-end gap-4">{actions(m)}</div></td>
                   </tr>
                 )
               ))}
             </tbody>
-          </table></div>
+          </table>
         </div>
         </>
       )}
@@ -229,8 +198,7 @@ function MotorForm({ initial, onSave, onCancel }: { initial?: CatalogMotor; onSa
   };
 
   return (
-    <div data-guard className="mb-4 p-4 border border-zinc-700 rounded-lg bg-zinc-900 space-y-3">
-      <h4 className="text-sm font-medium text-zinc-300">{initial ? 'Edit' : 'New'} Motor</h4>
+    <FormPanel title={initial ? 'Edit motor' : 'New motor'}>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Input label="Manufacturer" value={manufacturer} onChange={setManufacturer} autoFocus />
         <Input label="Model number" value={modelNumber} onChange={setModelNumber} />
@@ -248,36 +216,18 @@ function MotorForm({ initial, onSave, onCancel }: { initial?: CatalogMotor; onSa
         <Input label="Service factor" value={serviceFactor} onChange={setServiceFactor} type="number" />
         <Input label="Hazardous class" value={hazardousClass} onChange={setHazardousClass} placeholder="e.g. Class I Div 1" />
       </div>
-      <div className="flex flex-wrap items-center gap-4">
-        <label className="flex items-center gap-2 text-xs text-zinc-400">
-          <input type="checkbox" checked={isInverterDuty} onChange={e => setIsInverterDuty(e.target.checked)} className="rounded bg-zinc-800 border-zinc-700" />
-          Inverter duty (VFD)
-        </label>
-        <label className="flex items-center gap-2 text-xs text-zinc-400">
-          <input type="checkbox" checked={ulListed} onChange={e => setUlListed(e.target.checked)} className="rounded bg-zinc-800 border-zinc-700" />
-          UL Listed
-        </label>
-        <label className="flex items-center gap-2 text-xs text-zinc-400">
-          <input type="checkbox" checked={fmApproved} onChange={e => setFmApproved(e.target.checked)} className="rounded bg-zinc-800 border-zinc-700" />
-          FM Approved
-        </label>
-        <label className="flex items-center gap-2 text-xs text-zinc-400">
-          <input type="checkbox" checked={domesticManufactured} onChange={e => setDomesticManufactured(e.target.checked)} className="rounded bg-zinc-800 border-zinc-700" />
-          Domestic manufactured
-        </label>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+        <Check label="Inverter duty (VFD)" checked={isInverterDuty} onChange={setIsInverterDuty} />
+        <Check label="UL Listed" checked={ulListed} onChange={setUlListed} />
+        <Check label="FM Approved" checked={fmApproved} onChange={setFmApproved} />
+        <Check label="Domestic manufactured" checked={domesticManufactured} onChange={setDomesticManufactured} />
       </div>
       <div className="flex gap-2">
-        <button onClick={handleSubmit} disabled={saving} className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 disabled:opacity-50">
+        <button onClick={handleSubmit} disabled={saving} className="btn btn-primary">
           {saving ? 'Saving...' : 'Save'}
         </button>
-        <button onClick={onCancel} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm rounded hover:bg-zinc-700">Cancel</button>
+        <button onClick={onCancel} className="btn">Cancel</button>
       </div>
-    </div>
+    </FormPanel>
   );
 }
-
-// ============================================================================
-// SHARED FORM PRIMITIVES
-// ============================================================================
-// COMPONENTS PANEL
-// ============================================================================

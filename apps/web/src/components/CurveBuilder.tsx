@@ -3,6 +3,7 @@ import { evaluatePolynomial } from '@magnum-opus/shared';
 import type { CurveDataRow } from '../stores/catalogStore';
 import { useUnits, unitFormat, type Quantity } from '../lib/units';
 import { fitPolynomial, fitStats, parsePoints } from '../lib/polyfit';
+import { Pick } from './catalog/fields';
 import { CurveSetPreview, type PreviewMarker } from './CurveSetPreview';
 
 const CURVE_TYPES = ['HQ', 'EQ', 'PQ', 'NPSHR'] as const;
@@ -25,8 +26,8 @@ const SHAPES: { degree: number; label: string }[] = [
 let nextId = 1;
 const trimNum = (v: number, digits = 2) => String(Number(v.toFixed(digits)));
 
-const inputCls = 'w-full min-w-0 px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 tabular-nums focus:outline-none focus:border-blue-500';
-const smallBtn = 'px-2.5 py-1 text-xs rounded border border-zinc-700 text-zinc-300 hover:border-zinc-500 hover:text-zinc-100';
+const inputCls = 'field min-w-0 py-1 tabular-nums';
+const smallBtn = 'btn btn-sm';
 
 /**
  * Build one performance curve from points. Points are typed, pasted from a
@@ -240,21 +241,15 @@ export function CurveBuilder({ curveSetId, initial, existingTypes, onSave, onCan
     : null;
 
   return (
-    <div className="p-3 sm:p-4 border border-zinc-700 rounded-lg bg-zinc-900/60 space-y-3">
+    <div className="my-3 space-y-4 rounded-lg border border-line-strong bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h5 className="text-sm font-medium text-zinc-100">
+        <h4 className="text-base font-semibold text-ink">
           {initial ? `${name} curve` : 'New curve'}
-        </h5>
+        </h4>
         {!initial && availableTypes.length > 1 && (
-          <div className="flex gap-1" role="group" aria-label="Curve type">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Curve type">
             {availableTypes.map(t => (
-              <button
-                key={t} type="button" aria-pressed={curveType === t}
-                onClick={() => { setCurveType(t); setSource('fit'); }}
-                className={`px-2.5 py-1 text-xs rounded-full border ${curveType === t ? 'border-blue-500/60 bg-blue-500/15 text-blue-200' : 'border-zinc-700 text-zinc-400 hover:border-zinc-500'}`}
-              >
-                {CURVE_NAMES[t]}
-              </button>
+              <Pick key={t} on={curveType === t} onClick={() => { setCurveType(t); setSource('fit'); }}>{CURVE_NAMES[t]}</Pick>
             ))}
           </div>
         )}
@@ -264,7 +259,7 @@ export function CurveBuilder({ curveSetId, initial, existingTypes, onSave, onCan
         {/* Points */}
         <div className="space-y-2 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-zinc-300">Points</span>
+            <h5 className="text-sm font-semibold text-ink">Points</h5>
             <div className="flex flex-wrap gap-1.5">
               <button type="button" onClick={addRow} className={smallBtn}>Add point</button>
               <button type="button" onClick={() => setShowPaste(v => !v)} aria-expanded={showPaste} className={smallBtn}>Paste from spreadsheet</button>
@@ -275,9 +270,9 @@ export function CurveBuilder({ curveSetId, initial, existingTypes, onSave, onCan
           </div>
 
           {showPaste && (
-            <div className="rounded border border-zinc-700/70 bg-zinc-800/40 p-2 space-y-2">
+            <div className="space-y-2 rounded bg-ground p-3">
               <label className="block">
-                <span className="text-xs text-zinc-400 mb-1 block">
+                <span className="field-label">
                   Two columns: flow ({u.label('flow')}), then {name.toLowerCase()} ({yLabel}). Header rows are ignored.
                 </span>
                 <textarea
@@ -286,14 +281,14 @@ export function CurveBuilder({ curveSetId, initial, existingTypes, onSave, onCan
                   rows={5}
                   spellCheck={false}
                   placeholder={'0\t80\n50\t78.5\n100\t74\n150\t66.5'}
-                  className={`${inputCls} font-mono`}
+                  className={`${inputCls} tabular-nums`}
                 />
               </label>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button" disabled={pasted.length === 0}
                   onClick={() => { addPoints(pasted, true); setRange(null); setPasteText(''); setShowPaste(false); }}
-                  className="px-3 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-500 disabled:opacity-40"
+                  className="btn btn-primary btn-sm"
                 >
                   {rows.length > 0 ? 'Replace points' : 'Use these points'}
                 </button>
@@ -302,14 +297,14 @@ export function CurveBuilder({ curveSetId, initial, existingTypes, onSave, onCan
                     Add to points
                   </button>
                 )}
-                <span className="text-xs text-zinc-500">{pasteText.trim() ? `${pasted.length} point${pasted.length === 1 ? '' : 's'} found` : ''}</span>
+                <span className="text-xs text-ink-muted">{pasteText.trim() ? `${pasted.length} point${pasted.length === 1 ? '' : 's'} found` : ''}</span>
               </div>
             </div>
           )}
 
           {rows.length > 0 && (
-            <div ref={tableRef} className="rounded border border-zinc-700/60 overflow-hidden">
-              <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_1.5rem] sm:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_5.25rem_3.25rem_1.5rem] gap-x-1.5 items-center px-2 py-1.5 bg-zinc-800/70 text-[11px] text-zinc-400">
+            <div ref={tableRef} className="overflow-hidden rounded border border-line">
+              <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_1.5rem] sm:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_5.25rem_3.25rem_1.5rem] gap-x-1.5 items-center px-2 py-1.5 bg-ground text-xs text-ink-muted">
                 <span className="sr-only">Use</span><span aria-hidden="true" />
                 <span>Flow ({u.label('flow')})</span>
                 <span>{name} ({yLabel})</span>
@@ -317,17 +312,17 @@ export function CurveBuilder({ curveSetId, initial, existingTypes, onSave, onCan
                 <span className="hidden sm:block text-right">Gap</span>
                 <span />
               </div>
-              <div className="max-h-[19rem] overflow-y-auto divide-y divide-zinc-800">
+              <div className="max-h-[19rem] overflow-y-auto divide-y divide-line">
                 {rows.map((r, i) => {
                   const p = points.find(pt => pt.row.id === r.id);
                   const gap = p ? gapOf(p.q, p.v) : null;
                   const big = gap != null && r.on && Math.abs(gap) > scaleY * 0.02;
                   return (
-                    <div key={r.id} className={`grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_1.5rem] sm:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_5.25rem_3.25rem_1.5rem] gap-x-1.5 gap-y-1 items-center px-2 py-1.5 sm:py-1 ${r.on ? '' : 'opacity-50'}`}>
+                    <div key={r.id} className={`grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_1.5rem] sm:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_5.25rem_3.25rem_1.5rem] gap-x-1.5 gap-y-1 items-center px-2 py-1.5 sm:py-1 ${r.on ? '' : 'bg-tone'}`}>
                       <input
                         type="checkbox" checked={r.on} onChange={e => patch(r.id, { on: e.target.checked })}
                         aria-label={`Use point ${i + 1} in the fit`}
-                        className="rounded border-zinc-600 bg-zinc-800"
+                        className="rounded border-line-strong bg-white"
                       />
                       <input
                         data-cell={`${i}-q`} type="number" inputMode="decimal" step="any" value={r.q}
@@ -346,19 +341,19 @@ export function CurveBuilder({ curveSetId, initial, existingTypes, onSave, onCan
                       <select
                         value={r.w} onChange={e => patch(r.id, { w: e.target.value as Weight })}
                         aria-label={`Point ${i + 1} pull on the curve`}
-                        className="order-5 col-start-2 sm:order-none sm:col-start-auto w-full px-1 py-1 bg-zinc-800 border border-zinc-700 rounded text-xs text-zinc-200 focus:outline-none focus:border-blue-500"
+                        className="field py-1 order-5 col-start-2 sm:order-none sm:col-start-auto"
                       >
                         <option value="normal">Normal</option>
                         <option value="high">Strong</option>
                         <option value="pin">Pinned</option>
                       </select>
-                      <span className={`order-6 sm:order-none text-right text-xs tabular-nums ${big ? 'text-amber-400' : 'text-zinc-500'}`}>
-                        {gap == null ? '' : <><span className="sm:hidden text-zinc-500">gap </span>{fmtSigned(toDisplayGap(gap, yq, u))}</>}
+                      <span className={`order-6 sm:order-none text-right text-xs tabular-nums ${big ? 'text-warn' : 'text-ink-muted'}`}>
+                        {gap == null ? '' : <><span className="sm:hidden text-ink-muted">gap </span>{fmtSigned(toDisplayGap(gap, yq, u))}</>}
                       </span>
                       <button
                         type="button" onClick={() => setRows(rs => rs.filter(x => x.id !== r.id))}
                         aria-label={`Remove point ${i + 1}`}
-                        className="order-4 sm:order-none text-zinc-500 hover:text-red-400 text-base leading-none"
+                        className="order-4 sm:order-none text-ink-muted hover:text-bad text-base leading-none"
                       >
                         {'×'}
                       </button>
@@ -369,7 +364,7 @@ export function CurveBuilder({ curveSetId, initial, existingTypes, onSave, onCan
             </div>
           )}
           {rows.length > 0 && (
-            <p className="text-[11px] leading-relaxed text-zinc-500">
+            <p className="text-xs leading-relaxed text-ink-muted">
               {sampled && source === 'stored' ? 'These points were taken from the saved curve. ' : ''}
               Drag a point on the chart to move it. A pinned point is one the curve must pass through, such as shutoff or the best efficiency point.
               Untick a point to leave it out. Gap is curve minus point.
@@ -381,14 +376,14 @@ export function CurveBuilder({ curveSetId, initial, existingTypes, onSave, onCan
         <div className="space-y-2 min-w-0">
           <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
             <div>
-              <span className="text-xs text-zinc-400 mb-1 block">Fit</span>
-              <div className="flex rounded border border-zinc-700 overflow-hidden" role="group" aria-label="How closely the curve follows the points">
+              <span className="field-label">Fit</span>
+              <div className="flex rounded border border-line-strong overflow-hidden" role="group" aria-label="How closely the curve follows the points">
                 {SHAPES.map(s => (
                   <button
                     key={s.degree} type="button" aria-pressed={degree === s.degree}
                     onClick={() => setDegree(s.degree)}
                     title={`Order ${s.degree} polynomial`}
-                    className={`px-2.5 py-1 text-xs border-r border-zinc-700 last:border-r-0 ${degree === s.degree ? 'bg-blue-500/20 text-blue-200' : 'text-zinc-400 hover:text-zinc-200'}`}
+                    className={`px-2.5 py-1.5 text-sm border-r border-line-strong last:border-r-0 ${degree === s.degree ? 'bg-brand-soft font-medium text-brand' : 'text-ink-soft hover:text-ink'}`}
                   >
                     {s.label}
                   </button>
@@ -396,7 +391,7 @@ export function CurveBuilder({ curveSetId, initial, existingTypes, onSave, onCan
               </div>
             </div>
             <label className="block w-24">
-              <span className="text-xs text-zinc-400 mb-1 block">From ({u.label('flow')})</span>
+              <span className="field-label">From ({u.label('flow')})</span>
               <input
                 type="number" inputMode="decimal" step="any" className={inputCls}
                 value={range ? range.min : span ? trimNum(u.to(span.min, 'flow')) : ''}
@@ -404,7 +399,7 @@ export function CurveBuilder({ curveSetId, initial, existingTypes, onSave, onCan
               />
             </label>
             <label className="block w-24">
-              <span className="text-xs text-zinc-400 mb-1 block">Runout ({u.label('flow')})</span>
+              <span className="field-label">Runout ({u.label('flow')})</span>
               <input
                 type="number" inputMode="decimal" step="any" className={inputCls}
                 value={range ? range.max : span ? trimNum(u.to(span.max, 'flow')) : ''}
@@ -412,7 +407,7 @@ export function CurveBuilder({ curveSetId, initial, existingTypes, onSave, onCan
               />
             </label>
             {rangeDiffers && (
-              <button type="button" onClick={() => setRange(null)} className="pb-1.5 text-xs text-blue-400 hover:text-blue-300">
+              <button type="button" onClick={() => setRange(null)} className="pb-1.5 text-xs text-brand hover:text-brand-dark">
                 Match the points
               </button>
             )}
@@ -421,13 +416,13 @@ export function CurveBuilder({ curveSetId, initial, existingTypes, onSave, onCan
           {previewCurves.length > 0 ? (
             <CurveSetPreview curves={previewCurves} markers={markers} onMarkerDrag={onDrag} />
           ) : (
-            <div className="h-40 flex items-center justify-center border border-dashed border-zinc-700/60 rounded bg-zinc-800/20 px-4 text-center">
-              <span className="text-xs text-zinc-500">{status ?? 'Set a flow range where runout is above the start.'}</span>
+            <div className="h-40 flex items-center justify-center border border-dashed border-line-strong rounded bg-ground px-4 text-center">
+              <span className="text-sm text-ink-soft">{status ?? 'Set a flow range where runout is above the start.'}</span>
             </div>
           )}
 
           {coefficients && facts && (
-            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-2 text-xs">
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-2 text-sm">
               {stats && (
                 <Fact label="Fit quality" value={`R² ${stats.rSquared.toFixed(4)}`} warn={used.length > fitDegree + 1 && stats.rSquared < 0.98} />
               )}
@@ -443,33 +438,33 @@ export function CurveBuilder({ curveSetId, initial, existingTypes, onSave, onCan
             </dl>
           )}
           {fitDegree >= 1 && fitDegree < degree && source === 'fit' && (
-            <p className="text-xs text-zinc-500">With {distinct} points the fit is limited to order {fitDegree}. Add points for a closer fit.</p>
+            <p className="text-xs text-ink-muted">With {distinct} points the fit is limited to order {fitDegree}. Add points for a closer fit.</p>
           )}
-          {warnings.map(w => <p key={w} className="text-xs text-amber-400">{w}</p>)}
+          {warnings.map(w => <p key={w} className="text-sm text-warn">{w}</p>)}
         </div>
       </div>
 
       <div>
-        <button type="button" onClick={() => setShowAdvanced(v => !v)} aria-expanded={showAdvanced} className="text-xs text-zinc-400 hover:text-zinc-200">
+        <button type="button" onClick={() => setShowAdvanced(v => !v)} aria-expanded={showAdvanced} className="text-sm text-ink-soft hover:text-ink">
           {showAdvanced ? '▾' : '▸'} Advanced: coefficients
         </button>
         {showAdvanced && (
           <div className="mt-2 space-y-1.5">
             <label className="block">
-              <span className="text-xs text-zinc-400 mb-1 block">
+              <span className="field-label">
                 Polynomial coefficients, constant term first. Always metric: flow in m³/h, {name.toLowerCase()} in {Y_UNIT[curveType] ?? 'its stored unit'}.
               </span>
               <input
                 value={source === 'typed' ? coeffText : (coefficients ?? []).map(c => String(Number(c.toPrecision(7)))).join(', ')}
                 onChange={e => { setCoeffText(e.target.value); setSource('typed'); }}
                 spellCheck={false}
-                className={`${inputCls} font-mono`}
+                className={`${inputCls} tabular-nums`}
               />
             </label>
             {source === 'typed' && (
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-ink-muted">
                 Using the typed coefficients{typed ? '' : ' (not valid yet)'}.{' '}
-                <button type="button" onClick={() => setSource('fit')} className="text-blue-400 hover:text-blue-300">Fit the points again</button>
+                <button type="button" onClick={() => setSource('fit')} className="link">Fit the points again</button>
               </p>
             )}
           </div>
@@ -477,11 +472,11 @@ export function CurveBuilder({ curveSetId, initial, existingTypes, onSave, onCan
       </div>
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <button onClick={handleSave} disabled={!canSave} className="px-4 py-1.5 bg-blue-600 text-white text-xs font-medium rounded hover:bg-blue-500 disabled:opacity-50">
+        <button onClick={handleSave} disabled={!canSave} className="btn btn-primary">
           {saving ? 'Saving...' : 'Save curve'}
         </button>
-        <button onClick={onCancel} className="px-3 py-1.5 bg-zinc-800 text-zinc-300 text-xs rounded hover:bg-zinc-700">Cancel</button>
-        {!canSave && !saving && <span className="text-xs text-zinc-500">{status ?? 'Set a valid flow range to save.'}</span>}
+        <button onClick={onCancel} className="btn">Cancel</button>
+        {!canSave && !saving && <span className="text-sm text-ink-soft">{status ?? 'Set a valid flow range to save.'}</span>}
       </div>
     </div>
   );
@@ -502,8 +497,8 @@ function fmtSigned(v: number): string {
 function Fact({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] text-zinc-500">{label}</dt>
-      <dd className={`tabular-nums ${warn ? 'text-amber-400' : 'text-zinc-200'}`}>{value}</dd>
+      <dt className="text-xs text-ink-muted">{label}</dt>
+      <dd className={`tabular-nums ${warn ? 'text-warn' : 'text-ink'}`}>{value}</dd>
     </div>
   );
 }

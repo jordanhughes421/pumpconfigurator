@@ -20,40 +20,39 @@ const PAGES: { key: PumpPage; label: string; short: string; path: string; more?:
 
 /**
  * The one way to move between a pump's pages: the configurator and its
- * printable sheets. Above the tabs is the trail back to the job, with a
- * switcher to the job's other pumps. Page actions (print, CSV, toggles) go in
- * as children and sit on the right, with "Add to quote". Hidden when printing.
+ * printable sheets. One line holds the trail back to the job, with a switcher
+ * to the job's other pumps, and the pump's pages. Below it the page's `title`
+ * on the left, and its actions (print, CSV, toggles) as children on the right
+ * with "Add to quote". Hidden when printing.
  */
-export function PumpPageTabs({ projectId, configId, active, children }: {
-  projectId: string; configId: string; active: PumpPage; children?: ReactNode;
+export function PumpPageTabs({ projectId, configId, active, title, children }: {
+  projectId: string; configId: string; active: PumpPage; title?: ReactNode; children?: ReactNode;
 }) {
   const base = `/projects/${projectId}/configure/${configId}`;
   const job = useJob(projectId);
   const page = PAGES.find(p => p.key === active)!;
   return (
     <>
-    <Breadcrumbs
-      className="!mb-3"
-      items={[
-        { label: 'Projects', to: '/' },
-        { label: job?.name ?? 'Project', to: `/projects/${projectId}` },
-        <PumpSwitcher key="pump" job={job} configId={configId} subPath={page.path} />,
-        { label: page.label },
-      ]}
-    />
     {/* The printable sheets carry their own main heading */}
     {active === 'configure' && <h1 className="sr-only">Configure {job?.pumps.find(p => p.id === configId)?.label ?? 'pump'}</h1>}
-    <div className="print:hidden flex flex-wrap items-center gap-x-3 gap-y-2 mb-4">
-      <nav aria-label="Pages for this pump" className="relative inline-flex flex-wrap max-w-full rounded-md border border-zinc-700 bg-zinc-900 p-0.5 text-sm">
-        <SlidePill id="pump-pages" className="rounded bg-zinc-700" />
+    <div className="print:hidden mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-line">
+      <Breadcrumbs
+        className="!mb-0 py-1.5"
+        items={[
+          { label: 'Projects', to: '/' },
+          { label: job?.name ?? 'Project', to: `/projects/${projectId}` },
+          <PumpSwitcher key="pump" job={job} configId={configId} subPath={page.path} />,
+          ...(active === 'configure' ? [] : [{ label: page.label }]),
+        ]}
+      />
+      <nav aria-label="Pages for this pump" className="relative -mb-px flex max-w-full gap-x-4 text-sm sm:gap-x-6">
+        <SlidePill id="pump-pages" className="border-b-[3px] border-marker" />
         {PAGES.filter(p => !p.more || p.key === active).map(p => (
           <Link
             key={p.key}
             to={`${base}${p.path}`}
             aria-current={p.key === active ? 'page' : undefined}
-            className={`relative whitespace-nowrap rounded px-2.5 sm:px-3 py-1.5 font-medium transition-colors ${
-              p.key === active ? 'text-zinc-50' : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800'
-            }`}
+            className={`relative whitespace-nowrap py-2.5 font-medium ${p.key === active ? 'text-ink' : 'text-ink-muted hover:text-ink'}`}
           >
             <span className="sm:hidden">{p.short}</span>
             <span className="max-sm:hidden">{p.label}</span>
@@ -62,13 +61,16 @@ export function PumpPageTabs({ projectId, configId, active, children }: {
         <MoreMenu
           label="More pages for this pump"
           button={<>More <span aria-hidden="true">▾</span></>}
-          buttonClassName="whitespace-nowrap rounded px-2.5 sm:px-3 py-1.5 font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
+          buttonClassName="whitespace-nowrap py-2.5 font-medium text-ink-muted hover:text-ink"
           items={PAGES.filter(p => p.more && p.key !== active).map(p => ({ label: p.label, to: `${base}${p.path}` }))}
         />
       </nav>
+    </div>
+    <div className="print:hidden mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+      {title}
       <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
         {children}
-        {active !== 'test' && <AddToQuote projectId={projectId} configId={configId} />}
+        {active !== 'test' && <AddToQuote projectId={projectId} configId={configId} quiet={active === 'configure'} />}
       </div>
     </div>
     </>

@@ -11,6 +11,7 @@ import { useViewMode } from './stores/viewModeStore';
 import { SlidePill } from './components/SlidePill';
 import { Loading } from './components/Loading';
 import { useEnter } from './lib/motion';
+import { ImpellerMark } from './components/Impeller';
 import { EngineeringTabs, RequestCount } from './components/EngineeringTabs';
 import { useRequestsInReview } from './stores/salesRequestStore';
 import { AppMenu } from './components/AppMenu';
@@ -73,7 +74,7 @@ const ModelSetupPage = lazyPage(() => import('./pages/ModelSetupPage'), 'ModelSe
 const SettingsPage = lazyPage(() => import('./pages/SettingsPage'), 'SettingsPage');
 
 function navClass(active: boolean) {
-  return `relative px-2 py-1 rounded ${active ? 'text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`;
+  return `relative px-3 py-2 sm:flex sm:h-[3.25rem] sm:items-center sm:px-5 sm:py-0 font-semibold ${active ? 'text-white' : 'text-ink hover:text-brand'}`;
 }
 
 export default function App() {
@@ -114,19 +115,20 @@ function Shell() {
   const inReview = useRequestsInReview(showEngineering, path);
 
   return (
-    <div className="min-h-screen bg-zinc-950 print:bg-white">
+    <div className="min-h-screen bg-white">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded focus:bg-blue-600 focus:text-white focus:text-sm"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded focus:bg-brand focus:text-white focus:text-sm"
       >
         Skip to content
       </a>
-      <header className="print:hidden border-b border-zinc-800 bg-zinc-900 px-3 sm:px-6 py-3 flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-4">
-        <Link to="/" className="text-base sm:text-lg font-semibold text-zinc-100 tracking-tight whitespace-nowrap hover:text-white">
-          Magnum Opus
+      <header className="print:hidden border-b-4 border-brand-dark bg-white pr-3 sm:pr-6 flex flex-wrap items-center gap-x-2 sm:gap-x-3">
+        <Link to="/" className="mr-auto flex items-center gap-2 sm:gap-3 whitespace-nowrap text-base font-extrabold text-brand-dark sm:mr-6 sm:text-lg">
+          <span className="flex h-12 w-12 sm:h-[3.25rem] sm:w-[3.25rem] items-center justify-center bg-marker"><ImpellerMark className="h-7 w-7 text-white" /></span>
+          <span className="max-[379px]:sr-only">Magnum Opus</span>
         </Link>
-        <nav aria-label="Main" className="max-sm:order-last max-sm:w-full sm:ml-auto relative flex gap-1 sm:gap-3 text-sm">
-          <SlidePill id="main" className="rounded bg-zinc-800" />
+        <nav aria-label="Main" className="max-sm:order-last max-sm:w-full relative flex text-sm sm:mr-auto max-sm:border-t max-sm:border-line">
+          <SlidePill id="main" className="bg-brand-dark" />
           <Link to="/" aria-current={isProjects || undefined} className={navClass(isProjects)}>Projects</Link>
           <Link to="/quotes" aria-current={isQuotes || undefined} className={navClass(isQuotes)}>Quotes</Link>
           <Link to="/catalog" aria-current={isCatalog || undefined} className={navClass(isCatalog)}>Catalog</Link>
@@ -137,8 +139,8 @@ function Shell() {
           )}
         </nav>
         <span className="max-sm:ml-auto flex"><GlobalSearch /></span>
-        <div role="group" aria-label="Display units" className="relative flex shrink-0 rounded border border-zinc-700 overflow-hidden text-xs">
-          <SlidePill id="units" className="bg-zinc-700" />
+        <div role="group" aria-label="Display units" className="relative flex shrink-0 rounded border border-line-strong overflow-hidden text-xs">
+          <SlidePill id="units" className="bg-brand-dark" />
           {(['metric', 'us'] as const).map(u => (
             <button
               key={u}
@@ -146,7 +148,7 @@ function Shell() {
               aria-pressed={system === u}
               onClick={() => setSystem(u)}
               title={u === 'metric' ? 'Metric: m³/h, m, kW, mm' : 'US customary: gpm, ft, hp, in'}
-              className={`relative px-2 py-1 ${system === u ? 'text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
+              className={`relative px-2.5 py-1.5 font-medium ${system === u ? 'text-white' : 'text-ink-soft hover:text-ink'}`}
             >
               {u === 'metric' ? 'SI' : 'US'}
             </button>

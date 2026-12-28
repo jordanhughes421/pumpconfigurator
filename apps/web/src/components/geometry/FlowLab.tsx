@@ -4,6 +4,7 @@ import {
   type FlowGeometry, type FlowState, type ImpellerDims, type Prediction, type VoluteDims,
 } from '@magnum-opus/shared';
 import { reducedMotion } from '../../lib/motion';
+import { CHART, PALETTE } from '../../lib/palette';
 import { useUnits } from '../../lib/units';
 import { SlidePill } from '../SlidePill';
 import type { FlowFrame, ToFlowWorker } from './flowWorker';
@@ -16,8 +17,8 @@ import type { FlowFrame, ToFlowWorker } from './flowWorker';
 const SLOWER = 120;
 // Slow to fast water, up to the tip speed
 const SPEED_COLORS = ['#1e40af', '#2563eb', '#3b82f6', '#38bdf8', '#67e8f9', '#d9f99d', '#fde047', '#fb923c'];
-const LINE = '#d4d4d8', FAINT = '#52525b', METAL = '#27272a', VANE = '#d4d4d8';
-const U_COLOR = '#a1a1aa', C_COLOR = '#fbbf24', W_COLOR = '#38bdf8';
+const LINE = PALETTE.ink.soft, FAINT = PALETTE.line.strong, METAL = PALETTE.tone.strong, VANE = PALETTE.brand.dark;
+const U_COLOR = PALETTE.ink.muted, C_COLOR = CHART.duty, W_COLOR = CHART.water;
 
 type View = 'casing' | 'impeller';
 
@@ -44,21 +45,21 @@ export function FlowLab({ imp, vol, prediction, geometric, doubleSuction }: {
   const at = pointAt(prediction.curve, flow);
 
   return (
-    <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900" data-testid="flow-lab">
+    <div className="card px-3 py-4" data-testid="flow-lab">
       <div className="flex flex-wrap items-start gap-3 mb-3">
         <div className="mr-auto">
-          <h3 className="text-sm font-medium text-zinc-300">Watch the flow</h3>
-          <p className="text-xs text-zinc-500 mt-0.5">The turning vanes push simulated water through the casing. Particles drift with it, slowed down {SLOWER} times.</p>
+          <h2 className="text-base font-semibold text-ink">Watch the flow</h2>
+          <p className="text-xs text-ink-muted mt-0.5">The turning vanes push simulated water through the casing. Particles drift with it, slowed down {SLOWER} times.</p>
         </div>
-        <div className="relative flex rounded border border-zinc-700 p-0.5 text-xs" role="group" aria-label="Point of view">
-          <SlidePill id="flow-view" className="rounded bg-zinc-700" />
+        <div className="relative flex rounded border border-line-strong p-0.5 text-xs" role="group" aria-label="Point of view">
+          <SlidePill id="flow-view" className="rounded bg-tone-strong" />
           {([['casing', 'Stand outside'], ['impeller', 'Ride the impeller']] as const).map(([v, label]) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
-              className={`relative px-2.5 py-1 rounded ${view === v ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'}`}>{label}</button>
+              className={`relative px-2.5 py-1 rounded ${view === v ? 'text-ink' : 'text-ink-muted hover:text-ink-soft'}`}>{label}</button>
           ))}
         </div>
         <button type="button" onClick={() => setPlaying(p => !p)}
-          className="text-xs px-3 py-1.5 border border-zinc-700 text-zinc-300 rounded hover:bg-zinc-800 w-16">
+          className="btn btn-sm w-16">
           {playing ? 'Pause' : 'Play'}
         </button>
       </div>
@@ -66,7 +67,7 @@ export function FlowLab({ imp, vol, prediction, geometric, doubleSuction }: {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-center">
         <div>
           <FlowCanvas g={g} tipSpeed={s.outlet.u} speedRpm={geometric.speedRpm} flow={(geometric.qBepM3h * pct) / 100 / 3600} view={view} playing={playing} />
-          <div className="mt-2 flex items-center justify-center gap-2 text-xs text-zinc-400">
+          <div className="mt-2 flex items-center justify-center gap-2 text-xs text-ink-muted">
             <span>0</span>
             <span className="h-1.5 w-32 rounded-full" style={{ background: `linear-gradient(90deg, ${SPEED_COLORS.join(',')})` }} aria-hidden="true" />
             <span>{u.fmt(s.outlet.u, 'velocity')} (tip speed)</span>
@@ -75,12 +76,12 @@ export function FlowLab({ imp, vol, prediction, geometric, doubleSuction }: {
 
         <div className="space-y-4 min-w-0">
           <label className="block">
-            <span className="flex items-baseline justify-between gap-2 text-xs text-zinc-400">
+            <span className="flex items-baseline justify-between gap-2 text-xs text-ink-muted">
               <span>Flow</span>
-              <span><span className="font-mono text-sm text-zinc-100">{u.fmt(flow, 'flow')}</span>, {pct}% of best efficiency</span>
+              <span><span className="tabular-nums text-sm text-ink">{u.fmt(flow, 'flow')}</span>, {pct}% of best efficiency</span>
             </span>
             <input type="range" min={20} max={130} step={1} value={pct} onChange={e => setPct(Number(e.target.value))}
-              aria-label="Flow, percent of best efficiency" className="w-full mt-1 accent-blue-500" />
+              aria-label="Flow, percent of best efficiency" className="w-full mt-1 accent-brand" />
           </label>
           {at && <OperatingPoint curve={prediction.curve} q={flow} h={at.h} text={`${u.fmt(at.h, 'head')}, ${at.eta.toFixed(1)}% efficiency`} />}
           <OutletTriangle s={s} />
@@ -88,7 +89,7 @@ export function FlowLab({ imp, vol, prediction, geometric, doubleSuction }: {
           <Match s={s} />
         </div>
       </div>
-      <p className="text-xs text-zinc-500 mt-3">
+      <p className="text-xs text-ink-muted mt-3">
         A quick simulation in the plane of the impeller, not a full CFD study: it shows wakes, slip and recirculation, but simplifies friction
         and leaves out what happens across the passage width. The vanes are drawn from their angles, without the wrap they have along the shaft.
         The numbers are average velocities from the dimensions, without the test correction.
@@ -113,12 +114,12 @@ function OperatingPoint({ curve, q, h, text }: { curve: Prediction['curve']; q: 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-44 shrink-0" aria-hidden="true">
-        <path d={`M4 3V${H - 3}H${W - 4}`} fill="none" stroke="#3f3f46" />
-        <path d={curve.map((p, k) => `${k ? 'L' : 'M'}${x(p.q).toFixed(1)},${y(p.h).toFixed(1)}`).join('')} fill="none" stroke="#3b82f6" strokeWidth="2" />
+        <path d={`M4 3V${H - 3}H${W - 4}`} fill="none" stroke={CHART.axis} />
+        <path d={curve.map((p, k) => `${k ? 'L' : 'M'}${x(p.q).toFixed(1)},${y(p.h).toFixed(1)}`).join('')} fill="none" stroke={CHART.head} strokeWidth="2" />
         <path d={`M${x(q)},${H - 3}V${y(h)}`} stroke={FAINT} strokeDasharray="2 2" />
         <circle cx={x(q)} cy={y(h)} r="4" fill={C_COLOR} />
       </svg>
-      <span className="text-sm font-mono text-zinc-200">{text}</span>
+      <span className="text-sm tabular-nums text-ink-soft">{text}</span>
     </div>
   );
 }
@@ -156,14 +157,14 @@ function Triangle({ uLen, cu, cm, ghost, label, children }: {
   const pt = (x: number, y: number): [number, number] => [8 + (x - left) * k, h + 8 - y * k];
   return (
     <div>
-      <div className="text-xs text-zinc-400 mb-1">{label}</div>
+      <div className="text-xs text-ink-muted mb-1">{label}</div>
       <svg viewBox={`0 0 ${TRI_W} ${h + 16}`} className="w-full max-w-sm" aria-hidden="true">
         {ghost && <Arrow from={pt(uLen, 0)} to={pt(...ghost)} color={W_COLOR} dashed />}
         <Arrow from={pt(0, 0)} to={pt(uLen, 0)} color={U_COLOR} />
         <Arrow from={pt(uLen, 0)} to={pt(cu, cm)} color={W_COLOR} />
         <Arrow from={pt(0, 0)} to={pt(cu, cm)} color={C_COLOR} />
       </svg>
-      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-zinc-300">{children}</div>
+      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-ink-soft">{children}</div>
     </div>
   );
 }
@@ -176,7 +177,7 @@ function OutletTriangle({ s }: { s: FlowState }) {
       <Key color={U_COLOR}>vane tip {u.fmt(o.u, 'velocity')}</Key>
       <Key color={C_COLOR}>water {u.fmt(o.c, 'velocity')}</Key>
       <Key color={W_COLOR}>seen from the vane {u.fmt(o.w, 'velocity')}</Key>
-      <span className="text-zinc-500">Dashed: without slip</span>
+      <span className="text-ink-muted">Dashed: without slip</span>
     </Triangle>
   );
 }
@@ -191,11 +192,11 @@ function InletTriangle({ inlet }: { inlet: NonNullable<FlowState['inlet']> }) {
       <Key color={C_COLOR}>water {u.fmt(inlet.cm, 'velocity')}</Key>
       <Key color={W_COLOR}>arrives at {inlet.flowAngle.toFixed(1)}°</Key>
       {inlet.vaneAngle != null && inlet.incidence != null && (
-        <span className="text-zinc-500">
+        <span className="text-ink-muted">
           Dashed: the vane, {inlet.vaneAngle.toFixed(1)}° ({Math.abs(inlet.incidence).toFixed(1)}° {inlet.incidence >= 0 ? 'steeper' : 'flatter'} than the water)
         </span>
       )}
-      {inlet.flowAngle > 45 && <span className="text-amber-400">The eye is very small for this flow. Check its diameter.</span>}
+      {inlet.flowAngle > 45 && <span className="text-warn">The eye is very small for this flow. Check its diameter.</span>}
     </Triangle>
   );
 }
@@ -211,15 +212,15 @@ function Match({ s }: { s: FlowState }) {
   const max = Math.max(s.c3, s.cThroat, 0.01) * 1.05;
   return (
     <div className="text-xs">
-      <div className="text-zinc-400 mb-1">At the casing throat</div>
-      {([['The impeller delivers', s.cThroat, C_COLOR], ['The throat carries', s.c3, '#4ade80']] as const).map(([name, v, color]) => (
+      <div className="text-ink-muted mb-1">At the casing throat</div>
+      {([['The impeller delivers', s.cThroat, C_COLOR], ['The throat carries', s.c3, PALETTE.ok.DEFAULT]] as const).map(([name, v, color]) => (
         <div key={name} className="grid grid-cols-[8.5rem_minmax(0,1fr)_4.5rem] items-center gap-2 py-0.5">
-          <span className="text-zinc-300">{name}</span>
-          <span className="h-1.5 rounded-full bg-zinc-800 overflow-hidden"><span className="block h-full w-full rounded-full origin-left" style={{ background: color, transform: `scaleX(${Math.max(v, 0) / max})` }} /></span>
-          <span className="font-mono text-zinc-200 text-right">{u.fmt(v, 'velocity')}</span>
+          <span className="text-ink-soft">{name}</span>
+          <span className="h-1.5 rounded-full bg-tone overflow-hidden"><span className="block h-full w-full rounded-full origin-left" style={{ background: color, transform: `scaleX(${Math.max(v, 0) / max})` }} /></span>
+          <span className="tabular-nums text-ink-soft text-right">{u.fmt(v, 'velocity')}</span>
         </div>
       ))}
-      <p className="text-zinc-300 mt-1">{verdict}</p>
+      <p className="text-ink-soft mt-1">{verdict}</p>
     </div>
   );
 }
@@ -316,7 +317,7 @@ function FlowCanvas({ g, tipSpeed, speedRpm, flow, view, playing }: {
     return () => { cancelAnimationFrame(frame); seen.disconnect(); resized.disconnect(); };
   }, [playing]);
 
-  if (failed) return <p className="py-10 text-center text-sm text-zinc-400">This browser cannot run the flow simulation. The numbers are still right.</p>;
+  if (failed) return <p className="py-10 text-center text-sm text-ink-muted">This browser cannot run the flow simulation. The numbers are still right.</p>;
   const box = extent(g);
   return (
     <canvas ref={canvas} role="img" aria-label="Moving picture of simulated water running through the impeller and round the casing to the discharge"
@@ -331,7 +332,7 @@ function extent(g: FlowGeometry) {
 }
 
 /** Red, green and blue along the speed scale, in 256 steps. */
-const PALETTE = (() => {
+const SPEED_RGB = (() => {
   const stops = SPEED_COLORS.map(c => [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)));
   return Array.from({ length: 256 }, (_, n) => {
     const at = (n / 255) * (stops.length - 1), k = Math.min(stops.length - 2, Math.floor(at));
@@ -364,7 +365,7 @@ function drawSpeeds(f: FlowFrame, { g, view, tipSpeed, omega }: Scene): HTMLCanv
     }
     const x = f.x0 + (i + 0.5) * f.h, y = f.y0 + (j + 0.5) * f.h, turning = view === 'impeller' ? omega : 0;
     const speed = Math.hypot(vx + turning * y, vy - turning * x);
-    const color = PALETTE[Math.min(255, Math.floor((speed / tipSpeed) * 255))], o = 4 * (j * f.nx + i);
+    const color = SPEED_RGB[Math.min(255, Math.floor((speed / tipSpeed) * 255))], o = 4 * (j * f.nx + i);
     px[o] = color[0]; px[o + 1] = color[1]; px[o + 2] = color[2];
     // Riding along, the water between the vanes is what to look at
     const outside = view === 'impeller' ? Math.min(1, Math.max(0, (Math.hypot(x, y) - r2) / (4 * f.h))) : 0;
@@ -418,7 +419,7 @@ function paint(canvas: HTMLCanvasElement, scene: Scene, frame: FlowFrame | null)
   casing();
   ctx.lineTo(g.r3, g.nozzle);
   ctx.closePath();
-  ctx.fillStyle = '#101013';
+  ctx.fillStyle = PALETTE.tone.DEFAULT;
   ctx.fill();
 
   if (frame) {
@@ -462,7 +463,7 @@ function paint(canvas: HTMLCanvasElement, scene: Scene, frame: FlowFrame | null)
   ctx.stroke();
   // A keyway, so the turning shows at the center too
   ring(g.r1 * 0.4);
-  ctx.fillStyle = '#18181b';
+  ctx.fillStyle = '#ffffff';
   ctx.fill();
   ctx.stroke();
   ctx.rotate(angle);

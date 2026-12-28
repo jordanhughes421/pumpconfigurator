@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { confirmDialog } from './ConfirmDialog';
+import { ROW_ACTION, ROW_DELETE } from './catalog/fields';
 
 // Model setup: constructions, the named sets of materials ("Bronze fitted",
 // "All 316SS") that a configured pump can take in one step.
@@ -24,10 +25,8 @@ interface Construction {
   materials: Array<{ model_part_id: string; material_id: string; display_name: string; material_code: string }>;
 }
 
-const field = 'bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-200 w-full';
-const label = 'flex flex-col gap-0.5 text-[11px] text-zinc-500 min-w-0';
-const smallButton = 'px-2 py-1 text-xs bg-zinc-800 rounded text-zinc-300 hover:text-white disabled:opacity-40';
-const primaryButton = 'px-3 py-1.5 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40';
+const field = 'field';
+const label = 'min-w-0 text-xs font-medium text-ink-soft [&>*]:mt-1 [&>*]:font-normal';
 
 export function ConstructionsSection({ modelId, onGoToParts }: { modelId: string; onGoToParts: () => void }) {
   const base = `/api/pumps/models/${modelId}/constructions`;
@@ -67,47 +66,49 @@ export function ConstructionsSection({ modelId, onGoToParts }: { modelId: string
     }
   }, [reload]);
 
-  if (!list || !parts) return <p className="text-sm text-zinc-500">{error ? `Could not load: ${error}` : 'Loading constructions...'}</p>;
+  if (!list || !parts) return <p className="text-sm text-ink-muted">{error ? `Could not load: ${error}` : 'Loading constructions...'}</p>;
 
   if (!built) {
     return (
-      <div className="border border-zinc-800 rounded bg-zinc-900 p-4 text-sm text-zinc-400">
-        Constructions pick a material for each part of this model, so the parts list comes first.{' '}
-        <button onClick={onGoToParts} className="text-blue-400 hover:text-blue-300 underline">Build the parts list</button>
+      <div className="card max-w-2xl p-5 text-sm text-ink-soft sm:p-6">
+        <h2 className="mb-1 text-lg font-semibold text-ink">The parts list comes first</h2>
+        <p className="mb-5">Constructions pick a material for each part of this model.</p>
+        <button onClick={onGoToParts} className="btn btn-primary">Build the parts list</button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <p className="text-xs text-zinc-500">
-        A construction is a named set of materials, such as "Bronze fitted" or "All 316SS". On a configured pump it fills in
-        every part it covers in one step. Each part offers only the materials allowed for it on this model.
-        A construction can carry a price adder under <Link to="/catalog?tab=prices" className="text-blue-400 hover:text-blue-300 underline">Catalog, Prices</Link>.
+    <div>
+      <h2 className="text-lg font-semibold text-ink">Named sets of materials</h2>
+      <p className="mb-5 mt-0.5 max-w-3xl text-sm text-ink-soft">
+        Such as "Bronze fitted" or "All 316SS". Picking one on a pump fills in every part it covers in one step.
+        A construction can carry a price adder under <Link to="/catalog?tab=prices" className="link">Catalog, Prices</Link>.
       </p>
-      {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
+      {error && <p className="mb-4 text-sm text-bad" role="alert">{error}</p>}
 
-      <ul className="space-y-2">
+      {list.length === 0 && <p className="mb-5 text-sm text-ink-soft">No constructions yet. Give the first one a code and a name, then choose its materials.</p>}
+      <ul className={list.length > 0 ? 'card mb-6 divide-y divide-line' : ''}>
         {list.map(c => (
-          <li key={c.id} className="border border-zinc-800 rounded bg-zinc-900">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
-              <span className="font-mono text-sm text-zinc-100">{c.code}</span>
-              <span className="text-sm text-zinc-200">{c.name}</span>
-              {c.is_default && <span className="text-[11px] px-1.5 py-0.5 rounded bg-blue-950 text-blue-300">Default</span>}
-              <span className="text-xs text-zinc-500">
+          <li key={c.id}>
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3 text-sm">
+              <span className="font-medium text-ink sm:w-16">{c.code}</span>
+              <span className="text-ink">{c.name}</span>
+              {c.is_default && <span className="tag tag-brand">Default</span>}
+              <span className="text-ink-soft">
                 {c.materials.length} of {parts.length} parts set
                 {c.configurations > 0 && `, used by ${c.configurations} configured pump${c.configurations === 1 ? '' : 's'}`}
               </span>
-              <span className="ml-auto flex flex-wrap gap-2">
+              <span className="flex flex-wrap gap-5 sm:ml-auto">
                 {!c.is_default && (
-                  <button className={smallButton} disabled={busy} onClick={() => run(() => apiPut(`${base}/${c.id}`, { is_default: true }))}>
+                  <button className={ROW_ACTION} disabled={busy} onClick={() => run(() => apiPut(`${base}/${c.id}`, { is_default: true }))}>
                     Make default
                   </button>
                 )}
-                <button className={smallButton} aria-expanded={openId === c.id} onClick={() => setOpenId(openId === c.id ? null : c.id)}>
+                <button className={ROW_ACTION} aria-expanded={openId === c.id} onClick={() => setOpenId(openId === c.id ? null : c.id)}>
                   {openId === c.id ? 'Close' : 'Edit'}
                 </button>
-                <button className={smallButton} disabled={busy}
+                <button className={ROW_DELETE} disabled={busy}
                   onClick={async () => {
                     const used = c.configurations > 0 ? ' Pumps already configured with it keep their materials.' : '';
                     if (await confirmDialog(`Remove construction ${c.code} (${c.name}) from this model?${used}`, 'Remove')) {
@@ -124,7 +125,6 @@ export function ConstructionsSection({ modelId, onGoToParts }: { modelId: string
             )}
           </li>
         ))}
-        {list.length === 0 && <li className="text-xs text-zinc-500">No constructions yet.</li>}
       </ul>
 
       <AddConstruction busy={busy} create={body => run(() => apiPost(base, body))} />
@@ -137,7 +137,7 @@ function AddConstruction({ busy, create }: { busy: boolean; create: (body: objec
   const [name, setName] = useState('');
   return (
     <form
-      className="grid gap-3 items-end grid-cols-2 sm:grid-cols-[8rem_1fr_auto] border border-dashed border-zinc-700 rounded p-3"
+      className="grid max-w-2xl grid-cols-1 items-end gap-3 sm:grid-cols-[8rem_1fr_auto]"
       onSubmit={async e => {
         e.preventDefault();
         if (await create({ code, name })) { setCode(''); setName(''); }
@@ -145,13 +145,13 @@ function AddConstruction({ busy, create }: { busy: boolean; create: (body: objec
     >
       <label className={label}>
         Code
-        <input value={code} onChange={e => setCode(e.target.value)} maxLength={20} required placeholder="e.g. BF" className={`${field} font-mono`} />
+        <input value={code} onChange={e => setCode(e.target.value)} maxLength={20} required placeholder="e.g. BF" className={`${field} tabular-nums`} />
       </label>
       <label className={label}>
         Name
         <input value={name} onChange={e => setName(e.target.value)} maxLength={100} required placeholder="e.g. Bronze fitted" className={field} />
       </label>
-      <button type="submit" disabled={busy || !code.trim() || !name.trim()} className={`${primaryButton} col-span-2 sm:col-span-1`}>
+      <button type="submit" disabled={busy || !code.trim() || !name.trim()} className="btn btn-primary">
         Add construction
       </button>
     </form>
@@ -173,7 +173,7 @@ function Editor({ construction, parts, busy, save }: {
 
   return (
     <form
-      className="border-t border-zinc-800 p-3 space-y-3"
+      className="space-y-5 border-t border-line bg-ground p-4 sm:p-5"
       onSubmit={e => {
         e.preventDefault();
         save({
@@ -185,7 +185,7 @@ function Editor({ construction, parts, busy, save }: {
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-[8rem_1fr]">
         <label className={label}>
           Code
-          <input value={code} onChange={e => setCode(e.target.value)} maxLength={20} required className={`${field} font-mono`} />
+          <input value={code} onChange={e => setCode(e.target.value)} maxLength={20} required className={`${field} tabular-nums`} />
         </label>
         <label className={label}>
           Name
@@ -196,14 +196,14 @@ function Editor({ construction, parts, busy, save }: {
           <input value={description} onChange={e => setDescription(e.target.value)} maxLength={2000} className={field} />
         </label>
       </div>
-      <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
         {parts.map(p => (
           <label key={p.id} className={label}>
             {p.display_name}
             <select value={chosen[p.id] ?? ''} onChange={e => setChosen(prev => ({ ...prev, [p.id]: e.target.value }))} className={field}>
               <option value="">Leave as is</option>
               {p.materials.map(m => (
-                <option key={m.material_id} value={m.material_id}>{m.material_code} · {m.common_name}</option>
+                <option key={m.material_id} value={m.material_id}>{m.material_code}, {m.common_name}</option>
               ))}
               {chosen[p.id] && !p.materials.some(m => m.material_id === chosen[p.id]) && (
                 <option value={chosen[p.id]}>No longer allowed on this part</option>
@@ -212,7 +212,7 @@ function Editor({ construction, parts, busy, save }: {
           </label>
         ))}
       </div>
-      <button type="submit" disabled={busy || !code.trim() || !name.trim()} className={primaryButton}>Save construction</button>
+      <button type="submit" disabled={busy || !code.trim() || !name.trim()} className="btn btn-primary">Save construction</button>
     </form>
   );
 }

@@ -10,6 +10,7 @@ import { MaterialsTab } from '../components/MaterialsTab';
 import { MotorTab } from '../components/MotorTab';
 import { BaseplateTab } from '../components/BaseplateTab';
 import { ComplianceTab, SEAL_TYPE_LABELS } from '../components/ComplianceTab';
+import { SlidePill } from '../components/SlidePill';
 import { SpecialRequests } from '../components/SpecialRequests';
 import { useSalesView } from '../stores/viewModeStore';
 import { burst, reducedMotion, useEnter, usePop } from '../lib/motion';
@@ -72,7 +73,7 @@ export function ConfiguratorPage() {
   if (!config || config.id !== configId || !activeProject) {
     const failed = !loading && ((!config || config.id !== configId) ? configError : projectError);
     return failed
-      ? <p role="alert" className="text-amber-300 text-sm">This pump could not be loaded: {failed}</p>
+      ? <p role="alert" className="text-warn text-sm">This pump could not be loaded: {failed}</p>
       : <Loading>Loading configuration...</Loading>;
   }
 
@@ -116,68 +117,71 @@ export function ConfiguratorPage() {
 
   return (
     <div>
-      <PumpPageTabs projectId={projectId!} configId={configId!} active="configure" />
-
-      {/* Which pump this is: tag and service first, then the model and its duty */}
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-1">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-3 text-lg font-semibold text-zinc-100">
-            <EditableField
-              value={config.tagNumber || ''}
-              placeholder="Add a tag"
-              onSave={v => updateConfiguration(configId!, { tag_number: v })}
-            />
-            <EditableField
-              value={config.service || ''}
-              placeholder="Add a service"
-              muted
-              onSave={v => updateConfiguration(configId!, { service: v })}
-            />
-            {saving && <span className="text-xs font-normal text-zinc-500">saving...</span>}
+      <PumpPageTabs
+        projectId={projectId!}
+        configId={configId!}
+        active="configure"
+        title={
+          // Which pump this is: tag and service first, then its duty and the model that meets it
+          <div className="min-w-0 max-sm:basis-full">
+            <div className="flex flex-wrap items-baseline gap-x-3 text-xl font-bold text-ink sm:text-2xl">
+              <EditableField
+                value={config.tagNumber || ''}
+                placeholder="Add a tag"
+                onSave={v => updateConfiguration(configId!, { tag_number: v })}
+              />
+              <EditableField
+                value={config.service || ''}
+                placeholder="Add a service"
+                muted
+                onSave={v => updateConfiguration(configId!, { service: v })}
+              />
+              {saving && <span className="text-xs font-normal text-ink-muted">saving...</span>}
+            </div>
+            <p className="mt-1 flex flex-wrap gap-x-4 text-sm text-ink-muted break-words">
+              <span className="font-medium text-ink">{u.fmt(Number(config.dutyFlowM3h), 'flow')} at {u.fmt(Number(config.dutyHeadM), 'head')}</span>
+              <span className="min-w-0">{modelCode}, size {ps.sizeDesignation}, type {hiType}</span>
+            </p>
           </div>
-          <p className="mt-0.5 text-sm text-zinc-400 break-words">
-            {modelCode} {'\u00B7'} {ps.sizeDesignation} {'\u00B7'} {hiType} {'\u00B7'}{' '}
-            <span className="text-zinc-200">{u.fmt(Number(config.dutyFlowM3h), 'flow')} at {u.fmt(Number(config.dutyHeadM), 'head')}</span>
-          </p>
-        </div>
+        }
+      >
         <ValidationChip
           validation={validation}
           validating={validating}
           error={validationError}
           onClick={() => setActiveTab('Compliance')}
         />
-      </div>
+      </PumpPageTabs>
 
       {/* The project's certifications: in the Simple view only when there are any, or on the last step */}
       {(!simple || certs.length > 0 || activeTab === 'Compliance') && <CertificationBar projectId={projectId!} activeCerts={certs} />}
 
       {/* Steps: name, state and what was chosen. All five fit a phone. */}
-      <div role="navigation" aria-label="Configuration steps" className="relative mt-3 grid grid-cols-5 border-b border-zinc-800">
+      <div role="navigation" aria-label="Configuration steps" className="relative mt-2 grid grid-cols-5 divide-x divide-line-strong border border-line-strong">
+        <SlidePill id="config-steps" className="bg-brand-dark" />
         {TABS.map((tab, i) => (
           <button
             key={tab}
             aria-current={activeTab === tab ? 'step' : undefined}
             onClick={() => setActiveTab(tab)}
             title={steps[tab].done ? `${tab}: done` : `${tab}: ${steps[tab].hint}`}
-            className={`min-w-0 flex flex-col items-center gap-1 px-0.5 py-2 text-[11px] font-medium sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-x-2 sm:gap-y-0 sm:px-3 sm:text-left sm:text-sm ${
-              activeTab === tab ? 'text-blue-400' : 'text-zinc-400 hover:text-zinc-200'
+            className={`relative min-w-0 px-1 py-2 text-xs max-sm:flex max-sm:flex-col-reverse max-sm:items-center max-sm:gap-1 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-2 sm:px-3 sm:py-2.5 sm:text-left active:!scale-100 focus-visible:-outline-offset-2 ${
+              activeTab === tab ? 'text-white' : 'text-ink-soft hover:bg-ground hover:text-ink'
             }`}
           >
-            <StepDot done={steps[tab].done} number={i + 1} />
-            <span className="max-w-full truncate">
+            <span className="max-w-full whitespace-nowrap max-sm:text-[0.75rem] max-sm:tracking-tight">
               {tab}
               <span className="sr-only">{steps[tab].done ? ' (done)' : ' (to do)'}</span>
             </span>
-            <span className="col-start-2 max-sm:hidden truncate text-xs font-normal text-zinc-500">{chosen[tab] ?? 'Not chosen'}</span>
+            <StepDot done={steps[tab].done} number={i + 1} />
+            <span className={`max-sm:hidden sm:col-span-2 truncate text-base font-semibold ${activeTab === tab ? '' : chosen[tab] ? 'text-ink' : 'font-normal text-ink-muted'}`}>{chosen[tab] ?? 'Not chosen'}</span>
           </button>
         ))}
         <AllDone key={configId} known={!!validation} done={remaining.length === 0} />
-        {/* One marker that slides to the open step */}
-        <span aria-hidden="true" className="absolute -bottom-px left-0 h-0.5 w-1/5 bg-blue-500 transition-transform duration-200 ease-out" style={{ transform: `translateX(${tabIndex * 100}%)` }} />
       </div>
 
       {/* Tab content: slides in from the side it is on */}
-      <div ref={content} className="mt-4">
+      <div ref={content} className="mt-6">
         {activeTab === 'Hydraulic' && <HydraulicTab config={config} />}
         {activeTab === 'Materials' && <MaterialsTab config={config} certs={certs} />}
         {activeTab === 'Motor' && <MotorTab config={config} certs={certs} />}
@@ -185,22 +189,22 @@ export function ConfiguratorPage() {
         {activeTab === 'Compliance' && <ComplianceTab config={config} onFix={area => setActiveTab(area === 'hydraulic' ? 'Hydraulic' : area === 'motor' ? 'Motor' : 'Materials')} />}
       </div>
 
-      {configError && <p role="alert" className="mt-4 text-sm text-amber-300">Not saved: {configError}</p>}
+      {configError && <p role="alert" className="mt-4 text-sm text-warn">Not saved: {configError}</p>}
 
       <SpecialRequests configId={configId!} quiet={simple && activeTab !== 'Compliance'} />
 
       {/* Step footer: what this step still needs, and where to go next */}
-      <div className="mt-6 pt-4 border-t border-zinc-800 flex flex-wrap items-center gap-3">
+      <div className="mt-8 pt-4 border-t border-line flex flex-wrap items-center gap-3">
         {prevTab && (
           <button
             type="button"
             onClick={() => { setActiveTab(prevTab); window.scrollTo({ top: 0 }); }}
-            className="px-3 py-2 text-sm rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+            className="btn"
           >
-            {'\u2190'} {prevTab}
+            Back: {prevTab}
           </button>
         )}
-        <p className="text-xs text-zinc-500 min-w-0 flex-1">
+        <p className="min-w-0 flex-1 text-sm text-ink-muted max-sm:order-first max-sm:basis-full">
           {activeTab === 'Compliance'
             ? remaining.length === 0
               ? 'Every step is complete.'
@@ -213,25 +217,25 @@ export function ConfiguratorPage() {
           <button
             type="button"
             onClick={() => { setActiveTab(nextTab); window.scrollTo({ top: 0 }); }}
-            className="ml-auto px-3 py-2 text-sm rounded bg-blue-600 text-white hover:bg-blue-500"
+            className="btn btn-primary ml-auto"
           >
-            Next: {nextTab} {'\u2192'}
+            Next: {nextTab}
           </button>
         )}
         {!nextTab && (
           <div className="ml-auto flex flex-wrap gap-2">
             <Link
               to={`/projects/${projectId}`}
-              className="px-3 py-2 text-sm rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+              className="btn"
               title="Quotes for this project are on the project page"
             >
               Project and quotes
             </Link>
             <Link
               to={`/projects/${projectId}/configure/${configId}/datasheet`}
-              className="px-3 py-2 text-sm rounded bg-blue-600 text-white hover:bg-blue-500"
+              className="btn btn-primary"
             >
-              Next: Data sheet {'\u2192'}
+              Next: Data sheet
             </Link>
           </div>
         )}
@@ -266,11 +270,11 @@ function StepDot({ done, number }: { done: boolean; number: number }) {
     <span
       ref={ref}
       aria-hidden="true"
-      className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] leading-none transition-colors ${
-        done ? 'bg-green-700 text-green-100' : 'border border-zinc-600 text-zinc-400'
-      }`}
+      className="inline-flex h-[1.125rem] items-center justify-center text-xs leading-none"
     >
-      {done ? '\u2713' : number}
+      {done
+        ? <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8.5l3.4 3.4L13 4.8" /></svg>
+        : number}
     </span>
   );
 }
@@ -279,18 +283,18 @@ function StepDot({ done, number }: { done: boolean; number: number }) {
 function ValidationChip({ validation, validating, error, onClick }: {
   validation: ValidationResult | null; validating: boolean; error: string | null; onClick: () => void;
 }) {
-  let tone = 'bg-zinc-800 text-zinc-400 border-zinc-700';
+  let tone = 'text-ink-soft';
   let text = 'Checking\u2026';
   if (validation) {
     const result = checkSummary(validation.summary);
     text = result.text;
     tone = {
-      bad: 'bg-red-900/50 text-red-300 border-red-700',
-      warn: 'bg-amber-900/50 text-amber-300 border-amber-700',
-      good: 'bg-green-900/50 text-green-300 border-green-700',
+      bad: 'tag-bad',
+      warn: 'tag-warn',
+      good: 'tag-ok',
     }[result.tone];
   } else if (error && !validating) {
-    tone = 'bg-zinc-800 text-amber-300 border-zinc-700';
+    tone = 'tag-warn';
     text = 'Validation unavailable';
   }
   const chip = usePop<HTMLButtonElement>(text);
@@ -301,11 +305,10 @@ function ValidationChip({ validation, validating, error, onClick }: {
       onClick={onClick}
       title="Open the Compliance tab"
       aria-live="polite"
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border transition-opacity ${tone} ${validating && validation ? 'opacity-60' : ''}`}
+      className={`inline-flex min-h-[2.375rem] items-center gap-2 text-sm font-semibold transition-opacity hover:underline underline-offset-2 ${tone} ${validating && validation ? 'opacity-60' : ''}`}
     >
-      <span className="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true" />
       {text}
-      {validating && validation && <span className="font-normal">{'\u00B7'} checking</span>}
+      {validating && validation && <span className="font-normal">(checking)</span>}
     </button>
   );
 }
@@ -319,9 +322,9 @@ function EditableField({ value, placeholder, muted = false, onSave }: { value: s
       <button
         onClick={() => { setText(value); setEditing(true); }}
         title="Click to change"
-        className={`text-left hover:underline decoration-dotted decoration-zinc-500 underline-offset-4 ${muted ? 'font-normal text-zinc-400' : ''}`}
+        className={`text-left hover:underline decoration-dotted decoration-line-strong underline-offset-4 ${muted ? 'font-normal text-ink-muted' : ''}`}
       >
-        {value || <span className="text-sm font-normal text-zinc-500">{placeholder}</span>}
+        {value || <span className="text-sm font-normal text-ink-muted">{placeholder}</span>}
       </button>
     );
   }
@@ -333,7 +336,7 @@ function EditableField({ value, placeholder, muted = false, onSave }: { value: s
       onBlur={() => { onSave(text); setEditing(false); }}
       onKeyDown={e => { if (e.key === 'Enter') { onSave(text); setEditing(false); } }}
       placeholder={placeholder}
-      className="px-2 py-0.5 bg-zinc-800 border border-zinc-600 rounded text-sm font-mono text-zinc-100 focus:outline-none focus:border-blue-500"
+      className="field !w-auto"
       autoFocus
     />
   );

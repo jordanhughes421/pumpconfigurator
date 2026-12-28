@@ -3,6 +3,9 @@
 import { useEffect, useCallback, useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { useUnits, type Quantity, type UnitFormat } from '../../lib/units';
+import { CHART } from '../../lib/palette';
+import { gridLines, styleAxis } from '../../lib/chartStyle';
+import { Fold } from '../Fold';
 import { UnitInput } from '../UnitInput';
 import { confirmDialog } from '../ConfirmDialog';
 import { useGeometryStore, type GeometryTestResult, type TestDataPoint } from '../../stores/geometryStore';
@@ -22,14 +25,10 @@ export function ModificationHistory({ targetType, targetId, onSaved, onDeleted }
   const { modifications, deleteModification } = useGeometryStore();
   const [showModForm, setShowModForm] = useState(false);
   return (
-    <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h3 className="text-sm font-medium text-zinc-300">Modification History ({modifications.length})</h3>
-        <button onClick={() => setShowModForm(!showModForm)}
-          className="text-xs px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500">
-          {showModForm ? 'Cancel' : '+ Add Modification'}
-        </button>
-      </div>
+    <Fold title={`Modification History (${modifications.length})`} note={modifications.length > 0 ? `Latest: ${modifications[modifications.length - 1].modificationCode}` : 'None recorded'}>
+      <button onClick={() => setShowModForm(!showModForm)} className="btn">
+        {showModForm ? 'Cancel' : '+ Add Modification'}
+      </button>
 
       {showModForm && (
         <ModificationForm
@@ -40,54 +39,60 @@ export function ModificationHistory({ targetType, targetId, onSaved, onDeleted }
       )}
 
       {modifications.length === 0 && !showModForm ? (
-        <p className="text-zinc-500 text-sm">No modifications recorded.</p>
+        <p className="mt-3 text-sm text-ink-muted">No modifications recorded.</p>
       ) : (
-        <div className="space-y-3">
+        <ul className="mt-3 divide-y divide-line border-t border-line">
           {modifications.map(mod => (
-            <div key={mod.id} className="p-3 border border-zinc-800 rounded bg-zinc-950">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm text-zinc-100">{mod.modificationCode}</span>
-                  <span className="text-xs px-1.5 py-0.5 bg-zinc-800 text-zinc-400 rounded">{mod.modificationCategory}</span>
-                  <span className="text-xs text-zinc-500">seq #{mod.sequenceOrder}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-zinc-500">
-                    {mod.datePerformed && new Date(mod.datePerformed).toLocaleDateString()}
-                    {mod.performedBy && ` by ${mod.performedBy}`}
-                  </span>
-                  <button onClick={async () => {
-                    if (await confirmDialog('Delete this modification?')) {
-                      await deleteModification(mod.id);
-                      onDeleted?.();
-                    }
-                  }} className="text-xs text-red-400 hover:text-red-300">Delete</button>
-                </div>
+            <li key={mod.id} data-testid="modification" className="py-3">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="text-sm font-semibold text-ink">{mod.modificationCode}</span>
+                <span className="text-sm text-ink-muted">{mod.modificationCategory}</span>
+                <span className="text-xs text-ink-muted">Step {mod.sequenceOrder}</span>
+                <span className="text-xs text-ink-muted sm:ml-auto">
+                  {mod.datePerformed && new Date(mod.datePerformed).toLocaleDateString()}
+                  {mod.performedBy && ` by ${mod.performedBy}`}
+                </span>
+                <button onClick={async () => {
+                  if (await confirmDialog('Delete this modification?')) {
+                    await deleteModification(mod.id);
+                    onDeleted?.();
+                  }
+                }} className="py-1 text-xs text-bad underline decoration-bad-line underline-offset-2 max-sm:ml-auto">Delete</button>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div>
-                  <span className="text-red-400 font-medium">Before:</span>
-                  <div className="font-mono text-zinc-400 mt-1">
-                    {Object.entries(mod.geometryBefore).map(([k, v]) => (
-                      <div key={k}>{k}: {String(v)}</div>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <span className="text-green-400 font-medium">After:</span>
-                  <div className="font-mono text-zinc-400 mt-1">
-                    {Object.entries(mod.geometryAfter).map(([k, v]) => (
-                      <div key={k}>{k}: {String(v)}</div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              {mod.notes && <p className="text-xs text-zinc-500 mt-2 italic">{mod.notes}</p>}
-            </div>
+              <Changes before={mod.geometryBefore} after={mod.geometryAfter} />
+              {mod.notes && <p className="mt-1.5 max-w-3xl text-sm text-ink-muted">{mod.notes}</p>}
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </div>
+    </Fold>
+  );
+}
+
+/** Each dimension a modification changed, as it was and as it became. */
+function Changes({ before, after }: { before: object; after: object }) {
+  const b = before as Record<string, unknown>, a = after as Record<string, unknown>;
+  const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])];
+  if (keys.length === 0) return null;
+  return (
+    <table className="mt-1 text-sm">
+      <thead>
+        <tr className="text-left text-xs text-ink-muted">
+          <th className="py-0.5 pr-6 font-normal">Dimension</th>
+          <th className="py-0.5 pr-6 text-right font-normal">Before</th>
+          <th className="py-0.5 text-right font-normal">After</th>
+        </tr>
+      </thead>
+      <tbody>
+        {keys.map(k => (
+          <tr key={k}>
+            <td className="py-0.5 pr-6 text-ink-soft">{k}</td>
+            <td className="py-0.5 pr-6 text-right text-ink-muted">{k in b ? String(b[k]) : '--'}</td>
+            <td className="py-0.5 text-right font-semibold text-ink">{k in a ? String(a[k]) : '--'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -105,14 +110,10 @@ export function TestResults({ own, ownId, partners, onSaved, onDeleted }: {
   const [showTestForm, setShowTestForm] = useState(false);
   const [expandedResult, setExpandedResult] = useState<string | null>(null);
   return (
-    <div className="p-4 border border-zinc-800 rounded-lg bg-zinc-900">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h3 className="text-sm font-medium text-zinc-300">Test Results ({testResults.length})</h3>
-        <button onClick={() => setShowTestForm(!showTestForm)}
-          className="text-xs px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500">
-          {showTestForm ? 'Cancel' : '+ Add Test Result'}
-        </button>
-      </div>
+    <Fold title={`Test Results (${testResults.length})`} note={testResults.length > 0 ? 'Best efficiency point and measured curves' : 'None recorded'}>
+      <button onClick={() => setShowTestForm(!showTestForm)} className="btn">
+        {showTestForm ? 'Cancel' : '+ Add Test Result'}
+      </button>
 
       {showTestForm && (
         <TestResultForm
@@ -122,23 +123,23 @@ export function TestResults({ own, ownId, partners, onSaved, onDeleted }: {
       )}
 
       {testResults.length === 0 && !showTestForm ? (
-        <p className="text-zinc-500 text-sm">No test results recorded.</p>
+        <p className="mt-3 text-sm text-ink-muted">No test results recorded.</p>
       ) : (
-        <div className="space-y-4">
-          <div className="overflow-x-auto">
+        <div className="mt-3 space-y-4">
+          <div>
             <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-sm">
               <thead>
-                <tr className="text-xs text-zinc-400 border-b border-zinc-800">
-                  <th className="text-left py-2 pr-3">D2 ({u.label('length')})</th>
-                  <th className="text-left py-2 pr-3">Trim</th>
-                  <th className="text-left py-2 pr-3">Q_bep ({u.label('flow')})</th>
-                  <th className="text-left py-2 pr-3">H_bep ({u.label('head')})</th>
-                  <th className="text-left py-2 pr-3">&eta;_bep</th>
-                  <th className="text-left py-2 pr-3">P_bep ({u.label('power')})</th>
-                  <th className="text-left py-2 pr-3">NPSHr ({u.label('head')})</th>
-                  <th className="text-left py-2 pr-3">Mods</th>
-                  <th className="text-left py-2 pr-3">Data</th>
-                  <th className="text-left py-2"></th>
+                <tr className="text-xs text-ink-muted border-b border-line">
+                  <th className="font-normal text-left py-2 pr-3">D2 ({u.label('length')})</th>
+                  <th className="font-normal text-left py-2 pr-3">Trim</th>
+                  <th className="font-normal text-left py-2 pr-3">Q_bep ({u.label('flow')})</th>
+                  <th className="font-normal text-left py-2 pr-3">H_bep ({u.label('head')})</th>
+                  <th className="font-normal text-left py-2 pr-3">&eta;_bep</th>
+                  <th className="font-normal text-left py-2 pr-3">P_bep ({u.label('power')})</th>
+                  <th className="font-normal text-left py-2 pr-3">NPSHr ({u.label('head')})</th>
+                  <th className="font-normal text-left py-2 pr-3">Mods</th>
+                  <th className="font-normal text-left py-2 pr-3">Data</th>
+                  <th className="font-normal text-left py-2"></th>
                 </tr>
               </thead>
               <tbody>
@@ -147,7 +148,7 @@ export function TestResults({ own, ownId, partners, onSaved, onDeleted }: {
                                   (tr.dataPointsAfter && tr.dataPointsAfter.length > 0);
                   const isExpanded = expandedResult === tr.id;
                   return (
-                    <tr key={tr.id} className="border-b border-zinc-800/50 text-zinc-300 font-mono">
+                    <tr key={tr.id} className="border-b border-line text-ink-soft tabular-nums">
                       <td className="py-2 pr-3 cursor-pointer" onClick={() => hasData && setExpandedResult(isExpanded ? null : tr.id)}>{u.plain(tr.d2ActualMm, 'length')}</td>
                       <td className="py-2 pr-3">{tr.trimRatio ?? '--'}</td>
                       <td className="py-2 pr-3">{u.plain(tr.qBepM3h, 'flow') || '--'}</td>
@@ -155,9 +156,9 @@ export function TestResults({ own, ownId, partners, onSaved, onDeleted }: {
                       <td className="py-2 pr-3">{tr.etaBepPct ?? '--'}%</td>
                       <td className="py-2 pr-3">{u.plain(tr.pBepKw, 'power') || '--'}</td>
                       <td className="py-2 pr-3">{u.plain(tr.npshrAtBepM, 'head') || '--'}</td>
-                      <td className="py-2 pr-3 text-zinc-400 font-sans text-xs">{tr.modificationsApplied?.join(', ') || 'none'}</td>
-                      <td className="py-2 pr-3 text-zinc-400 font-sans text-xs cursor-pointer" onClick={() => hasData && setExpandedResult(isExpanded ? null : tr.id)}>
-                        {hasData ? <span className={isExpanded ? 'text-blue-400' : 'text-zinc-500'}>{isExpanded ? '▼' : '▶'} {(tr.dataPointsAfter?.length || 0)} pts</span> : '--'}
+                      <td className="py-2 pr-3 text-ink-muted">{tr.modificationsApplied?.join(', ') || 'none'}</td>
+                      <td className="py-2 pr-3 text-ink-muted cursor-pointer" onClick={() => hasData && setExpandedResult(isExpanded ? null : tr.id)}>
+                        {hasData ? <button type="button" aria-expanded={isExpanded} className="link">{isExpanded ? 'Hide' : 'Show'} {(tr.dataPointsAfter?.length || 0)} pts</button> : '--'}
                       </td>
                       <td className="py-2">
                         <button onClick={async () => {
@@ -165,7 +166,7 @@ export function TestResults({ own, ownId, partners, onSaved, onDeleted }: {
                             await deleteTestResult(tr.id);
                             onDeleted?.();
                           }
-                        }} className="text-xs text-red-400 hover:text-red-300">Del</button>
+                        }} className="text-xs text-bad underline decoration-bad-line underline-offset-2">Delete</button>
                       </td>
                     </tr>
                   );
@@ -180,7 +181,7 @@ export function TestResults({ own, ownId, partners, onSaved, onDeleted }: {
           })()}
         </div>
       )}
-    </div>
+    </Fold>
   );
 }
 
@@ -231,8 +232,8 @@ function ModificationForm({ targetType, targetId, nextSeq, onSave }: {
   };
 
   return (
-    <form onSubmit={submit} className="p-4 border border-zinc-700 rounded-lg bg-zinc-950 mb-4 space-y-3">
-      <h4 className="text-xs font-medium text-zinc-300">New Modification</h4>
+    <form onSubmit={submit} className="my-4 space-y-4 rounded-lg bg-ground p-4">
+      <h3 className="text-sm font-semibold text-ink">New Modification</h3>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Inp label="Code *" name="modificationCode" value={f.modificationCode} onChange={set} required />
         <Inp label="Category" name="modificationCategory" value={f.modificationCategory} onChange={set} />
@@ -247,41 +248,41 @@ function ModificationForm({ targetType, targetId, nextSeq, onSave }: {
       {/* Before/After key-value pairs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <span className="text-xs text-red-400 font-medium">Before values:</span>
+          <span className="text-xs font-medium text-ink-soft">Before values:</span>
           <div className="flex gap-1 mt-1">
             <input placeholder="key" value={f.beforeKey} onChange={e => set('beforeKey', e.target.value)}
-              className="flex-1 min-w-0 bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-100" />
+              className="field min-w-0 flex-1" />
             <input placeholder="value" value={f.beforeVal} onChange={e => set('beforeVal', e.target.value)} type="number"
-              className="w-20 bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-100" />
-            <button type="button" onClick={addBefore} className="text-xs px-2 py-1 bg-zinc-700 rounded text-zinc-300">+</button>
+              className="field !w-24" />
+            <button type="button" onClick={addBefore} className="btn px-3">+</button>
           </div>
           {beforePairs.map(([k, v], i) => (
-            <div key={i} className="flex items-center gap-1 mt-1 text-xs font-mono text-zinc-400">
+            <div key={i} className="flex items-center gap-1 mt-1 text-xs tabular-nums text-ink-muted">
               <span>{k}: {v}</span>
-              <button type="button" onClick={() => setBeforePairs(beforePairs.filter((_, j) => j !== i))} className="text-red-500 ml-1">&times;</button>
+              <button type="button" onClick={() => setBeforePairs(beforePairs.filter((_, j) => j !== i))} className="text-bad ml-1">&times;</button>
             </div>
           ))}
         </div>
         <div>
-          <span className="text-xs text-green-400 font-medium">After values:</span>
+          <span className="text-xs font-medium text-ink-soft">After values:</span>
           <div className="flex gap-1 mt-1">
             <input placeholder="key" value={f.afterKey} onChange={e => set('afterKey', e.target.value)}
-              className="flex-1 min-w-0 bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-100" />
+              className="field min-w-0 flex-1" />
             <input placeholder="value" value={f.afterVal} onChange={e => set('afterVal', e.target.value)} type="number"
-              className="w-20 bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-100" />
-            <button type="button" onClick={addAfter} className="text-xs px-2 py-1 bg-zinc-700 rounded text-zinc-300">+</button>
+              className="field !w-24" />
+            <button type="button" onClick={addAfter} className="btn px-3">+</button>
           </div>
           {afterPairs.map(([k, v], i) => (
-            <div key={i} className="flex items-center gap-1 mt-1 text-xs font-mono text-zinc-400">
+            <div key={i} className="flex items-center gap-1 mt-1 text-xs tabular-nums text-ink-muted">
               <span>{k}: {v}</span>
-              <button type="button" onClick={() => setAfterPairs(afterPairs.filter((_, j) => j !== i))} className="text-green-500 ml-1">&times;</button>
+              <button type="button" onClick={() => setAfterPairs(afterPairs.filter((_, j) => j !== i))} className="text-bad ml-1">&times;</button>
             </div>
           ))}
         </div>
       </div>
 
       <button type="submit" disabled={saving}
-        className="text-xs px-4 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50">
+        className="btn btn-primary">
         {saving ? 'Saving...' : 'Add Modification'}
       </button>
     </form>
@@ -345,13 +346,13 @@ function TestResultForm({ own, ownId, partners, onSave }: {
   };
 
   return (
-    <form onSubmit={submit} className="p-4 border border-zinc-700 rounded-lg bg-zinc-950 mb-4 space-y-3">
-      <h4 className="text-xs font-medium text-zinc-300">New Test Result</h4>
+    <form onSubmit={submit} className="my-4 space-y-4 rounded-lg bg-ground p-4">
+      <h3 className="text-sm font-semibold text-ink">New Test Result</h3>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <label className="block text-xs">
-          <span className="text-zinc-400">{own === 'impeller' ? 'Volute' : 'Impeller'} *</span>
+        <label className="block">
+          <span className="field-label">{own === 'impeller' ? 'Volute' : 'Impeller'} *</span>
           <select value={f.partnerId} onChange={e => set('partnerId', e.target.value)} required
-            className="mt-0.5 w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-zinc-100 text-xs">
+            className="field">
             {partners.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
@@ -378,7 +379,7 @@ function TestResultForm({ own, ownId, partners, onSave }: {
       </div>
 
       <button type="submit" disabled={saving}
-        className="text-xs px-4 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500 disabled:opacity-50">
+        className="btn btn-primary">
         {saving ? 'Saving...' : 'Add Test Result'}
       </button>
     </form>
@@ -412,27 +413,27 @@ function DataPointEntry({ label, points, setPoints, newPt, setNewPt, onAdd }: {
   const onKeyDown = (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); if (canAdd) onAdd(); } };
   return (
     <div onPaste={onPaste} onKeyDown={onKeyDown}>
-      <span className="text-xs text-zinc-400 font-medium">{label} ({points.length}/20 pts)</span>
-      <span className="block text-[10px] text-zinc-500">
+      <span className="text-xs font-medium text-ink-soft">{label} ({points.length}/20 pts)</span>
+      <span className="block text-xs text-ink-muted">
         Q in {u.label('flow')}, H and NPSHr in {u.label('head')}, P in {u.label('power')}, {'\u03B7'} in %. Paste rows from a spreadsheet into any box, or press Enter to add a point.
       </span>
-      <div className="flex gap-1 mt-1">
+      <div className="mt-1 flex flex-wrap gap-1">
         <input aria-label="Flow" placeholder="Q" value={newPt.q} onChange={e => setNewPt({ ...newPt, q: e.target.value })} type="number"
-          className="flex-1 min-w-0 sm:flex-none sm:w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
+          className="field min-w-[4.5rem] flex-1 basis-0 !px-2" />
         <input aria-label="Head" placeholder="H" value={newPt.h} onChange={e => setNewPt({ ...newPt, h: e.target.value })} type="number"
-          className="flex-1 min-w-0 sm:flex-none sm:w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
+          className="field min-w-[4.5rem] flex-1 basis-0 !px-2" />
         <input aria-label="Power" placeholder="P" value={newPt.p} onChange={e => setNewPt({ ...newPt, p: e.target.value })} type="number"
-          className="flex-1 min-w-0 sm:flex-none sm:w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
+          className="field min-w-[4.5rem] flex-1 basis-0 !px-2" />
         <input aria-label="Efficiency" placeholder="&eta;" value={newPt.eta} onChange={e => setNewPt({ ...newPt, eta: e.target.value })} type="number"
-          className="flex-1 min-w-0 sm:flex-none sm:w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
+          className="field min-w-[4.5rem] flex-1 basis-0 !px-2" />
         <input aria-label="NPSH required" placeholder="NPSHr" value={newPt.npshr} onChange={e => setNewPt({ ...newPt, npshr: e.target.value })} type="number"
-          className="flex-1 min-w-0 sm:flex-none sm:w-14 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-1 text-xs text-zinc-100" />
+          className="field min-w-[4.5rem] flex-1 basis-0 !px-2" />
         <button type="button" onClick={onAdd} disabled={!canAdd}
-          className="text-xs px-2 py-1 bg-zinc-700 rounded text-zinc-300 disabled:opacity-30">+</button>
+          className="btn px-3">+</button>
       </div>
       {points.length > 0 && (
         <div className="mt-1 max-h-32 overflow-y-auto">
-          <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-xs font-mono text-zinc-400">
+          <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-xs tabular-nums text-ink-muted">
             <tbody>
               {points.map((pt, i) => (
                 <tr key={i}>
@@ -441,7 +442,7 @@ function DataPointEntry({ label, points, setPoints, newPt, setNewPt, onAdd }: {
                   <td className="pr-1">{u.plain(pt.p, 'power')}</td>
                   <td className="pr-1">{pt.eta}</td>
                   <td className="pr-1">{u.plain(pt.npshr, 'head')}</td>
-                  <td><button type="button" onClick={() => setPoints(points.filter((_, j) => j !== i))} className="text-red-500">&times;</button></td>
+                  <td><button type="button" onClick={() => setPoints(points.filter((_, j) => j !== i))} className="text-bad">&times;</button></td>
                 </tr>
               ))}
             </tbody>
@@ -457,10 +458,10 @@ function DataPointEntry({ label, points, setPoints, newPt, setNewPt, onAdd }: {
 type CurveKey = 'h' | 'p' | 'eta' | 'npshr';
 const CURVE_QUANTITY: Record<CurveKey, Quantity | null> = { h: 'head', p: 'power', eta: null, npshr: 'head' };
 const CURVE_LABELS: Record<CurveKey, { label: string; unit: string; color: string }> = {
-  h:     { label: 'Head',       unit: 'm',  color: '#3b82f6' },
-  p:     { label: 'Power',      unit: 'kW', color: '#f59e0b' },
-  eta:   { label: 'Efficiency', unit: '%',  color: '#10b981' },
-  npshr: { label: 'NPSHr',     unit: 'm',  color: '#ef4444' },
+  h:     { label: 'Head',       unit: 'm',  color: CHART.head },
+  p:     { label: 'Power',      unit: 'kW', color: CHART.power },
+  eta:   { label: 'Efficiency', unit: '%',  color: CHART.efficiency },
+  npshr: { label: 'NPSHr',     unit: 'm',  color: CHART.npsh },
 };
 
 /** Test points in the selected units, for charts and tables. Stored points stay metric. */
@@ -482,35 +483,37 @@ function TestResultDetail({ result }: { result: GeometryTestResult }) {
   const hasAfter = after && after.length > 0;
 
   return (
-    <div className="border border-zinc-700 rounded-lg bg-zinc-950 p-4 space-y-4">
+    <div className="space-y-4 border-t border-line pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3">
-          <h4 className="text-sm font-medium text-zinc-200">
-            Test Data — {u.val(result.d2ActualMm, 'length')}
+          <h3 className="text-sm font-semibold text-ink">
+            Test data at {u.val(result.d2ActualMm, 'length')}
             {result.modificationsApplied && result.modificationsApplied.length > 0
               ? ` (${result.modificationsApplied.join(' + ')})`
               : ' (Baseline)'}
-          </h4>
-          {hasBefore && <span className="text-xs px-1.5 py-0.5 rounded bg-zinc-800 text-red-400">Before: {before!.length} pts</span>}
-          {hasAfter && <span className="text-xs px-1.5 py-0.5 rounded bg-zinc-800 text-green-400">After: {after!.length} pts</span>}
+          </h3>
+          {hasBefore && <span className="text-xs text-ink-muted">Before: {before!.length} pts</span>}
+          {hasAfter && <span className="text-xs text-ink-muted">After: {after!.length} pts</span>}
         </div>
         <div className="flex gap-1">
           <button onClick={() => setActiveTab('charts')}
-            className={`text-xs px-2 py-1 rounded ${activeTab === 'charts' ? 'bg-zinc-700 text-zinc-100' : 'text-zinc-500 hover:text-zinc-300'}`}>Charts</button>
+            aria-pressed={activeTab === 'charts'}
+            className={`border-b-[3px] px-2 py-1 text-sm ${activeTab === 'charts' ? 'border-marker font-medium text-ink' : 'border-transparent text-ink-muted hover:text-ink'}`}>Charts</button>
           <button onClick={() => setActiveTab('data')}
-            className={`text-xs px-2 py-1 rounded ${activeTab === 'data' ? 'bg-zinc-700 text-zinc-100' : 'text-zinc-500 hover:text-zinc-300'}`}>Data</button>
+            aria-pressed={activeTab === 'data'}
+            className={`border-b-[3px] px-2 py-1 text-sm ${activeTab === 'data' ? 'border-marker font-medium text-ink' : 'border-transparent text-ink-muted hover:text-ink'}`}>Data</button>
         </div>
       </div>
       {activeTab === 'charts' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-2">
           {(Object.keys(CURVE_LABELS) as CurveKey[]).map(key => (
             <BeforeAfterChart key={key} curveKey={key} before={before} after={after} />
           ))}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {hasBefore && <div><h5 className="text-xs font-medium text-red-400 mb-2">Before ({before!.length} pts)</h5><DataPointTable points={before!} /></div>}
-          {hasAfter && <div><h5 className="text-xs font-medium text-green-400 mb-2">After ({after!.length} pts)</h5><DataPointTable points={after!} /></div>}
+          {hasBefore && <div><h5 className="mb-2 text-sm font-medium text-ink">Before ({before!.length} pts)</h5><DataPointTable points={before!} /></div>}
+          {hasAfter && <div><h5 className="mb-2 text-sm font-medium text-ink">After ({after!.length} pts)</h5><DataPointTable points={after!} /></div>}
         </div>
       )}
     </div>
@@ -538,8 +541,8 @@ function BeforeAfterChart({ curveKey, before, after }: {
     if (!hasBefore && !hasAfter) return;
 
     const W = el.clientWidth;
-    const H = 220;
-    const margin = { top: 24, right: 16, bottom: 36, left: 48 };
+    const H = 260;
+    const margin = { top: 32, right: 12, bottom: 44, left: 40 };
     const w = W - margin.left - margin.right;
     const h = H - margin.top - margin.bottom;
 
@@ -555,54 +558,44 @@ function BeforeAfterChart({ curveKey, before, after }: {
     const x = d3.scaleLinear().domain([0, qMax * 1.05]).range([0, w]);
     const y = d3.scaleLinear().domain([yMin, yMax]).range([h, 0]);
 
-    g.append('g').attr('transform', `translate(0,${h})`).call(d3.axisBottom(x).ticks(6).tickSize(-h))
-      .call(g => g.selectAll('.tick line').attr('stroke', '#27272a'))
-      .call(g => g.selectAll('.tick text').attr('fill', '#9a9aa4').attr('font-size', '10px'))
-      .call(g => g.select('.domain').attr('stroke', '#3f3f46'));
-    g.append('g').call(d3.axisLeft(y).ticks(5).tickSize(-w))
-      .call(g => g.selectAll('.tick line').attr('stroke', '#27272a'))
-      .call(g => g.selectAll('.tick text').attr('fill', '#9a9aa4').attr('font-size', '10px'))
-      .call(g => g.select('.domain').attr('stroke', '#3f3f46'));
+    gridLines(g, 'y', y, 5, w);
+    gridLines(g, 'x', x, 6, h);
+    g.append('g').attr('transform', `translate(0,${h})`).call(d3.axisBottom(x).ticks(6).tickSize(4).tickSizeOuter(0)).call(s => styleAxis(s));
+    g.append('g').call(d3.axisLeft(y).ticks(5).tickSize(0).tickPadding(8)).call(s => styleAxis(s, { color: info.color, line: false }));
 
+    // Before is dashed with open points, after is solid with filled ones
     const line = d3.line<TestDataPoint>().x(d => x(d.q)).y(d => y(d[curveKey])).curve(d3.curveMonotoneX);
-
     if (hasBefore) {
       g.append('path').datum(before!).attr('d', line).attr('fill', 'none').attr('stroke', info.color)
-        .attr('stroke-width', 1.5).attr('stroke-dasharray', '6,3').attr('opacity', 0.5);
+        .attr('stroke-width', 1.5).attr('stroke-dasharray', '5,4');
       g.selectAll('.dot-b').data(before!).join('circle').attr('cx', d => x(d.q)).attr('cy', d => y(d[curveKey]))
-        .attr('r', 2).attr('fill', info.color).attr('opacity', 0.4);
+        .attr('r', 3).attr('fill', '#fff').attr('stroke', info.color).attr('stroke-width', 1.5);
     }
     if (hasAfter) {
-      const area = d3.area<TestDataPoint>().x(d => x(d.q)).y0(h).y1(d => y(d[curveKey])).curve(d3.curveMonotoneX);
-      g.append('path').datum(after!).attr('d', area).attr('fill', info.color).attr('opacity', 0.08);
-      g.append('path').datum(after!).attr('d', line).attr('fill', 'none').attr('stroke', info.color).attr('stroke-width', 2);
+      g.append('path').datum(after!).attr('d', line).attr('fill', 'none').attr('stroke', info.color).attr('stroke-width', 2.5);
       g.selectAll('.dot-a').data(after!).join('circle').attr('cx', d => x(d.q)).attr('cy', d => y(d[curveKey]))
-        .attr('r', 3).attr('fill', info.color).attr('opacity', 0.8);
+        .attr('r', 4).attr('fill', info.color).attr('stroke', '#fff').attr('stroke-width', 1.5);
     }
 
-    svg.append('text').attr('x', margin.left).attr('y', 14).attr('text-anchor', 'start')
-      .attr('fill', '#a1a1aa').attr('font-size', '11px').attr('font-weight', '500').text(`${info.label} (${info.unit}) vs Flow`);
-    svg.append('text').attr('x', margin.left + w / 2).attr('y', H - 4).attr('text-anchor', 'middle')
-      .attr('fill', '#9a9aa4').attr('font-size', '10px').text(`Q (${flowUnit})`);
+    svg.append('text').attr('x', 0).attr('y', 14)
+      .attr('fill', info.color).attr('font-size', 13).attr('font-weight', 600).text(`${info.label} (${info.unit})`);
+    svg.append('text').attr('x', margin.left + w / 2).attr('y', H - 6).attr('text-anchor', 'middle')
+      .attr('fill', CHART.ink).attr('font-size', 13).attr('font-weight', 600).text(`Flow (${flowUnit})`);
 
-    // Legend
-    const legendY = 11; // on the title line, clear of the data
-    if (hasBefore) {
-      const lg = svg.append('g').attr('transform', `translate(${margin.left + w - (hasAfter ? 108 : 50)},${legendY})`);
-      lg.append('line').attr('x1', 0).attr('x2', 16).attr('y1', 0).attr('y2', 0).attr('stroke', info.color).attr('stroke-width', 1.5).attr('stroke-dasharray', '4,2').attr('opacity', 0.5);
-      lg.append('text').attr('x', 20).attr('y', 3).attr('fill', '#a1a1aa').attr('font-size', '9px').text('Before');
-    }
-    if (hasAfter) {
-            const lg = svg.append('g').attr('transform', `translate(${margin.left + w - 44},${legendY})`);
-      lg.append('line').attr('x1', 0).attr('x2', 16).attr('y1', 0).attr('y2', 0).attr('stroke', info.color).attr('stroke-width', 2);
-      lg.append('text').attr('x', 20).attr('y', 3).attr('fill', '#a1a1aa').attr('font-size', '9px').text('After');
-    }
+    // Legend on the title line, clear of the data
+    const key = (left: number, name: string, dashed: boolean) => {
+      const lg = svg.append('g').attr('transform', `translate(${left},10)`);
+      lg.append('line').attr('x2', 20).attr('stroke', info.color).attr('stroke-width', dashed ? 1.5 : 2.5).attr('stroke-dasharray', dashed ? '5,4' : null);
+      lg.append('text').attr('x', 25).attr('y', 4).attr('fill', CHART.label).attr('font-size', 12).text(name);
+    };
+    if (hasBefore) key(W - (hasAfter ? 140 : 72), 'Before', true);
+    if (hasAfter) key(W - 60, 'After', false);
 
     // Crosshair
-    const crossLine = g.append('line').attr('y1', 0).attr('y2', h).attr('stroke', '#52525b').attr('stroke-width', 1).attr('stroke-dasharray', '3,3').style('display', 'none');
+    const crossLine = g.append('line').attr('y1', 0).attr('y2', h).attr('stroke', CHART.ink).attr('stroke-width', 1).attr('opacity', 0.55).style('display', 'none');
     const tooltip = svg.append('g').style('display', 'none');
-    const tooltipBg = tooltip.append('rect').attr('fill', '#18181b').attr('stroke', '#3f3f46').attr('rx', 4).attr('opacity', 0.95);
-    const tooltipText = tooltip.append('text').attr('fill', '#e4e4e7').attr('font-size', '10px').attr('font-family', 'monospace');
+    const tooltipBg = tooltip.append('rect').attr('fill', '#fff').attr('stroke', CHART.axis).attr('rx', 4);
+    const tooltipText = tooltip.append('text').attr('fill', CHART.ink).attr('font-size', 12);
     const bisect = d3.bisector<TestDataPoint, number>(d => d.q).left;
     function findNearest(pts: TestDataPoint[], qVal: number) {
       const i = bisect(pts, qVal); const d0 = pts[i - 1]; const d1 = pts[i];
@@ -617,7 +610,7 @@ function BeforeAfterChart({ curveKey, before, after }: {
         const [mx] = d3.pointer(event, g.node());
         const qVal = x.invert(mx);
         crossLine.attr('x1', mx).attr('x2', mx);
-        const lines: string[] = [`Q: ${qVal.toFixed(1)}`];
+        const lines: string[] = [`Flow: ${qVal.toFixed(1)}`];
         if (hasBefore) { const pt = findNearest(before!, qVal); if (pt) lines.push(`Before: ${pt[curveKey].toFixed(1)} ${info.unit}`); }
         if (hasAfter) { const pt = findNearest(after!, qVal); if (pt) lines.push(`After: ${pt[curveKey].toFixed(1)} ${info.unit}`); }
         if (hasBefore && hasAfter) {
@@ -625,7 +618,7 @@ function BeforeAfterChart({ curveKey, before, after }: {
           if (bPt && aPt) { const delta = aPt[curveKey] - bPt[curveKey]; lines.push(`\u0394: ${delta >= 0 ? '+' : ''}${delta.toFixed(1)}`); }
         }
         tooltipText.selectAll('tspan').remove();
-        lines.forEach((l, i) => tooltipText.append('tspan').attr('x', 6).attr('dy', i === 0 ? 12 : 13).text(l));
+        lines.forEach((l, i) => tooltipText.append('tspan').attr('x', 6).attr('dy', i === 0 ? 15 : 16).text(l));
         const box = (tooltipText.node() as SVGTextElement).getBBox();
         tooltipBg.attr('width', box.width + 12).attr('height', box.height + 8);
         const tipX = mx + margin.left + 12;
@@ -649,8 +642,8 @@ function DataPointTable({ points }: { points: TestDataPoint[] }) {
   return (
     <div className="overflow-x-auto max-h-[360px] overflow-y-auto">
       <div className="overflow-x-auto"><table className="max-lg:whitespace-nowrap w-full text-xs">
-        <thead className="sticky top-0 bg-zinc-950">
-          <tr className="text-zinc-400 border-b border-zinc-800">
+        <thead className="sticky top-0 bg-white">
+          <tr className="text-ink-muted border-b border-line">
             <th className="text-left py-1.5 pr-2">#</th>
             <th className="text-right py-1.5 pr-2">Q ({u.label('flow')})</th>
             <th className="text-right py-1.5 pr-2">H ({u.label('head')})</th>
@@ -661,8 +654,8 @@ function DataPointTable({ points }: { points: TestDataPoint[] }) {
         </thead>
         <tbody>
           {points.map((pt, i) => (
-            <tr key={i} className="border-b border-zinc-800/30 text-zinc-300 font-mono">
-              <td className="py-1 pr-2 text-zinc-500">{i + 1}</td>
+            <tr key={i} className="border-b border-line text-ink-soft tabular-nums">
+              <td className="py-1 pr-2 text-ink-muted">{i + 1}</td>
               <td className="py-1 pr-2 text-right">{pt.q}</td>
               <td className="py-1 pr-2 text-right">{pt.h}</td>
               <td className="py-1 pr-2 text-right">{pt.p}</td>
@@ -683,19 +676,11 @@ export function Inp({ label, name, value, onChange, type = 'text', required = fa
   /** Physical quantity: the field is then shown and typed in the selected units, stored in metric. */
   q?: Quantity;
 }) {
-  if (q) {
-    return (
-      <UnitInput label={label} q={q} value={value} required={required} onChange={v => onChange(name, v)}
-        wrapperClassName="block text-xs" labelClassName="text-zinc-400"
-        className="mt-0.5 w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-zinc-100 text-xs" />
-    );
-  }
+  if (q) return <UnitInput label={label} q={q} value={value} required={required} onChange={v => onChange(name, v)} />;
   return (
-    <label className="block text-xs">
-      <span className="text-zinc-400">{label}</span>
-      <input type={type} value={value} required={required}
-        onChange={e => onChange(name, e.target.value)}
-        className="mt-0.5 w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-zinc-100 text-xs" />
+    <label className="block">
+      <span className="field-label">{label}</span>
+      <input type={type} value={value} required={required} onChange={e => onChange(name, e.target.value)} className="field" />
     </label>
   );
 }

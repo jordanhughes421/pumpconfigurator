@@ -8,6 +8,8 @@ import {
 import type { CurveCoefficients, CurveSet, OperatingPoint } from '@magnum-opus/shared';
 import { useUnits } from '../lib/units';
 import { drawIn } from '../lib/motion';
+import { CHART, PALETTE } from '../lib/palette';
+import { CHART_TEXT, embeddedFont, gridLines, labeller, styleAxis, type G } from '../lib/chartStyle';
 
 interface Props {
   /** Curves at the selected trim and speed. */
@@ -30,7 +32,7 @@ interface Props {
   systemStaticRange?: number;
   /** Rated power of the selected motor; drawn on the power panel with a non-overloading check. */
   motorPowerKw?: number | null;
-  /** Light colors and no hover readout, for the printable data sheet. */
+  /** On the printable data sheet: no downloads, and a height that fits one page. */
   light?: boolean;
   /** The same pump on water, drawn faintly behind curveSet when the liquid's viscosity corrects it. */
   waterCurveSet?: CurveSet | null;
@@ -40,56 +42,15 @@ interface Props {
 
 type Pt = [number, number];
 
-const MARGIN_WIDE = { top: 22, right: 60, bottom: 20, left: 60 };
+// The top margin holds the axis titles and, under them, the best efficiency flow.
+const MARGIN_WIDE = { top: 44, right: 62, bottom: 20, left: 44 };
 // Narrow screens: tighter side margins so the plot keeps most of the width.
-const MARGIN_NARROW = { top: 22, right: 40, bottom: 20, left: 44 };
+const MARGIN_NARROW = { top: 44, right: 36, bottom: 20, left: 32 };
 const NARROW_BELOW = 520;
-const MAIN_H = 380;
-const SMALL_H = 130;
-const PANEL_GAP = 26;
-const X_AXIS_H = 38;
+const SMALL_H = 124;
+const PANEL_GAP = 40; // room for the title of the panel below
+const X_AXIS_H = 44;
 const STEPS = 200;
-
-const DARK = {
-  axis: '#3f3f46',
-  grid: '#27272a',
-  tick: '#a1a1aa',
-  label: '#9a9aa4',
-  head: '#3b82f6',
-  headAxis: '#60a5fa',
-  eff: '#4ade80',
-  power: '#a78bfa',
-  npsh: '#f472b6',
-  duty: '#ef4444',
-  system: '#f97316',
-  envelope: '#71717a',
-  por: '#16a34a',
-  aor: '#ca8a04',
-  aorText: '#eab308',
-  dutyText: '#fca5a5',
-  halo: '#09090b',
-  hover: '#d4d4d8',
-};
-// Light palette for the printable data sheet.
-const LIGHT: typeof DARK = {
-  ...DARK,
-  axis: '#a1a1aa',
-  grid: '#e4e4e7',
-  tick: '#52525b',
-  label: '#52525b',
-  head: '#2563eb',
-  headAxis: '#2563eb',
-  eff: '#15803d',
-  power: '#7c3aed',
-  npsh: '#db2777',
-  duty: '#dc2626',
-  envelope: '#71717a',
-  aorText: '#a16207',
-  dutyText: '#b91c1c',
-  halo: '#ffffff',
-  hover: '#52525b',
-};
-
 
 function sample(curve: CurveCoefficients): Pt[] {
   const pts: Pt[] = [];
@@ -216,9 +177,8 @@ function trimEnvelope(ref: CurveSet, diameter: number, speed: number): CurveSet 
 
 export function HQChart({
   curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
-  systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw = null, systemStaticRange = 0, light = false, waterCurveSet = null, simple = false,
+  systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw = null, systemStaticRange = 0, light: sheet = false, waterCurveSet = null, simple = false,
 }: Props) {
-  const C = light ? LIGHT : DARK;
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -244,7 +204,8 @@ export function HQChart({
     const narrow = width < NARROW_BELOW;
     const MARGIN = narrow ? MARGIN_NARROW : MARGIN_WIDE;
     const xTicks = narrow ? 5 : 8;
-    const titleOffset = narrow ? 32 : 44;
+    // The sheet keeps to a height that fits one printed page with its legend
+    const MAIN_H = sheet ? 320 : narrow ? 360 : 470;
     if (width < MARGIN.left + MARGIN.right + 40) return;
     const now = performance.now();
     const elapsed = now - (firstDrawn.current ??= now);
@@ -312,12 +273,12 @@ export function HQChart({
     );
     const { metric: yH, disp: yHD } = dual(headMax * 1.12, kH, [mainInnerH, 0], true);
     const yE = d3.scaleLinear().domain([0, 100]).range([mainInnerH, 0]);
-// Motor rating on the power panel. A motor far larger than the pump needs is
+    // Motor rating on the power panel. A motor far larger than the pump needs is
     // noted in text instead of squashing the power curve flat.
     const curvePMax = d3.max(pqPoints, d => d[1]) ?? 1;
     const motorKw = motorPowerKw != null && motorPowerKw > 0 ? motorPowerKw : null;
     const motorOnScale = motorKw != null && motorKw <= curvePMax * 2.5;
-        const { metric: yP, disp: yPD } = dual(Math.max(curvePMax, motorOnScale ? motorKw! : 0) * 1.15, kP, [SMALL_H, 0], true);
+    const { metric: yP, disp: yPD } = dual(Math.max(curvePMax, motorOnScale ? motorKw! : 0) * 1.15, kP, [SMALL_H, 0], true);
     const { metric: yN, disp: yND } = dual(
       Math.max(d3.max(npshPoints, d => d[1]) ?? 1, npshaM || 0) * 1.2, kH, [SMALL_H, 0], true,
     );
@@ -334,128 +295,66 @@ export function HQChart({
     addClip('main', mainInnerH);
     addClip('small', SMALL_H);
 
-    const styleAxis = (sel: d3.Selection<SVGGElement, unknown, null, undefined>, color = C.tick, size = '11px') => {
-      sel.selectAll('text').attr('fill', color).style('font-size', size);
-      sel.selectAll('line').attr('stroke', C.axis);
-      sel.select('.domain').attr('stroke', C.axis);
-    };
-    const gridY = (g: d3.Selection<SVGGElement, unknown, null, undefined>, scale: d3.ScaleLinear<number, number>, ticks: number) => {
-      g.append('g').selectAll('line').data(scale.ticks(ticks)).join('line')
-        .attr('x1', 0).attr('x2', innerW)
-        .attr('y1', d => scale(d)).attr('y2', d => scale(d))
-        .attr('stroke', C.grid).attr('stroke-width', 1);
-    };
-    const gridX = (g: d3.Selection<SVGGElement, unknown, null, undefined>, h: number) => {
-      g.append('g').selectAll('line').data(xD.ticks(xTicks)).join('line')
-        .attr('x1', d => xD(d)).attr('x2', d => xD(d))
-        .attr('y1', 0).attr('y2', h)
-        .attr('stroke', C.grid).attr('stroke-width', 1);
-    };
     const lineFor = (y: d3.ScaleLinear<number, number>) =>
       d3.line<Pt>().x(d => x(d[0])).y(d => y(d[1])).curve(d3.curveMonotoneX);
+    const stroke = (layer: G, d: string | null, color: string, w: number, dash?: string) =>
+      layer.append('path').attr('d', d).attr('fill', 'none').attr('stroke', color).attr('stroke-width', w)
+        .attr('stroke-dasharray', dash ?? null).attr('stroke-linecap', dash ? null : 'round');
+    const title = (g: G, text: string, color: string, tx: number, ty: number, anchor: 'start' | 'end' = 'start') =>
+      g.append('text').attr('x', tx).attr('y', ty).attr('text-anchor', anchor)
+        .attr('fill', color).attr('font-size', 13).attr('font-weight', 600).text(text);
+    const bounds = { left: 2, right: innerW + MARGIN.right };
+    const dutyShown = dutyFlow > 0 && dutyHead > 0;
 
     // ───────────────────────── Main panel: head + efficiency ─────────────────────────
     const g = svg.append('g').attr('transform', `translate(${MARGIN.left},${MARGIN.top})`);
     const plot = g.append('g').attr('clip-path', `url(#${uid}-main)`);
+    const marks = g.append('g');
+    const label = labeller(marks, bounds);
 
     // Operating regions around the true BEP
     if (bepFlow && bepFlow > 0) {
-      const band = (lim: { min: number; max: number }, color: string, opacity: number) => {
+      const band = (lim: { min: number; max: number }, color: string) => {
         const x0 = x(bepFlow * lim.min / 100), x1 = x(bepFlow * lim.max / 100);
-        plot.append('rect').attr('x', x0).attr('y', 0).attr('width', x1 - x0).attr('height', mainInnerH)
-          .attr('fill', color).attr('opacity', opacity);
+        plot.append('rect').attr('x', x0).attr('y', 0).attr('width', x1 - x0).attr('height', mainInnerH).attr('fill', color);
       };
-      band(AOR_LIMITS_PCT, C.aor, 0.05);
-      band(POR_LIMITS_PCT, C.por, 0.09);
+      band(AOR_LIMITS_PCT, CHART.allowable);
+      band(POR_LIMITS_PCT, CHART.preferred);
     }
 
-    gridY(plot, yH, 6);
-    gridX(plot, mainInnerH);
+    gridLines(plot, 'y', yHD, 6, innerW);
+    gridLines(plot, 'x', xD, xTicks, mainInnerH);
 
     if (bepFlow && bepFlow > 0) {
       plot.append('line').attr('x1', x(bepFlow)).attr('x2', x(bepFlow)).attr('y1', 0).attr('y2', mainInnerH)
-        .attr('stroke', C.por).attr('stroke-width', 1).attr('stroke-dasharray', '2,3').attr('opacity', 0.8);
-      g.append('text').attr('x', x(bepFlow)).attr('y', -8).attr('text-anchor', 'middle')
-        .attr('fill', C.eff).style('font-size', '10px').text(`BEP ${u.num(bepFlow, 'flow', 0)}`);
-      const porLeft = x(bepFlow * POR_LIMITS_PCT.min / 100);
-      const aorLeft = x(bepFlow * AOR_LIMITS_PCT.min / 100);
-      plot.append('text').attr('x', porLeft + 4).attr('y', mainInnerH - 6)
-        .attr('fill', C.eff).attr('opacity', 0.7).style('font-size', '9px').text('preferred');
-      plot.append('text').attr('x', aorLeft - 4).attr('y', mainInnerH - 6).attr('text-anchor', 'end')
-        .attr('fill', C.aorText).attr('opacity', 0.7).style('font-size', '9px').text('allowable');
+        .attr('stroke', PALETTE.brand.DEFAULT).attr('stroke-dasharray', '2,3');
+      g.append('text').attr('x', x(bepFlow)).attr('y', -7).attr('text-anchor', 'middle')
+        .attr('fill', PALETTE.brand.DEFAULT).attr('font-size', CHART_TEXT).text(`BEP ${u.num(bepFlow, 'flow', 0)}`);
     }
 
-    // Axes
+    // Axes. The grid shows the levels, so the head axis is only its numbers.
     g.append('g').attr('transform', `translate(0,${mainInnerH})`)
-      .call(d3.axisBottom(xD).ticks(xTicks).tickFormat(() => '')).call(styleAxis);
-    g.append('g').call(d3.axisLeft(yHD).ticks(6)).call(s => styleAxis(s, C.headAxis));
+      .call(d3.axisBottom(xD).ticks(xTicks).tickSize(4).tickSizeOuter(0).tickFormat(() => '')).call(s => styleAxis(s));
+    g.append('g').call(d3.axisLeft(yHD).ticks(6).tickSize(0).tickPadding(8)).call(s => styleAxis(s, { color: CHART.head, line: false }));
+    title(g, `Head (${u.label('head')})`, CHART.head, -MARGIN.left, -28);
     // With iso-efficiency lines on, they carry efficiency; the single curve and its axis step aside.
     const showEffCurve = isoLines.length === 0;
     if (showEffCurve) {
       g.append('g').attr('transform', `translate(${innerW},0)`)
-        .call(d3.axisRight(yE).ticks(5)).call(s => styleAxis(s, C.eff));
+        .call(d3.axisRight(yE).ticks(5).tickSize(0).tickPadding(8)).call(s => styleAxis(s, { color: CHART.efficiency, line: false }));
+      title(g, 'Efficiency (%)', CHART.efficiency, innerW + MARGIN.right, -28, 'end');
     }
-    g.append('text').attr('transform', 'rotate(-90)').attr('x', -mainInnerH / 2).attr('y', -titleOffset)
-      .attr('text-anchor', 'middle').attr('fill', C.headAxis).style('font-size', '11px').text(`Head (${u.label('head')})`);
-    if (showEffCurve) g.append('text').attr('transform', 'rotate(90)').attr('x', mainInnerH / 2).attr('y', -innerW - titleOffset)
-      .attr('text-anchor', 'middle').attr('fill', C.eff).style('font-size', '11px').text('Efficiency (%)');
 
-    const dia = (mm: number) => (u.system === 'us' ? `${u.num(mm, 'length')}"` : `${Math.round(mm)}`);
-    // Trim envelope (min / max impeller) with end labels
-    const envelope = (pts: Pt[], label: string, dy: number) => {
-      if (pts.length === 0) return;
-      plot.append('path').datum(pts).attr('d', lineFor(yH))
-        .attr('fill', 'none').attr('stroke', C.envelope).attr('stroke-width', 1).attr('stroke-dasharray', '4,4');
-      const end = pts[pts.length - 1];
-      // Beside the curve end when there is room; otherwise at the shutoff end,
-      // above (max) or below (min) the line, clear of the efficiency labels.
-      const fits = x(end[0]) + 4 + label.length * 5 <= innerW;
-      g.append('text')
-        .attr('x', fits ? x(end[0]) + 4 : 6)
-        .attr('y', fits ? yH(end[1]) + 3 : yH(pts[0][1]) + dy)
-        .attr('text-anchor', 'start')
-        .attr('fill', C.tick).style('font-size', '9px').text(label);
-    };
-    envelope(maxTrimPoints, `Ø${dia(maxImpellerMm)} max`, -5);
-    envelope(minTrimPoints, `Ø${dia(minImpellerMm)} min`, 12);
-
-    // Curve family: intermediate trims and iso-efficiency lines, kept faint behind the selected curve.
-    for (const { d, set } of familySets) {
-      const pts = sample(set.HQ);
-      plot.append('path').datum(pts).attr('d', lineFor(yH))
-        .attr('fill', 'none').attr('stroke', C.envelope).attr('stroke-width', 0.8).attr('opacity', 0.55);
-      const end = pts[pts.length - 1];
-      if (end && x(end[0]) + 30 <= innerW) {
-        g.append('text').attr('x', x(end[0]) + 4).attr('y', yH(end[1]) + 3)
-          .attr('fill', C.tick).style('font-size', '9px').attr('opacity', 0.8).text(`Ø${dia(d)}`);
-      }
-    }
+    // Trim range: the smallest and largest impeller, three between, and the iso lines, all behind the selected curve.
+    for (const pts of [maxTrimPoints, minTrimPoints]) if (pts.length) stroke(plot, lineFor(yH)(pts), CHART.other, 1.25, '6,4');
+    const family = familySets.map(f => ({ d: f.d, pts: sample(f.set.HQ) })).filter(f => f.pts.length > 0);
+    for (const f of family) stroke(plot, lineFor(yH)(f.pts), CHART.other, 0.75).attr('opacity', 0.7);
     const isoLine = d3.line<Pt>().x(d => x(d[0])).y(d => yH(d[1])).curve(d3.curveNatural);
-    for (const iso of isoLines) {
-      for (const branch of [iso.left, iso.right]) {
-        if (branch.length < 2) continue;
-        plot.append('path').datum(branch).attr('d', isoLine)
-          .attr('fill', 'none').attr('stroke', C.eff).attr('stroke-width', 0.8).attr('opacity', 0.45);
-        // Label at the top end (largest trim), where printed pump curves put it.
-        const topPt = branch[branch.length - 1];
-        // Right-hand labels end at the line, so they stay clear of the trim label past the curve end.
-        g.append('text').attr('x', x(topPt[0]) + (branch === iso.right ? 3 : 0)).attr('y', Math.max(yH(topPt[1]) - 4, 8))
-          .attr('text-anchor', branch === iso.right ? 'end' : 'middle').attr('fill', C.eff).style('font-size', '9px').attr('opacity', 0.8)
-          .text(`${iso.level}%`);
-      }
+    for (const iso of isoLines) for (const branch of [iso.left, iso.right]) {
+      if (branch.length > 1) stroke(plot, isoLine(branch), CHART.efficiency, 1).attr('opacity', 0.65);
     }
-    // Constant-power lines at standard motor ratings, labelled at the smallest trim.
-    for (const line of powerLines) {
-      plot.append('path').datum(line.pts).attr('d', isoLine)
-        .attr('fill', 'none').attr('stroke', C.power).attr('stroke-width', 0.9)
-        .attr('stroke-dasharray', '2,3').attr('opacity', 0.8);
-      const end = line.pts[0];
-      const rating = line.kw * u.factor('power');
-      g.append('text').attr('x', x(end[0])).attr('y', Math.min(yH(end[1]) + 11, mainInnerH - 16))
-        .attr('text-anchor', 'middle').attr('fill', C.power).style('font-size', '9px')
-        .attr('paint-order', 'stroke').attr('stroke', C.halo).attr('stroke-width', 2.5)
-        .text(`${Number(rating.toPrecision(3))} ${u.label('power')}`);
-    }
+    // Constant-power lines at standard motor ratings
+    for (const line of powerLines) stroke(plot, isoLine(line.pts), CHART.power, 1.25, '2,3');
 
     // System curve
     if (systemHStatic !== null && systemK !== null) {
@@ -469,39 +368,34 @@ export function HQChart({
       if (systemStaticRange > 0) {
         const band = d3.area<Pt>().x(d => x(d[0]))
           .y0(d => yH(Math.max(d[1] - systemStaticRange, 0))).y1(d => yH(d[1] + systemStaticRange));
-        plot.append('path').datum(sysPoints).attr('d', band).attr('fill', C.system).attr('opacity', 0.12);
+        plot.append('path').datum(sysPoints).attr('d', band).attr('fill', CHART.system).attr('opacity', 0.14);
       }
-      plot.append('path').datum(sysPoints).attr('d', lineFor(yH))
-        .attr('fill', 'none').attr('stroke', C.system).attr('stroke-width', 1.5).attr('stroke-dasharray', '4,2');
+      stroke(plot, lineFor(yH)(sysPoints), CHART.system, 2, '8,4');
     }
 
     // Efficiency, then head on top
-    if (showEffCurve) plot.append('path').datum(eqPoints).attr('d', lineFor(yE))
-      .attr('fill', 'none').attr('stroke', C.eff).attr('stroke-width', 1.5).attr('stroke-dasharray', '6,3');
-    if (waterHqPoints.length > 0) {
-      plot.append('path').datum(waterHqPoints).attr('d', lineFor(yH))
-        .attr('fill', 'none').attr('stroke', C.head).attr('stroke-width', 1.2).attr('stroke-dasharray', '1,3').attr('opacity', 0.7);
-      const wEnd = waterHqPoints[waterHqPoints.length - 1];
-      g.append('text').attr('x', Math.min(x(wEnd[0]) + 4, innerW - 30)).attr('y', yH(wEnd[1]) + 12)
-        .attr('fill', C.tick).style('font-size', '9px').text('water');
-    }
-    const headPath = plot.append('path').datum(hqPoints).attr('d', lineFor(yH))
-      .attr('fill', 'none').attr('stroke', C.head).attr('stroke-width', 2.5);
-    drawIn(headPath.node(), elapsed);
-    if (hqPoints.length > 0) {
-      const end = hqPoints[hqPoints.length - 1];
-      g.append('text').attr('x', Math.min(x(end[0]) + 4, innerW - 2)).attr('y', yH(end[1]) + 3)
-        .attr('fill', C.headAxis).style('font-size', '10px').style('font-weight', '600')
-        .text(`Ø${dia(trim)}`);
+    if (showEffCurve) stroke(plot, lineFor(yE)(eqPoints), CHART.efficiency, 2, '7,4');
+    if (waterHqPoints.length > 0) stroke(plot, lineFor(yH)(waterHqPoints), CHART.head, 1.5, '1.5,4');
+    const headLine = lineFor(yH)(hqPoints);
+    stroke(plot, headLine, '#fff', 6).attr('opacity', 0.85);
+    drawIn(stroke(plot, headLine, CHART.head, 3.25).node(), elapsed);
+
+    // Operating point on the system curve
+    if (operatingPoint) {
+      const diamond = d3.symbol().type(d3.symbolDiamond).size(110);
+      marks.append('path').attr('d', diamond()!)
+        .attr('transform', `translate(${x(operatingPoint.flow_m3h)},${yH(operatingPoint.head_m)})`)
+        .attr('fill', CHART.system).attr('stroke', '#fff').attr('stroke-width', 1.5);
     }
 
-    // Duty point (labelled crosshair)
-    if (dutyFlow > 0 && dutyHead > 0) {
+    // Duty point: a cross, with a line down through the panels below to the flow axis
+    if (dutyShown) {
       const dx = x(dutyFlow), dy = yH(dutyHead);
-      g.append('line').attr('x1', dx - 8).attr('x2', dx + 8).attr('y1', dy).attr('y2', dy)
-        .attr('stroke', C.duty).attr('stroke-width', 2);
-      g.append('line').attr('x1', dx).attr('x2', dx).attr('y1', dy - 8).attr('y2', dy + 8)
-        .attr('stroke', C.duty).attr('stroke-width', 2);
+      plot.append('line').attr('x1', dx).attr('x2', dx).attr('y1', dy).attr('y2', mainInnerH)
+        .attr('stroke', CHART.duty).attr('stroke-dasharray', '3,3').attr('opacity', 0.7);
+      const cross = `M${dx - 9},${dy}H${dx + 9}M${dx},${dy - 9}V${dy + 9}`;
+      stroke(marks, cross, '#fff', 5.5);
+      stroke(marks, cross, CHART.duty, 2.5);
       if (dutyPerformance) {
         const met = Math.abs(dutyPerformance.head_m - dutyHead) <= dutyHead * 0.01;
         if (met && onDuty.current === false) ringAt.current = now;
@@ -509,92 +403,113 @@ export function HQChart({
       }
       const ring = ringAt.current === null ? Infinity : now - ringAt.current;
       if (ring < 700) {
-        g.append('circle').attr('cx', dx).attr('cy', dy).attr('r', 9).attr('fill', 'none').attr('stroke', C.eff).attr('stroke-width', 2)
+        g.append('circle').attr('cx', dx).attr('cy', dy).attr('r', 9).attr('fill', 'none').attr('stroke', PALETTE.ok.DEFAULT).attr('stroke-width', 2)
           .attr('opacity', 0).attr('class', 'anim-ring').style('animation-delay', `${-ring}ms`);
       }
-      const onRight = dx < innerW - 150 || dx < innerW / 2;
-      g.append('text')
-        .attr('x', dx + (onRight ? 12 : -12)).attr('y', dy - 10)
-        .attr('text-anchor', onRight ? 'start' : 'end')
-        .attr('fill', C.dutyText).style('font-size', '10px')
-        .attr('paint-order', 'stroke').attr('stroke', C.halo).attr('stroke-width', 3)
-        .text(`Duty ${u.fmt(dutyFlow, 'flow', 0)} · ${u.fmt(dutyHead, 'head')}`);
     }
-
-    // Operating point on the system curve
-    if (operatingPoint) {
-      const diamond = d3.symbol().type(d3.symbolDiamond).size(80);
-      g.append('path').attr('d', diamond()!)
-        .attr('transform', `translate(${x(operatingPoint.flow_m3h)},${yH(operatingPoint.head_m)})`)
-        .attr('fill', C.system).attr('stroke', '#fff').attr('stroke-width', 0.5);
+    // Labels, the most important first; one that finds no free place is left out.
+    const dia = (mm: number) => `Ø${us ? `${u.num(mm, 'length')}"` : Math.round(mm)}`;
+    if (dutyShown) {
+      const dx = x(dutyFlow), dy = yH(dutyHead);
+      const right = { x: dx + 12, y: dy - 12 }, left = { x: dx - 12, y: dy - 12, anchor: 'end' as const };
+      label(`Duty ${u.fmt(dutyFlow, 'flow', 0)} at ${u.fmt(dutyHead, 'head')}`,
+        [right, left, { x: dx + 12, y: dy - 30 }, { x: 4, y: dy - 12 }], { color: CHART.duty, bold: true, must: true });
+    }
+    /** At the end of a trim's curve; failing that at its shutoff end, above or below the line. */
+    const atEnd = (pts: Pt[], dy: number) => {
+      const [q, h] = pts[pts.length - 1];
+      return [{ x: x(q) + 7, y: yH(h) + 4 }, { x: x(q), y: yH(h) + 18, anchor: 'end' as const }, { x: 6, y: yH(pts[0][1]) + dy }];
+    };
+    if (hqPoints.length > 0) label(dia(trim), atEnd(hqPoints, 18), { color: CHART.head, bold: true, must: true });
+    if (maxTrimPoints.length > 0) label(`${dia(maxImpellerMm)} max`, atEnd(maxTrimPoints, -7));
+    if (minTrimPoints.length > 0) label(`${dia(minImpellerMm)} min`, atEnd(minTrimPoints, 17));
+    if (waterHqPoints.length > 0) label('water', atEnd(waterHqPoints, -7), { color: CHART.head });
+    if (systemHStatic !== null && systemK !== null) label('System', [{ x: 6, y: yH(systemHStatic) - 8 }, { x: 6, y: yH(systemHStatic) + 16 }], { color: CHART.system, bold: true });
+    for (const f of family) label(dia(f.d), atEnd(f.pts, 0).slice(0, 1));
+    // Where printed pump curves have them: efficiency at the largest trim, power at the smallest
+    for (const iso of isoLines) for (const branch of [iso.left, iso.right]) {
+      if (branch.length < 2) continue;
+      const [q, h] = branch[branch.length - 1];
+      label(`${iso.level}%`, [{ x: x(q), y: Math.max(yH(h) - 7, 12), anchor: 'middle' }], { color: CHART.efficiency });
+    }
+    for (const line of powerLines) {
+      const [q, h] = line.pts[0];
+      label(`${Number((line.kw * kP).toPrecision(3))} ${u.label('power')}`, [
+        { x: x(q), y: yH(h) + 16, anchor: 'middle' }, { x: x(q), y: yH(h) + 31, anchor: 'middle' },
+      ], { color: CHART.power });
+    }
+    if (bepFlow && bepFlow > 0) {
+      const edge = (pct: number) => x(bepFlow * pct / 100);
+      // Clear of the line down from the duty point
+      const clear = !dutyShown || Math.abs(x(dutyFlow) - edge(POR_LIMITS_PCT.min) - 30) > 32;
+      // Only inside a region wide enough for its name; the legend has both
+      if (edge(POR_LIMITS_PCT.max) - edge(POR_LIMITS_PCT.min) > 60) {
+        label('Preferred', [{ x: (clear ? edge(POR_LIMITS_PCT.min) : x(dutyFlow)) + 5, y: mainInnerH - 8 }], { color: PALETTE.brand.DEFAULT });
+      }
+      if (edge(POR_LIMITS_PCT.min) - edge(AOR_LIMITS_PCT.min) > 60) {
+        label('Allowable', [{ x: edge(AOR_LIMITS_PCT.min) + 5, y: mainInnerH - 8 }], { color: PALETTE.warn.DEFAULT });
+      }
     }
 
     // ───────────────────────── Small panels: power and NPSH ─────────────────────────
     const smallPanel = (
       top: number, y: d3.ScaleLinear<number, number>, yD: d3.ScaleLinear<number, number>,
-      pts: Pt[], color: string, yLabel: string, withXAxis: boolean,
+      pts: Pt[], color: string, name: string, withXAxis: boolean,
     ) => {
       const pg = svg.append('g').attr('transform', `translate(${MARGIN.left},${top})`);
       const pp = pg.append('g').attr('clip-path', `url(#${uid}-small)`);
-      gridY(pp, yD, 4);
-      gridX(pp, SMALL_H);
+      gridLines(pp, 'y', yD, 4, innerW);
+      gridLines(pp, 'x', xD, xTicks, SMALL_H);
+      const bottom = d3.axisBottom(xD).ticks(xTicks).tickSize(4).tickSizeOuter(0);
       pg.append('g').attr('transform', `translate(0,${SMALL_H})`)
-        .call(withXAxis ? d3.axisBottom(xD).ticks(xTicks) : d3.axisBottom(xD).ticks(xTicks).tickFormat(() => ''))
-        .call(s => styleAxis(s));
-      pg.append('g').call(d3.axisLeft(yD).ticks(4)).call(s => styleAxis(s, C.tick, '10px'));
-      pg.append('text').attr('transform', 'rotate(-90)').attr('x', -SMALL_H / 2).attr('y', -titleOffset)
-        .attr('text-anchor', 'middle').attr('fill', color).style('font-size', '11px').text(yLabel);
-      const path = pp.append('path').datum(pts).attr('d', lineFor(y))
-        .attr('fill', 'none').attr('stroke', color).attr('stroke-width', 2);
-      drawIn(path.node(), elapsed, withXAxis ? 240 : 120);
-      // Duty flow guide
+        .call(withXAxis ? bottom : bottom.tickFormat(() => '')).call(s => styleAxis(s));
+      pg.append('g').call(d3.axisLeft(yD).ticks(4).tickSize(0).tickPadding(8)).call(s => styleAxis(s, { color, line: false }));
+      title(pg, name, color, -MARGIN.left, -14);
       if (dutyFlow > 0) {
         pp.append('line').attr('x1', x(dutyFlow)).attr('x2', x(dutyFlow)).attr('y1', 0).attr('y2', SMALL_H)
-          .attr('stroke', C.duty).attr('stroke-width', 1).attr('stroke-dasharray', '3,3').attr('opacity', 0.6);
+          .attr('stroke', CHART.duty).attr('stroke-dasharray', '3,3').attr('opacity', 0.7);
       }
-      return { pg, pp };
+      drawIn(stroke(pp, lineFor(y)(pts), color, 2.5).node(), elapsed, withXAxis ? 240 : 120);
+      return { pg, pp, label: labeller(pg.append('g'), bounds) };
     };
 
-    const marker = (
-      layer: d3.Selection<SVGGElement, unknown, null, undefined>, q: number, v: number,
-      y: d3.ScaleLinear<number, number>, fill: string,
-    ) => {
+    const marker = (layer: G, q: number, v: number, y: d3.ScaleLinear<number, number>, fill: string) => {
       if (isNaN(v)) return;
-      layer.append('circle').attr('cx', x(q)).attr('cy', y(v)).attr('r', 3.5)
-        .attr('fill', fill).attr('stroke', C.halo).attr('stroke-width', 1);
+      layer.append('circle').attr('cx', x(q)).attr('cy', y(v)).attr('r', 5)
+        .attr('fill', fill).attr('stroke', '#fff').attr('stroke-width', 2);
     };
 
-    const power = smallPanel(powerTop, yP, yPD, pqPoints, C.power, `Power (${u.label('power')})`, false);
-    const npsh = smallPanel(npshTop, yN, yND, npshPoints, C.npsh, `NPSH (${u.label('head')})`, true);
+    const power = smallPanel(powerTop, yP, yPD, pqPoints, CHART.power, `Power (${u.label('power')})`, false);
+    const npsh = smallPanel(npshTop, yN, yND, npshPoints, CHART.npsh, `NPSH (${u.label('head')})`, true);
     svg.append('text')
-      .attr('x', MARGIN.left + innerW / 2).attr('y', npshTop + SMALL_H + 32)
-      .attr('text-anchor', 'middle').attr('fill', C.label).style('font-size', '11px')
+      .attr('x', MARGIN.left + innerW / 2).attr('y', npshTop + SMALL_H + 38)
+      .attr('text-anchor', 'middle').attr('fill', CHART.ink).attr('font-size', 13).attr('font-weight', 600)
       .text(`Flow (${u.label('flow')})`);
 
-    // NPSHa line and margin at the duty flow
+    // NPSH available, and the margin over what the pump requires at the duty flow
     if (npshaM > 0) {
       npsh.pp.append('line').attr('x1', 0).attr('x2', innerW).attr('y1', yN(npshaM)).attr('y2', yN(npshaM))
-        .attr('stroke', C.duty).attr('stroke-width', 1).attr('stroke-dasharray', '6,4');
-      npsh.pg.append('text').attr('x', innerW - 4).attr('y', yN(npshaM) - 4)
-        .attr('text-anchor', 'end').attr('fill', C.duty).style('font-size', '10px').text(`NPSHa ${u.fmt(npshaM, 'head')}`);
+        .attr('stroke', CHART.npsh).attr('stroke-width', 1.5).attr('stroke-dasharray', '6,4');
       if (dutyPerformance && !isNaN(dutyPerformance.npshr_m)) {
         const margin = npshaM - dutyPerformance.npshr_m;
-        const ok = margin >= 0;
+        const color = margin >= 0 ? PALETTE.ok.DEFAULT : PALETTE.bad.DEFAULT;
         const y0 = yN(Math.max(npshaM, dutyPerformance.npshr_m));
         const y1 = yN(Math.min(npshaM, dutyPerformance.npshr_m));
         npsh.pp.append('rect').attr('x', x(dutyFlow) - 5).attr('width', 10).attr('y', y0).attr('height', Math.max(y1 - y0, 1))
-          .attr('fill', ok ? C.por : C.duty).attr('opacity', 0.35);
-        npsh.pg.append('text').attr('x', x(dutyFlow) + 10).attr('y', (y0 + y1) / 2 + 3)
-          .attr('fill', ok ? C.eff : C.dutyText).style('font-size', '10px')
-          .attr('paint-order', 'stroke').attr('stroke', C.halo).attr('stroke-width', 3)
-          .text(`margin ${u.fmt(margin, 'head')}`);
+          .attr('fill', color).attr('opacity', 0.3);
+        const mid = (y0 + y1) / 2 + 4;
+        npsh.label(`margin ${u.fmt(margin, 'head')}`, (x(dutyFlow) > 100 ? [-1, 1] : [1, -1]).map(k => ({ x: x(dutyFlow) + 11 * k, y: mid, anchor: k < 0 ? 'end' : 'start' })), { color, must: true });
       }
+      const yLine = yN(npshaM) - 6, yUnder = yN(npshaM) + 15;
+      npsh.label(`NPSHa ${u.fmt(npshaM, 'head')}`, [
+        { x: 6, y: yLine }, { x: innerW - 4, y: yLine, anchor: 'end' }, { x: 6, y: yUnder }, { x: innerW - 4, y: yUnder, anchor: 'end' },
+      ].filter(s => s.y > 10) as { x: number; y: number; anchor?: 'end' }[], { color: CHART.npsh, must: true });
     }
 
     if (motorKw != null) {
       // Non-overloading: the motor covers the power drawn anywhere on the curve.
       const overload = pqPoints.find(d => d[1] > motorKw);
-      const color = overload ? C.duty : C.label;
+      const color = overload ? PALETTE.bad.DEFAULT : CHART.label;
       const rating = `Motor ${u.fmt(motorKw, 'power', u.system === 'us' ? 0 : 1)}`;
       const text = overload
         ? `${rating}: overloads above ${u.fmt(overload[0], 'flow', 0)}`
@@ -602,31 +517,32 @@ export function HQChart({
       const yLine = motorOnScale ? yP(motorKw) : 0;
       if (motorOnScale) {
         power.pp.append('line').attr('x1', 0).attr('x2', innerW).attr('y1', yLine).attr('y2', yLine)
-          .attr('stroke', color).attr('stroke-width', 1).attr('stroke-dasharray', '6,4');
+          .attr('stroke', color).attr('stroke-width', 1.5).attr('stroke-dasharray', '6,4');
       }
-      power.pg.append('text').attr('x', innerW - 4).attr('y', motorOnScale ? Math.max(yLine - 4, 9) : 10)
-        .attr('text-anchor', 'end').attr('fill', overload ? C.dutyText : C.label).style('font-size', '10px')
-        .attr('paint-order', 'stroke').attr('stroke', C.halo).attr('stroke-width', 3)
-        .text(text);
+      // On the side where the power curve is lower
+      const rises = pqPoints.length > 1 && pqPoints[pqPoints.length - 1][1] >= pqPoints[0][1];
+      const y = motorOnScale ? Math.max(yLine - 6, 12) : 12;
+      // On a phone the text is as long as the panel, so it goes on the title's line
+      power.label(text, [narrow ? { x: innerW + MARGIN.right, y: -14, anchor: 'end' } : rises ? { x: 6, y } : { x: innerW - 4, y, anchor: 'end' }], { color, must: true });
     }
 
     if (dutyPerformance) {
-      marker(power.pg, dutyPerformance.flow_m3h, dutyPerformance.power_kw, yP, C.duty);
-      marker(npsh.pg, dutyPerformance.flow_m3h, dutyPerformance.npshr_m, yN, C.duty);
+      marker(power.pg, dutyPerformance.flow_m3h, dutyPerformance.power_kw, yP, CHART.duty);
+      marker(npsh.pg, dutyPerformance.flow_m3h, dutyPerformance.npshr_m, yN, CHART.duty);
     }
     if (operatingPoint) {
-      marker(power.pg, operatingPoint.flow_m3h, operatingPoint.power_kw, yP, C.system);
-      marker(npsh.pg, operatingPoint.flow_m3h, operatingPoint.npshr_m, yN, C.system);
+      marker(power.pg, operatingPoint.flow_m3h, operatingPoint.power_kw, yP, CHART.system);
+      marker(npsh.pg, operatingPoint.flow_m3h, operatingPoint.npshr_m, yN, CHART.system);
     }
 
     // ───────────────────────── Hover crosshair + readout ─────────────────────────
     const hover = svg.append('g').style('display', 'none').style('pointer-events', 'none');
     const vline = hover.append('line')
       .attr('y1', MARGIN.top).attr('y2', npshTop + SMALL_H)
-      .attr('stroke', C.hover).attr('stroke-width', 1).attr('opacity', 0.5);
-    const dot = (fill: string) => hover.append('circle').attr('r', 4).attr('fill', fill)
-      .attr('stroke', C.halo).attr('stroke-width', 1.5);
-    const dH = dot(C.head), dE = dot(C.eff), dP = dot(C.power), dN = dot(C.npsh);
+      .attr('stroke', CHART.ink).attr('stroke-width', 1).attr('opacity', 0.55);
+    const dot = (fill: string) => hover.append('circle').attr('r', 5).attr('fill', fill)
+      .attr('stroke', '#fff').attr('stroke-width', 2);
+    const dH = dot(CHART.head), dE = dot(CHART.efficiency), dP = dot(CHART.power), dN = dot(CHART.npsh);
     const tip = d3.select(tipRef.current);
     const qLo = curveSet.HQ.valid_q_min, qHi = curveSet.HQ.valid_q_max;
 
@@ -653,12 +569,12 @@ export function HQChart({
       const row = (color: string, label: string, value: string) =>
         `<div style="display:flex;justify-content:space-between;gap:16px"><span><span style="color:${color}">●</span> ${label}</span><span>${value}</span></div>`;
       tip.style('display', 'block').html(
-        `<div style="display:flex;justify-content:space-between;gap:16px;color:#f4f4f5;margin-bottom:2px"><span>${u.fmt(q, 'flow')}</span><span style="color:#a1a1aa">${pctBep}</span></div>`
-        + row(C.head, 'Head', u.fmt(v.head, 'head'))
-        + row(C.eff, 'Efficiency', `${fmt(v.efficiency)} %`)
-        + row(C.power, 'Power', u.fmt(v.power, 'power'))
-        + row(C.npsh, 'NPSHr', u.fmt(v.npshr, 'head'))
-        + (isNaN(margin) ? '' : row(margin >= 0 ? C.eff : C.duty, 'NPSH margin', u.fmt(margin, 'head'))),
+        `<div style="display:flex;justify-content:space-between;gap:16px;margin-bottom:4px"><span style="font-weight:700">${u.fmt(q, 'flow')}</span><span style="color:${CHART.label}">${pctBep}</span></div>`
+        + row(CHART.head, 'Head', u.fmt(v.head, 'head'))
+        + row(CHART.efficiency, 'Efficiency', `${fmt(v.efficiency)} %`)
+        + row(CHART.power, 'Power', u.fmt(v.power, 'power'))
+        + row(CHART.npsh, 'NPSHr', u.fmt(v.npshr, 'head'))
+        + (isNaN(margin) ? '' : row(margin >= 0 ? PALETTE.ok.DEFAULT : PALETTE.bad.DEFAULT, 'NPSH margin', u.fmt(margin, 'head'))),
       );
       const tipW = (tipRef.current?.offsetWidth ?? 170);
       const left = cx + 14 + tipW > width ? cx - 14 - tipW : cx + 14;
@@ -673,7 +589,7 @@ export function HQChart({
       .on('pointermove', onMove).on('pointerleave', onLeave);
   }, [
     curveSet, referenceCurves, bepFlow, dutyPerformance, dutyFlow, dutyHead, npshaM, operatingPoint,
-    systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw, systemStaticRange, u, C, layers, waterCurveSet,
+    systemHStatic, systemK, minImpellerMm, maxImpellerMm, motorPowerKw, systemStaticRange, u, sheet, layers, waterCurveSet,
   ]);
 
   // Redraw on data change and resize
@@ -726,95 +642,101 @@ export function HQChart({
   };
 
   /** The chart as drawn, as a PNG at twice screen size on a solid background. */
-  const downloadPng = () => {
+  const downloadPng = async () => {
     const svg = svgRef.current;
     if (!svg) return;
     const w = svg.width.baseVal.value, h = svg.height.baseVal.value;
     const copy = svg.cloneNode(true) as SVGSVGElement;
     copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-    copy.setAttribute('font-family', 'Inter, system-ui, sans-serif');
-    copy.querySelectorAll('[data-hover]').forEach(n => n.remove());
+    copy.setAttribute('font-family', "'Overpass Variable', system-ui, sans-serif");
+    copy.insertAdjacentHTML('afterbegin', `<style>${await embeddedFont()}</style>`);
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement('canvas');
-      canvas.width = w * 2; canvas.height = h * 2;
+      const pad = 24;
+      canvas.width = (w + pad * 2) * 2; canvas.height = (h + pad * 2) * 2;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      ctx.fillStyle = light ? '#ffffff' : '#09090b';
+      ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, pad * 2, pad * 2, w * 2, h * 2);
       canvas.toBlob(b => { if (b) save(b, `${fileStem}.png`); }, 'image/png');
     };
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
   };
 
   return (
-    <div ref={containerRef} className="w-full relative">
-      {!simple && <div className={`flex flex-wrap items-center gap-1.5 mb-2 pl-2 sm:pl-[60px] text-[11px] print:hidden ${light ? 'text-zinc-600' : 'text-zinc-400'}`}>
-        <span className="mr-1">Show</span>
-        {([['trim', 'Trim range'], ['iso', 'Iso-efficiency'], ['power', 'Power lines']] as [keyof Layers, string][]).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={layers[key]}
-            onClick={() => toggleLayer(key)}
-            className={`px-2.5 py-1 rounded-full border transition-colors ${
-              layers[key]
-                ? light ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-blue-500/60 bg-blue-500/15 text-blue-200'
-                : light ? 'border-zinc-300 text-zinc-500 hover:border-zinc-400' : 'border-zinc-700 text-zinc-400 hover:border-zinc-500'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>}
-      <svg ref={svgRef} className="block print:w-full print:h-auto" role="img" aria-label={summary} />
-      <div
-        ref={tipRef}
-        className="absolute hidden pointer-events-none min-w-[170px] px-2.5 py-2 rounded border border-zinc-700 bg-zinc-900/95 text-[11px] font-mono text-zinc-300 shadow-lg"
-      />
-      <div className={`flex flex-wrap gap-x-4 gap-y-1 mt-2 pl-2 sm:pl-[60px] text-[11px] ${light ? 'text-zinc-600' : 'text-zinc-400'}`}>
-        <LegendItem color={C.head} label={waterCurveSet ? 'Head on the liquid (selected trim)' : 'Head (selected trim)'} />
-        {waterCurveSet && <LegendItem color={C.head} label="Head on water" dotted />}
-        {!isoShown && <LegendItem color={C.eff} label="Efficiency" dashed />}
-        {layers.trim && <LegendItem color={C.envelope} label="Min / max impeller" dashed />}
-        {layers.iso && <LegendItem color={C.eff} label="Iso-efficiency" thin />}
-        {layers.power && <LegendItem color={C.power} label="Constant power (motor sizes)" dotted />}
-        {!light && !simple && (
-          <span className="flex items-center gap-3 print:hidden order-last w-full sm:w-auto sm:ml-auto">
-            <button type="button" onClick={downloadPng} className="underline decoration-dotted underline-offset-2 hover:text-zinc-200">
-              Save chart (PNG)
-            </button>
-            <button type="button" onClick={downloadCsv} className="underline decoration-dotted underline-offset-2 hover:text-zinc-200">
-              Curve data (CSV)
-            </button>
-          </span>
-        )}
-        <LegendItem color={C.duty} label="Duty point" />
-        {showSystem && <LegendItem color={C.system} label="System curve / operating point" dashed />}
+    <div>
+      {!simple && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs print:hidden">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-ink-muted">Show</span>
+            {([['trim', 'Trim range'], ['iso', 'Iso-efficiency'], ['power', 'Power lines']] as [keyof Layers, string][]).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={layers[key]}
+                onClick={() => toggleLayer(key)}
+                className={`btn btn-sm ${layers[key] ? 'border-brand bg-brand-soft text-brand' : 'text-ink-soft'}`}
+              >
+                <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm border ${layers[key] ? 'border-brand bg-brand' : 'border-line-strong bg-white'}`} />
+                {label}
+              </button>
+            ))}
+          </div>
+          {!sheet && (
+            <div className="flex items-center gap-4 sm:ml-auto">
+              <button type="button" onClick={downloadPng} className="link">Save chart (PNG)</button>
+              <button type="button" onClick={downloadCsv} className="link">Curve data (CSV)</button>
+            </div>
+          )}
+        </div>
+      )}
+      <div ref={containerRef} className="relative w-full">
+        <svg ref={svgRef} className="block print:h-auto print:w-full" role="img" aria-label={summary} />
+        <div
+          ref={tipRef}
+          className="pointer-events-none absolute hidden min-w-[180px] rounded border border-line bg-white px-3 py-2 text-xs tabular-nums text-ink shadow-lg"
+        />
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-ink-soft">
+        <LegendItem color={CHART.head} label={waterCurveSet ? 'Head on the liquid (selected trim)' : 'Head (selected trim)'} width={3} />
+        {waterCurveSet && <LegendItem color={CHART.head} label="Head on water" width={1.5} dash="1.5,4" />}
+        {!isoShown && <LegendItem color={CHART.efficiency} label="Efficiency" dash="7,4" />}
+        {layers.trim && <LegendItem color={CHART.other} label="Min / max impeller" width={1.25} dash="6,4" />}
+        {layers.iso && <LegendItem color={CHART.efficiency} label="Iso-efficiency" width={1} />}
+        {layers.power && <LegendItem color={CHART.power} label="Constant power (motor sizes)" width={1.25} dash="2,3" />}
+        <span className="flex items-center gap-1.5">
+          <svg width="14" height="14" aria-hidden="true"><path d="M1,7H13M7,1V13" stroke={CHART.duty} strokeWidth="2.5" /></svg>
+          Duty point
+        </span>
+        {showSystem && <LegendItem color={CHART.system} label="System curve / operating point" dash="8,4" />}
         {bepFlow !== null && (
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block w-3 h-3 rounded-sm bg-green-600/30 border border-green-700/50" />
-            Preferred {POR_LIMITS_PCT.min}–{POR_LIMITS_PCT.max}% BEP
-          </span>
-        )}
-        {bepFlow !== null && (
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block w-3 h-3 rounded-sm bg-yellow-600/20 border border-yellow-700/40" />
-            Allowable {AOR_LIMITS_PCT.min}–{AOR_LIMITS_PCT.max}% BEP
-          </span>
+          <>
+            <Band color={CHART.preferred} line={PALETTE.brand.line} label={`Preferred ${POR_LIMITS_PCT.min}–${POR_LIMITS_PCT.max}% BEP`} />
+            <Band color={CHART.allowable} line={PALETTE.line.strong} label={`Allowable ${AOR_LIMITS_PCT.min}–${AOR_LIMITS_PCT.max}% BEP`} />
+          </>
         )}
       </div>
     </div>
   );
 }
 
-function LegendItem({ color, label, dashed, dotted, thin }: { color: string; label: string; dashed?: boolean; dotted?: boolean; thin?: boolean }) {
+function LegendItem({ color, label, width = 2, dash }: { color: string; label: string; width?: number; dash?: string }) {
   return (
     <span className="flex items-center gap-1.5">
-      <svg width="20" height="6" aria-hidden="true">
-        <line x1="0" x2="20" y1="3" y2="3" stroke={color} strokeWidth={thin || dotted ? 1 : 2} strokeDasharray={dashed ? '5,3' : dotted ? '2,3' : undefined} />
+      <svg width="24" height="6" aria-hidden="true">
+        <line x1="0" x2="24" y1="3" y2="3" stroke={color} strokeWidth={width} strokeDasharray={dash} />
       </svg>
+      {label}
+    </span>
+  );
+}
+
+function Band({ color, line, label }: { color: string; line: string; label: string }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className="inline-block h-3 w-4 rounded-sm border" style={{ background: color, borderColor: line }} />
       {label}
     </span>
   );

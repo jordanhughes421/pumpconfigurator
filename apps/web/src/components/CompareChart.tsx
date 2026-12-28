@@ -4,8 +4,10 @@ import { evaluateCurve, scaleCurveBySpeed, scaleCurveByTrim } from '@magnum-opus
 import type { CurveCoefficients, CurveSet, PumpCandidate } from '@magnum-opus/shared';
 import { apiGet } from '../lib/api';
 import { useUnits } from '../lib/units';
+import { CHART } from '../lib/palette';
+import { gridLines, labeller, styleAxis } from '../lib/chartStyle';
 
-export const COMPARE_COLORS = ['#3b82f6', '#f59e0b', '#a78bfa'];
+export const COMPARE_COLORS: readonly string[] = CHART.compare.slice(0, 3);
 
 type Pt = [number, number];
 
@@ -55,8 +57,8 @@ export function CompareChart({ candidates, dutyFlow, dutyHead }: {
     if (!svgRef.current || !containerRef.current) return;
     const width = containerRef.current.clientWidth;
     const narrow = width < 520;
-    const margin = narrow ? { top: 22, right: 36, bottom: 38, left: 40 } : { top: 22, right: 48, bottom: 40, left: 52 };
-    const height = narrow ? 280 : 340;
+    const margin = narrow ? { top: 30, right: 36, bottom: 44, left: 34 } : { top: 30, right: 40, bottom: 46, left: 44 };
+    const height = narrow ? 300 : 380;
     const innerW = width - margin.left - margin.right;
     const innerH = height - margin.top - margin.bottom;
     const svg = d3.select(svgRef.current);
@@ -66,8 +68,8 @@ export function CompareChart({ candidates, dutyFlow, dutyHead }: {
 
     const series = candidates.map((c, i) => {
       const set = sets[c.pump_size_id];
-      return set ? { color: COMPARE_COLORS[i % COMPARE_COLORS.length], hq: sample(set.HQ), eq: sample(set.EQ) } : null;
-    }).filter((s): s is { color: string; hq: Pt[]; eq: Pt[] } => s !== null);
+      return set ? { name: c.size_designation, color: COMPARE_COLORS[i % COMPARE_COLORS.length], hq: sample(set.HQ), eq: sample(set.EQ) } : null;
+    }).filter((s): s is { name: string; color: string; hq: Pt[]; eq: Pt[] } => s !== null);
     if (series.length === 0) return;
 
     const kQ = u.factor('flow'), kH = u.factor('head');
@@ -84,37 +86,38 @@ export function CompareChart({ candidates, dutyFlow, dutyHead }: {
     svg.append('defs').append('clipPath').attr('id', clip).append('rect').attr('width', innerW).attr('height', innerH);
     const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
     const xTicks = Math.max(3, Math.min(8, Math.floor(innerW / 64)));
-    const style = (sel: d3.Selection<SVGGElement, unknown, null, undefined>, color = '#a1a1aa') => {
-      sel.selectAll('text').attr('fill', color).style('font-size', '10px');
-      sel.selectAll('line').attr('stroke', '#3f3f46');
-      sel.select('.domain').attr('stroke', '#3f3f46');
-    };
-    g.append('g').selectAll('line').data(yD.ticks(5)).join('line')
-      .attr('x1', 0).attr('x2', innerW).attr('y1', d => yD(d)).attr('y2', d => yD(d)).attr('stroke', '#27272a');
-    g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(xD).ticks(xTicks)).call(style);
-    g.append('g').call(d3.axisLeft(yD).ticks(5)).call(style);
-    g.append('g').attr('transform', `translate(${innerW},0)`).call(d3.axisRight(yE).ticks(5)).call(s => style(s, '#71717a'));
-    g.append('text').attr('x', -margin.left + 2).attr('y', -9).attr('fill', '#a1a1aa').style('font-size', '10px')
-      .text(`Head (${u.label('head')})`);
-    g.append('text').attr('x', innerW + margin.right - 2).attr('y', -9).attr('text-anchor', 'end').attr('fill', '#9a9aa4')
-      .style('font-size', '10px').text('Efficiency (%)');
-    g.append('text').attr('x', innerW / 2).attr('y', innerH + 32).attr('text-anchor', 'middle').attr('fill', '#9a9aa4')
-      .style('font-size', '10px').text(`Flow (${u.label('flow')})`);
+    gridLines(g, 'y', yD, 5, innerW);
+    gridLines(g, 'x', xD, xTicks, innerH);
+    g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(xD).ticks(xTicks).tickSize(4).tickSizeOuter(0)).call(s => styleAxis(s));
+    g.append('g').call(d3.axisLeft(yD).ticks(5).tickSize(0).tickPadding(8)).call(s => styleAxis(s, { line: false }));
+    g.append('g').attr('transform', `translate(${innerW},0)`).call(d3.axisRight(yE).ticks(5).tickSize(0).tickPadding(8)).call(s => styleAxis(s, { line: false }));
+    const title = (text: string, tx: number, ty: number, anchor: string) => g.append('text').attr('x', tx).attr('y', ty)
+      .attr('text-anchor', anchor).attr('fill', CHART.ink).attr('font-size', 13).attr('font-weight', 600).text(text);
+    title(`Head (${u.label('head')})`, -margin.left, -14, 'start');
+    title('Efficiency (%)', innerW + margin.right, -14, 'end');
+    title(`Flow (${u.label('flow')})`, innerW / 2, innerH + 38, 'middle');
 
     const plot = g.append('g').attr('clip-path', `url(#${clip})`);
     const line = (ys: d3.ScaleLinear<number, number>) =>
       d3.line<Pt>().x(d => x(d[0])).y(d => ys(d[1])).curve(d3.curveMonotoneX);
     for (const s of series) {
       plot.append('path').datum(s.eq).attr('d', line(yE)).attr('fill', 'none').attr('stroke', s.color)
-        .attr('stroke-width', 1.25).attr('stroke-dasharray', '5,4').attr('opacity', 0.75);
-      plot.append('path').datum(s.hq).attr('d', line(y)).attr('fill', 'none').attr('stroke', s.color).attr('stroke-width', 2.25);
+        .attr('stroke-width', 1.5).attr('stroke-dasharray', '6,4').attr('opacity', 0.85);
+      plot.append('path').datum(s.hq).attr('d', line(y)).attr('fill', 'none').attr('stroke', s.color).attr('stroke-width', 3);
     }
     // Duty point
     const dx = x(dutyFlow), dy = y(dutyHead);
-    g.append('line').attr('x1', dx).attr('x2', dx).attr('y1', 0).attr('y2', innerH)
-      .attr('stroke', '#ef4444').attr('stroke-dasharray', '3,3').attr('opacity', 0.5);
-    g.append('line').attr('x1', dx - 7).attr('x2', dx + 7).attr('y1', dy).attr('y2', dy).attr('stroke', '#ef4444').attr('stroke-width', 2);
-    g.append('line').attr('x1', dx).attr('x2', dx).attr('y1', dy - 7).attr('y2', dy + 7).attr('stroke', '#ef4444').attr('stroke-width', 2);
+    g.append('line').attr('x1', dx).attr('x2', dx).attr('y1', dy).attr('y2', innerH)
+      .attr('stroke', CHART.duty).attr('stroke-dasharray', '3,3').attr('opacity', 0.7);
+    const cross = `M${dx - 9},${dy}H${dx + 9}M${dx},${dy - 9}V${dy + 9}`;
+    g.append('path').attr('d', cross).attr('stroke', '#fff').attr('stroke-width', 5.5);
+    g.append('path').attr('d', cross).attr('stroke', CHART.duty).attr('stroke-width', 2.5);
+    // Each head curve is named where it starts, so the pumps can be told apart without color
+    const label = labeller(g.append('g'), { left: 0, right: innerW });
+    for (const s of series) {
+      const [q, h] = s.hq[0] ?? [0, 0], at = y(h);
+      label(s.name, [-9, 18, -24, 33, 48].map(d => ({ x: x(q) + 6, y: at + d })), { color: s.color, bold: true, must: true });
+    }
   }, [candidates, sets, dutyFlow, dutyHead, u.system]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { draw(); }, [draw]);
@@ -134,7 +137,7 @@ export function CompareChart({ candidates, dutyFlow, dutyHead }: {
         role="img"
         aria-label={`Head and efficiency curves for ${candidates.map(c => c.model_code).join(', ')} with the duty point marked.`}
       />
-      <p className="mt-1 text-[11px] text-zinc-500">
+      <p className="mt-1 text-xs text-ink-muted">
         Solid lines are head, dashed lines are efficiency, each at the impeller trim proposed for the duty. The red cross is the duty point.
         {missing.length > 0 && ` No curve on file for ${missing.map(c => c.model_code).join(', ')}.`}
       </p>

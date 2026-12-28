@@ -3,17 +3,17 @@ import { apiGet, apiPost, apiPut } from '../lib/api';
 import { useAuth, useAuthStore } from '../lib/auth';
 import { confirmDialog } from './ConfirmDialog';
 
-const field = 'w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded text-sm text-zinc-100 focus:outline-none focus:border-blue-500';
-const primary = 'px-3 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 disabled:opacity-50';
-const plain = 'px-3 py-2 bg-zinc-800 text-zinc-200 text-sm rounded hover:bg-zinc-700';
+const field = 'field';
+const primary = 'btn btn-primary';
+const plain = 'btn';
 const message = (err: unknown) => (err instanceof Error && err.message ? err.message : 'That did not work. Try again.');
 
 /** The field for a code; phones offer the one from the app or a password manager. */
 export function CodeField({ value, onChange, label = 'Code from your app' }: { value: string; onChange: (v: string) => void; label?: string }) {
   return (
-    <label className="block text-xs text-zinc-400">{label}
+    <label className="block text-xs font-medium text-ink-soft [&_input]:font-normal">{label}
       <input autoFocus required autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} maxLength={20} value={value} onChange={e => onChange(e.target.value)}
-        className={`${field} mt-1 font-mono tracking-widest`} />
+        className={`${field} mt-1`} />
     </label>
   );
 }
@@ -32,17 +32,17 @@ function Step({ action, onSend, onCancel, children }: { action: string; onSend: 
   return (
     <form data-no-guard onSubmit={submit} className="mt-3 max-w-sm space-y-3">
       {children}
-      {error && <p className="text-xs text-amber-400" role="alert">{error}</p>}
+      {error && <p className="text-xs text-warn" role="alert">{error}</p>}
       <div className="flex gap-2">
         <button type="submit" disabled={busy} className={primary}>{action}</button>
-        {onCancel && <button type="button" onClick={onCancel} className="px-2 text-sm text-zinc-400 hover:text-zinc-200">Cancel</button>}
+        {onCancel && <button type="button" onClick={onCancel} className="btn">Cancel</button>}
       </div>
     </form>
   );
 }
 
 const PasswordField = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
-  <label className="block text-xs text-zinc-400">Your password
+  <label className="block text-xs font-medium text-ink-soft [&_input]:font-normal">Your password
     <input required type="password" autoComplete="current-password" maxLength={200} value={value} onChange={e => onChange(e.target.value)} className={`${field} mt-1`} />
   </label>
 );
@@ -75,8 +75,8 @@ function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void })
   const [copied, setCopied] = useState(false);
   return (
     <div className="mt-3 max-w-sm" role="status">
-      <p className="text-sm text-zinc-300">Save these backup codes somewhere safe, such as a password manager. Each one signs you in once if you do not have your phone. They are shown only now.</p>
-      <ul aria-label="Backup codes" className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded border border-zinc-700 p-3 font-mono text-sm text-zinc-100">
+      <p className="text-sm text-ink-soft">Save these backup codes somewhere safe, such as a password manager. Each one signs you in once if you do not have your phone. They are shown only now.</p>
+      <ul aria-label="Backup codes" className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded border border-line-strong p-3 tabular-nums text-sm text-ink">
         {codes.map(c => <li key={c}>{c}</li>)}
       </ul>
       <div className="mt-3 flex gap-2">
@@ -103,11 +103,11 @@ export function TwoStepSetup({ onDone, onCancel }: { onDone: () => void; onCance
   }
   return (
     <Step key="code" action="Turn on" onCancel={onCancel} onSend={async () => setCodes((await apiPost<{ codes: string[] }>('/api/auth/two-step/confirm', { code })).codes)}>
-      <p className="text-sm text-zinc-300">Scan this with an authenticator app, such as Google Authenticator, Microsoft Authenticator or 1Password.</p>
+      <p className="text-sm text-ink-soft">Scan this with an authenticator app, such as Google Authenticator, Microsoft Authenticator or 1Password.</p>
       <QrCode text={app.address} />
-      <p className="text-sm text-zinc-400">
-        On this phone? <a href={app.address} className="text-blue-400 hover:text-blue-300">Open it in your authenticator app</a>, or type this key into the app:
-        <span className="mt-1 block break-all font-mono text-xs text-zinc-200">{app.secret.replace(/(.{4})(?=.)/g, '$1 ')}</span>
+      <p className="text-sm text-ink-muted">
+        On this phone? <a href={app.address} className="link">Open it in your authenticator app</a>, or type this key into the app:
+        <span className="mt-1 block break-all tabular-nums text-xs text-ink-soft">{app.secret.replace(/(.{4})(?=.)/g, '$1 ')}</span>
       </p>
       <CodeField value={code} onChange={setCode} label="6-digit code the app shows" />
     </Step>
@@ -139,9 +139,9 @@ export function TwoStepPanel() {
   };
 
   return (
-    <section id="two-step" ref={el => { if (el && window.location.hash === '#two-step' && !state) el.scrollIntoView({ block: 'start' }); }} className="mt-8 border-t border-zinc-800 pt-6">
-      <h3 className="text-sm font-medium text-zinc-200">Two-step sign-in</h3>
-      <p className="mt-0.5 text-xs text-zinc-500">
+    <section id="two-step" ref={el => { if (el && window.location.hash === '#two-step' && !state) el.scrollIntoView({ block: 'start' }); }} className="border-t border-line py-8">
+      <h2 className="text-lg font-semibold text-ink">Two-step sign-in</h2>
+      <p className="mt-1 max-w-2xl text-sm text-ink-soft">
         After your password you type a code from an app on your phone, so a stolen password alone does not open your account.
       </p>
       {doing === 'setup' ? <TwoStepSetup onDone={finish} onCancel={close} />
@@ -151,15 +151,15 @@ export function TwoStepPanel() {
             if (doing === 'codes') setCodes((await apiPost<{ codes: string[] }>('/api/auth/two-step/codes', { password, code })).codes);
             else { await apiPost('/api/auth/two-step/off', { password, code }); finish(); }
           }}>
-            {doing === 'codes' && <p className="text-sm text-zinc-300">Your old backup codes stop working.</p>}
+            {doing === 'codes' && <p className="text-sm text-ink-soft">Your old backup codes stop working.</p>}
             <PasswordField value={password} onChange={setPassword} />
             <CodeField value={code} onChange={setCode} />
           </Step>
         ) : user.two_step ? (
           <>
-            <p className="mt-3 text-sm text-zinc-300">
+            <p className="mt-3 text-sm text-ink-soft">
               On{state?.on_since ? ` since ${new Date(state.on_since).toLocaleDateString()}` : ''}.
-              {state && <span className={state.codes_left <= 2 ? 'text-amber-400' : 'text-zinc-400'}> {state.codes_left} backup {state.codes_left === 1 ? 'code' : 'codes'} left.</span>}
+              {state && <span className={state.codes_left <= 2 ? 'text-warn' : 'text-ink-muted'}> {state.codes_left} backup {state.codes_left === 1 ? 'code' : 'codes'} left.</span>}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className={plain} onClick={() => setDoing('codes')}>New backup codes</button>
@@ -168,14 +168,14 @@ export function TwoStepPanel() {
           </>
         ) : <button type="button" className={`mt-3 ${primary}`} onClick={() => setDoing('setup')}>Set up two-step sign-in</button>}
       {user.role === 'admin' ? (
-        <label className="mt-4 flex items-start gap-2 text-sm text-zinc-300">
+        <label className="mt-4 flex items-start gap-2 text-sm text-ink-soft">
           <input type="checkbox" checked={required} disabled={!user.two_step && !required} onChange={e => void setRequired(e.target.checked)} className="mt-0.5" />
           <span>Require it for everyone at {user.company.name}
-            {!user.two_step && !required && <span className="block text-xs text-zinc-500">Set it up for yourself first.</span>}
+            {!user.two_step && !required && <span className="block text-xs font-medium text-ink-soft [&_input]:font-normal">Set it up for yourself first.</span>}
           </span>
         </label>
-      ) : required && <p className="mt-3 text-xs text-zinc-500">Your company requires it.</p>}
-      {error && <p className="mt-2 text-xs text-amber-400" role="alert">{error}</p>}
+      ) : required && <p className="mt-3 text-xs text-ink-muted">Your company requires it.</p>}
+      {error && <p className="mt-2 text-xs text-warn" role="alert">{error}</p>}
     </section>
   );
 }

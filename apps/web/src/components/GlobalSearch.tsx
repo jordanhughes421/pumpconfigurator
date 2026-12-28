@@ -98,21 +98,21 @@ export function GlobalSearch() {
         type="button"
         onClick={e => { opener.current = e.currentTarget; setOpen(true); }}
         aria-label="Search"
-        className="flex shrink-0 items-center gap-2 rounded border border-zinc-700 px-2 py-1 text-xs text-zinc-400 hover:border-zinc-500 hover:text-zinc-200 lg:w-56"
+        className="flex shrink-0 items-center gap-2 rounded border border-line-strong px-2.5 py-1.5 text-xs font-medium text-ink-soft hover:border-ink-muted hover:text-ink lg:w-56"
       >
         <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
           <circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" strokeLinecap="round" />
         </svg>
         <span className="hidden lg:inline flex-1 text-left">Search</span>
-        <kbd className="hidden lg:inline rounded border border-zinc-700 px-1 font-sans text-[10px] text-zinc-500">/</kbd>
+        <kbd className="hidden lg:inline rounded border border-line-strong px-1 font-sans text-xs text-ink-muted">/</kbd>
       </button>
 
       {open && (
-        <div className="anim-fade fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-3 pt-[8vh] sm:pt-[12vh]" onMouseDown={e => { if (e.target === e.currentTarget) close(); }}>
-          <div role="dialog" aria-modal="true" aria-label="Search" onKeyDown={onKeyDown} className="anim-sheet w-full max-w-xl overflow-hidden rounded-lg border border-zinc-700 bg-zinc-900 shadow-2xl">
-            <div className="relative flex items-center gap-2 overflow-hidden border-b border-zinc-800 px-3">
-              {state === 'loading' && <span aria-hidden="true" className="anim-scan absolute bottom-0 left-0 h-0.5 w-1/3 rounded bg-blue-500" />}
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" className="shrink-0 text-zinc-500" aria-hidden="true">
+        <div className="anim-fade fixed inset-0 z-50 flex items-start justify-center bg-ink/50 p-3 pt-[8vh] sm:pt-[12vh]" onMouseDown={e => { if (e.target === e.currentTarget) close(); }}>
+          <div role="dialog" aria-modal="true" aria-label="Search" onKeyDown={onKeyDown} className="anim-sheet w-full max-w-xl overflow-hidden rounded-lg border border-line-strong bg-white shadow-xl">
+            <div className="relative flex items-center gap-2 overflow-hidden border-b border-line px-3">
+              {state === 'loading' && <span aria-hidden="true" className="anim-scan absolute bottom-0 left-0 h-0.5 w-1/3 rounded bg-brand" />}
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" className="shrink-0 text-ink-muted" aria-hidden="true">
                 <circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" strokeLinecap="round" />
               </svg>
               <input
@@ -124,27 +124,27 @@ export function GlobalSearch() {
                 role="combobox" aria-expanded={ordered.length > 0} aria-controls="global-search-results"
                 aria-activedescendant={ordered[active] ? `hit-${active}` : undefined}
                 autoComplete="off" spellCheck={false}
-                className="min-w-0 flex-1 bg-transparent py-3 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+                className="min-w-0 flex-1 bg-transparent py-3 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:outline-none"
               />
-              <button type="button" onClick={close} className="shrink-0 rounded border border-zinc-700 px-1.5 py-0.5 text-[10px] text-zinc-400 hover:text-zinc-200">Esc</button>
+              <button type="button" onClick={close} className="shrink-0 rounded border border-line-strong px-1.5 py-0.5 text-xs text-ink-muted hover:text-ink-soft">Esc</button>
             </div>
             <div ref={listRef} id="global-search-results" role="listbox" aria-label="Results" className="max-h-[60vh] overflow-y-auto">
               {q.trim().length < 2 && (
-                <p className="px-4 py-5 text-xs leading-relaxed text-zinc-500">
+                <p className="px-4 py-5 text-xs leading-relaxed text-ink-muted">
                   Type at least two characters. Finds projects, configured pumps by tag or service, pump models and sizes,
                   part and pattern numbers, materials, impellers and casings.
                 </p>
               )}
-              {state === 'error' && <p className="px-4 py-5 text-xs text-amber-400">Search could not reach the server. Try again in a moment.</p>}
+              {state === 'error' && <p className="px-4 py-5 text-xs text-warn">Search could not reach the server. Try again in a moment.</p>}
               {state === 'done' && ordered.length === 0 && (
-                <p className="px-4 py-5 text-xs text-zinc-400">Nothing matches "{q.trim()}". Try part of a number or a shorter word.</p>
+                <p className="px-4 py-5 text-xs text-ink-muted">Nothing matches "{q.trim()}". Try part of a number or a shorter word.</p>
               )}
               {GROUPS.map(g => {
                 const rows = ordered.filter(h => g.kinds.includes(h.kind));
                 if (rows.length === 0) return null;
                 return (
                   <div key={g.label} className="py-1.5">
-                    <div className="px-4 py-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">{g.label}</div>
+                    <div className="px-4 py-1 text-xs font-medium text-ink-muted">{g.label}</div>
                     {rows.map(h => {
                       const i = ordered.indexOf(h);
                       return (
@@ -152,10 +152,10 @@ export function GlobalSearch() {
                           key={h.kind + h.id} id={`hit-${i}`} data-hit={i} type="button" role="option" aria-selected={i === active}
                           onClick={() => go(h)} onMouseMove={() => setActive(i)}
                           style={{ '--i': i } as React.CSSProperties}
-                          className={`anim-rise block w-full px-4 py-2 text-left ${i === active ? 'bg-blue-500/15' : ''}`}
+                          className={`anim-rise block w-full px-4 py-2 text-left ${i === active ? 'bg-brand-soft' : ''}`}
                         >
-                          <span className="block truncate text-sm text-zinc-100">{h.title}</span>
-                          <span className="block truncate text-xs text-zinc-500">{h.detail}</span>
+                          <span className="block truncate text-sm text-ink">{h.title}</span>
+                          <span className="block truncate text-xs text-ink-muted">{h.detail}</span>
                         </button>
                       );
                     })}

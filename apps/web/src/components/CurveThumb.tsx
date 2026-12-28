@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { evaluateCurve, scaleCurveBySpeed, scaleCurveByTrim, findBepFlow } from '@magnum-opus/shared';
 import type { CurveSet, PumpCandidate } from '@magnum-opus/shared';
 import { apiGet } from '../lib/api';
+import { CHART, PALETTE } from '../lib/palette';
 
 // One request per pump size for the life of the page, shared by every thumbnail.
 const cache = new Map<string, Promise<CurveSet | null>>();
@@ -62,18 +63,19 @@ export function CurveThumb({ candidate, dutyFlow, dutyHead }: { candidate: PumpC
 
   return (
     <svg
-      width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" className="shrink-0 rounded bg-zinc-950/60 border border-zinc-800"
+      width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" className="shrink-0 rounded bg-white"
       aria-label={pct !== null ? `Curve sketch: duty point at ${pct}% of best efficiency flow` : 'Curve sketch with the duty point'}
     >
+      <line x1={PAD} x2={W - PAD} y1={H - PAD} y2={H - PAD} stroke={CHART.axis} strokeWidth={0.75} />
       {bep !== null && (
         <>
           {/* Preferred operating region, 80 to 110% of best efficiency flow */}
-          <rect x={x(bep * 0.8)} y={PAD} width={Math.max(x(Math.min(bep * 1.1, qMax)) - x(bep * 0.8), 0)} height={H - 2 * PAD} fill="#16a34a" opacity={0.16} />
-          <line x1={x(bep)} x2={x(bep)} y1={PAD} y2={H - PAD} stroke="#22c55e" strokeWidth={0.75} strokeDasharray="2,2" opacity={0.7} />
+          <rect x={x(bep * 0.8)} y={PAD} width={Math.max(x(Math.min(bep * 1.1, qMax)) - x(bep * 0.8), 0)} height={H - 2 * PAD} fill={CHART.preferred} />
+          <line x1={x(bep)} x2={x(bep)} y1={PAD} y2={H - PAD} stroke={PALETTE.brand.line} strokeWidth={0.75} strokeDasharray="2,2" />
         </>
       )}
-      <polyline points={pts.map(p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')} fill="none" stroke="#60a5fa" strokeWidth={1.5} pathLength={1} className="anim-draw" />
-      <circle cx={x(dutyFlow)} cy={y(dutyHead)} r={3} fill="#ef4444" stroke="#09090b" strokeWidth={1} className="anim-dot" />
+      <polyline points={pts.map(p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')} fill="none" stroke={CHART.head} strokeWidth={2} strokeLinecap="round" pathLength={1} className="anim-draw" />
+      <circle cx={x(dutyFlow)} cy={y(dutyHead)} r={4} fill={CHART.duty} stroke="#fff" strokeWidth={1.5} className="anim-dot" />
     </svg>
   );
 }

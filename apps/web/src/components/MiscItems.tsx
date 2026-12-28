@@ -20,13 +20,10 @@ export interface MiscItem {
   notes: string | null;
 }
 
-const field = 'bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-200 w-full';
 const gridCols = (withCost: boolean) => (withCost
-  ? 'grid-cols-2 md:grid-cols-[2fr_1.2fr_1.2fr_4.5rem_4.5rem_6rem_6rem_auto]'
-  : 'grid-cols-2 md:grid-cols-[2fr_1.2fr_1.2fr_4.5rem_4.5rem_6rem_auto]');
-const label = 'flex flex-col gap-0.5 text-[11px] text-zinc-500 min-w-0';
-const smallButton = 'px-2 py-1 text-xs bg-zinc-800 rounded text-zinc-300 hover:text-white disabled:opacity-40';
-const primaryButton = 'px-3 py-1.5 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40';
+  ? 'grid-cols-2 md:grid-cols-[2fr_1.2fr_1.2fr_5rem_4.5rem_6.5rem_6.5rem_auto]'
+  : 'grid-cols-2 md:grid-cols-[2fr_1.2fr_1.2fr_5rem_4.5rem_6.5rem_auto]');
+const label = 'flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-soft';
 
 export function AddMiscItemForm({ busy, add, submitText = 'Add item' }: {
   busy: boolean;
@@ -40,7 +37,7 @@ export function AddMiscItemForm({ busy, add, submitText = 'Add item' }: {
   const ok = f.description.trim() !== '' && Number(f.quantity) > 0 && f.unit.trim() !== '';
   return (
     <form
-      className={`grid gap-3 items-end ${gridCols(seesCost)} border border-dashed border-zinc-700 rounded p-3`}
+      className={`grid gap-3 items-end ${gridCols(seesCost)}`}
       onSubmit={async e => {
         e.preventDefault();
         if (await add({ ...f, quantity: Number(f.quantity), unit_price: f.unit_price === '' ? null : Number(f.unit_price), unit_cost: seesCost && f.unit_cost !== '' ? Number(f.unit_cost) : undefined })) setF(empty);
@@ -48,35 +45,35 @@ export function AddMiscItemForm({ busy, add, submitText = 'Add item' }: {
     >
       <label className={`${label} col-span-2 md:col-span-1`}>
         Description
-        <input value={f.description} onChange={set('description')} maxLength={200} required placeholder="e.g. Casing bolts, hex head" className={field} />
+        <input value={f.description} onChange={set('description')} maxLength={200} required placeholder="e.g. Casing bolts, hex head" className="field" />
       </label>
       <label className={label}>
         Part number
-        <input value={f.part_number} onChange={set('part_number')} maxLength={100} className={`${field} font-mono`} />
+        <input value={f.part_number} onChange={set('part_number')} maxLength={100} className="field" />
       </label>
       <label className={label}>
         Material
-        <input value={f.material} onChange={set('material')} maxLength={100} placeholder="e.g. 18-8 SS" className={field} />
+        <input value={f.material} onChange={set('material')} maxLength={100} placeholder="e.g. 18-8 SS" className="field" />
       </label>
       <label className={label}>
         Qty
-        <input type="number" min="0" step="any" value={f.quantity} onChange={set('quantity')} required className={field} />
+        <input type="number" min="0" step="any" value={f.quantity} onChange={set('quantity')} required className="field" />
       </label>
       <label className={label}>
         Unit
-        <input value={f.unit} onChange={set('unit')} maxLength={10} required className={field} />
+        <input value={f.unit} onChange={set('unit')} maxLength={10} required className="field" />
       </label>
       <label className={label}>
         Unit price
-        <input type="number" min="0" step="any" value={f.unit_price} onChange={set('unit_price')} placeholder="optional" className={field} />
+        <input type="number" min="0" step="any" value={f.unit_price} onChange={set('unit_price')} placeholder="optional" className="field" />
       </label>
       {seesCost && (
         <label className={label}>
           Unit cost
-          <input type="number" min="0" step="any" value={f.unit_cost} onChange={set('unit_cost')} placeholder="internal" className={field} />
+          <input type="number" min="0" step="any" value={f.unit_cost} onChange={set('unit_cost')} placeholder="internal" className="field" />
         </label>
       )}
-      <button type="submit" disabled={busy || !ok} className={`${primaryButton} col-span-2 md:col-span-1`}>{submitText}</button>
+      <button type="submit" disabled={busy || !ok} className="btn btn-primary col-span-2 md:col-span-1">{submitText}</button>
     </form>
   );
 }
@@ -108,7 +105,7 @@ export function MiscItemsSection({ modelId }: { modelId: string }) {
     }
   }, []);
 
-  if (!items) return <p className="text-sm text-zinc-500">{error ? `Could not load: ${error}` : 'Loading miscellaneous items...'}</p>;
+  if (!items) return <p className="text-sm text-ink-muted">{error ? `Could not load: ${error}` : 'Loading miscellaneous items...'}</p>;
 
   // Save a field when the user leaves it, only if it changed
   const saveOnBlur = (item: MiscItem, key: 'description' | 'part_number' | 'material' | 'quantity' | 'unit' | 'unit_price' | 'unit_cost') =>
@@ -122,48 +119,48 @@ export function MiscItemsSection({ modelId }: { modelId: string }) {
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-zinc-500 max-w-3xl">
+      <p className="max-w-3xl text-sm text-ink-soft">
         Hardware, gaskets, O-rings, plugs and other items that go on every pump of this model but are not one of its parts.
         They appear under "Miscellaneous" on the bill of materials. A single pump can leave one off or add its own.
         The unit price goes into the pump's price build-up and is not printed on the bill of materials.
         {seesCost && ' The unit cost is internal: only admins see it, and it gives the margin.'}
       </p>
-      {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
+      {error && <p className="text-sm text-bad" role="alert">{error}</p>}
 
-      <ul className="space-y-2">
+      <ul className="divide-y divide-line border-y border-line">
         {items.map(i => (
-          <li key={i.id} className={`grid gap-x-3 gap-y-2 items-end ${gridCols(seesCost)} border border-zinc-800 rounded bg-zinc-900 p-3`}>
+          <li key={i.id} className={`grid gap-x-3 gap-y-2 items-end ${gridCols(seesCost)} py-4`}>
             <label className={`${label} col-span-2 md:col-span-1`}>
               Description
-              <input key={`d-${i.description}`} defaultValue={i.description} maxLength={200} disabled={busy} onBlur={saveOnBlur(i, 'description')} className={field} />
+              <input key={`d-${i.description}`} defaultValue={i.description} maxLength={200} disabled={busy} onBlur={saveOnBlur(i, 'description')} className="field" />
             </label>
             <label className={label}>
               Part number
-              <input key={`p-${i.part_number}`} defaultValue={i.part_number ?? ''} maxLength={100} disabled={busy} onBlur={saveOnBlur(i, 'part_number')} className={`${field} font-mono`} />
+              <input key={`p-${i.part_number}`} defaultValue={i.part_number ?? ''} maxLength={100} disabled={busy} onBlur={saveOnBlur(i, 'part_number')} className="field" />
             </label>
             <label className={label}>
               Material
-              <input key={`m-${i.material}`} defaultValue={i.material ?? ''} maxLength={100} disabled={busy} onBlur={saveOnBlur(i, 'material')} className={field} />
+              <input key={`m-${i.material}`} defaultValue={i.material ?? ''} maxLength={100} disabled={busy} onBlur={saveOnBlur(i, 'material')} className="field" />
             </label>
             <label className={label}>
               Qty
-              <input key={`q-${i.quantity}`} type="number" min="0" step="any" defaultValue={i.quantity} disabled={busy} onBlur={saveOnBlur(i, 'quantity')} className={field} />
+              <input key={`q-${i.quantity}`} type="number" min="0" step="any" defaultValue={i.quantity} disabled={busy} onBlur={saveOnBlur(i, 'quantity')} className="field" />
             </label>
             <label className={label}>
               Unit
-              <input key={`u-${i.unit}`} defaultValue={i.unit} maxLength={10} disabled={busy} onBlur={saveOnBlur(i, 'unit')} className={field} />
+              <input key={`u-${i.unit}`} defaultValue={i.unit} maxLength={10} disabled={busy} onBlur={saveOnBlur(i, 'unit')} className="field" />
             </label>
             <label className={label}>
               Unit price
-              <input key={`$-${i.unit_price}`} type="number" min="0" step="any" defaultValue={i.unit_price ?? ''} placeholder="optional" disabled={busy} onBlur={saveOnBlur(i, 'unit_price')} className={field} />
+              <input key={`$-${i.unit_price}`} type="number" min="0" step="any" defaultValue={i.unit_price ?? ''} placeholder="optional" disabled={busy} onBlur={saveOnBlur(i, 'unit_price')} className="field" />
             </label>
             {seesCost && (
               <label className={label}>
                 Unit cost
-                <input key={`c-${i.unit_cost}`} type="number" min="0" step="any" defaultValue={i.unit_cost ?? ''} placeholder="internal" disabled={busy} onBlur={saveOnBlur(i, 'unit_cost')} className={field} />
+                <input key={`c-${i.unit_cost}`} type="number" min="0" step="any" defaultValue={i.unit_cost ?? ''} placeholder="internal" disabled={busy} onBlur={saveOnBlur(i, 'unit_cost')} className="field" />
               </label>
             )}
-            <button className={`${smallButton} col-span-2 md:col-span-1`} disabled={busy}
+            <button className="btn btn-danger col-span-2 md:col-span-1" disabled={busy}
               onClick={async () => {
                 if (await confirmDialog(`Remove "${i.description}" from this model? It comes off the bill of materials of every pump of this model.`, 'Remove')) {
                   run(() => apiDelete(`${base}/${i.id}`) as unknown as Promise<{ items: MiscItem[] }>);
@@ -173,9 +170,10 @@ export function MiscItemsSection({ modelId }: { modelId: string }) {
             </button>
           </li>
         ))}
-        {items.length === 0 && <li className="text-xs text-zinc-500">No miscellaneous items yet.</li>}
+        {items.length === 0 && <li className="py-4 text-sm text-ink-muted">No miscellaneous items yet.</li>}
       </ul>
 
+      <h3 className="text-base font-semibold">Add an item</h3>
       <AddMiscItemForm busy={busy} add={body => run(() => apiPost(base, body))} />
     </div>
   );
