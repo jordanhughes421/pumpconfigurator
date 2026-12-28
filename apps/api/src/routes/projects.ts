@@ -131,11 +131,11 @@ router.delete('/:id', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// POST /api/projects/:id/duplicate — Copy the job: pumps with everything chosen on them,
-// and quotes as new drafts unless include_quotes is false. Body: { name?, include_quotes? }
+// POST /api/projects/:id/duplicate — Copy the job: its pumps with everything chosen on them, checked
+// afresh. Quotes and approvals stay with the original. Body: { name? }, default "<name> (copy)"
 router.post('/:id/duplicate', async (req, res, next) => {
   try {
-    res.status(201).json(await duplicateProject(req.params.id, req.body));
+    res.status(201).json(await duplicateProject(req.params.id, req.body, req.user?.name ?? null));
   } catch (err) {
     if (err instanceof ModelPartError) { res.status(err.status).json({ error: err.message }); return; }
     next(err);

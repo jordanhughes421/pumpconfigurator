@@ -198,6 +198,7 @@ router.put('/:id', async (req, res, next) => {
       baseplate_has_drain, baseplate_grout_type, baseplate_domestic,
       lubrication_type, manufactured_in_us, hydraulic_id, construction_id,
       material_selections, lcc_inputs, data_sheet_format, system_curve, drive_option_id,
+      duty_flow_m3h, duty_head_m, npsha_m,
     } = req.body;
 
     const liquid = parseLiquidDetails(req.body ?? {});
@@ -312,11 +313,19 @@ router.put('/:id', async (req, res, next) => {
       }
     }
 
-    if ([impeller_trim_mm, speed_rpm, num_stages].some(v => v !== undefined && v !== null)) {
+    // The duty point is always there: a value can be changed, not cleared
+    for (const [key, field] of [['duty_flow_m3h', 'dutyFlowM3h'], ['duty_head_m', 'dutyHeadM'], ['npsha_m', 'npshaM']] as const) {
+      const v = req.body[key];
+      if (v === undefined) continue;
+      if (v === null || v === '') { res.status(400).json({ error: 'Give the flow, the head and the NPSH available (0 when not known)' }); return; }
+      data[field] = v;
+    }
+
+    if ([impeller_trim_mm, speed_rpm, num_stages, duty_flow_m3h, duty_head_m, npsha_m].some(v => v !== undefined && v !== null)) {
       const current = await prisma.pumpConfigurationRecord.findUnique({ where: { id: req.params.id }, select: { pumpSizeId: true, hydraulicId: true } });
       const limits = current && await limitsOf(current.pumpSizeId, hydraulic_id !== undefined ? hydraulic_id : current.hydraulicId, req.params.id);
       if (!limits) { res.status(404).json({ error: 'Configuration not found' }); return; }
-      const problem = pumpValueProblem({ impeller_trim_mm, speed_rpm, num_stages }, limits);
+      const problem = pumpValueProblem({ impeller_trim_mm, speed_rpm, num_stages, duty_flow_m3h, duty_head_m, npsha_m }, limits);
       if (problem) { res.status(400).json({ error: problem }); return; }
     }
 
@@ -491,7 +500,7 @@ router.delete('/:id/tests/:testId', async (req, res, next) => {
 // POST /api/configurations/:id/duplicate — Copy a configuration within its project
 router.post('/:id/duplicate', async (req, res, next) => {
   try {
-    res.status(201).json({ id: await duplicatePump(req.params.id) });
+    res.status(201).json({ id: await duplicatePump(req.params.id, req.user?.name ?? null) });
   } catch (err) {
     if (err instanceof ModelPartError) { res.status(err.status).json({ error: err.message }); return; }
     next(err);
