@@ -13,6 +13,7 @@ import { assertHydraulicChoice, defaultHydraulicId } from '../services/hydraulic
 import { ModelPartError } from '../services/modelParts.js';
 import { duplicatePump } from '../services/duplicateJob.js';
 import { assertDriveChoice } from '../services/drives.js';
+import { compareVersions, listVersions, saveFirstVersion, saveVersion } from '../services/configurationVersions.js';
 import { createPumpTest, deletePumpTest, listPumpTests, updatePumpTest } from '../services/pumpTests.js';
 import { DATA_SHEET_FORMATS, glycolLiquidData, parseLccInputs, parseLiquidDetails, parseSystemInputs, pumpValueProblem } from '@magnum-opus/shared';
 
@@ -110,6 +111,7 @@ router.post('/', async (req, res, next) => {
     });
     // Complete from the start, so the pump can be quoted without opening it
     await saveDefaultMaterials(config.id);
+    await saveFirstVersion(config.id, req.user?.name ?? null);
     res.status(201).json(config);
   } catch (err) { next(err); }
 });
@@ -468,6 +470,26 @@ router.post('/:id/validate', async (req, res, next) => {
 
     res.json(await checkConfiguration(req.params.id));
   } catch (err) { sendBomError(err, res, next); }
+});
+
+// --- Saved versions of this pump (services/configurationVersions.ts) ---
+
+// GET /api/configurations/:id/versions — The saved versions, and how many changes no version holds yet
+router.get('/:id/versions', async (req, res, next) => {
+  try { res.json(await listVersions(req.params.id)); } catch (err) { sendBomError(err, res, next); }
+});
+
+// POST /api/configurations/:id/versions — { note } save the pump as it is as the next version
+router.post('/:id/versions', async (req, res, next) => {
+  try {
+    const version = await saveVersion(req.params.id, req.body?.note, req.user?.name ?? null);
+    res.status(201).json({ saved: version, ...(await listVersions(req.params.id)) });
+  } catch (err) { sendBomError(err, res, next); }
+});
+
+// GET /api/configurations/:id/versions/compare?from=1&to=live — Two versions field by field
+router.get('/:id/versions/compare', async (req, res, next) => {
+  try { res.json(await compareVersions(req.params.id, req.query.from, req.query.to)); } catch (err) { sendBomError(err, res, next); }
 });
 
 // Shop performance tests of this pump (services/pumpTests.ts)

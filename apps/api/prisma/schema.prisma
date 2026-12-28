@@ -959,11 +959,35 @@ model PumpConfigurationRecord {
   bearingLubrication  ConfigurationBearingLubrication[]
   miscItems           MiscItem[]
   tests               PumpTest[]
+  versions            ConfigurationVersion[]
 
   companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
 
   @@index([companyId])
   @@map("pump_configuration")
+}
+
+// A saved version of a configured pump: a complete snapshot (PumpSnapshot in
+// services/configurationVersions.ts) that later edits never change. No price or cost is kept in it.
+model ConfigurationVersion {
+  id              String   @id @default(uuid())
+  configurationId String   @map("configuration_id")
+  // 1, 2, 3, ...
+  version         Int
+  // manual | created | quote: saved by a person, when the pump was picked, or when a quote was issued
+  source          String   @default("manual") @db.VarChar(10)
+  author          String?  @db.VarChar(100)
+  note            String?  @db.VarChar(300)
+  snapshot        Json
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  configuration PumpConfigurationRecord @relation(fields: [configurationId], references: [id], onDelete: Cascade)
+
+  companyId String @default(dbgenerated("current_company()")) @map("company_id") @ignore
+
+  @@unique([configurationId, version])
+  @@index([companyId])
+  @@map("configuration_version")
 }
 
 model ComponentMaterialSelectionRecord {

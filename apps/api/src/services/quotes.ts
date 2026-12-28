@@ -11,6 +11,7 @@ import { currentCompanyId, prisma } from '../lib/prisma.js';
 import { ModelPartError } from './modelParts.js';
 import { priceConfiguration, quoteMargin } from './pricing.js';
 import { pinRevision } from './modelRevisions.js';
+import { pinVersion } from './configurationVersions.js';
 import { seesCost } from './auth.js';
 import { canDecide, issueBlock } from './specialRequests.js';
 import { notReadyMessage, parseOverrideReason, problemsOf, type PumpProblems } from './readiness.js';
@@ -182,6 +183,8 @@ export interface SnapshotLine {
   model_id?: string;
   /** On an issued revision: the revision of the model's engineering data it was built on */
   model_revision?: number;
+  /** On an issued revision: the saved version of the pump it offers */
+  configuration_version?: number;
 }
 
 export interface QuoteSnapshot {
@@ -614,10 +617,11 @@ export async function issueRevision(id: string, note: unknown, issuedBy: string 
     throw new ModelPartError(409, `Nothing has changed since revision ${last.revision}`);
   }
   const revision = last ? last.revision + 1 : 0;
-  // Pin the model data each pump was built on, recording it first if it has unrecorded changes
+  // Pin the saved version of each pump and the model data it was built on, recording it first if it has unrecorded changes
   const pinned = new Map<string, number>();
   // The demo quote does not pin: a tour must not write to the history of real models
   for (const line of opts.pin === false ? [] : live.lines) {
+    line.configuration_version = await pinVersion(line.configuration_id, `${quote.number} revision ${revision}`, issuedBy);
     if (!line.model_id) continue;
     if (!pinned.has(line.model_id)) pinned.set(line.model_id, await pinRevision(line.model_id, `Issued on quote ${quote.number} revision ${revision}`));
     line.model_revision = pinned.get(line.model_id);

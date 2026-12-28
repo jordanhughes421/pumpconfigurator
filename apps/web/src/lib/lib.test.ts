@@ -10,6 +10,7 @@ import { safeHref } from './safeUrl';
 import { tabSlug } from './tabParam';
 import { hydraulicLabel, trimLimits } from './trimLimits';
 import { quantityForUnit, unitFormat, type Quantity } from './units';
+import { defaultPair, versionCells, type VersionRow } from './versionText';
 
 const si = unitFormat('metric');
 const us = unitFormat('us');
@@ -114,5 +115,25 @@ describe('what a save is based on', () => {
   it('reduces materials to part and material', () => {
     const loaded = { materialSelections: [{ id: '1', componentKey: 'shaft', materialId: 'm', material: { commonName: 'Steel' } }] };
     expect(basedOn({ material_selections: [] }, loaded)).toEqual({ material_selections: [{ componentKey: 'shaft', materialId: 'm' }] });
+  });
+});
+
+describe('versions of a pump', () => {
+  const row = (over: Partial<VersionRow>): VersionRow => ({ section: 'duty', where: null, what: 'Flow', before: null, after: null, changed: true, ...over });
+  it('shows both sides in the units on screen', () => {
+    expect(versionCells(row({ before: 100, after: 120, quantity: 'flow' }), si)).toEqual(['100 m³/h', '120 m³/h']);
+    expect(versionCells(row({ before: 100, after: 120, quantity: 'flow' }), us)).toEqual(['440.3 gpm', '528.3 gpm']);
+    expect(versionCells(row({ before: null, after: 'cartridge_single', coded: true }), si)).toEqual(['Not set', 'Cartridge Single']);
+    expect(versionCells(row({ before: 9, after: 10, unit: 'BHN' }), us)).toEqual(['9 BHN', '10 BHN']);
+  });
+  it('never shows a small change as two equal numbers', () => {
+    const [a, b] = versionCells(row({ before: 250, after: 250.01, quantity: 'length' }), us);
+    expect(a).not.toBe(b);
+  });
+  it('opens on the last version against now, or on the last two', () => {
+    expect(defaultPair([], null)).toBeNull();
+    expect(defaultPair([1], 0)).toBeNull();
+    expect(defaultPair([1], 3)).toEqual({ from: '1', to: 'live' });
+    expect(defaultPair([1, 2], 0)).toEqual({ from: '1', to: '2' });
   });
 });
