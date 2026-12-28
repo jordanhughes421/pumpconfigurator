@@ -34,7 +34,7 @@ for (const own of ['impeller', 'volute'] as const) {
     const partnerSelect = page.getByLabel(`${other === 'volute' ? 'Volute' : 'Impeller'} *`);
     await expect(partnerSelect).toHaveValue(partner!.id);
     await page.getByLabel(/^D2 actual/).fill('250');
-    await page.getByLabel('Speed (RPM) *').fill('1777');
+    await page.getByLabel('Speed (RPM)', { exact: true }).fill('1777');
     await page.getByRole('button', { name: 'Add Test Result', exact: true }).click();
     await expect(page.getByRole('heading', { name: `Test Results (${before.length + 1})` })).toBeVisible();
 
@@ -64,3 +64,42 @@ for (const own of ['impeller', 'volute'] as const) {
     await expect(page.getByRole('heading', { name: `Test Results (${before.length})` })).toBeVisible();
   });
 }
+
+test('a test is compared with the predicted curve at its own speed and diameter', async ({ page, request }) => {
+  const impellers = await (await request.get(`${API}/api/geometry/impellers`)).json() as Geometry[];
+  const trimmed = impellers.find(i => i.patternNumber === '[SAMPLE]-IMP-6413-B')!;
+  const existing = await (await request.get(`${API}/api/geometry/test-results?impellerGeometryId=${trimmed.id}`)).json() as TestResult[];
+  const seeded = existing.find(t => t.speedRpm === 1750)!;
+
+  const scaled: URL[] = [];
+  page.on('request', r => { if (r.url().includes('/scaled?')) scaled.push(new URL(r.url())); });
+  await page.goto(`/geometry/impellers/${trimmed.id}`);
+  await page.getByRole('cell', { name: /15 pts/ }).click();
+  const summary = page.getByTestId('predicted-comparison');
+  await expect(summary.getByTestId('predicted-verdict')).toContainText('of the predicted head');
+  await expect(summary.getByTestId('predicted-verdict')).toContainText('1750 rpm and 310 mm');
+  await expect(summary).not.toContainText('Approximate');
+  await expect(summary.getByRole('row', { name: /Best efficiency point/ })).toContainText('%');
+  // Before the trim the impeller was at its full diameter, so that series has its own curve.
+  expect(scaled.map(x => `${x.searchParams.get('speed')} ${x.searchParams.get('diameter')}`).sort()).toEqual(['1750 310', '1750 330']);
+
+  // A flow nobody tested is not checked, rather than passed.
+  await summary.getByLabel(/^Duty flow/).fill('900');
+  await expect(summary.getByRole('row', { name: /Duty flow/ })).toContainText('Not checked: outside the tested flows');
+
+  // The same test without its speed is still compared, and says it is approximate.
+  const made = await request.post(`${API}/api/geometry/test-results`, { data: {
+    impellerGeometryId: trimmed.id, voluteGeometryId: seeded.voluteGeometryId, d2ActualMm: 310, speedRpm: null,
+    dataPointsAfter: [[0, 72], [80, 66], [140, 58], [200, 54]].map(([q, h]) => ({ q, h, p: 0, eta: 0, npshr: 0 })),
+  } });
+  expect(made.status()).toBe(201);
+  const { id } = await made.json() as TestResult;
+  try {
+    await page.reload();
+    await page.getByRole('cell', { name: /4 pts/ }).click();
+    await expect(summary.getByTestId('predicted-verdict')).toContainText('Approximate comparison');
+    await expect(summary).toContainText('the test speed was not recorded');
+  } finally {
+    await request.delete(`${API}/api/geometry/test-results/${id}`);
+  }
+});

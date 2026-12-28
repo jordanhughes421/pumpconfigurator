@@ -229,6 +229,14 @@ router.delete('/modifications/:id', async (req, res, next) => {
 
 // ─── Test Results ───────────────────────────────────────────────────
 
+/** Speed and diameter may be left out when the test did not record them, but never zero or below. */
+function testConditionProblem(b: { d2ActualMm?: unknown; speedRpm?: unknown }): string | null {
+  const bad = (v: unknown) => v != null && !(Number(v) > 0);
+  if (bad(b.d2ActualMm)) return 'The tested diameter must be above zero, or left out when it was not recorded';
+  if (bad(b.speedRpm)) return 'The test speed must be above zero, or left out when it was not recorded';
+  return null;
+}
+
 // GET /api/geometry/test-results?impellerGeometryId=...&voluteGeometryId=...&modelId=...
 router.get('/test-results', async (req, res, next) => {
   try {
@@ -251,10 +259,12 @@ router.get('/test-results', async (req, res, next) => {
 router.post('/test-results', async (req, res, next) => {
   try {
     const { impellerGeometryId, voluteGeometryId, d2ActualMm, speedRpm, dataPointsBefore, dataPointsAfter, ...rest } = req.body;
-    if (!impellerGeometryId || !voluteGeometryId || d2ActualMm == null || speedRpm == null) {
-      res.status(400).json({ error: 'impeller_geometry_id, volute_geometry_id, D2_actual_mm, and speed_rpm are required' });
+    if (!impellerGeometryId || !voluteGeometryId) {
+      res.status(400).json({ error: 'impeller_geometry_id and volute_geometry_id are required' });
       return;
     }
+    const problem = testConditionProblem(req.body);
+    if (problem) { res.status(400).json({ error: problem }); return; }
 
     // Validate data point arrays (up to 20 points each)
     for (const [label, pts] of [['dataPointsBefore', dataPointsBefore], ['dataPointsAfter', dataPointsAfter]] as const) {
@@ -268,7 +278,7 @@ router.post('/test-results', async (req, res, next) => {
 
     const result = await prisma.geometryTestResult.create({
       data: {
-        impellerGeometryId, voluteGeometryId, d2ActualMm, speedRpm,
+        impellerGeometryId, voluteGeometryId, d2ActualMm: d2ActualMm ?? null, speedRpm: speedRpm ?? null,
         dataPointsBefore: dataPointsBefore ?? undefined,
         dataPointsAfter: dataPointsAfter ?? undefined,
         ...rest,
@@ -285,6 +295,8 @@ router.put('/test-results/:id', async (req, res, next) => {
     if (!existing) { res.status(404).json({ error: 'Test result not found' }); return; }
 
     const { dataPointsBefore, dataPointsAfter, ...rest } = req.body;
+    const problem = testConditionProblem(req.body);
+    if (problem) { res.status(400).json({ error: problem }); return; }
 
     for (const [label, pts] of [['dataPointsBefore', dataPointsBefore], ['dataPointsAfter', dataPointsAfter]] as const) {
       if (pts != null) {

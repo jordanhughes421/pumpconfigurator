@@ -107,7 +107,8 @@ export interface GeometryTestResult {
   id: string;
   impellerGeometryId: string;
   voluteGeometryId: string;
-  d2ActualMm: string;
+  /** Null when the test did not record it, as with the speed. */
+  d2ActualMm: string | null;
   trimRatio: string | null;
   beta2EffectiveDeg: string | null;
   deltaCwActualMm: string | null;
@@ -115,7 +116,7 @@ export interface GeometryTestResult {
   bGapRatioActual: string | null;
   overlapRatio: string | null;
   nsActual: string | null;
-  speedRpm: number;
+  speedRpm: number | null;
   qBepM3h: string | null;
   hBepM: string | null;
   etaBepPct: string | null;

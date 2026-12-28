@@ -6,6 +6,7 @@ import { useUnits, type Quantity, type UnitFormat } from '../../lib/units';
 import { UnitInput } from '../UnitInput';
 import { confirmDialog } from '../ConfirmDialog';
 import { useGeometryStore, type GeometryTestResult, type TestDataPoint } from '../../stores/geometryStore';
+import { PREDICTED_COLOR, PredictedSummary, usePrediction, type CurveKey, type CurvePoint } from './PredictedComparison';
 
 export type GeometryKind = 'impeller' | 'volute';
 
@@ -148,7 +149,7 @@ export function TestResults({ own, ownId, partners, onSaved, onDeleted }: {
                   const isExpanded = expandedResult === tr.id;
                   return (
                     <tr key={tr.id} className="border-b border-zinc-800/50 text-zinc-300 font-mono">
-                      <td className="py-2 pr-3 cursor-pointer" onClick={() => hasData && setExpandedResult(isExpanded ? null : tr.id)}>{u.plain(tr.d2ActualMm, 'length')}</td>
+                      <td className="py-2 pr-3 cursor-pointer" onClick={() => hasData && setExpandedResult(isExpanded ? null : tr.id)}>{u.plain(tr.d2ActualMm, 'length') || '--'}</td>
                       <td className="py-2 pr-3">{tr.trimRatio ?? '--'}</td>
                       <td className="py-2 pr-3">{u.plain(tr.qBepM3h, 'flow') || '--'}</td>
                       <td className="py-2 pr-3">{u.plain(tr.hBepM, 'head') || '--'}</td>
@@ -329,8 +330,8 @@ function TestResultForm({ own, ownId, partners, onSave }: {
       await createTestResult({
         impellerGeometryId: own === 'impeller' ? ownId : f.partnerId,
         voluteGeometryId: own === 'volute' ? ownId : f.partnerId,
-        d2ActualMm: Number(f.d2ActualMm),
-        speedRpm: Number(f.speedRpm),
+        d2ActualMm: toN(f.d2ActualMm),
+        speedRpm: toN(f.speedRpm),
         trimRatio: toN(f.trimRatio),
         qBepM3h: toN(f.qBepM3h), hBepM: toN(f.hBepM), etaBepPct: toN(f.etaBepPct),
         pBepKw: toN(f.pBepKw), npshrAtBepM: toN(f.npshrAtBepM), hShutoffM: toN(f.hShutoffM),
@@ -355,8 +356,8 @@ function TestResultForm({ own, ownId, partners, onSave }: {
             {partners.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
-        <Inp label="D2 actual *" q="length" name="d2ActualMm" value={f.d2ActualMm} onChange={set} type="number" required />
-        <Inp label="Speed (RPM) *" name="speedRpm" value={f.speedRpm} onChange={set} type="number" required />
+        <Inp label="D2 actual" q="length" name="d2ActualMm" value={f.d2ActualMm} onChange={set} type="number" />
+        <Inp label="Speed (RPM)" name="speedRpm" value={f.speedRpm} onChange={set} type="number" />
         <Inp label="Trim ratio" name="trimRatio" value={f.trimRatio} onChange={set} type="number" />
         <Inp label="Q bep" q="flow" name="qBepM3h" value={f.qBepM3h} onChange={set} type="number" />
         <Inp label="H bep" q="head" name="hBepM" value={f.hBepM} onChange={set} type="number" />
@@ -367,7 +368,10 @@ function TestResultForm({ own, ownId, partners, onSave }: {
         <Inp label="Test type" name="testType" value={f.testType} onChange={set} />
         <Inp label="Test date" name="testDate" value={f.testDate} onChange={set} type="date" />
       </div>
-      <Inp label="Mods applied (comma-separated)" name="modsApplied" value={f.modsApplied} onChange={set} />
+      <p className="text-xs text-zinc-500">
+        Leave D2 or speed blank if the test did not record it. The comparison with the predicted curve is then marked approximate.
+      </p>
+      <Inp label="Mods applied (comma-separated, in the order they were made)" name="modsApplied" value={f.modsApplied} onChange={set} />
 
       {/* Data points entry */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -454,7 +458,6 @@ function DataPointEntry({ label, points, setPoints, newPt, setNewPt, onAdd }: {
 
 // ─── Test Result Detail (charts + data tables) ────────────────────────
 
-type CurveKey = 'h' | 'p' | 'eta' | 'npshr';
 const CURVE_QUANTITY: Record<CurveKey, Quantity | null> = { h: 'head', p: 'power', eta: null, npshr: 'head' };
 const CURVE_LABELS: Record<CurveKey, { label: string; unit: string; color: string }> = {
   h:     { label: 'Head',       unit: 'm',  color: '#3b82f6' },
@@ -480,13 +483,15 @@ function TestResultDetail({ result }: { result: GeometryTestResult }) {
   const [activeTab, setActiveTab] = useState<'charts' | 'data'>('charts');
   const hasBefore = before && before.length > 0;
   const hasAfter = after && after.length > 0;
+  const prediction = usePrediction(result);
 
   return (
     <div className="border border-zinc-700 rounded-lg bg-zinc-950 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <h4 className="text-sm font-medium text-zinc-200">
-            Test Data — {u.val(result.d2ActualMm, 'length')}
+            Test Data — {result.d2ActualMm ? u.val(result.d2ActualMm, 'length') : 'diameter not recorded'}{', '}
+            {result.speedRpm ? `${result.speedRpm} rpm` : 'speed not recorded'}
             {result.modificationsApplied && result.modificationsApplied.length > 0
               ? ` (${result.modificationsApplied.join(' + ')})`
               : ' (Baseline)'}
@@ -502,11 +507,14 @@ function TestResultDetail({ result }: { result: GeometryTestResult }) {
         </div>
       </div>
       {activeTab === 'charts' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {(Object.keys(CURVE_LABELS) as CurveKey[]).map(key => (
-            <BeforeAfterChart key={key} curveKey={key} before={before} after={after} />
-          ))}
-        </div>
+        <>
+          <PredictedSummary result={result} prediction={prediction} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {(Object.keys(CURVE_LABELS) as CurveKey[]).map(key => (
+              <BeforeAfterChart key={key} curveKey={key} before={before} after={after} predicted={prediction.lines(key)} />
+            ))}
+          </div>
+        </>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {hasBefore && <div><h5 className="text-xs font-medium text-red-400 mb-2">Before ({before!.length} pts)</h5><DataPointTable points={before!} /></div>}
@@ -519,9 +527,17 @@ function TestResultDetail({ result }: { result: GeometryTestResult }) {
 
 // ─── Before/After D3 Chart ─────────────────────────────────────────
 
-function BeforeAfterChart({ curveKey, before, after }: {
+function BeforeAfterChart({ curveKey, before: allBefore, after: allAfter, predicted }: {
   curveKey: CurveKey; before: TestDataPoint[] | null; after: TestDataPoint[] | null;
+  /** The predicted curve at the condition of each series, in display units; `before` only when it is another curve. */
+  predicted: { before: CurvePoint[] | null; after: CurvePoint[] | null };
 }) {
+  // A value left blank is stored as zero: not a measurement, except the efficiency at no flow
+  const measured = (pts: TestDataPoint[] | null) => pts?.filter(p => p[curveKey] > 0 || (curveKey === 'eta' && p.q === 0)) ?? null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const before = useMemo(() => measured(allBefore), [allBefore, curveKey]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const after = useMemo(() => measured(allAfter), [allAfter, curveKey]);
   const ref = useRef<HTMLDivElement>(null);
   const u = useUnits();
   const quantity = CURVE_QUANTITY[curveKey];
@@ -547,8 +563,9 @@ function BeforeAfterChart({ curveKey, before, after }: {
     const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
     const allPts = [...(before || []), ...(after || [])];
-    const qMax = d3.max(allPts, d => d.q) || 1;
-    const yVals = allPts.map(d => d[curveKey]);
+    const lines = [...(predicted.before ?? []), ...(predicted.after ?? [])];
+    const qMax = d3.max([...allPts, ...lines], d => d.q) || 1;
+    const yVals = [...allPts.map(d => d[curveKey]), ...lines.map(d => d.v)];
     const yMin = Math.min(0, d3.min(yVals) || 0);
     const yMax = (d3.max(yVals) || 1) * 1.1;
 
@@ -565,6 +582,16 @@ function BeforeAfterChart({ curveKey, before, after }: {
       .call(g => g.select('.domain').attr('stroke', '#3f3f46'));
 
     const line = d3.line<TestDataPoint>().x(d => x(d.q)).y(d => y(d[curveKey])).curve(d3.curveMonotoneX);
+
+    // Predicted curves under the readings
+    const predictedLine = d3.line<CurvePoint>().x(d => x(d.q)).y(d => y(d.v));
+    if (predicted.before) {
+      g.append('path').datum(predicted.before).attr('d', predictedLine).attr('fill', 'none').attr('stroke', PREDICTED_COLOR)
+        .attr('stroke-width', 1.25).attr('stroke-dasharray', '2,3').attr('opacity', 0.7);
+    }
+    if (predicted.after) {
+      g.append('path').datum(predicted.after).attr('d', predictedLine).attr('fill', 'none').attr('stroke', PREDICTED_COLOR).attr('stroke-width', 1.75);
+    }
 
     if (hasBefore) {
       g.append('path').datum(before!).attr('d', line).attr('fill', 'none').attr('stroke', info.color)
@@ -604,6 +631,12 @@ function BeforeAfterChart({ curveKey, before, after }: {
     const tooltipBg = tooltip.append('rect').attr('fill', '#18181b').attr('stroke', '#3f3f46').attr('rx', 4).attr('opacity', 0.95);
     const tooltipText = tooltip.append('text').attr('fill', '#e4e4e7').attr('font-size', '10px').attr('font-family', 'monospace');
     const bisect = d3.bisector<TestDataPoint, number>(d => d.q).left;
+    const predictedAt = (pts: CurvePoint[] | null, qVal: number) => {
+      if (!pts || pts.length < 2 || qVal < pts[0].q || qVal > pts[pts.length - 1].q) return null;
+      const i = Math.max(1, d3.bisector<CurvePoint, number>(d => d.q).left(pts, qVal));
+      const a = pts[i - 1], b = pts[i];
+      return a.v + ((b.v - a.v) * (qVal - a.q)) / (b.q - a.q);
+    };
     function findNearest(pts: TestDataPoint[], qVal: number) {
       const i = bisect(pts, qVal); const d0 = pts[i - 1]; const d1 = pts[i];
       if (!d0 && !d1) return null; if (!d0) return d1; if (!d1) return d0;
@@ -624,6 +657,9 @@ function BeforeAfterChart({ curveKey, before, after }: {
           const bPt = findNearest(before!, qVal); const aPt = findNearest(after!, qVal);
           if (bPt && aPt) { const delta = aPt[curveKey] - bPt[curveKey]; lines.push(`\u0394: ${delta >= 0 ? '+' : ''}${delta.toFixed(1)}`); }
         }
+        const pAfter = predictedAt(predicted.after, qVal), pBefore = predictedAt(predicted.before, qVal);
+        if (pBefore != null) lines.push(`Predicted before: ${pBefore.toFixed(1)} ${info.unit}`);
+        if (pAfter != null) lines.push(`Predicted: ${pAfter.toFixed(1)} ${info.unit}`);
         tooltipText.selectAll('tspan').remove();
         lines.forEach((l, i) => tooltipText.append('tspan').attr('x', 6).attr('dy', i === 0 ? 12 : 13).text(l));
         const box = (tooltipText.node() as SVGTextElement).getBBox();
@@ -632,7 +668,7 @@ function BeforeAfterChart({ curveKey, before, after }: {
         const flip = tipX + box.width + 12 > W - 8;
         tooltip.attr('transform', `translate(${flip ? mx + margin.left - box.width - 20 : tipX},${margin.top + 8})`);
       });
-  }, [before, after, curveKey, info, flowUnit]);
+  }, [before, after, predicted, curveKey, info, flowUnit]);
 
   useEffect(() => { draw(); }, [draw]);
   useEffect(() => {

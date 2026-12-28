@@ -1153,7 +1153,8 @@ model GeometryTestResult {
   id                    String   @id @default(uuid())
   impellerGeometryId    String   @map("impeller_geometry_id")
   voluteGeometryId      String   @map("volute_geometry_id")
-  d2ActualMm            Decimal  @map("D2_actual_mm") @db.Decimal(8, 2)
+  // Null when the test did not record it; the comparison with the predicted curve is then approximate
+  d2ActualMm            Decimal? @map("D2_actual_mm") @db.Decimal(8, 2)
   trimRatio             Decimal? @map("trim_ratio") @db.Decimal(6, 4)
   beta2EffectiveDeg     Decimal? @map("beta2_effective_deg") @db.Decimal(6, 2)
   deltaCwActualMm       Decimal? @map("delta_cw_actual_mm") @db.Decimal(8, 2)
@@ -1161,7 +1162,7 @@ model GeometryTestResult {
   bGapRatioActual       Decimal? @map("B_gap_ratio_actual") @db.Decimal(6, 4)
   overlapRatio          Decimal? @map("overlap_ratio") @db.Decimal(6, 4)
   nsActual              Decimal? @map("Ns_actual") @db.Decimal(10, 2)
-  speedRpm              Int      @map("speed_rpm")
+  speedRpm              Int?     @map("speed_rpm")
   fluidSg               Decimal  @default(1.0) @map("fluid_sg") @db.Decimal(6, 4)
   qBepM3h               Decimal? @map("Q_bep_m3h") @db.Decimal(10, 2)
   hBepM                 Decimal? @map("H_bep_m") @db.Decimal(10, 2)
