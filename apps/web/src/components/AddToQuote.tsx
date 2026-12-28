@@ -9,7 +9,11 @@ import { QUOTE_STATUS_LABELS, type QuoteSummary } from '../pages/QuotePage';
  * project, or starts a new quote with only this pump, then opens the quote.
  * Won and lost quotes are closed and not offered.
  */
-export function AddToQuote({ projectId, configId }: { projectId: string; configId: string }) {
+export function AddToQuote({ projectId, configId, quiet }: {
+  projectId: string; configId: string;
+  /** Where another button is the next step */
+  quiet?: boolean;
+}) {
   const { can } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -53,7 +57,7 @@ export function AddToQuote({ projectId, configId }: { projectId: string; configI
   return (
     <div ref={box} className="relative">
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-haspopup="menu"
-        className="btn btn-primary">
+        className={quiet ? 'btn' : 'btn btn-primary'}>
         Add to quote
       </button>
       {open && (

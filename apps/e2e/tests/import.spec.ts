@@ -77,7 +77,7 @@ test('drives import adds a drive that then shows in the catalog', async ({ page 
   await expect(page.getByText(/Imported: 1 added, 0 updated\. 1 row with problems left out\./)).toBeVisible();
 
   await page.getByRole('link', { name: 'See the drives' }).click();
-  await page.getByRole('textbox', { name: 'Search drives' }).fill(model);
+  await page.getByRole('searchbox', { name: 'Search drives' }).fill(model);
   await expect(page.getByText(model).filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('Bypass', { exact: true }).filter({ visible: true }).first()).toBeVisible();
 });

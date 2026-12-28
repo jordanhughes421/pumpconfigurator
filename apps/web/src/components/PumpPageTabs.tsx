@@ -70,7 +70,7 @@ export function PumpPageTabs({ projectId, configId, active, title, children }: {
       {title}
       <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
         {children}
-        {active !== 'test' && <AddToQuote projectId={projectId} configId={configId} />}
+        {active !== 'test' && <AddToQuote projectId={projectId} configId={configId} quiet={active === 'configure'} />}
       </div>
     </div>
     </>
