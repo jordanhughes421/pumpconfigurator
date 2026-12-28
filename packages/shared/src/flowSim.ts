@@ -57,6 +57,8 @@ export class FlowSim {
   private readonly fv: Float32Array;
   private readonly bu: Float32Array; // passage width at each face
   private readonly bv: Float32Array;
+  private readonly faceRu: Float32Array; // radius of each face
+  private readonly faceRv: Float32Array;
   private u1: Float32Array;
   private v1: Float32Array;
   private readonly u2: Float32Array;
@@ -71,6 +73,7 @@ export class FlowSim {
   private readonly p: Float64Array;
   private readonly rhs: Float64Array;
   private readonly diag: Float64Array;
+  private readonly eye: Float64Array; // what the source gives to each cell
   private readonly place: Int32Array;
   private readonly row: ReturnType<typeof solverRows>;
   private readonly cells: Int32Array;
@@ -102,12 +105,12 @@ export class FlowSim {
     this.known = new Uint8Array(this.n);
     this.near = new Uint8Array(this.n);
     const f64 = () => new Float64Array(this.n);
-    [this.p, this.rhs, this.diag] = [f64(), f64(), f64()];
+    [this.p, this.rhs, this.diag, this.eye] = [f64(), f64(), f64(), f64()];
     this.place = new Int32Array(this.n);
     this.row = solverRows(this.n + 1);
     this.cells = new Int32Array(this.n);
     this.turned = f64();
-    [this.cellR, this.cellT] = [f(), f()];
+    [this.cellR, this.cellT, this.faceRu, this.faceRv] = [f(), f(), f(), f()];
     this.casingPiece = new Int16Array(this.n);
     this.piece = new Int16Array(this.n);
     this.pieces = CASING_PIECES + g.z * BANDS;
@@ -277,8 +280,10 @@ export class FlowSim {
       this.cellR[c] = Math.hypot(cx, cy);
       this.cellT[c] = (Math.atan2(cy, cx) + TURN) % TURN;
       this.casingPiece[c] = this.pieceOfCasing(cx, cy, this.cellR[c], this.cellT[c]);
-      this.bu[c] = this.width(Math.hypot(x, y + h / 2));
-      this.bv[c] = this.width(Math.hypot(x + h / 2, y));
+      this.faceRu[c] = Math.hypot(x, y + h / 2);
+      this.faceRv[c] = Math.hypot(x + h / 2, y);
+      this.bu[c] = this.width(this.faceRu[c]);
+      this.bv[c] = this.width(this.faceRv[c]);
     }
   }
 
@@ -334,11 +339,13 @@ export class FlowSim {
   /** Velocity of the wall at a point: the source at the eye, a turning vane, or the casing at rest. */
   private wallVelocity(x: number, y: number, axis: 0 | 1): number {
     const r = Math.hypot(x, y);
-    if (r < this.r1 + this.h * 0.7) {
+    if (r < this.r1 + 0.7 * this.h) {
       const cr = (this.gain * this.flow) / (TURN * Math.max(r, this.h) * this.width(r));
       return (cr * (axis ? y : x)) / Math.max(r, this.h);
     }
-    if (r < this.r2 + 2 * this.h) return axis ? this.omega * x : -this.omega * y;
+    // The cutwater may stand as close to the impeller as that, and does not turn with it
+    const casing = r > (this.r1 + this.r2) / 2 && bilinear(this.casing, this.s, (x - this.x0) / this.h, (y - this.y0) / this.h, this.nx, this.ny) < this.h / 2;
+    if (r < this.r2 + 2 * this.h && !casing) return axis ? this.omega * x : -this.omega * y;
     return 0;
   }
 
@@ -401,15 +408,21 @@ export class FlowSim {
 
   /** Make the velocities keep the volume of the water, by the pressure that takes. */
   private project(turn: number) {
-    const { s, nx, ny, h, u, v, fu, fv, bu, bv, p, rhs, diag, cells } = this;
-    let count = 0, given = 0;
+    const { s, nx, ny, h, u, v, fu, fv, bu, bv, p, rhs, diag, eye, cells } = this;
+    let count = 0, pushed = 0, source = 0, inside = 0;
+    this.gain = 1;
     const wall = (i: number, j: number, axis: 0 | 1) =>
       this.wallVelocity(this.x0 + (axis ? i + 0.5 : i) * h, this.y0 + (axis ? j : j + 0.5) * h, axis);
+    const atEye = (c: number, axis: 0 | 1) => (axis ? this.faceRv : this.faceRu)[c] < this.r1 + 0.7 * h;
     // Flux through a face: the open part carries water, the rest moves with the wall
     const flux = (c: number, i: number, j: number, axis: 0 | 1) => {
       const f = axis ? fv[c] : fu[c];
       const open = f * (axis ? v[c] : u[c]);
-      return (f < 1 ? open + (1 - f) * wall(i, j, axis) : open) * (axis ? bv[c] : bu[c]);
+      return (f < 1 && !atEye(c, axis) ? open + (1 - f) * wall(i, j, axis) : open) * (axis ? bv[c] : bu[c]);
+    };
+    const fromEye = (c: number, i: number, j: number, axis: 0 | 1) => {
+      const f = axis ? fv[c] : fu[c];
+      return f < 1 && atEye(c, axis) ? (1 - f) * wall(i, j, axis) * (axis ? bv[c] : bu[c]) : 0;
     };
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       const c = j * s + i;
@@ -417,10 +430,21 @@ export class FlowSim {
       if (!(dg > 0)) { diag[c] = p[c] = 0; continue; }
       diag[c] = dg * 1.00001;
       rhs[c] = flux(c, i, j, 0) - flux(c + 1, i + 1, j, 0) + flux(c, i, j, 1) - flux(c + s, i, j + 1, 1);
-      given += rhs[c] + (j === ny - 1 ? flux(c + s, i, ny, 1) : 0); // all that the walls push in
+      eye[c] = fromEye(c, i, j, 0) - fromEye(c + 1, i + 1, j, 0) + fromEye(c, i, j, 1) - fromEye(c + s, i, j + 1, 1);
+      pushed += rhs[c] + (j === ny - 1 ? flux(c + s, i, ny, 1) : 0);
+      source += eye[c];
+      if (this.cellR[c] < this.r2) inside++;
       cells[count++] = c;
     }
-    this.gain = Math.min(3, Math.max(0.3, this.gain * (1 + 0.5 * (1 - (given * h) / this.flow))));
+    // The vanes cover part of the eye, never quite the same. What is open gives the whole flow at every
+    // instant: any less or more would show at once in the whole casing, as a flicker.
+    this.gain = source > 0 ? this.flow / h / source : 1;
+    for (let k = 0; k < count; k++) {
+      const c = cells[k];
+      rhs[c] += this.gain * eye[c];
+      // Turning vanes push as much water ahead as they leave room for behind; what the grid adds to that is taken back
+      if (this.cellR[c] < this.r2) rhs[c] -= pushed / inside;
+    }
     this.count = count;
     this.turnPressure(turn);
     this.assembleCoarse();

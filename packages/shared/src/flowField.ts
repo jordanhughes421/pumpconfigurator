@@ -53,7 +53,7 @@ export function flowState(i: ImpellerDims, v: VoluteDims, speedRpm: number, flow
   const cuNoSlip = u - cm / Math.tan(rad(i.beta2Deg));
   const cu = cuNoSlip - (1 - wiesnerSlip(i.beta2Deg, i.z)) * u;
   let inlet: FlowState['inlet'] = null;
-  const eyeArea = i.d1Mm ? (Math.PI / 4) * (i.d1Mm ** 2 - (i.dHubMm ?? 0) ** 2) * 1e-6 : 0;
+  const eyeArea = eyeAreaMm2(i) * 1e-6;
   if (i.d1Mm && eyeArea > 0) {
     const u1 = (omega * i.d1Mm) / 2000;
     // Between the vane edges, as in the incidence design check
@@ -69,6 +69,9 @@ export function flowState(i: ImpellerDims, v: VoluteDims, speedRpm: number, flow
     inlet, c3, cThroat, match: cThroat > 0 ? c3 / cThroat : Infinity,
   };
 }
+
+/** Open area of one eye */
+const eyeAreaMm2 = (i: ImpellerDims) => (i.d1Mm ? (Math.PI / 4) * (i.d1Mm ** 2 - (i.dHubMm ?? 0) ** 2) : 0);
 
 /** Casing dimensions, with the same assumptions as the prediction where one is missing. */
 function casingDims(i: ImpellerDims, v: VoluteDims) {
@@ -97,21 +100,29 @@ export interface FlowGeometry {
   vaneThickness: number;
 }
 
-export function flowGeometry(i: ImpellerDims, v: VoluteDims): FlowGeometry | null {
+/**
+ * The plane the simulation runs in stands for the stream surface through the impeller,
+ * so it has to meet the water as that surface does, at the shroud: the passage as wide
+ * at the vane inlet as the eye has area, and the vanes at their own angles. The wrap
+ * angle is left out: most of what it adds to the angles lies where the vane still
+ * runs along the shaft, which this plane does not have.
+ */
+export function flowGeometry(i: ImpellerDims, v: VoluteDims, doubleSuction = false): FlowGeometry | null {
   if (!(i.d2Mm && i.b2Mm && i.z && v.a3Mm2)) return null;
   const casing = casingDims(i, v);
   const outline = voluteOutline({ d3: casing.d3, a3: v.a3Mm2, b3: casing.b3, throats: casing.throats });
   if (!outline) return null;
   const r2 = i.d2Mm / 2;
   const r1 = i.d1Mm && i.d1Mm < i.d2Mm * 0.95 ? i.d1Mm / 2 : r2 * 0.45;
-  const b1 = i.beta1HubDeg != null && i.beta1ShroudDeg != null ? (i.beta1HubDeg + i.beta1ShroudDeg) / 2 : i.beta1HubDeg ?? i.beta1ShroudDeg ?? 20;
+  const eye = i.d1Mm && r1 * 2 === i.d1Mm ? eyeAreaMm2(i) * (doubleSuction ? 2 : 1) : 0;
   return {
     r1, r2, r3: casing.r3, z: i.z,
-    vane: vaneCenterline(r1, r2, b1, i.beta2Deg ?? 22.5, i.thetaWrapDeg).map(p => ({ r: p.r, theta: -p.theta })),
+    vane: vaneCenterline(r1, r2, i.beta1ShroudDeg ?? i.beta1HubDeg ?? 20, i.beta2Deg ?? 22.5).map(p => ({ r: p.r, theta: -p.theta })),
     wall: outline.wall, splitter: outline.splitter,
     throatHeight: outline.throatHeight, throats: casing.throats,
     rOuter: outline.rThroatOuter, nozzle: outline.rThroatOuter * 1.02,
-    b1: i.b1Mm && i.b1Mm > 0 ? i.b1Mm : i.b2Mm * 1.6, b2: i.b2Mm, b3: casing.b3,
+    // Never narrower than the outlet: with an eye that small the numbers tell more than the picture
+    b1: eye > 0 ? Math.max(i.b2Mm, eye / (TURN * r1)) : i.b1Mm && i.b1Mm > 0 ? i.b1Mm : i.b2Mm * 1.6, b2: i.b2Mm, b3: casing.b3,
     vaneThickness: i.t2Mm ?? 0,
   };
 }
