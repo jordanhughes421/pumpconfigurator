@@ -11,27 +11,31 @@ const rad = (deg: number) => (deg * Math.PI) / 180;
 
 /**
  * Centre line of one vane from the inlet radius to the outlet radius. The vane
- * angle (measured from the tangent) varies linearly with radius from β1 to β2,
- * so dθ = dr / (r·tan β). When a wrap angle is given the curve is stretched to
- * sweep exactly that angle.
+ * angle (measured from the tangent) goes from β1 at the inlet to β2 at the outlet,
+ * with dθ = dr / (r·tan β). When a wrap angle is given the vane is laid flatter or
+ * steeper between its ends to sweep exactly that angle, and keeps β1 and β2 at the
+ * ends, where they decide the flow. A wrap too short for that stretches the whole curve.
  */
 export function vaneCenterline(r1: number, r2: number, beta1Deg: number, beta2Deg: number, wrapDeg?: number | null, steps = 48): PolarPoint[] {
   if (!(r1 > 0 && r2 > r1)) return [];
-  const pts: PolarPoint[] = [{ r: r1, theta: 0 }];
-  let theta = 0;
-  for (let k = 1; k <= steps; k++) {
-    const rA = r1 + ((r2 - r1) * (k - 1)) / steps;
-    const rB = r1 + ((r2 - r1) * k) / steps;
-    const rm = (rA + rB) / 2;
-    const beta = rad(beta1Deg + ((beta2Deg - beta1Deg) * (rm - r1)) / (r2 - r1));
-    theta += (rB - rA) / (rm * Math.tan(Math.max(rad(3), beta)));
-    pts.push({ r: rB, theta });
-  }
-  if (wrapDeg && wrapDeg > 0 && theta > 0) {
-    const k = rad(wrapDeg) / theta;
-    return pts.map(p => ({ r: p.r, theta: p.theta * k }));
-  }
-  return pts;
+  const cot = (s: number) => 1 / Math.tan(Math.max(rad(3), rad(beta1Deg + (beta2Deg - beta1Deg) * s)));
+  const between = (s: number) => 4 * s * (1 - s);
+  /** Angle swept by a curve whose cotangent of β is f */
+  const sweep = (f: (s: number) => number): PolarPoint[] => {
+    const pts: PolarPoint[] = [{ r: r1, theta: 0 }];
+    for (let k = 1; k <= steps; k++) {
+      const s = (k - 0.5) / steps;
+      pts.push({ r: r1 + ((r2 - r1) * k) / steps, theta: pts[k - 1].theta + (((r2 - r1) / steps) * f(s)) / (r1 + (r2 - r1) * s) });
+    }
+    return pts;
+  };
+  const natural = sweep(cot);
+  if (!(wrapDeg && wrapDeg > 0)) return natural;
+  const missing = rad(wrapDeg) - natural[steps].theta;
+  const bow = missing / sweep(between)[steps].theta;
+  if (Math.min(...natural.map((_, k) => cot(k / steps) + bow * between(k / steps))) > 0.25) return sweep(s => cot(s) + bow * between(s));
+  const stretch = rad(wrapDeg) / natural[steps].theta;
+  return natural.map(p => ({ r: p.r, theta: p.theta * stretch }));
 }
 
 /** Wrap angle (degrees) the vane angles alone would give. */

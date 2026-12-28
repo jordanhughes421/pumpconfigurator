@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  designChecks, flowGeometry, flowState, moveDrop, newDrop, predictPerformance, transitTime,
-  type FlowGeometry, type ImpellerDims, type VoluteDims,
+  FlowParticles, FlowSim, designChecks, flowGeometry, flowState, predictPerformance, vaneCenterline,
+  type ImpellerDims, type VoluteDims,
 } from '@magnum-opus/shared';
 
 const imp: ImpellerDims = {
@@ -52,42 +52,60 @@ describe('flowState', () => {
   });
 });
 
-describe('a drop of water', () => {
-  const OMEGA = (RPM * 2 * Math.PI) / 60;
-  const wallAt = (g: FlowGeometry, theta: number) => g.r3
-    + g.throatHeight * (g.throats === 2 ? theta / Math.PI : theta / (2 * Math.PI));
-
-  for (const [name, v] of [['single', vol], ['double', double]] as const) {
-    for (const share of [0.3, 1, 1.3]) {
-      it(`goes from the eye to the discharge inside a ${name} volute at ${share * 100}% flow`, () => {
-        const g = flowGeometry(imp, v)!;
-        const s = flowState(imp, v, RPM, bep(v).qBepM3h * share)!;
-        const dt = 1 / 60 / 120;
-        const times: number[] = [];
-        for (let k = 0; k < 24; k++) {
-          const d = newDrop(g, (k / 24) * 2 * Math.PI, 0);
-          const seen = new Set<string>();
-          let t = 0;
-          for (; t < 5; t += dt) {
-            if (!moveDrop(d, dt, OMEGA * (t + dt), g, s)) break;
-            seen.add(d.zone);
-            expect(d.speed).toBeLessThanOrEqual(s.outlet.u * 1.001);
-            if (d.zone === 'casing') {
-              expect(d.r).toBeGreaterThanOrEqual(g.r3 - 1e-9);
-              expect(d.r).toBeLessThanOrEqual(wallAt(g, d.theta) + 1e-9);
-            }
-            if (d.zone === 'nozzle') {
-              expect(d.x).toBeGreaterThanOrEqual(g.r3 - 1e-9);
-              expect(d.x).toBeLessThanOrEqual(g.rOuter + 1e-9);
-            }
-          }
-          expect(seen).toEqual(new Set(['impeller', 'gap', 'casing', 'nozzle']));
-          times.push(t);
-        }
-        const mean = times.reduce((a, b) => a + b, 0) / times.length;
-        expect(mean / transitTime(g, s)).toBeGreaterThan(0.75);
-        expect(mean / transitTime(g, s)).toBeLessThan(1.35);
-      });
+describe('the flow simulation', () => {
+  const OMEGA = (RPM * 2 * Math.PI) / 60, dt = 1 / 60 / 120;
+  /** Run past the start, then average over the last vane passages */
+  function run(v: VoluteDims, share: number, cells = 96) {
+    const g = flowGeometry(imp, v)!, flow = (bep(v).qBepM3h * share) / 3600;
+    const sim = new FlowSim(g, OMEGA, flow, { cells });
+    let out = 0, swirl = 0, count = 0;
+    for (let k = 0; k < 330; k++) {
+      sim.step(dt);
+      if (k < 240) continue;
+      out += sim.outflow(); swirl += sim.meanSwirl((g.r2 + g.r3) / 2000); count++;
     }
+    return { g, sim, out: out / count / flow, swirl: swirl / count, mean: flowState(imp, v, RPM, flow * 3600)!.outlet };
   }
+
+  it('lets out what comes in, and leaves the impeller with the swirl the velocity triangle gives', () => {
+    const r = run(vol, 1, 128);
+    expect(r.out).toBeCloseTo(1, 1);
+    expect(r.swirl / r.mean.cu).toBeGreaterThan(0.85);
+    expect(r.swirl / r.mean.cu).toBeLessThan(1.15);
+    // Slip: less than the vanes alone would give
+    expect(r.swirl).toBeLessThan(r.mean.cuNoSlip);
+  }, 30_000);
+
+  it('keeps the particles in the water, spread over all of it, in a double volute at low flow', () => {
+    const { sim, g, out } = run(double, 0.3);
+    expect(out).toBeCloseTo(1, 1);
+    let seed = 1;
+    const water = new FlowParticles(1200, sim, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 120; k++) sim.step(dt, water);
+    const sectors = new Array(12).fill(0);
+    let wet = 0;
+    for (let o = 0; o < water.data.length; o += 5) {
+      const [x, y, u, v] = water.data.subarray(o, o + 4);
+      expect(Number.isFinite(x + y + u + v)).toBe(true);
+      expect(Math.hypot(u, v)).toBeLessThan(4 * 30.3);
+      if (sim.inWater(x, y)) wet++;
+      if (Math.hypot(x, y) * 1000 < g.r3) sectors[Math.floor(((Math.atan2(y, x) + Math.PI) / (2 * Math.PI)) * 11.999)]++;
+    }
+    expect(wet / 1200).toBeGreaterThan(0.99);
+    // No bunches and no empty parts
+    expect(Math.min(...sectors)).toBeGreaterThan(0.4 * Math.max(...sectors));
+  }, 30_000);
+});
+
+describe('vane shape', () => {
+  it('keeps the vane angles at both ends when a wrap angle is given', () => {
+    const angleAt = (pts: ReturnType<typeof vaneCenterline>, k: number) => {
+      const a = pts[k], b = pts[k + 1];
+      return (Math.atan2(b.r - a.r, ((a.r + b.r) / 2) * (b.theta - a.theta)) * 180) / Math.PI;
+    };
+    const pts = vaneCenterline(72.5, 165, 27, 25, 140, 400);
+    expect((pts[400].theta * 180) / Math.PI).toBeCloseTo(140, 3);
+    expect(angleAt(pts, 0)).toBeCloseTo(27, 0);
+    expect(angleAt(pts, 399)).toBeCloseTo(25, 0);
+  });
 });
