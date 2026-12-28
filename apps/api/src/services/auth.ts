@@ -41,7 +41,7 @@ const AREA_LABELS: Record<Area, string> = {
 };
 
 /** POST routes that only calculate or look up, so every signed-in person may call them. */
-const READ_ONLY_POSTS = ['/api/pumps/search', '/api/numbering/preview', '/api/materials/validate', '/api/curves/operating-point'];
+const READ_ONLY_POSTS = ['/api/pumps/search', '/api/pumps/compare', '/api/numbering/preview', '/api/materials/validate', '/api/curves/operating-point'];
 
 /**
  * The path as Express routes it: Express matches routes without regard to case, so

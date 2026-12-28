@@ -56,6 +56,15 @@ export interface MotorFit {
   nonOverloading: boolean | null;
 }
 
+/** The smallest motor that covers the power and matches the speed; null when none does. */
+export function smallestFittingMotor<T extends { powerKw: number; serviceFactor: number; speedRpm: number }>(
+  input: SizingInput, motors: T[], pumpSpeedRpm: number,
+): T | null {
+  return motors
+    .filter(m => motorFit(input, m, pumpSpeedRpm).ok)
+    .reduce<T | null>((best, m) => (best === null || m.powerKw < best.powerKw ? m : best), null);
+}
+
 export function motorFit(
   input: SizingInput, motor: { powerKw: number; serviceFactor: number; speedRpm: number }, pumpSpeedRpm: number,
 ): MotorFit {

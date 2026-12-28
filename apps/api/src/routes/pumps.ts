@@ -4,6 +4,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { prisma } from '../lib/prisma.js';
 import { validateSearchRequest } from '../middleware/validateRequest.js';
 import { findCandidates } from '../services/selectionEngine.js';
+import { compareCandidates, parseCompareRequest } from '../services/compareCandidates.js';
 import {
   buildPartsList,
   getPartsList,
@@ -32,6 +33,15 @@ router.post('/search', validateSearchRequest, async (req, res, next) => {
     const { duty, constraints } = req.body;
     const candidates = await findCandidates(duty, constraints);
     res.json(candidates);
+  } catch (err) { next(err); }
+});
+
+// POST /api/pumps/compare — Materials, motor and price of up to three search results; saves nothing
+router.post('/compare', async (req, res, next) => {
+  try {
+    const parsed = parseCompareRequest(req.body);
+    if ('error' in parsed) { res.status(400).json({ error: parsed.error }); return; }
+    res.json(await compareCandidates(parsed.request));
   } catch (err) { next(err); }
 });
 

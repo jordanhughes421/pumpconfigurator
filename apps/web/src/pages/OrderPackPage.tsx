@@ -171,7 +171,7 @@ export function OrderPackPage() {
                 <Row label="Viscosity" value={u.val(p.liquid.viscosity_cst, 'viscosity')} />
                 <Row label="Vapor pressure, absolute" value={u.val(p.liquid.vapor_pressure_bar, 'pressure')} />
                 <Row label="Suction pressure, gauge" value={u.val(p.liquid.suction_pressure_bar, 'pressure')} />
-                <Row label="NPSH available" value={u.val(p.liquid.npsha_m, 'head')} />
+                <Row label="NPSH available" value={p.liquid.npsha_m > 0 ? u.val(p.liquid.npsha_m, 'head') : 'Not given'} />
               </div>
               <div>
                 <h3 className="font-semibold text-zinc-700 mt-1">Build</h3>

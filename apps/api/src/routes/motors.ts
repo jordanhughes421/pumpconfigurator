@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
+import { findMotorOptions } from '../services/motorOptions.js';
 
 const router: Router = Router();
 
@@ -8,46 +9,12 @@ router.get('/options', async (req, res, next) => {
   try {
     const { modelId, minPowerKw, certs, vfd } = req.query;
 
-    const where: any = {};
-
-    if (minPowerKw !== undefined) {
-      where.powerKw = { gte: Number(minPowerKw) };
-    }
-
-    // Certification filters
-    if (certs) {
-      const certList = (certs as string).split(',').map(s => s.trim());
-      if (certList.includes('FM')) where.fmApproved = true;
-      if (certList.includes('UL448')) where.ulListed = true;
-      if (certList.includes('BABA')) where.domesticManufactured = true;
-      if (certList.includes('ATEX')) where.hazardousClass = { not: null };
-    }
-
-    if (vfd === 'true') {
-      where.isInverterDuty = true;
-    }
-
-    let motors;
-    if (modelId) {
-      // Motors linked to this model, plus the general ones that are linked to no model at all
-      const [linked, general] = await Promise.all([
-        prisma.pumpModelMotor.findMany({ where: { modelId: modelId as string }, include: { motor: true } }),
-        prisma.motorOption.findMany({ where: { pumpModels: { none: {} } } }),
-      ]);
-      motors = [...linked.map(l => l.motor), ...general]
-        .sort((a, b) => Number(a.powerKw) - Number(b.powerKw))
-        .filter(m => {
-          if (where.powerKw?.gte && Number(m.powerKw) < where.powerKw.gte) return false;
-          if (where.fmApproved && !m.fmApproved) return false;
-          if (where.ulListed && !m.ulListed) return false;
-          if (where.domesticManufactured && !m.domesticManufactured) return false;
-          if (where.isInverterDuty && !m.isInverterDuty) return false;
-          if (where.hazardousClass && !m.hazardousClass) return false;
-          return true;
-        });
-    } else {
-      motors = await prisma.motorOption.findMany({ where, orderBy: { powerKw: 'asc' } });
-    }
+    const motors = await findMotorOptions({
+      modelId: modelId ? String(modelId) : undefined,
+      minPowerKw: minPowerKw !== undefined ? Number(minPowerKw) : undefined,
+      certifications: certs ? String(certs).split(',').map(c => c.trim()) : [],
+      inverterDuty: vfd === 'true',
+    });
 
     res.json(motors);
   } catch (err) { next(err); }

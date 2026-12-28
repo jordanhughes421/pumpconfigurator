@@ -4,7 +4,8 @@ import type { CertificationCode, CurveType, CurveRepresentation, FlowRegime, Mat
 export interface DutyPoint {
   flow_m3h: number;
   head_m: number;
-  npsha_m: number;
+  /** NPSH available; absent when it is not known yet. Never read a missing value as 0. */
+  npsha_m?: number | null;
   fluid_sg: number;
   fluid_viscosity_cst: number;
   fluid_temperature_c: number;
@@ -89,7 +90,8 @@ export interface CandidateDutyPerformance {
   efficiency_pct: number;
   power_kw: number;
   npshr_m: number;
-  npsh_margin_m: number;
+  /** null when NPSH available was not given */
+  npsh_margin_m: number | null;
   pct_of_bep: number;
   bep_flow_m3h: number | null;
   operating_region: 'POR' | 'AOR' | 'outside';

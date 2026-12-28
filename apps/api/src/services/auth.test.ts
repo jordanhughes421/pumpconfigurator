@@ -5,6 +5,7 @@ describe('areaOf', () => {
   it('treats reads and calculations as changing nothing', () => {
     expect(areaOf('GET', '/api/price-books')).toBeNull();
     expect(areaOf('POST', '/api/pumps/search')).toBeNull();
+    expect(areaOf('POST', '/api/pumps/compare')).toBeNull();
     expect(areaOf('POST', '/api/numbering/preview')).toBeNull();
     expect(areaOf('POST', '/api/import/materials/preview')).toBeNull();
     expect(areaOf('POST', '/api/import/prices/preview')).toBeNull();

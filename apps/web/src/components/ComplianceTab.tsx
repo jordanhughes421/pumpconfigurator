@@ -170,7 +170,7 @@ export function ComplianceTab({ config, onFix }: Props) {
               <SummaryRow label="HI type" value={config.pumpSize.model.family.hiTypeCode} />
               <SummaryRow label="Duty flow" value={u.fmt(Number(config.dutyFlowM3h), 'flow')} />
               <SummaryRow label="Duty head" value={u.fmt(Number(config.dutyHeadM), 'head')} />
-              <SummaryRow label="NPSH available" value={u.fmt(Number(config.npshaM), 'head')} />
+              <SummaryRow label="NPSH available" value={Number(config.npshaM) > 0 ? u.fmt(Number(config.npshaM), 'head') : 'Not given'} />
               <SummaryRow label="Impeller trim" value={config.impellerTrimMm ? u.fmt(Number(config.impellerTrimMm), 'length') : '--'} />
               <SummaryRow label="Speed" value={config.speedRpm ? `${config.speedRpm} rpm` : '--'} />
               <SummaryRow label="Stages" value={String(config.numStages)} />

@@ -12,7 +12,8 @@ import { prisma } from '../lib/prisma.js';
 import { SEAL_TYPES } from '@magnum-opus/shared';
 import { ModelPartError } from './modelParts.js';
 import { presetState } from './constructions.js';
-import { getPumpMiscItems } from './miscItems.js';
+import { getPumpMiscItems, listMiscItems } from './miscItems.js';
+import type { MotorOption } from '@prisma/client';
 import { driveLabel } from './drives.js';
 import { partAppliesToLubrication } from './bom.js';
 
@@ -459,6 +460,92 @@ export async function generateSamplePriceBook() {
 
 // --- Data access: pricing a configured pump ----------------------------------
 
+type FindPrice = (kind: PriceKind, refId: string | null | undefined) => PriceItem['price'];
+
+/** Look up prices in one book. */
+async function priceFinder(bookId: string): Promise<FindPrice> {
+  const byKey = new Map((await prisma.priceEntry.findMany({ where: { priceBookId: bookId } })).map(e => [`${e.kind}|${e.refId}`, e]));
+  return (kind, refId) => {
+    const e = refId ? byKey.get(`${kind}|${refId}`) : undefined;
+    return e ? { price: Number(e.price), cost: e.cost === null ? null : Number(e.cost), lead_time_weeks: e.leadTimeWeeks } : null;
+  };
+}
+
+const baseItem = (find: FindPrice, size: { id: string; sizeDesignation: string; model: { modelCode: string } }): PriceItem => ({
+  layer: 'base',
+  description: `${size.model.modelCode} ${size.sizeDesignation}, standard construction`,
+  price: find('pump_size', size.id),
+});
+
+const motorItem = (find: FindPrice, m: Pick<MotorOption, 'id' | 'manufacturer' | 'modelNumber'>): PriceItem => ({
+  layer: 'driver', description: `Motor ${[m.manufacturer, m.modelNumber].filter(Boolean).join(' ')}`.trim(), price: find('motor', m.id),
+});
+
+/** Miscellaneous items carry their own unit price and cost. */
+const miscPriceItem = (m: { description: string; quantity: number; unit_price: number | null; unit_cost?: number | null }): PriceItem => ({
+  layer: 'miscellaneous',
+  description: m.description,
+  quantity: m.quantity,
+  price: m.unit_price === null ? null : { price: m.unit_price, cost: m.unit_cost ?? null },
+});
+
+/** Adders for parts whose material has a price of its own. */
+async function partAdders(
+  find: FindPrice, pump: { modelId: string; numStages: number; lubricationType: string | null },
+  selections: { componentKey: string; materialId: string; materialName: string }[],
+): Promise<PriceItem[]> {
+  if (selections.length === 0) return [];
+  const items: PriceItem[] = [];
+  const parts = await prisma.part.findMany({
+    where: { variant: '', modelPart: { modelId: pump.modelId }, materialId: { in: selections.map(s => s.materialId) } },
+    include: { modelPart: { include: { componentDef: true } } },
+  });
+  for (const s of selections) {
+    const part = parts.find(p => p.materialId === s.materialId && p.modelPart.componentDef.componentKey === s.componentKey);
+    if (!part) continue;
+    // A selection can outlive its part (lubrication changed, part set to not used): price only what the BOM lists
+    const def = part.modelPart.componentDef;
+    if (part.modelPart.usage === 'not_used') continue;
+    if (!partAppliesToLubrication({ lubrication_types: (def.lubricationTypes as string[] | null) ?? null, lubrication_added: def.lubricationAdded }, pump.lubricationType)) continue;
+    items.push({
+      layer: 'materials',
+      description: `${def.displayName} in ${s.materialName}`,
+      quantity: part.modelPart.quantity * (def.isPerStage ? Math.max(1, pump.numStages) : 1),
+      price: find('part', part.sharedPartId ?? part.id),
+      optional_adder: true,
+    });
+  }
+  return items;
+}
+
+export interface UnconfiguredPump {
+  size: { id: string; sizeDesignation: string; numStages: number; modelId: string; model: { modelCode: string } };
+  materials: { componentKey: string; materialId: string; materialName: string }[];
+  motor: Pick<MotorOption, 'id' | 'manufacturer' | 'modelNumber'> | null;
+}
+
+/**
+ * Prices of pumps nobody has configured yet, from the active book: what each would show
+ * right after it is selected (default materials, the model's own miscellaneous items) and
+ * its motor. A null price means a line of it has none. Cost is never returned.
+ */
+export async function priceUnconfigured(pumps: UnconfiguredPump[]) {
+  const book = await prisma.priceBook.findFirst({ where: { status: 'active' } });
+  if (!book) return { book: null, prices: pumps.map(() => ({ pump: null, motor: null })) };
+  const find = await priceFinder(book.id);
+  const prices: { pump: number | null; motor: number | null }[] = [];
+  for (const p of pumps) {
+    const pump = buildPrice([
+      baseItem(find, p.size),
+      ...await partAdders(find, { modelId: p.size.modelId, numStages: p.size.numStages, lubricationType: null }, p.materials),
+      ...(await listMiscItems({ modelId: p.size.modelId })).map(miscPriceItem),
+    ]);
+    const motor = p.motor ? buildPrice([motorItem(find, p.motor)]) : null;
+    prices.push({ pump: pump.complete ? pump.total : null, motor: motor?.complete ? motor.total : null });
+  }
+  return { book: { name: book.name, currency: book.currency, is_sample: book.isSample }, prices };
+}
+
 /** The price build-up of a configured pump from a book (the active one by default). */
 export async function priceConfiguration(configurationId: string, bookId?: string) {
   if (!UUID.test(configurationId)) throw new ModelPartError(400, 'Invalid configuration ID');
@@ -481,17 +568,9 @@ export async function priceConfiguration(configurationId: string, bookId?: strin
     return { book: null, ...buildPrice([]), message: 'No price book is active yet. Create one under Catalog, Prices.' };
   }
 
-  const entries = await prisma.priceEntry.findMany({ where: { priceBookId: book.id } });
-  const find = (kind: PriceKind, refId: string | null | undefined) => {
-    const e = refId ? entries.find(x => x.kind === kind && x.refId === refId) : undefined;
-    return e ? { price: Number(e.price), cost: e.cost === null ? null : Number(e.cost), lead_time_weeks: e.leadTimeWeeks } : null;
-  };
+  const find = await priceFinder(book.id);
 
-  const items: PriceItem[] = [{
-    layer: 'base',
-    description: `${config.pumpSize.model.modelCode} ${config.pumpSize.sizeDesignation}, standard construction`,
-    price: find('pump_size', config.pumpSizeId),
-  }];
+  const items: PriceItem[] = [baseItem(find, config.pumpSize)];
 
   // Construction adder, then single-part adders for parts changed away from it
   const c = config.construction;
@@ -509,32 +588,12 @@ export async function priceConfiguration(configurationId: string, bookId?: strin
     });
   }
   const offPreset = config.materialSelections.filter(s => presetKeys.get(s.componentKey) !== s.materialId);
-  if (offPreset.length > 0) {
-    const parts = await prisma.part.findMany({
-      where: { variant: '', modelPart: { modelId: config.pumpSize.modelId }, materialId: { in: offPreset.map(s => s.materialId) } },
-      include: { modelPart: { include: { componentDef: true } } },
-    });
-    for (const s of offPreset) {
-      const part = parts.find(p => p.materialId === s.materialId && p.modelPart.componentDef.componentKey === s.componentKey);
-      if (!part) continue;
-      // A selection can outlive its part (lubrication changed, part set to not used): price only what the BOM lists
-      const def = part.modelPart.componentDef;
-      if (part.modelPart.usage === 'not_used') continue;
-      if (!partAppliesToLubrication({ lubrication_types: (def.lubricationTypes as string[] | null) ?? null, lubrication_added: def.lubricationAdded }, config.lubricationType)) continue;
-      items.push({
-        layer: 'materials',
-        description: `${part.modelPart.componentDef.displayName} in ${s.material.commonName}`,
-        quantity: part.modelPart.quantity * (part.modelPart.componentDef.isPerStage ? Math.max(1, config.numStages) : 1),
-        price: find('part', part.sharedPartId ?? part.id),
-        optional_adder: true,
-      });
-    }
-  }
+  items.push(...await partAdders(
+    find, { modelId: config.pumpSize.modelId, numStages: config.numStages, lubricationType: config.lubricationType },
+    offPreset.map(o => ({ componentKey: o.componentKey, materialId: o.materialId, materialName: o.material.commonName })),
+  ));
 
-  if (config.motor) {
-    const m = config.motor;
-    items.push({ layer: 'driver', description: `Motor ${[m.manufacturer, m.modelNumber].filter(Boolean).join(' ')}`.trim(), price: find('motor', m.id) });
-  }
+  if (config.motor) items.push(motorItem(find, config.motor));
   if (config.drive) {
     items.push({ layer: 'driver', description: `Variable speed drive ${driveLabel(config.drive)}`, price: find('drive', config.drive.id) });
   }
@@ -544,15 +603,7 @@ export async function priceConfiguration(configurationId: string, bookId?: strin
   if (config.sealType) items.push({ layer: 'sealing', description: `Seal: ${config.sealType}`, price: find('seal_type', config.sealType) });
   if (config.couplingType) items.push({ layer: 'coupling', description: `Coupling: ${config.couplingType}`, price: find('coupling_type', config.couplingType) });
 
-  // Miscellaneous items carry their own unit price and cost
-  for (const m of misc.lines) {
-    items.push({
-      layer: 'miscellaneous',
-      description: m.description,
-      quantity: m.quantity,
-      price: m.unit_price === null ? null : { price: m.unit_price, cost: m.unit_cost ?? null },
-    });
-  }
+  items.push(...misc.lines.map(miscPriceItem));
 
   // Approved special requests: engineering's price and cost adders, and weeks on top
   const specials = await approvedSpecials(configurationId);

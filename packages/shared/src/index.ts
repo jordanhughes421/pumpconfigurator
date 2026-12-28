@@ -24,3 +24,4 @@ export * from './pumpTypes.js';
 export * from './motorSizing.js';
 export * from './engineeringChecks.js';
 export * from './pumpReadiness.js';
+export * from './comparePumps.js';
