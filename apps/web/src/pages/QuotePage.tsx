@@ -342,7 +342,7 @@ export function QuotePage() {
         {/* Nothing to issue: the customer link below is the next step, so the button goes away */}
         {!viewingIssued && q.status !== 'won' && q.status !== 'lost' && (!last || changed > 0) && (
           <button type="button" onClick={() => issue()} disabled={busy || !canIssue}
-            title={canIssue ? undefined : notReady.length > 0 ? 'A pump on this quote fails its checks' : data.special_requests_waiting ? 'A special request is waiting for engineering' : disc?.blocked ? 'The discount needs an admin\'s approval first' : snap.lines.length === 0 ? 'Add a pump first' : last ? `Nothing has changed since revision ${last.revision}` : undefined}
+            title={canIssue ? undefined : notReady.length > 0 ? 'A pump on this quote fails its checks' : data.special_requests_waiting ? 'A special request is still in review' : disc?.blocked ? 'The discount needs an admin\'s approval first' : snap.lines.length === 0 ? 'Add a pump first' : last ? `Nothing has changed since revision ${last.revision}` : undefined}
             className="px-4 py-2 text-sm font-medium rounded bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-40">
             Issue revision {nextRevision}
           </button>

@@ -91,7 +91,7 @@ export function pendingBlock(requests: { status: string; title: string; pump: st
   const pending = requests.filter(r => r.status === 'pending');
   if (pending.length === 0) return null;
   const names = pending.slice(0, 3).map(r => `"${r.title}" on ${r.pump}`).join(', ');
-  return `${pending.length === 1 ? 'A special request is' : `${pending.length} special requests are`} waiting for engineering: ${names}${pending.length > 3 ? ' and more' : ''}. Issue the quote once ${pending.length === 1 ? 'it is' : 'they are'} approved or rejected.`;
+  return `${pending.length === 1 ? 'A special request is' : `${pending.length} special requests are`} still in review: ${names}${pending.length > 3 ? ' and more' : ''}. Issue the quote once ${pending.length === 1 ? 'it is' : 'they are'} approved or rejected.`;
 }
 
 /**
